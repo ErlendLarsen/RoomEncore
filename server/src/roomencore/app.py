@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from roomencore import __version__
-from roomencore.api import queue, rest
+from roomencore.api import queue, rest, ws
 from roomencore.auth import Unauthorized, load_or_create_token, require_token
 from roomencore.config import Settings
 from roomencore.errors import RoomEncoreError, error_code
@@ -56,4 +56,5 @@ def create_app(settings: Settings, backend: SonosBackend | None = None) -> FastA
 
     app.include_router(public)
     app.include_router(protected)
+    app.include_router(ws.router)
     return app

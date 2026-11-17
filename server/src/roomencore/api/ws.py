@@ -1,0 +1,65 @@
+"""WebSocket stream of household state, queue changes and enqueue errors."""
+
+from __future__ import annotations
+
+import asyncio
+import time
+
+from fastapi import APIRouter, WebSocket, WebSocketDisconnect
+
+from roomencore.auth import check_ws_token
+from roomencore.model import to_jsonable
+from roomencore.state import EnqueueFailed, QueueChanged, StateChanged, StateStore
+
+router = APIRouter()
+STATE_INTERVAL_S = 0.05  # at most one state message per 50 ms
+
+
+def _state_message(store: StateStore) -> dict:
+    return {"type": "state", "state": to_jsonable(store.snapshot())}
+
+
+async def _send_events(websocket: WebSocket, store: StateStore) -> None:
+    async with store.subscribe() as events:
+        await websocket.send_json(_state_message(store))
+        last_state = time.monotonic()
+        async for event in events:
+            if isinstance(event, StateChanged):
+                wait = STATE_INTERVAL_S - (time.monotonic() - last_state)
+                if wait > 0:
+                    await asyncio.sleep(wait)
+                await websocket.send_json(_state_message(store))  # latest, not the event's
+                last_state = time.monotonic()
+            elif isinstance(event, QueueChanged):
+                await websocket.send_json({"type": "queue_changed", "group_id": event.group_id,
+                                           "queue_version": event.queue_version})
+            elif isinstance(event, EnqueueFailed):
+                await websocket.send_json({"type": "error", "group_id": event.group_id,
+                                           "error": event.error, "detail": event.detail})
+
+
+async def _receive(websocket: WebSocket) -> None:
+    while True:
+        message = await websocket.receive_json()
+        if isinstance(message, dict) and message.get("type") == "ping":
+            await websocket.send_json({"type": "pong"})
+
+
+@router.websocket("/api/v1/ws")
+async def stream(websocket: WebSocket) -> None:
+    if not check_ws_token(websocket):
+        await websocket.close(code=4401)
+        return
+    await websocket.accept()
+    store: StateStore = websocket.app.state.store
+    tasks = [asyncio.create_task(_send_events(websocket, store)),
+             asyncio.create_task(_receive(websocket))]
+    try:
+        done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+        for task in done:
+            exc = task.exception()
+            if exc and not isinstance(exc, WebSocketDisconnect):
+                raise exc
+    finally:
+        for task in tasks:
+            task.cancel()
