@@ -82,7 +82,7 @@ server/tests/
   - `to_jsonable(obj) -> dict | list` (dataclasses → dicts, tuples → lists)
   - `group_name(coordinator_name: str, member_count: int) -> str`
 - Produces (`state.py`):
-  - Events: `StateChanged(state: HouseholdState)`, `QueueChanged(group_id: str, queue_version: int)`. `Event = StateChanged | QueueChanged`
+  - Events: `StateChanged(state: HouseholdState)`, `QueueChanged(group_id: str, queue_version: int)`, `EnqueueFailed(group_id: str, error: str, detail: str)`. `Event = StateChanged | QueueChanged | EnqueueFailed`. `StateStore.enqueue_failed(group_id, error, detail) -> None` emits it (never dropped).
   - `class StateStore`: `snapshot() -> HouseholdState`; `replace(rooms: dict[str, Room], groups: dict[str, Group]) -> None`; `update_room(room: Room) -> None`; `update_group(group: Group) -> None`; `queue_changed(group_id: str) -> None`; `subscribe() -> AsyncIterator[Event]` (async context-managed iterator, one queue per subscriber).
   - Rules: `version` increments only when content actually changes. `queue_changed` increments that group's `queue_version` (which also counts as a state change) and emits `QueueChanged`. A slow subscriber never blocks writers: when its queue holds an unread `StateChanged`, the new one replaces it (latest state wins). `QueueChanged` events are never dropped.
 
@@ -188,14 +188,15 @@ server/tests/
 - Consumes: Task 5 app and error mapping.
 - Produces (under `/api/v1/groups/{group_id}/queue`):
   - `GET ?offset=0&limit=100` (limit 1–500) → `{"items": [QueueItem], "total": int, "queue_version": int}`
-  - `POST` `{"uri": str, "metadata"?: str, "mode": "play_now"|"next"|"end"|"replace"}` → 204
+  - `POST` `{"uri": str, "metadata"?: str, "mode": "play_now"|"next"|"end"|"replace"}` → **202** `{"accepted": true}`. The enqueue runs as a background task, because M0 showed large playlists take >20 s. `uri` may also be a music-service share link (`https://music.apple.com/…`, `https://open.spotify.com/…`); the SoCo backend routes those through ShareLinkPlugin. Success shows up as the usual `queue_changed` push. Failure is pushed on the WebSocket as `{"type": "error", "group_id": str, "error": "speaker_error"|"not_found"|"invalid_request", "detail": str}` (Task 7) and logged.
   - `DELETE /{position}` → 204; `DELETE` (whole queue) → 204
   - `POST /move` `{"from_position": int ≥ 0, "to_position": int ≥ 0}` → 204
   - `POST /{position}/play` → 204
 
 - [ ] **Step 1: Write failing tests:**
   - `test_get_queue_paginates` (25 tracks, offset 20 limit 10 → 5 items, total 25, positions 20–24)
-  - `test_enqueue_next_lands_after_current`
+  - `test_enqueue_next_lands_after_current` (POST → 202; after the background task completes, the queue shows the item)
+  - `test_enqueue_failure_is_pushed_not_raised`: `fail_next(SpeakerError("timeout"))` → POST still 202, and the store emits an `EnqueueFailed(group_id, error, detail)` event
   - `test_move_reorders`
   - `test_remove_position_out_of_range_400` *(Review Focus 5)*
   - `test_queue_version_in_response_matches_state`
@@ -211,7 +212,7 @@ server/tests/
 
 **Interfaces:**
 - Consumes: `StateStore.subscribe()`, `check_ws_token`.
-- Produces: `GET /api/v1/ws?token=…` (WebSocket). On connect it sends `{"type": "state", "state": <HouseholdState>}`. It then forwards `StateChanged` as `{"type": "state", …}`, coalesced so at most one is sent per 50 ms, and `QueueChanged` as `{"type": "queue_changed", "group_id": str, "queue_version": int}`. Client text `{"type": "ping"}` → `{"type": "pong"}`. A bad or missing token closes the socket with code 4401.
+- Produces: `GET /api/v1/ws?token=…` (WebSocket). On connect it sends `{"type": "state", "state": <HouseholdState>}`. It then forwards `StateChanged` as `{"type": "state", …}`, coalesced so at most one is sent per 50 ms, and `QueueChanged` as `{"type": "queue_changed", "group_id": str, "queue_version": int}`, and `EnqueueFailed` as `{"type": "error", "group_id": str, "error": str, "detail": str}`. Client text `{"type": "ping"}` → `{"type": "pong"}`. A bad or missing token closes the socket with code 4401.
 
 - [ ] **Step 1: Write failing tests:**
   - `test_ws_rejects_bad_token` (close code 4401)
@@ -234,7 +235,7 @@ server/tests/
 - Consumes: the `SonosBackend` contract (Task 3), model types (Task 2).
 - Produces:
   - `mapping.py` (pure functions): `map_playback(transport_state: str) -> Playback` (`PLAYING`→playing, `PAUSED_PLAYBACK`→paused, `STOPPED`→stopped, `TRANSITIONING`→transitioning, anything else→stopped); `map_play_mode(mode: str) -> tuple[bool, Repeat]` (SoCo modes `NORMAL`, `REPEAT_ALL`, `SHUFFLE`, `SHUFFLE_NOREPEAT`, `REPEAT_ONE`, `SHUFFLE_REPEAT_ONE`); `play_mode_for(shuffle: bool, repeat: Repeat) -> str` (the inverse); `map_track(info: dict, speaker_ip: str) -> Track | None` (SoCo `get_current_track_info()` dict; empty title and uri → None; relative `album_art` → `http://{ip}:1400{path}`; `duration` "H:MM:SS" → seconds); `parse_hms(value: str) -> int | None`.
-  - `SocoBackend(settings: Settings)` implementing `SonosBackend`. Blocking SoCo calls go through `asyncio.to_thread`. It sets `soco.config.EVENTS_MODULE = soco.events_asyncio` before subscribing. Discovery runs at start and every 60 s. It subscribes to `avTransport`, `renderingControl`, `zoneGroupTopology` and `contentDirectory` (queue) per speaker with auto-renew; queue/container-update events → `store.queue_changed`. If subscribing to a speaker fails, or its subscription is dropped, the backend polls that speaker every `settings.poll_interval_s` seconds and retries the subscription each cycle. Speaker exceptions → `SpeakerError`, and the room is marked `available=False` until the next successful contact. SoCo queue indexes are converted to the API's 0-based positions; verify each SoCo call's indexing against SoCo docs and note it in a code comment.
+  - `SocoBackend(settings: Settings)` implementing `SonosBackend`. Blocking SoCo calls go through `asyncio.to_thread`. It sets `soco.config.EVENTS_MODULE = soco.events_asyncio` before subscribing. Discovery runs at start and every 60 s. It subscribes to `avTransport`, `renderingControl`, `zoneGroupTopology` and `contentDirectory` (queue) per speaker with auto-renew; queue/container-update events → `store.queue_changed`. If subscribing to a speaker fails, or its subscription is dropped, the backend polls that speaker every `settings.poll_interval_s` seconds and retries the subscription each cycle. Speaker exceptions → `SpeakerError`, and the room is marked `available=False` until the next successful contact. Enqueue calls use a SoCo request timeout of 120 s (M0: a 2,166-track playlist took >20 s). Share links go through `soco.plugins.sharelink.ShareLinkPlugin`; container items use `add_to_queue`, never `play_uri` (M0: UPnP 714). SoCo queue indexes are converted to the API's 0-based positions; verify each SoCo call's indexing against SoCo docs and note it in a code comment.
 
 - [ ] **Step 1: Write failing tests** in `test_mapping.py`: `test_map_playback_known_and_unknown`; `test_play_mode_round_trip` (every SoCo mode → (shuffle, repeat) → same mode); `test_map_track_absolute_art_url` (`/getaa?...` + ip `10.0.0.5` → `http://10.0.0.5:1400/getaa?...`); `test_map_track_empty_returns_none`; `test_parse_hms` (`"0:03:25"` → 205, `""` → None, `"NOT_IMPLEMENTED"` → None).
 - [ ] **Step 2: Write failing tests** in `test_soco_backend.py`, using a patched subscribe that raises: `test_subscription_failure_falls_back_to_polling`. With `poll_interval_s=0.05` and a mocked speaker whose volume changes 20 → 35, the store shows volume 35 within 0.5 s *(Review Focus 3)*. Also `test_speaker_exception_maps_to_speaker_error_and_unavailable`.
