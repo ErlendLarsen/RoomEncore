@@ -1,0 +1,69 @@
+from roomencore.errors import SpeakerError
+from roomencore.model import Track
+
+Q = "/api/v1/groups/RINCON_A/queue"
+
+
+def tracks(n):
+    return [Track(f"t{i}", None, None, None, 180, f"u{i}", None) for i in range(n)]
+
+
+def uris(client):
+    return [i["track"]["uri"] for i in client.get(Q).json()["items"]]
+
+
+def test_get_queue_paginates(client, fake):
+    fake.external_queue_edit("RINCON_A", tracks(25))
+    data = client.get(Q, params={"offset": 20, "limit": 10}).json()
+    assert data["total"] == 25
+    assert [i["position"] for i in data["items"]] == [20, 21, 22, 23, 24]
+
+
+def test_enqueue_next_lands_after_current(client, fake):
+    fake.external_queue_edit("RINCON_A", tracks(3))
+    assert client.post(f"{Q}/0/play").status_code == 204
+    response = client.post(Q, json={"uri": "new", "mode": "next"})
+    assert response.status_code == 202
+    assert response.json() == {"accepted": True}
+    assert uris(client) == ["u0", "new", "u1", "u2"]
+
+
+def test_enqueue_failure_is_pushed_not_raised(client, fake):
+    store = client.app.state.store
+    failures = []
+    original = store.enqueue_failed
+    store.enqueue_failed = lambda *args: (failures.append(args), original(*args))
+    fake.fail_next(SpeakerError("timeout"))
+    assert client.post(Q, json={"uri": "x", "mode": "end"}).status_code == 202
+    assert failures == [("RINCON_A", "speaker_error", "timeout")]
+
+
+def test_move_reorders(client, fake):
+    fake.external_queue_edit("RINCON_A", tracks(3))
+    assert client.post(f"{Q}/move", json={"from_position": 0, "to_position": 2}).status_code == 204
+    assert uris(client) == ["u1", "u2", "u0"]
+
+
+def test_remove_position_out_of_range_400(client, fake):
+    fake.external_queue_edit("RINCON_A", tracks(2))
+    response = client.delete(f"{Q}/2")
+    assert response.status_code == 400
+    assert response.json()["error"] == "invalid_request"
+    assert client.delete(f"{Q}/1").status_code == 204
+    assert uris(client) == ["u0"]
+
+
+def test_clear_queue(client, fake):
+    fake.external_queue_edit("RINCON_A", tracks(2))
+    assert client.delete(Q).status_code == 204
+    assert client.get(Q).json()["total"] == 0
+
+
+def test_queue_version_in_response_matches_state(client, fake):
+    fake.external_queue_edit("RINCON_A", tracks(1))
+    version = client.get("/api/v1/state").json()["groups"]["RINCON_A"]["queue_version"]
+    assert client.get(Q).json()["queue_version"] == version == 1
+
+
+def test_queue_limit_validation(client):
+    assert client.get(Q, params={"limit": 501}).status_code == 422

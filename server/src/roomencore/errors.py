@@ -15,3 +15,18 @@ class InvalidRequest(RoomEncoreError):
 
 class SpeakerError(RoomEncoreError):
     """A speaker failed or could not be reached."""
+
+
+ERROR_CODES: dict[type[RoomEncoreError], tuple[int, str]] = {
+    NotFound: (404, "not_found"),
+    InvalidRequest: (400, "invalid_request"),
+    SpeakerError: (502, "speaker_error"),
+}
+
+
+def error_code(exc: Exception) -> tuple[int, str]:
+    """HTTP status and API error code for an exception."""
+    for cls, code in ERROR_CODES.items():
+        if isinstance(exc, cls):
+            return code
+    return 500, "internal_error"

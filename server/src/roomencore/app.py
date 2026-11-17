@@ -8,25 +8,12 @@ from fastapi import APIRouter, Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from roomencore import __version__
-from roomencore.api import rest
+from roomencore.api import queue, rest
 from roomencore.auth import Unauthorized, load_or_create_token, require_token
 from roomencore.config import Settings
-from roomencore.errors import InvalidRequest, NotFound, RoomEncoreError, SpeakerError
+from roomencore.errors import RoomEncoreError, error_code
 from roomencore.sonos.backend import SonosBackend
 from roomencore.state import StateStore
-
-ERROR_CODES: dict[type[RoomEncoreError], tuple[int, str]] = {
-    NotFound: (404, "not_found"),
-    InvalidRequest: (400, "invalid_request"),
-    SpeakerError: (502, "speaker_error"),
-}
-
-
-def error_code(exc: Exception) -> tuple[int, str]:
-    for cls, code in ERROR_CODES.items():
-        if isinstance(exc, cls):
-            return code
-    return 500, "internal_error"
 
 
 def create_app(settings: Settings, backend: SonosBackend | None = None) -> FastAPI:
@@ -65,6 +52,7 @@ def create_app(settings: Settings, backend: SonosBackend | None = None) -> FastA
 
     protected = APIRouter(prefix="/api/v1", dependencies=[Depends(require_token)])
     protected.include_router(rest.router)
+    protected.include_router(queue.router)
 
     app.include_router(public)
     app.include_router(protected)
