@@ -1,0 +1,9 @@
+services:
+  roomencore:
+    image: ghcr.io/erlendlarsen/roomencore:latest
+    network_mode: host   # needed for speaker discovery and events
+    restart: unless-stopped
+    volumes:
+      - ./data:/data
+    # environment:
+    #   ROOMENCORE_TOKEN: change-me   # otherwise one is generated and logged
