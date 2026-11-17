@@ -1,0 +1,107 @@
+"""StateStore: the live household model, with change events for subscribers."""
+
+from __future__ import annotations
+
+import asyncio
+from collections import deque
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from dataclasses import dataclass, replace
+
+from roomencore.model import Group, HouseholdState, Room
+
+
+@dataclass(frozen=True)
+class StateChanged:
+    state: HouseholdState
+
+
+@dataclass(frozen=True)
+class QueueChanged:
+    group_id: str
+    queue_version: int
+
+
+@dataclass(frozen=True)
+class EnqueueFailed:
+    group_id: str
+    error: str
+    detail: str
+
+
+Event = StateChanged | QueueChanged | EnqueueFailed
+
+
+class Subscription:
+    """Per-subscriber event buffer. Only the latest StateChanged is kept; others never drop."""
+
+    def __init__(self) -> None:
+        self._events: deque[Event] = deque()
+        self._wake = asyncio.Event()
+
+    def push(self, event: Event) -> None:
+        if isinstance(event, StateChanged):
+            for old in [e for e in self._events if isinstance(e, StateChanged)]:
+                self._events.remove(old)
+        self._events.append(event)
+        self._wake.set()
+
+    def pending_state_changes(self) -> int:
+        return sum(isinstance(e, StateChanged) for e in self._events)
+
+    def __aiter__(self) -> Subscription:
+        return self
+
+    async def __anext__(self) -> Event:
+        while not self._events:
+            self._wake.clear()
+            await self._wake.wait()
+        return self._events.popleft()
+
+
+class StateStore:
+    def __init__(self) -> None:
+        self._state = HouseholdState(version=0, rooms={}, groups={})
+        self._subs: set[Subscription] = set()
+
+    def snapshot(self) -> HouseholdState:
+        return self._state
+
+    def replace(self, rooms: dict[str, Room], groups: dict[str, Group]) -> None:
+        self._set(dict(rooms), dict(groups))
+
+    def update_room(self, room: Room) -> None:
+        self._set({**self._state.rooms, room.id: room}, self._state.groups)
+
+    def update_group(self, group: Group) -> None:
+        self._set(self._state.rooms, {**self._state.groups, group.id: group})
+
+    def queue_changed(self, group_id: str) -> None:
+        group = self._state.groups.get(group_id)
+        if group is None:
+            return
+        version = group.queue_version + 1
+        self.update_group(replace(group, queue_version=version))
+        self._emit(QueueChanged(group_id, version))
+
+    def enqueue_failed(self, group_id: str, error: str, detail: str) -> None:
+        self._emit(EnqueueFailed(group_id, error, detail))
+
+    @asynccontextmanager
+    async def subscribe(self) -> AsyncIterator[Subscription]:
+        sub = Subscription()
+        self._subs.add(sub)
+        try:
+            yield sub
+        finally:
+            self._subs.discard(sub)
+
+    def _set(self, rooms: dict[str, Room], groups: dict[str, Group]) -> None:
+        if rooms == self._state.rooms and groups == self._state.groups:
+            return
+        self._state = HouseholdState(self._state.version + 1, rooms, groups)
+        self._emit(StateChanged(self._state))
+
+    def _emit(self, event: Event) -> None:
+        for sub in self._subs:
+            sub.push(event)
