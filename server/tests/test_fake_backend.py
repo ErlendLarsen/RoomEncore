@@ -1,0 +1,73 @@
+import pytest
+
+from roomencore.errors import InvalidRequest, NotFound, SpeakerError
+from roomencore.sonos.fake import FakeBackend
+from roomencore.state import StateStore
+
+ROOMS = [("A", "Living Room"), ("B", "Kitchen"), ("C", "Bathroom")]
+
+
+async def started():
+    store = StateStore()
+    backend = FakeBackend(ROOMS)
+    await backend.start(store)
+    return backend, store
+
+
+async def test_start_populates_store_with_solo_groups():
+    _, store = await started()
+    state = store.snapshot()
+    assert set(state.rooms) == {"A", "B", "C"}
+    assert all(g.id == g.coordinator_id and g.member_ids == (g.id,) for g in state.groups.values())
+
+
+async def test_regroup_returns_coordinator_id_and_updates_members():
+    backend, store = await started()
+    assert await backend.regroup("A", ["B"]) == "A"
+    groups = store.snapshot().groups
+    assert groups["A"].member_ids == ("A", "B")
+    assert groups["A"].name == "Living Room + 1"
+    assert "B" not in groups
+    assert store.snapshot().rooms["B"].group_id == "A"
+
+
+async def test_unknown_group_raises_not_found():
+    backend, _ = await started()
+    with pytest.raises(NotFound):
+        await backend.play("NOPE")
+
+
+async def queue_uris(backend, gid):
+    items, _ = await backend.get_queue(gid, 0, 100)
+    return [i.track.uri for i in items]
+
+
+async def test_enqueue_modes():
+    backend, store = await started()
+    await backend.enqueue("A", "u1", None, "end")
+    await backend.enqueue("A", "u2", None, "end")
+    assert await queue_uris(backend, "A") == ["u1", "u2"]
+    await backend.queue_play("A", 0)
+    await backend.enqueue("A", "n1", None, "next")
+    assert await queue_uris(backend, "A") == ["u1", "n1", "u2"]
+    await backend.enqueue("A", "p1", None, "play_now")
+    assert await queue_uris(backend, "A") == ["u1", "p1", "n1", "u2"]
+    group = store.snapshot().groups["A"]
+    assert group.playback == "playing" and group.queue_position == 1
+    await backend.enqueue("A", "r1", None, "replace")
+    assert await queue_uris(backend, "A") == ["r1"]
+
+
+async def test_queue_move_out_of_range_raises_invalid_request():
+    backend, _ = await started()
+    await backend.enqueue("A", "u1", None, "end")
+    with pytest.raises(InvalidRequest):
+        await backend.queue_move("A", 0, 5)
+
+
+async def test_fail_next_raises_given_error():
+    backend, _ = await started()
+    backend.fail_next(SpeakerError("timeout"))
+    with pytest.raises(SpeakerError):
+        await backend.play("A")
+    await backend.play("A")  # only the next call fails
