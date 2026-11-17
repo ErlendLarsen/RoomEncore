@@ -1,0 +1,22 @@
+# RoomEncore — notes for agents
+
+Local controller server for Sonos speakers + web app + Home Assistant integration. Apache-2.0.
+
+- Spec (authority): `docs/specs/2026-11-17-roomencore-design.md`
+- Plans: `docs/superpowers/plans/` · Spike findings: `docs/spikes/`
+- Execution ledgers (git-ignored): `.superpowers/sdd/<plan>/progress.md` — check before redoing work.
+
+## Layout
+- `server/` Python server (FastAPI, SoCo). `src/roomencore/`, tests in `server/tests/`.
+- `web/`, `packages/client/`, `cards/` (later milestones), `custom_components/roomencore/` (M4).
+- `docker/`, `addon/roomencore/`, `repository.yaml` (HA add-on store), `spike/` (throwaway, never imported).
+
+## Commands (run in `server/`)
+- Tests: `uv run pytest -q` · Lint: `uv run ruff check` · Run with fake speakers: `ROOMENCORE_FAKE=1 ROOMENCORE_DATA_DIR=./.data uv run python -m roomencore`
+
+## Rules
+- We never stream audio; speakers play from the service. The queue is the Sonos queue.
+- API under `/api/v1`, bearer token on everything except `/health`. Positions 0-based, volumes 0–100.
+- Tests use `FakeBackend`, never real speakers. Real-speaker checks are manual and muted/low volume.
+- Name: RoomEncore / `roomencore`. "Sonos" only descriptively. Don't copy Sonify or Spotify assets/branding.
+- Keep files small and single-purpose. TDD: failing test first.
