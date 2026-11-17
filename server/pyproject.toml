@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Local controller server for Sonos speakers, with an API for Home Assistant and other clients."
 license = "Apache-2.0"
 requires-python = ">=3.12"
-dependencies = ["fastapi>=0.115", "uvicorn[standard]>=0.32", "soco>=0.32"]
+dependencies = ["fastapi>=0.115", "uvicorn[standard]>=0.32", "soco>=0.32", "aiohttp>=3.9"]
 
 [dependency-groups]
 dev = ["pytest>=8", "pytest-asyncio>=0.24", "httpx>=0.27", "ruff>=0.8"]

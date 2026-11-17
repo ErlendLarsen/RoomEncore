@@ -1,0 +1,414 @@
+"""Real backend: talks to Sonos speakers on the LAN through SoCo.
+
+State is read from the speakers and pushed into the StateStore. Changes arrive as UPnP
+events; any speaker whose subscription fails is polled every `poll_interval_s` instead,
+and its subscription is retried on each poll.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import logging
+from collections.abc import Awaitable, Callable, Iterable
+from dataclasses import replace
+from typing import Any
+
+import requests
+import soco
+from soco.exceptions import SoCoException
+from soco.plugins.sharelink import ShareLinkPlugin
+
+from roomencore.config import Settings
+from roomencore.errors import InvalidRequest, NotFound, SpeakerError
+from roomencore.model import Group, QueueItem, Repeat, Room, Track, group_name
+from roomencore.sonos.backend import EnqueueMode
+from roomencore.sonos.mapping import (
+    map_play_mode,
+    map_playback,
+    map_track,
+    parse_hms,
+    play_mode_for,
+    reorder_insert_before,
+)
+from roomencore.state import StateStore
+
+log = logging.getLogger(__name__)
+
+ENQUEUE_TIMEOUT_S = 120  # M0: a 2,166-track playlist took >20 s to enqueue
+REDISCOVER_S = 60
+SPEAKER_ERRORS = (SoCoException, requests.RequestException, OSError)
+
+Speaker = Any  # soco.SoCo, or a stand-in with the same attributes in tests
+Subscribe = Callable[[Speaker, Callable[[Any], None], Callable[[Exception], None]],
+                     Awaitable[list[Any]]]
+
+
+def _default_discover() -> set[Speaker]:
+    return soco.discover(timeout=5) or set()
+
+
+async def _default_subscribe(speaker: Speaker, on_event: Callable[[Any], None],
+                             on_fail: Callable[[Exception], None]) -> list[Any]:
+    subs = []
+    for service in (speaker.avTransport, speaker.renderingControl,
+                    speaker.zoneGroupTopology, speaker.contentDirectory):
+        sub = await service.subscribe(auto_renew=True)
+        sub.callback = on_event
+        sub.auto_renew_fail = on_fail
+        subs.append(sub)
+    return subs
+
+
+class SocoBackend:
+    def __init__(self, settings: Settings, discover: Callable[[], Iterable[Speaker]] | None = None,
+                 subscribe: Subscribe | None = None) -> None:
+        self._settings = settings
+        self._discover = discover or _default_discover
+        self._subscribe = subscribe or _default_subscribe
+        self._store: StateStore | None = None
+        self._speakers: dict[str, Speaker] = {}
+        self._subs: dict[str, list[Any]] = {}
+        self._polling: set[str] = set()
+        self._queue_sizes: dict[str, int] = {}
+        self._tasks: list[asyncio.Task] = []
+        self._refresh_pending = False
+
+    # ---------- lifecycle ----------
+
+    async def start(self, store: StateStore) -> None:
+        self._store = store
+        if self._subscribe is _default_subscribe:
+            soco.config.EVENTS_MODULE = __import__("soco.events_asyncio").events_asyncio
+        await self._discover_speakers()
+        self._tasks = [asyncio.create_task(self._poll_loop()),
+                       asyncio.create_task(self._rediscover_loop())]
+
+    async def stop(self) -> None:
+        for task in self._tasks:
+            task.cancel()
+        for subs in self._subs.values():
+            for sub in subs:
+                with contextlib.suppress(Exception):
+                    await sub.unsubscribe()
+        if self._subscribe is _default_subscribe:
+            with contextlib.suppress(Exception):
+                from soco.events_asyncio import event_listener
+                await event_listener.async_stop()
+        self._store = None
+
+    async def _discover_speakers(self) -> None:
+        found = await asyncio.to_thread(lambda: list(self._discover()))
+        for speaker in found:
+            if speaker.uid not in self._speakers:
+                self._speakers[speaker.uid] = speaker
+                await self._try_subscribe(speaker)
+        await self._refresh(check_queues=True)  # also records queue-size baselines for polling
+
+    async def _try_subscribe(self, speaker: Speaker) -> None:
+        try:
+            self._subs[speaker.uid] = await self._subscribe(
+                speaker, self._on_event, lambda exc, uid=speaker.uid: self._on_sub_fail(uid, exc))
+            self._polling.discard(speaker.uid)
+        except Exception as exc:  # noqa: BLE001 - any failure means "poll this speaker"
+            log.info("Events unavailable for %s (%s); polling", speaker.player_name, exc)
+            self._polling.add(speaker.uid)
+
+    # ---------- events and polling ----------
+
+    def _on_event(self, event: Any) -> None:
+        ids = (getattr(event, "variables", {}) or {}).get("container_update_i_ds", "")
+        if "Q:" in str(ids):
+            uid = getattr(getattr(event, "service", None), "soco", None)
+            group_id = self._group_of(getattr(uid, "uid", ""))
+            if group_id and self._store:
+                self._store.queue_changed(group_id)
+        self._schedule_refresh()
+
+    def _on_sub_fail(self, uid: str, exc: Exception) -> None:
+        log.info("Subscription renewal failed for %s (%s); polling", uid, exc)
+        self._subs.pop(uid, None)
+        self._polling.add(uid)
+
+    def _schedule_refresh(self) -> None:
+        if self._refresh_pending:
+            return
+        self._refresh_pending = True
+
+        async def later() -> None:
+            await asyncio.sleep(0.1)  # coalesce bursts of events
+            self._refresh_pending = False
+            await self._refresh()
+
+        self._tasks.append(asyncio.create_task(later()))
+
+    async def _poll_loop(self) -> None:
+        while True:
+            await asyncio.sleep(self._settings.poll_interval_s)
+            if not self._polling:
+                continue
+            await self._refresh(check_queues=True)
+            for uid in list(self._polling):
+                await self._try_subscribe(self._speakers[uid])
+
+    async def _rediscover_loop(self) -> None:
+        while True:
+            await asyncio.sleep(REDISCOVER_S)
+            try:
+                await self._discover_speakers()
+            except Exception:  # noqa: BLE001 - keep running on a bad discovery pass
+                log.exception("Rediscovery failed")
+
+    # ---------- reading state ----------
+
+    async def _refresh(self, check_queues: bool = False) -> None:
+        if not self._store:
+            return
+        rooms, groups, sizes = await asyncio.to_thread(self._read_household, check_queues)
+        previous = self._store.snapshot().groups
+        groups = {gid: replace(g, queue_version=previous[gid].queue_version)
+                  if gid in previous else g for gid, g in groups.items()}
+        self._store.replace(rooms, groups)
+        for gid, size in sizes.items():
+            if gid in self._queue_sizes and self._queue_sizes[gid] != size:
+                self._store.queue_changed(gid)
+            self._queue_sizes[gid] = size
+
+    def _read_household(self, check_queues: bool
+                        ) -> tuple[dict[str, Room], dict[str, Group], dict[str, int]]:
+        old_rooms = self._store.snapshot().rooms if self._store else {}
+        rooms: dict[str, Room] = {}
+        coordinators: dict[str, Speaker] = {}
+        for uid, spk in list(self._speakers.items()):  # discovery may add concurrently
+            try:
+                coordinator = spk.group.coordinator
+                info = spk.get_speaker_info()
+                rooms[uid] = Room(uid, spk.player_name, info.get("model_name", ""),
+                                  spk.ip_address, True, int(spk.volume), bool(spk.mute),
+                                  coordinator.uid)
+                coordinators[coordinator.uid] = coordinator
+            except SPEAKER_ERRORS as exc:
+                log.debug("Read failed for %s: %s", uid, exc)
+                if uid in old_rooms:
+                    rooms[uid] = replace(old_rooms[uid], available=False)
+        groups: dict[str, Group] = {}
+        sizes: dict[str, int] = {}
+        for gid, coord in coordinators.items():
+            members = tuple([gid, *sorted(m.uid for m in coord.group.members
+                                          if m.uid in rooms and m.uid != gid)])
+            try:
+                groups[gid] = self._read_group(coord, members, rooms)
+                if check_queues:
+                    sizes[gid] = int(coord.queue_size)
+            except SPEAKER_ERRORS as exc:
+                log.debug("Group read failed for %s: %s", gid, exc)
+                rooms[gid] = replace(rooms[gid], available=False)
+        return rooms, groups, sizes
+
+    @staticmethod
+    def _read_group(coord: Speaker, members: tuple[str, ...], rooms: dict[str, Room]) -> Group:
+        transport = coord.get_current_transport_info()
+        info = coord.get_current_track_info()
+        shuffle, repeat = map_play_mode(coord.play_mode)
+        position = info.get("playlist_position", "")
+        member_rooms = [rooms[m] for m in members]
+        return Group(
+            id=coord.uid, coordinator_id=coord.uid, member_ids=members,
+            name=group_name(rooms[coord.uid].name, len(members)),
+            playback=map_playback(transport.get("current_transport_state", "")),
+            volume=round(sum(r.volume for r in member_rooms) / len(member_rooms)),
+            muted=all(r.muted for r in member_rooms),
+            track=map_track(info, coord.ip_address),
+            position_s=parse_hms(info.get("position")), position_at=None,
+            queue_position=int(position) - 1 if str(position).isdigit() and int(position) > 0
+            else None,
+            queue_version=0, shuffle=shuffle, repeat=repeat)
+
+    # ---------- helpers ----------
+
+    def _group_of(self, room_id: str) -> str | None:
+        room = self._store.snapshot().rooms.get(room_id) if self._store else None
+        return room.group_id if room else None
+
+    def _coordinator(self, group_id: str) -> Speaker:
+        if not self._store or group_id not in self._store.snapshot().groups:
+            raise NotFound(f"group {group_id} not found")
+        return self._speakers[group_id]
+
+    def _room(self, room_id: str) -> Speaker:
+        if room_id not in self._speakers:
+            raise NotFound(f"room {room_id} not found")
+        return self._speakers[room_id]
+
+    def _mark_unavailable(self, room_id: str) -> None:
+        if not self._store:
+            return
+        room = self._store.snapshot().rooms.get(room_id)
+        if room and room.available:
+            self._store.update_room(replace(room, available=False))
+
+    async def _run(self, room_id: str, fn: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
+        try:
+            return await asyncio.to_thread(fn, *args, **kwargs)
+        except SPEAKER_ERRORS as exc:
+            self._mark_unavailable(room_id)
+            raise SpeakerError(str(exc) or type(exc).__name__) from exc
+
+    async def _group_cmd(self, group_id: str, fn: Callable[[Speaker], Any]) -> Any:
+        coord = self._coordinator(group_id)
+        result = await self._run(group_id, fn, coord)
+        await self._refresh()
+        return result
+
+    # ---------- transport and volume ----------
+
+    async def play(self, group_id: str) -> None:
+        await self._group_cmd(group_id, lambda c: c.play())
+
+    async def pause(self, group_id: str) -> None:
+        await self._group_cmd(group_id, lambda c: c.pause())
+
+    async def next(self, group_id: str) -> None:
+        await self._group_cmd(group_id, lambda c: c.next())
+
+    async def previous(self, group_id: str) -> None:
+        await self._group_cmd(group_id, lambda c: c.previous())
+
+    async def seek(self, group_id: str, position_s: int) -> None:
+        h, rest = divmod(position_s, 3600)
+        stamp = f"{h}:{rest // 60:02d}:{rest % 60:02d}"
+        await self._group_cmd(group_id, lambda c: c.seek(stamp))
+
+    async def set_group_volume(self, group_id: str, volume: int) -> None:
+        await self._group_cmd(group_id, lambda c: setattr(c.group, "volume", volume))
+
+    async def set_room_volume(self, room_id: str, volume: int) -> None:
+        await self._run(room_id, setattr, self._room(room_id), "volume", volume)
+        await self._refresh()
+
+    async def set_room_mute(self, room_id: str, muted: bool) -> None:
+        await self._run(room_id, setattr, self._room(room_id), "mute", muted)
+        await self._refresh()
+
+    async def set_play_mode(self, group_id: str, shuffle: bool | None,
+                            repeat: Repeat | None) -> None:
+        current = self._store.snapshot().groups[group_id] if self._store else None
+        if current is None:
+            raise NotFound(f"group {group_id} not found")
+        mode = play_mode_for(current.shuffle if shuffle is None else shuffle,
+                             current.repeat if repeat is None else repeat)
+        await self._group_cmd(group_id, lambda c: setattr(c, "play_mode", mode))
+
+    # ---------- grouping ----------
+
+    async def regroup(self, coordinator_id: str, member_ids: list[str]) -> str:
+        coord = self._room(coordinator_id)
+        wanted = [m for m in dict.fromkeys(member_ids) if m != coordinator_id]
+        speakers = [self._room(m) for m in wanted]
+        current = self._store.snapshot().groups.get(coordinator_id) if self._store else None
+        dropped = [m for m in (current.member_ids if current else ()) if m != coordinator_id
+                   and m not in wanted]
+
+        def apply() -> None:
+            if coord.group.coordinator.uid != coordinator_id:
+                coord.unjoin()
+            for uid in dropped:
+                self._speakers[uid].unjoin()
+            for spk in speakers:
+                if spk.group.coordinator.uid != coordinator_id:
+                    spk.join(coord)
+
+        await self._run(coordinator_id, apply)
+        await self._refresh_topology(coord)
+        return coordinator_id
+
+    async def ungroup(self, room_id: str) -> None:
+        speaker = self._room(room_id)
+        await self._run(room_id, speaker.unjoin)
+        await self._refresh_topology(speaker)
+
+    async def _refresh_topology(self, speaker: Speaker) -> None:
+        """SoCo caches group membership; force a fresh read after grouping commands."""
+        state = getattr(speaker, "zone_group_state", None)
+        if state is not None:
+            await self._run(speaker.uid, state.poll, speaker)
+        await self._refresh()
+
+    # ---------- queue ----------
+
+    async def get_queue(self, group_id: str, offset: int,
+                        limit: int) -> tuple[list[QueueItem], int]:
+        coord = self._coordinator(group_id)
+        queue = await self._run(group_id, coord.get_queue, start=offset, max_items=limit,
+                                full_album_art_uri=True)
+        items = [QueueItem(offset + i, _queue_track(item)) for i, item in enumerate(queue)]
+        return items, int(getattr(queue, "total_matches", len(items)))
+
+    async def enqueue(self, group_id: str, uri: str, metadata: str | None,
+                      mode: EnqueueMode) -> None:
+        coord = self._coordinator(group_id)
+        current = self._store.snapshot().groups[group_id].queue_position if self._store else None
+        # SoCo/UPnP positions are 1-based; 0 means "append at the end".
+        position = 0 if mode in ("end", "replace") else (current + 2 if current is not None
+                                                         else 1)
+
+        def apply() -> None:
+            if mode == "replace":
+                coord.clear_queue()
+            plugin = ShareLinkPlugin(coord)
+            if plugin.is_share_link(uri):
+                first = plugin.add_share_link_to_queue(uri, position=position,
+                                                       timeout=ENQUEUE_TIMEOUT_S)
+            else:
+                response = coord.avTransport.AddURIToQueue(
+                    [("InstanceID", 0), ("EnqueuedURI", uri),
+                     ("EnqueuedURIMetaData", metadata or ""),
+                     ("DesiredFirstTrackNumberEnqueued", position), ("EnqueueAsNext", 0)],
+                    timeout=ENQUEUE_TIMEOUT_S)
+                first = int(response["FirstTrackNumberEnqueued"])
+            if mode == "play_now":
+                coord.play_from_queue(int(first) - 1)
+
+        await self._run(group_id, apply)
+        if self._store:
+            self._store.queue_changed(group_id)
+        await self._refresh()
+
+    async def _checked_queue_cmd(self, group_id: str, positions: list[int],
+                                 fn: Callable[[Speaker], Any]) -> None:
+        coord = self._coordinator(group_id)
+        size = int(await self._run(group_id, lambda: coord.queue_size))
+        for p in positions:
+            if not 0 <= p < size:
+                raise InvalidRequest(f"position {p} out of range (queue has {size})")
+        await self._run(group_id, fn, coord)
+        if self._store:
+            self._store.queue_changed(group_id)
+        await self._refresh()
+
+    async def queue_remove(self, group_id: str, position: int) -> None:
+        await self._checked_queue_cmd(group_id, [position],
+                                      lambda c: c.remove_from_queue(position))
+
+    async def queue_move(self, group_id: str, from_position: int, to_position: int) -> None:
+        before = reorder_insert_before(from_position, to_position)
+        await self._checked_queue_cmd(group_id, [from_position, to_position],
+                                      lambda c: c.reorder_queue(from_position, 1, before))
+
+    async def queue_clear(self, group_id: str) -> None:
+        await self._checked_queue_cmd(group_id, [], lambda c: c.clear_queue())
+
+    async def queue_play(self, group_id: str, position: int) -> None:
+        await self._checked_queue_cmd(group_id, [position],
+                                      lambda c: c.play_from_queue(position))
+
+
+def _queue_track(item: Any) -> Track:
+    resources = getattr(item, "resources", None) or []
+    first = resources[0] if resources else None
+    return Track(title=getattr(item, "title", "") or "",
+                 artist=getattr(item, "creator", None) or None,
+                 album=getattr(item, "album", None) or None,
+                 art_url=getattr(item, "album_art_uri", None) or None,
+                 duration_s=parse_hms(getattr(first, "duration", None)),
+                 uri=getattr(first, "uri", None), service=None)

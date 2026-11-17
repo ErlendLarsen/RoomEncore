@@ -71,3 +71,13 @@ async def test_fail_next_raises_given_error():
     with pytest.raises(SpeakerError):
         await backend.play("A")
     await backend.play("A")  # only the next call fails
+
+
+async def test_regroup_to_fewer_members_leaves_dropped_rooms_solo():
+    backend, store = await started()
+    await backend.regroup("A", ["B", "C"])
+    await backend.regroup("A", ["B"])
+    state = store.snapshot()
+    assert state.groups["A"].member_ids == ("A", "B")
+    assert state.groups["C"].member_ids == ("C",)
+    assert set(state.rooms) == {"A", "B", "C"}
