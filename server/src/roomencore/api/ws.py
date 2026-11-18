@@ -47,10 +47,11 @@ async def _receive(websocket: WebSocket) -> None:
 
 @router.websocket("/api/v1/ws")
 async def stream(websocket: WebSocket) -> None:
+    # Accept first: a close before accept reaches browsers as 1006, not 4401.
+    await websocket.accept()
     if not check_ws_token(websocket):
         await websocket.close(code=4401)
         return
-    await websocket.accept()
     store: StateStore = websocket.app.state.store
     tasks = [asyncio.create_task(_send_events(websocket, store)),
              asyncio.create_task(_receive(websocket))]

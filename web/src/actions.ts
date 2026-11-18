@@ -18,6 +18,8 @@ const withRoom = (id: string, f: (r: Room) => Partial<Room>) => (s: HouseholdSta
 /** Every control in the app: an optimistic patch plus the API call, through the store. */
 export class Actions {
   private sliders = new Map<string, (v: number) => Promise<void>>();
+  private queueCalls = new Map<string, Promise<unknown>>();
+  private edits = 0;
 
   constructor(private store: Pick<HouseholdStore, "act" | "state" | "select">, private api: ApiClient) {}
 
@@ -79,14 +81,23 @@ export class Actions {
     void this.store.act(withRoom(r, () => ({ muted })), () => this.api.setRoomMute(r, muted), `mute:${r}`);
   }
 
-  /** Queue edits: the queue view updates its own list; these only reach the server. */
+  /** Queue edits: the queue view updates its own list; here the current-track marker follows the edit, and
+   *  calls go out one at a time per group, because each position assumes the previous edit already landed. */
   playFromQueue(g: string, position: number) {
     void this.store.act(withGroup(g, () => ({ queue_position: position })), () => this.api.playFromQueue(g, position), `qplay:${g}`);
   }
   removeFromQueue(g: string, position: number) {
-    return this.store.act((s) => s, () => this.api.removeFromQueue(g, position), `qedit:${g}`);
+    return this.queueEdit(g, (c) => (position < c ? c - 1 : c), () => this.api.removeFromQueue(g, position));
   }
   moveInQueue(g: string, from: number, to: number) {
-    return this.store.act((s) => s, () => this.api.moveInQueue(g, from, to), `qedit:${g}`);
+    const follow = (c: number) => from === c ? to : from < c && to >= c ? c - 1 : from > c && to <= c ? c + 1 : c;
+    return this.queueEdit(g, follow, () => this.api.moveInQueue(g, from, to));
+  }
+
+  private queueEdit(g: string, follow: (current: number) => number, call: () => Promise<unknown>) {
+    const run = (this.queueCalls.get(g) ?? Promise.resolve()).catch(() => {}).then(call);
+    this.queueCalls.set(g, run);
+    return this.store.act(withGroup(g, (x) => (x.queue_position == null ? {} : { queue_position: follow(x.queue_position) })),
+      () => run, `qedit:${g}:${++this.edits}`);
   }
 }

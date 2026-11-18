@@ -7,6 +7,7 @@ import uvicorn
 
 from roomencore.app import create_app
 from roomencore.config import Settings, tls_files
+from roomencore.logs import RedactToken
 from roomencore.sonos.fake import FakeBackend
 from roomencore.sonos.soco_backend import SocoBackend
 
@@ -19,6 +20,8 @@ def main() -> None:
                                ("RINCON_DEMO_C", "Bathroom")])
     else:
         backend = SocoBackend(settings)
+    logging.getLogger("uvicorn.error").addFilter(RedactToken())  # uvicorn logs WS paths there
+    logging.getLogger("uvicorn.access").addFilter(RedactToken())
     tls = tls_files(settings)
     if not tls:
         logging.getLogger("roomencore").info("HTTPS off: certificate not found")

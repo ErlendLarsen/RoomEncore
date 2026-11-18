@@ -11,8 +11,8 @@ ports:
 map:
   - type: ssl
 options:
-  certfile: fullchain.pem
-  keyfile: privkey.pem
+  certfile: ""
+  keyfile: ""
 schema:
-  certfile: str
-  keyfile: str
+  certfile: str?
+  keyfile: str?

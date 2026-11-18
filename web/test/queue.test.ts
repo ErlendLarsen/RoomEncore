@@ -13,14 +13,16 @@ const items = (durs: Array<number | null>, from = 0): QueueItem[] => durs.map((d
 
 function fakeQueueApi(total: number) {
   const calls: Array<[string, number, number]> = [];
-  return {
+  const api = {
     calls,
+    version: 1,
     getQueue: async (g: string, offset: number, limit: number) => {
       calls.push([g, offset, limit]);
       const n = Math.max(0, Math.min(limit, total - offset));
-      return { items: items(Array(n).fill(200), offset), total, queue_version: 1 };
+      return { items: items(Array(n).fill(200), offset), total, queue_version: api.version };
     },
   };
+  return api;
 }
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
@@ -65,12 +67,30 @@ describe("QueueModel", () => {
     m.ensure(0, 20);
     await flush();
     expect(api.calls).toEqual([["LR", 0, 100]]);
-    m.onQueueChanged("OTHER");
+    m.onQueueChanged("OTHER", 2);
     await flush();
     expect(api.calls.length).toBe(1);
-    m.onQueueChanged("LR");
+    api.version = 2;
+    m.onQueueChanged("LR", 2);
     await flush();
     expect(api.calls).toEqual([["LR", 0, 100], ["LR", 0, 100]]);
+  });
+
+  it("catches up when the group's queue_version moved while events were missed", async () => {
+    const api = fakeQueueApi(300);
+    const m = new QueueModel(api, "LR", () => {});
+    m.ensure(0, 20);
+    await flush();
+    m.sync(1);
+    await flush();
+    expect(api.calls.length).toBe(1); // same version: nothing to do
+    api.version = 5;
+    m.sync(5); m.sync(5); // a second state push before the reload lands
+    await flush();
+    expect(api.calls.length).toBe(2);
+    m.sync(5);
+    await flush();
+    expect(api.calls.length).toBe(2);
   });
 
   it("loads only the pages a range needs", async () => {

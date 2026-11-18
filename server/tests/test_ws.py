@@ -15,6 +15,14 @@ def test_ws_rejects_bad_token(client):
     assert exc.value.code == 4401
 
 
+def test_ws_bad_token_is_accepted_then_closed_so_browsers_see_4401(client):
+    # Closing before accept becomes an HTTP 403 in uvicorn, and browsers only see code 1006.
+    with client.websocket_connect("/api/v1/ws?token=wrong") as ws:
+        with pytest.raises(WebSocketDisconnect) as exc:
+            ws.receive_json()
+    assert exc.value.code == 4401
+
+
 def test_ws_sends_initial_state(client):
     with client.websocket_connect(WS) as ws:
         message = ws.receive_json()

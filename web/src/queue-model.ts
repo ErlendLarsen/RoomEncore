@@ -27,6 +27,8 @@ export class QueueModel {
   private tracks: Array<Track | undefined> = [];
   private pages = new Set<number>();
   private gen = 0;
+  private version: number | null = null;
+  private target: number | null = null;
 
   constructor(private api: Pick<ApiClient, "getQueue">, readonly groupId: string, private onChange: () => void) {}
 
@@ -40,8 +42,15 @@ export class QueueModel {
     for (let p = Math.floor(from / PAGE); p <= Math.floor(Math.max(from, to - 1) / PAGE); p++) void this.load(p);
   }
 
-  onQueueChanged(groupId: string) {
-    if (groupId === this.groupId) this.reload();
+  onQueueChanged(groupId: string, version: number) {
+    if (groupId === this.groupId) this.sync(version);
+  }
+
+  /** Reload when the server's queue_version differs from ours (catches events missed while asleep). */
+  sync(version: number | null | undefined) {
+    if (version == null || this.version === null || version === this.version || version === this.target) return;
+    this.target = version;
+    this.reload();
   }
 
   reload() {
@@ -73,6 +82,7 @@ export class QueueModel {
       if (p === 0 || page.total !== this.total) this.tracks.length = page.total;
       page.items.forEach((i) => { this.tracks[i.position] = i.track; });
       this.total = page.total;
+      this.version = page.queue_version;
       this.onChange();
     } catch {
       if (gen === this.gen) this.pages.delete(p); // retry on the next scroll

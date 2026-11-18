@@ -90,8 +90,12 @@ export class AppRoot extends LitElement {
     this.paired = true;
     this.unsubscribe = store.subscribe((e) => {
       if (e.type === "auth_required") return this.unpair();
-      if (e.type === "change") this.onStatus();
-      if (e.type === "queue_changed") this.queue?.onQueueChanged(e.group_id);
+      if (e.type === "change") {
+        this.onStatus();
+        const g = this.queue && store.state?.groups[this.queue.groupId];
+        this.queue?.sync(g?.queue_version);
+      }
+      if (e.type === "queue_changed") this.queue?.onQueueChanged(e.group_id, e.queue_version);
       this.requestUpdate();
     });
     this.onStatus();

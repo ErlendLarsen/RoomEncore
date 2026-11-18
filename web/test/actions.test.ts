@@ -34,4 +34,31 @@ describe("Actions", () => {
     expect(sent.length).toBeLessThanOrEqual(4);
     expect(sent.at(-1)).toBe(20);
   });
+
+  it("keeps the current track marked after removing or moving around it", async () => {
+    const store = await storeWith(household(group({ queue_position: 10 })));
+    const { api } = hangingApi();
+    const a = new Actions(store, api as never);
+    void a.removeFromQueue("LR", 3);
+    expect(store.state!.groups.LR!.queue_position).toBe(9);
+    void a.moveInQueue("LR", 15, 0); // Move to top from after the current track
+    expect(store.state!.groups.LR!.queue_position).toBe(10);
+    void a.moveInQueue("LR", 10, 2); // the current track itself
+    expect(store.state!.groups.LR!.queue_position).toBe(2);
+  });
+
+  it("sends queue edits one at a time, in order", async () => {
+    const store = await storeWith(household());
+    const sent: number[] = [];
+    let release!: () => void;
+    const api = { removeFromQueue: (_g: string, p: number) => { sent.push(p); return new Promise<void>((r) => { release = r; }); } };
+    const a = new Actions(store, api as never);
+    void a.removeFromQueue("LR", 5);
+    void a.removeFromQueue("LR", 5);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(sent).toEqual([5]); // the second waits for the first
+    release();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(sent).toEqual([5, 5]);
+  });
 });
