@@ -1,0 +1,11 @@
+{
+  "name": "roomencore-monorepo",
+  "private": true,
+  "license": "Apache-2.0",
+  "workspaces": ["packages/*", "web"],
+  "scripts": {
+    "test": "npm test --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "build": "npm run build --workspaces --if-present"
+  }
+}

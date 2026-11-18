@@ -1,0 +1,57 @@
+// Mirrors server/src/roomencore/model.py as serialised by to_jsonable.
+export type Playback = "playing" | "paused" | "stopped" | "transitioning";
+export type Repeat = "off" | "all" | "one";
+export type EnqueueMode = "play_now" | "next" | "end" | "replace";
+
+export interface Track {
+  title: string;
+  artist: string | null;
+  album: string | null;
+  art_url: string | null;
+  duration_s: number | null;
+  uri: string | null;
+  service: string | null;
+}
+
+export interface Room {
+  id: string;
+  name: string;
+  model: string;
+  ip: string;
+  available: boolean;
+  volume: number;
+  muted: boolean;
+  group_id: string;
+}
+
+export interface Group {
+  id: string;
+  coordinator_id: string;
+  member_ids: string[];
+  name: string;
+  playback: Playback;
+  volume: number;
+  muted: boolean;
+  track: Track | null;
+  position_s: number | null;
+  position_at: number | null; // epoch seconds when position_s was read
+  queue_position: number | null;
+  queue_version: number;
+  shuffle: boolean;
+  repeat: Repeat;
+}
+
+export interface HouseholdState {
+  version: number;
+  rooms: Record<string, Room>;
+  groups: Record<string, Group>;
+}
+
+export interface QueueItem { position: number; track: Track }
+export interface QueuePage { items: QueueItem[]; total: number; queue_version: number }
+
+export type ServerMessage =
+  | { type: "state"; state: HouseholdState }
+  | { type: "queue_changed"; group_id: string; queue_version: number }
+  | { type: "error"; group_id: string; error: string; detail: string }
+  | { type: "pong" };
