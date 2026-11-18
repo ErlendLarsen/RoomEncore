@@ -1,4 +1,4 @@
-import type { ApiClient, Group, HouseholdState, HouseholdStore, Repeat, Room } from "@roomencore/client";
+import type { ApiClient, EnqueueMode, Group, HouseholdState, HouseholdStore, MediaItem, Repeat, Room } from "@roomencore/client";
 import { type GroupRequest, regroupPatch } from "./grouping";
 import { progressAt } from "./progress";
 import { throttle } from "./throttle";
@@ -92,6 +92,12 @@ export class Actions {
   moveInQueue(g: string, from: number, to: number) {
     const follow = (c: number) => from === c ? to : from < c && to >= c ? c - 1 : from > c && to <= c ? c + 1 : c;
     return this.queueEdit(g, follow, () => this.api.moveInQueue(g, from, to));
+  }
+
+  /** Add a search result to a group's queue. Returns the toast text at once; a failure arrives as a WS error message. */
+  playItem(g: string, item: MediaItem, mode: EnqueueMode): string {
+    void this.api.enqueue(g, item.uri, mode, item.metadata ?? undefined).catch(() => {});
+    return mode === "play_now" ? `Playing on ${this.group(g)?.name ?? "speakers"}` : mode === "next" ? "Playing next" : "Added to queue";
   }
 
   private queueEdit(g: string, follow: (current: number) => number, call: () => Promise<unknown>) {

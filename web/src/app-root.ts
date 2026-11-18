@@ -12,8 +12,11 @@ import "./views/now-playing";
 import "./views/room-switcher";
 import "./views/group-sheet";
 import "./views/queue-view";
+import "./views/search-view";
+import "./views/toast";
 import { artSrc, setArtToken } from "./art";
 import { QueueModel } from "./queue-model";
+import { SearchModel } from "./search-model";
 
 const BANNER_DELAY_MS = 2000;
 const TABS = [["home", "Home"], ["search", "Search"], ["books", "Library"]] as const;
@@ -56,8 +59,11 @@ export class AppRoot extends LitElement {
   @state() private paired = false;
   @state() private sheet: "none" | "player" | "rooms" | "group" | "queue" = "none";
   @state() private queueRev = 0;
+  @state() private searchRev = 0;
+  @state() private toast = { text: "", seq: 0 };
   private api: ApiClient | null = null;
   private queue: QueueModel | null = null;
+  private search: SearchModel | null = null;
   private actions: Actions | null = null;
   private unsubscribe: (() => void) | null = null;
   private bannerTimer: ReturnType<typeof setTimeout> | null = null;
@@ -97,6 +103,10 @@ export class AppRoot extends LitElement {
         const g = this.queue && store.state?.groups[this.queue.groupId];
         this.queue?.sync(g?.queue_version);
       }
+      if (e.type === "error") { // enqueue failures arrive as WS error messages
+        const m = e.error as { type?: string; detail?: string; error?: string };
+        if (m?.type === "error") this.say(m.detail || m.error || "Something went wrong");
+      }
       if (e.type === "queue_changed") this.queue?.onQueueChanged(e.group_id, e.queue_version);
       this.requestUpdate();
     });
@@ -109,6 +119,8 @@ export class AppRoot extends LitElement {
     this.store?.stop();
     this.store = null;
     this.queue = null;
+    this.search?.stop();
+    this.search = null;
     this.clearBanner();
   }
 
@@ -123,6 +135,13 @@ export class AppRoot extends LitElement {
     if (!this.api || !id) return null;
     if (this.queue?.groupId !== id) this.queue = new QueueModel(this.api, id, () => { this.queueRev++; });
     return this.queue;
+  }
+
+  private say(text: string) { this.toast = { text, seq: this.toast.seq + 1 }; }
+
+  private searchModel() {
+    if (!this.api) return null;
+    return (this.search ??= new SearchModel(this.api, () => { this.searchRev++; }));
   }
 
   private onStatus() {
@@ -163,7 +182,10 @@ export class AppRoot extends LitElement {
             ? html`<re-home .state=${s} .group=${group} .actions=${this.actions}
                 .queue=${queue} .rev=${this.queueRev} @queue=${openQueue}
                 @expand=${() => { this.sheet = "player"; }} @select=${(e: CustomEvent<string>) => this.store?.select(e.detail)}></re-home>`
-            : html`<p class="muted">Coming with music search.</p>`}
+            : this.tab === "search"
+              ? html`<re-search .model=${this.searchModel()} .rev=${this.searchRev} .group=${group} .actions=${this.actions}
+                  @toast=${(e: CustomEvent<string>) => this.say(e.detail)}></re-search>`
+              : html`<p class="muted">Coming with the library.</p>`}
         </main>
       </div>
       <div class="dock" ?data-back=${this.sheet !== "none"} ?inert=${this.sheet !== "none"}>
@@ -173,6 +195,7 @@ export class AppRoot extends LitElement {
           ${TABS.map(([t, label]) => html`<button aria-current=${this.tab === t ? "page" : "false"} @click=${() => { this.tab = t; }}>${icon(t)}${label}</button>`)}
         </nav>
       </div>
+      <re-toast .message=${this.toast.text} .seq=${this.toast.seq}></re-toast>
       <re-now-playing ?open=${this.sheet === "player"} .group=${group} .rooms=${rooms} .actions=${this.actions}
         .queue=${queue} .rev=${this.queueRev}
         @close=${close} @queue=${openQueue}></re-now-playing>
