@@ -98,3 +98,24 @@ async def test_album_returns_album_and_ordered_tracks():
     assert [x.id for x in tracks] == ["1", "2", "3"]
     assert f.calls[0] == ("https://itunes.apple.com/lookup",
                           {"id": "77", "entity": "song", "country": "us"})
+
+
+async def test_kinds_are_fetched_concurrently():
+    import asyncio
+    import time
+
+    async def slow(url, params):
+        await asyncio.sleep(0.05)
+        return ok(SONG) if params["entity"] == "song" else ok(ALBUM)
+
+    start = time.monotonic()
+    items = await AppleCatalog("us", fetch=slow).search("x", ["track", "album"], 5)
+    assert time.monotonic() - start < 0.09
+    assert [i.kind for i in items] == ["track", "album"]
+
+
+async def test_mutating_result_does_not_change_cache():
+    cat = AppleCatalog("us", fetch=Fetch(ok(SONG)))
+    first = await cat.search("hello", ["track"], 5)
+    first.clear()
+    assert len(await cat.search("hello", ["track"], 5)) == 1

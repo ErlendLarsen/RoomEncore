@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import time
 from collections.abc import Awaitable, Callable
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
@@ -52,28 +53,26 @@ class AppleCatalog:
         self._cache: dict[tuple, tuple[float, list[MediaItem]]] = {}
 
     async def search(self, query: str, kinds: list[MediaKind], limit: int) -> list[MediaItem]:
-        items: list[MediaItem] = []
-        for kind in ("track", "album"):
-            if kind in kinds:
-                items.extend(await self._search_kind(query, kind, limit))
-        return items
+        wanted = [k for k in ("track", "album") if k in kinds]
+        results = await asyncio.gather(*(self._search_kind(query, k, limit) for k in wanted))
+        return [item for r in results for item in r]
 
     async def _search_kind(self, query: str, kind: MediaKind, limit: int) -> list[MediaItem]:
         key = (query.casefold(), kind, limit)
         cached = self._cache.get(key)
         if cached and self._now() - cached[0] < self._ttl_s:
-            return cached[1]
+            return list(cached[1])
         params = {"term": query, "country": self._country, "limit": limit,
                   "media": "music", "entity": ENTITY[kind]}
         status, body = await self._fetch(SEARCH_URL, params)
         if status != 200:  # 403/429 mean rate-limited; fall back to whatever we last knew
             if cached:
-                return cached[1]
+                return list(cached[1])
             raise ProviderBusy(f"iTunes search returned {status}")
         wrapper = "track" if kind == "track" else "collection"
         items = [self._item(r) for r in body.get("results", []) if r.get("wrapperType") == wrapper]
         self._cache[key] = (self._now(), items)
-        return items
+        return list(items)
 
     async def album(self, album_id: str) -> tuple[MediaItem, list[MediaItem]]:
         params = {"id": album_id, "entity": "song", "country": self._country}
