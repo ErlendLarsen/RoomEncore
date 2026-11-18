@@ -76,4 +76,13 @@ describe("Actions.playItem", () => {
     expect(calls[1]![1]).toEqual(["LR", "u:1", "end", undefined]);
     expect(a.playItem("LR", item, "play_now")).toBe("Playing on Living Room + Kitchen");
   });
+
+  it("tells the caller when the request is rejected", async () => {
+    const store = await storeWith(household());
+    const api = { enqueue: () => Promise.reject(new Error("401")) };
+    const onError = vi.fn();
+    expect(new Actions(store, api as never).playItem("LR", item, "end", onError)).toBe("Added to queue");
+    await Promise.resolve(); await Promise.resolve();
+    expect(onError).toHaveBeenCalledOnce();
+  });
 });

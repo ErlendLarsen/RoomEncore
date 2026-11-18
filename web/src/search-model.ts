@@ -27,6 +27,7 @@ export class SearchModel {
 
   setKind(kind: MediaKind | "all") {
     this.kind = kind;
+    this.onChange(); // the chip answers the tap before any request does
     if (this.query.trim().length < MIN_CHARS) return;
     this.clear();
     void this.run();
@@ -56,6 +57,7 @@ export class SearchModel {
     const seq = ++this.seq;
     this.loading = true;
     this.failed = false;
+    this.onChange();
     try {
       const sections = await this.api.search(this.query.trim(), this.kind === "all" ? undefined : [this.kind], 20, abort.signal);
       if (seq !== this.seq) return;

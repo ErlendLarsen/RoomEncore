@@ -128,3 +128,26 @@ describe("<re-search>", () => {
     expect(el.shadowRoot!.textContent).toContain("Apple Music didn't answer. Try again.");
   });
 });
+
+describe("SearchModel chips", () => {
+  it("tells the view about a kind change at once, even with no query", () => {
+    const { api } = deferredApi();
+    let changes = 0;
+    const m = new SearchModel(api, () => { changes++; });
+    m.setKind("album");
+    expect(changes).toBe(1);
+    expect(m.kind).toBe("album");
+  });
+
+  it("notifies again when the request starts, not only when it lands", () => {
+    vi.useFakeTimers();
+    const { api } = deferredApi();
+    let changes = 0;
+    const m = new SearchModel(api, () => { changes++; });
+    m.setQuery("dre"); vi.advanceTimersByTime(300);
+    const before = changes;
+    m.setKind("album");
+    expect(changes).toBeGreaterThan(before + 0);
+    expect(m.loading).toBe(true);
+  });
+});

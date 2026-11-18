@@ -95,8 +95,8 @@ export class Actions {
   }
 
   /** Add a search result to a group's queue. Returns the toast text at once; a failure arrives as a WS error message. */
-  playItem(g: string, item: MediaItem, mode: EnqueueMode): string {
-    void this.api.enqueue(g, item.uri, mode, item.metadata ?? undefined).catch(() => {});
+  playItem(g: string, item: MediaItem, mode: EnqueueMode, onError?: () => void): string {
+    this.api.enqueue(g, item.uri, mode, item.metadata ?? undefined).catch(() => onError?.());
     return mode === "play_now" ? `Playing on ${this.group(g)?.name ?? "speakers"}` : mode === "next" ? "Playing next" : "Added to queue";
   }
 
