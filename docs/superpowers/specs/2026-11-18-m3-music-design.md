@@ -12,7 +12,7 @@ Done means: search finds music and plays or enqueues it on the selected room; Li
 
 - **Unified search** (Search tab): type-ahead, results grouped by service (Apple Music, Spotify), filter chips All / Songs / Albums / Playlists. Tap a song plays it now; **tap an album opens it** (album view below); swipe right = Play next, swipe left = Add to queue; a ⋯ button opens Play now / Play next / Add to queue / Add to playlist.
 - **Spotify link** (user decision: Apple Music + Spotify): one-time link from the app (open Sonos's link page, log in, come back). Token stored on the server.
-- **Album view** (user decision): cover, title, artist, and Play / Play next / Add to queue / Shuffle for the whole album, then its tracks as normal rows (tap plays from that track, swipe/⋯ as everywhere).
+- **Album view** (user decision): cover, title, artist, and Play / Play next / Add to queue for the whole album, then its tracks as normal rows (tap plays that track now, swipe/⋯ as everywhere).
 - **Library tab**: Favourites and Playlists (Sonos playlists) as two segments. Tap plays; same swipe/⋯ actions. A Sonos playlist opens to show its tracks.
 - **Add to playlist**: from search results, queue rows and now playing. Sheet lists Sonos playlists plus "New playlist".
 - Everything is in the public API (HA uses it in M4).
@@ -61,7 +61,7 @@ Done means: search finds music and plays or enqueues it on the selected room; Li
 
 - `packages/client`: types and methods for the routes above.
 - `web/src/views/search-view.ts`: 16px search field, chips, debounce 300 ms, min 2 chars, stale answers dropped (sequence number). Sections by service; a "Link Spotify" row when Spotify is subscribed but not linked.
-- `web/src/views/album-view.ts`: pushed view with header controls and track rows; Shuffle = enqueue album with `replace`, turn shuffle on, play.
+- `web/src/views/album-view.ts`: pushed view with header controls and track rows.
 - `web/src/views/library-view.ts`: segmented Favourites / Playlists, playlist detail, "Music services" row → link flow.
 - `web/src/views/media-row.ts`: shared row (art, title, subtitle, swipe, ⋯), reused by search and library.
 - `web/src/views/playlist-sheet.ts`: add-to-playlist sheet with "New playlist".
@@ -71,7 +71,7 @@ Done means: search finds music and plays or enqueues it on the selected room; Li
 ## Decisions made by Claude (open to change)
 
 1. No artist results in M3. Albums open (user decision). Search *playlists* (Apple/Spotify) still play on tap; opening them is a follow-up.
-7. "Play from this track" inside an album enqueues the whole album with `replace` and jumps to that track, so the rest of the album follows.
+7. Album controls never clear the queue: Play = `play_now` (inserted after the current track, then jumps), like everywhere else. No Shuffle button (it would shuffle the whole Sonos queue, not just the album).
 2. Station favourites play now only; Play next / Add to queue are hidden for them.
 3. "New playlist" is in M3: without it a household with no Sonos playlists can't use add-to-playlist.
 4. Country is a server setting, default `us` (set `no` for this household).
