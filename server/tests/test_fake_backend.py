@@ -81,3 +81,26 @@ async def test_regroup_to_fewer_members_leaves_dropped_rooms_solo():
     assert state.groups["A"].member_ids == ("A", "B")
     assert state.groups["C"].member_ids == ("C",)
     assert set(state.rooms) == {"A", "B", "C"}
+
+
+async def test_station_uri_only_plays_now():
+    backend, _ = await started()
+    for uri in ("x-sonosapi-stream:1", "x-sonosapi-radio:1", "x-rincon-mp3radio:h",
+                "aac:h", "x-sonosapi-hls:1"):
+        with pytest.raises(InvalidRequest):
+            await backend.enqueue("A", uri, None, "end")
+    await backend.enqueue("A", "x-sonosapi-stream:1", None, "play_now")
+
+
+async def test_queue_item_didl_and_playlists():
+    backend, _ = await started()
+    await backend.enqueue("A", "u1", None, "end")
+    assert await backend.queue_item_didl("A", 0) == ("u1", "<didl:u1>")
+    with pytest.raises(InvalidRequest):
+        await backend.queue_item_didl("A", 5)
+    with pytest.raises(NotFound):
+        await backend.add_to_playlist("SQ:9", "u", None)
+    pid = await backend.create_playlist("X")
+    await backend.add_to_playlist(pid, "u", None)
+    items, total = await backend.get_playlist_items(pid, 0, 10)
+    assert total == 1 and items[0].uri == "u"

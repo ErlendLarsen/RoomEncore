@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 
 from roomencore import __version__
-from roomencore.api import art, queue, rest, ws
+from roomencore.api import art, library, queue, rest, ws
 from roomencore.api import music as music_api
 from roomencore.auth import Unauthorized, load_or_create_token, require_token
 from roomencore.config import Settings
@@ -59,6 +59,7 @@ def create_app(settings: Settings, backend: SonosBackend | None = None,
     protected.include_router(rest.router)
     protected.include_router(queue.router)
     protected.include_router(music_api.router)
+    protected.include_router(library.router)
 
     public.include_router(art.router)
     app.include_router(public)
