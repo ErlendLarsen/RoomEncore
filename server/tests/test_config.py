@@ -40,3 +40,12 @@ def test_country_from_addon_options(tmp_path):
     assert Settings.from_env({}, options_path=options).country == "gb"
     assert Settings.from_env({"ROOMENCORE_COUNTRY": "NO"}, options_path=options).country == "no"
     assert Settings.from_env({}, options_path=tmp_path / "x").country == "us"
+
+
+def test_smapi_services_default_and_env(tmp_path):
+    x = tmp_path / "x"
+    assert Settings.from_env({}, options_path=x).smapi_services == ("Spotify",)
+    env = {"ROOMENCORE_SMAPI_SERVICES": " Spotify, ,Apple Music,Deezer "}
+    assert Settings.from_env(env, options_path=x).smapi_services == ("Spotify", "Deezer")
+    env = {"ROOMENCORE_SMAPI_SERVICES": ""}
+    assert Settings.from_env(env, options_path=x).smapi_services == ()

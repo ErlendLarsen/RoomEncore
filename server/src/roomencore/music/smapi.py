@@ -1,0 +1,107 @@
+"""Sonos-linked music services (e.g. Spotify) through SoCo's MusicService."""
+
+from __future__ import annotations
+
+import asyncio
+from collections.abc import Callable
+from typing import Any
+
+import soco.music_services
+from soco.data_structures import to_didl_string
+from soco.exceptions import MusicServiceAuthException, MusicServiceException
+
+from ..errors import InvalidRequest, NeedsLink, SpeakerError
+from ..model import MediaItem, MediaKind
+from .tokens import TokenFile
+
+KIND_CATEGORY = {"track": "tracks", "album": "albums", "playlist": "playlists"}
+
+
+def _is_auth_fault(exc: Exception) -> bool:
+    if isinstance(exc, MusicServiceAuthException):
+        return True
+    text = str(exc)
+    return isinstance(exc, MusicServiceException) and (
+        "Auth" in text or "TokenRefreshRequired" in text)
+
+
+class SmapiService:
+    def __init__(self, name: str, device: Callable[[], Any], tokens: TokenFile,
+                 factory: Callable[..., Any] = soco.music_services.MusicService) -> None:
+        self.name = name
+        self._device = device
+        self._tokens = tokens
+        self._factory = factory
+        self._svc: Any = None  # one instance, so SoCo's cached link code survives
+
+    def _service(self) -> Any:
+        if self._svc is None:
+            dev = self._device()
+            if dev is None:
+                raise SpeakerError("no speaker available")
+            self._svc = self._factory(self.name, token_store=self._tokens, device=dev)
+        return self._svc
+
+    def linked(self) -> bool:
+        try:
+            return self._tokens.has_service(self._service().service_id)
+        except SpeakerError:
+            return False
+
+    async def begin_link(self) -> str:
+        return await asyncio.to_thread(lambda: self._service().begin_authentication())
+
+    async def complete_link(self) -> None:
+        def run() -> None:
+            try:
+                self._service().complete_authentication()
+            except MusicServiceException as exc:
+                raise InvalidRequest("link not pending or not finished yet") from exc
+        await asyncio.to_thread(run)
+
+    async def _call(self, fn: Callable[[Any], Any]) -> Any:
+        def run() -> Any:
+            svc = self._service()
+            if not self._tokens.has_service(svc.service_id):
+                raise NeedsLink(self.name)
+            try:
+                return fn(svc)
+            except Exception as exc:
+                if _is_auth_fault(exc):
+                    raise NeedsLink(self.name) from exc
+                raise
+        return await asyncio.to_thread(run)
+
+    def _item(self, raw: Any, kind: MediaKind) -> MediaItem:
+        meta = raw.metadata
+        # Tracks nest artist/album/art under track_metadata; collections keep them flat.
+        info = getattr(meta.get("track_metadata"), "metadata", None) or meta
+        album = info.get("album") if kind == "track" else None
+        subtitle = " - ".join(p for p in (info.get("artist"), album) if p) or None
+        return MediaItem(
+            # the service's own id (what get_metadata wants), not the DIDL item_id
+            id=meta.get("id") or raw.item_id, title=meta.get("title") or "",
+            subtitle=subtitle, art_url=info.get("album_art_uri"), kind=kind,
+            service=self.name, uri=raw.uri, metadata=to_didl_string(raw))
+
+    async def search(self, query: str, kinds: list[MediaKind], limit: int) -> list[MediaItem]:
+        out: list[MediaItem] = []
+        for kind in kinds:
+            category = KIND_CATEGORY.get(kind)
+            if category is None:
+                continue
+            res = await self._call(lambda s, c=category: s.search(c, query, 0, limit))
+            out.extend(self._item(r, kind) for r in res)
+        return out
+
+    async def album(self, album_id: str) -> tuple[MediaItem, list[MediaItem]]:
+        res = await self._call(lambda s: s.get_metadata(item=album_id))
+        tracks = [self._item(r, "track") for r in res]
+        first = tracks[0] if tracks else None
+        title = first.subtitle.split(" - ")[-1] if first and first.subtitle else album_id
+        artist = first.subtitle.split(" - ")[0] if first and first.subtitle else None
+        header = MediaItem(
+            id=album_id, title=title, subtitle=artist,
+            art_url=first.art_url if first else None, kind="album", service=self.name,
+            uri="", metadata=None, queueable=False)
+        return header, tracks
