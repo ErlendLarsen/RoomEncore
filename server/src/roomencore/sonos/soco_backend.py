@@ -16,7 +16,7 @@ from typing import Any
 
 import requests
 import soco
-from soco.exceptions import SoCoException
+from soco.exceptions import SoCoException, SoCoUPnPException
 from soco.plugins.sharelink import ShareLinkPlugin
 
 from roomencore.config import Settings
@@ -37,6 +37,7 @@ log = logging.getLogger(__name__)
 
 ENQUEUE_TIMEOUT_S = 120  # M0: a 2,166-track playlist took >20 s to enqueue
 REDISCOVER_S = 60
+EVENT_GRACE_S = 5.0  # Sonos sends an initial NOTIFY right after SUBSCRIBE
 SPEAKER_ERRORS = (SoCoException, requests.RequestException, OSError)
 
 Speaker = Any  # soco.SoCo, or a stand-in with the same attributes in tests
@@ -72,7 +73,10 @@ class SocoBackend:
         self._polling: set[str] = set()
         self._queue_sizes: dict[str, int] = {}
         self._tasks: list[asyncio.Task] = []
+        self._side_tasks: set[asyncio.Task] = set()  # short-lived; removed when done
         self._refresh_pending = False
+        self._refresh_lock = asyncio.Lock()
+        self._heard_from: set[str] = set()
 
     # ---------- lifecycle ----------
 
@@ -85,7 +89,7 @@ class SocoBackend:
                        asyncio.create_task(self._rediscover_loop())]
 
     async def stop(self) -> None:
-        for task in self._tasks:
+        for task in [*self._tasks, *self._side_tasks]:
             task.cancel()
         for subs in self._subs.values():
             for sub in subs:
@@ -100,7 +104,11 @@ class SocoBackend:
     async def _discover_speakers(self) -> None:
         found = await asyncio.to_thread(lambda: list(self._discover()))
         for speaker in found:
-            if speaker.uid not in self._speakers:
+            known = self._speakers.get(speaker.uid)
+            if known is None or known.ip_address != speaker.ip_address:
+                for sub in self._subs.pop(speaker.uid, []):
+                    with contextlib.suppress(Exception):
+                        await sub.unsubscribe()
                 self._speakers[speaker.uid] = speaker
                 await self._try_subscribe(speaker)
         await self._refresh(check_queues=True)  # also records queue-size baselines for polling
@@ -110,13 +118,30 @@ class SocoBackend:
             self._subs[speaker.uid] = await self._subscribe(
                 speaker, self._on_event, lambda exc, uid=speaker.uid: self._on_sub_fail(uid, exc))
             self._polling.discard(speaker.uid)
+            self._heard_from.discard(speaker.uid)
+            self._spawn(self._expect_event(speaker.uid))
         except Exception as exc:  # noqa: BLE001 - any failure means "poll this speaker"
             log.info("Events unavailable for %s (%s); polling", speaker.player_name, exc)
             self._polling.add(speaker.uid)
 
     # ---------- events and polling ----------
 
+    def _spawn(self, coro: Awaitable[None]) -> None:
+        task = asyncio.create_task(coro)
+        self._side_tasks.add(task)
+        task.add_done_callback(self._side_tasks.discard)
+
+    async def _expect_event(self, uid: str) -> None:
+        """SUBSCRIBE can succeed while NOTIFYs never arrive (NAT, VLANs): poll instead."""
+        await asyncio.sleep(EVENT_GRACE_S)
+        if uid not in self._heard_from and uid in self._subs:
+            log.info("No events from %s; polling", uid)
+            self._polling.add(uid)
+
     def _on_event(self, event: Any) -> None:
+        source = getattr(getattr(getattr(event, "service", None), "soco", None), "uid", None)
+        if source:
+            self._heard_from.add(source)
         ids = (getattr(event, "variables", {}) or {}).get("container_update_i_ds", "")
         if "Q:" in str(ids):
             uid = getattr(getattr(event, "service", None), "soco", None)
@@ -140,16 +165,20 @@ class SocoBackend:
             self._refresh_pending = False
             await self._refresh()
 
-        self._tasks.append(asyncio.create_task(later()))
+        self._spawn(later())
 
     async def _poll_loop(self) -> None:
         while True:
             await asyncio.sleep(self._settings.poll_interval_s)
             if not self._polling:
                 continue
-            await self._refresh(check_queues=True)
-            for uid in list(self._polling):
-                await self._try_subscribe(self._speakers[uid])
+            try:
+                await self._refresh(check_queues=True)
+                for uid in list(self._polling):
+                    if uid in self._speakers:
+                        await self._try_subscribe(self._speakers[uid])
+            except Exception:  # noqa: BLE001 - keep polling after a bad pass
+                log.exception("Poll failed")
 
     async def _rediscover_loop(self) -> None:
         while True:
@@ -162,6 +191,10 @@ class SocoBackend:
     # ---------- reading state ----------
 
     async def _refresh(self, check_queues: bool = False) -> None:
+        async with self._refresh_lock:  # keep reads in order so older state never wins
+            await self._refresh_locked(check_queues)
+
+    async def _refresh_locked(self, check_queues: bool) -> None:
         if not self._store:
             return
         rooms, groups, sizes = await asyncio.to_thread(self._read_household, check_queues)
@@ -194,6 +227,8 @@ class SocoBackend:
         groups: dict[str, Group] = {}
         sizes: dict[str, int] = {}
         for gid, coord in coordinators.items():
+            if gid not in rooms:  # coordinator not discovered or never read
+                continue
             members = tuple([gid, *sorted(m.uid for m in coord.group.members
                                           if m.uid in rooms and m.uid != gid)])
             try:
@@ -251,7 +286,8 @@ class SocoBackend:
         try:
             return await asyncio.to_thread(fn, *args, **kwargs)
         except SPEAKER_ERRORS as exc:
-            self._mark_unavailable(room_id)
+            if not isinstance(exc, SoCoUPnPException):  # a UPnP fault means it answered
+                self._mark_unavailable(room_id)
             raise SpeakerError(str(exc) or type(exc).__name__) from exc
 
     async def _group_cmd(self, group_id: str, fn: Callable[[Speaker], Any]) -> Any:
@@ -292,7 +328,7 @@ class SocoBackend:
 
     async def set_play_mode(self, group_id: str, shuffle: bool | None,
                             repeat: Repeat | None) -> None:
-        current = self._store.snapshot().groups[group_id] if self._store else None
+        current = self._store.snapshot().groups.get(group_id) if self._store else None
         if current is None:
             raise NotFound(f"group {group_id} not found")
         mode = play_mode_for(current.shuffle if shuffle is None else shuffle,

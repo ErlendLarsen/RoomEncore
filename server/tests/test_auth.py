@@ -37,3 +37,15 @@ def test_protected_route_ok_with_token(tmp_path):
 
 def test_health_still_public(tmp_path):
     assert client(tmp_path).get("/api/v1/health").status_code == 200
+
+
+def test_empty_token_file_is_regenerated(tmp_path):
+    from roomencore.auth import load_or_create_token
+    from roomencore.config import Settings
+    (tmp_path / "token").write_text("")
+    assert load_or_create_token(Settings(data_dir=tmp_path))
+
+
+def test_empty_given_token_never_matches():
+    from roomencore.auth import _matches
+    assert _matches("", "") is False

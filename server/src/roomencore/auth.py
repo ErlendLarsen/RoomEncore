@@ -23,7 +23,10 @@ def load_or_create_token(settings: Settings) -> str:
         return settings.token
     path = settings.data_dir / "token"
     if path.exists():
-        return path.read_text().strip()
+        existing = path.read_text().strip()
+        if existing:
+            return existing
+        path.unlink()  # empty (interrupted write): never accept "" as a token
     settings.data_dir.mkdir(parents=True, exist_ok=True)
     token = secrets.token_urlsafe(32)
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
@@ -34,7 +37,7 @@ def load_or_create_token(settings: Settings) -> str:
 
 
 def _matches(given: str | None, expected: str) -> bool:
-    return given is not None and hmac.compare_digest(given.encode(), expected.encode())
+    return bool(given) and hmac.compare_digest(given.encode(), expected.encode())
 
 
 async def require_token(request: Request) -> None:

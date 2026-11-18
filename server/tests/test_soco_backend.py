@@ -167,3 +167,128 @@ async def test_refresh_tolerates_discovery_adding_speakers_mid_read():
         assert "A" in store.snapshot().rooms
     finally:
         await backend.stop()
+
+
+# ---------- final-review fixes ----------
+
+from soco.exceptions import SoCoUPnPException  # noqa: E402
+
+import roomencore.sonos.soco_backend as sb  # noqa: E402
+from roomencore.errors import NotFound  # noqa: E402
+
+
+async def test_play_mode_unknown_group_is_not_found():
+    backend, _ = await start([StubSpeaker("A", "Living Room", "10.0.0.5")], poll=60)
+    try:
+        with pytest.raises(NotFound):
+            await backend.set_play_mode("NOPE", True, None)
+    finally:
+        await backend.stop()
+
+
+async def test_refresh_survives_member_whose_coordinator_is_unreachable():
+    a, b = StubSpeaker("A", "Living Room", "10.0.0.5"), StubSpeaker("B", "Kitchen", "10.0.0.6")
+    backend, store = await start([a, b], poll=60)
+    c = StubSpeaker("C", "Bathroom", "10.0.0.7")  # coordinator not discovered (yet)
+    b.group = SimpleNamespace(coordinator=c, members={b, c})
+    try:
+        await backend._refresh()
+        assert store.snapshot().rooms["B"].available is True
+    finally:
+        await backend.stop()
+
+
+async def test_poll_loop_survives_a_failed_refresh():
+    backend, _ = await start([StubSpeaker("A", "Living Room", "10.0.0.5")], poll=0.01)
+
+    async def boom(check_queues=False):
+        raise KeyError("x")
+
+    backend._refresh = boom
+    try:
+        await asyncio.sleep(0.05)
+        assert not backend._tasks[0].done()
+    finally:
+        await backend.stop()
+
+
+async def test_silent_subscription_falls_back_to_polling(monkeypatch):
+    monkeypatch.setattr(sb, "EVENT_GRACE_S", 0.02)
+
+    async def silent_subscribe(speaker, on_event, on_fail):
+        return []
+
+    backend = SocoBackend(Settings(poll_interval_s=60), discover=lambda: {
+        StubSpeaker("A", "Living Room", "10.0.0.5")}, subscribe=silent_subscribe)
+    await backend.start(StateStore())
+    try:
+        await asyncio.sleep(0.1)
+        assert "A" in backend._polling
+    finally:
+        await backend.stop()
+
+
+async def test_refreshes_do_not_run_concurrently():
+    import threading
+    import time
+    a = StubSpeaker("A", "Living Room", "10.0.0.5")
+    backend, _ = await start([a], poll=60)
+    lock, active, peak = threading.Lock(), [0], [0]
+    original = a.get_speaker_info
+
+    def slow_info(refresh=False):
+        with lock:
+            active[0] += 1
+            peak[0] = max(peak[0], active[0])
+        time.sleep(0.03)
+        with lock:
+            active[0] -= 1
+        return original(refresh)
+
+    a.get_speaker_info = slow_info
+    try:
+        await asyncio.gather(backend._refresh(), backend._refresh(), backend._refresh())
+        assert peak[0] == 1
+    finally:
+        await backend.stop()
+
+
+async def test_upnp_fault_does_not_mark_room_unavailable():
+    a = StubSpeaker("A", "Living Room", "10.0.0.5")
+    backend, store = await start([a], poll=60)
+
+    def bad_play():
+        raise SoCoUPnPException("bad uri", "714", "<xml/>")
+
+    a.play = bad_play
+    try:
+        with pytest.raises(SpeakerError):
+            await backend.play("A")
+        assert store.snapshot().rooms["A"].available is True
+    finally:
+        await backend.stop()
+
+
+async def test_event_refresh_tasks_are_released():
+    backend, _ = await start([StubSpeaker("A", "Living Room", "10.0.0.5")], poll=60)
+    baseline = len(backend._tasks)
+    try:
+        for _ in range(3):
+            backend._schedule_refresh()
+            await asyncio.sleep(0.15)
+        assert len(backend._tasks) == baseline
+    finally:
+        await backend.stop()
+
+
+async def test_rediscovery_replaces_speaker_whose_ip_changed():
+    found = [StubSpeaker("A", "Living Room", "10.0.0.5")]
+    backend = SocoBackend(Settings(poll_interval_s=60), discover=lambda: list(found),
+                          subscribe=failing_subscribe)
+    await backend.start(StateStore())
+    try:
+        found[0] = StubSpeaker("A", "Living Room", "10.0.0.99")
+        await backend._discover_speakers()
+        assert backend._speakers["A"].ip_address == "10.0.0.99"
+    finally:
+        await backend.stop()
