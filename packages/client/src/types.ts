@@ -50,6 +50,28 @@ export interface HouseholdState {
 export interface QueueItem { position: number; track: Track }
 export interface QueuePage { items: QueueItem[]; total: number; queue_version: number }
 
+export type MediaKind = "track" | "album" | "playlist" | "favorite" | "station";
+
+export interface MediaItem {
+  id: string;
+  title: string;
+  subtitle: string | null;
+  art_url: string | null;
+  kind: MediaKind;
+  service: string;
+  uri: string;
+  metadata: string | null;
+  queueable: boolean;
+}
+
+export interface SearchSection {
+  service: string;
+  items: MediaItem[];
+  error?: "relink" | "busy" | "timeout" | "unavailable";
+}
+
+export interface MusicService { name: string; kind: "catalogue" | "smapi"; linked: boolean }
+
 export type ServerMessage =
   | { type: "state"; state: HouseholdState }
   | { type: "queue_changed"; group_id: string; queue_version: number }

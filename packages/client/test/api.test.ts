@@ -38,4 +38,80 @@ describe("ApiClient", () => {
     expect(err).toBeInstanceOf(ApiError);
     expect(err).toMatchObject({ status: 404, code: "not_found" });
   });
+
+  describe("music and library", () => {
+    const item = { id: "1", title: "T", subtitle: null, art_url: null, kind: "track",
+                   service: "Apple Music", uri: "u", metadata: null, queueable: true };
+    const api = (f: ReturnType<typeof fakeFetch>) => new ApiClient("http://h", "t", f.fn);
+
+    it("searches with kinds, limit and an abort signal", async () => {
+      const f = fakeFetch([{ status: 200, body: { sections: [{ service: "Apple Music", items: [item] }] } }]);
+      const ac = new AbortController();
+      const sections = await api(f).search("dreams", ["track"], undefined, ac.signal);
+      expect(f.calls[0]!.url).toBe("http://h/api/v1/music/search?q=dreams&kinds=track&limit=20");
+      expect(f.calls[0]!.init.signal).toBe(ac.signal);
+      expect(sections[0]!.items[0]!.id).toBe("1");
+    });
+
+    it("omits kinds by default and encodes the query", async () => {
+      const f = fakeFetch([{ status: 200, body: { sections: [] } }]);
+      await api(f).search("a b&c");
+      expect(f.calls[0]!.url).toBe("http://h/api/v1/music/search?q=a%20b%26c&limit=20");
+    });
+
+    it("reads an album, encoding the service", async () => {
+      const f = fakeFetch([{ status: 200, body: { album: item, tracks: [item] } }]);
+      const r = await api(f).album("Apple Music", "594061854");
+      expect(f.calls[0]!.url).toBe("http://h/api/v1/music/albums/Apple%20Music/594061854");
+      expect(r.tracks).toHaveLength(1);
+    });
+
+    it("lists and links services", async () => {
+      const f = fakeFetch([
+        { status: 200, body: [{ name: "Apple Music", kind: "catalogue", linked: true }] },
+        { status: 200, body: { url: "https://x" } },
+        { status: 200, body: { linked: true } },
+      ]);
+      const c = api(f);
+      expect((await c.musicServices())[0]!.name).toBe("Apple Music");
+      expect(await c.beginLink("Spotify Free")).toBe("https://x");
+      await c.completeLink("Spotify Free");
+      expect(f.calls[1]!.url).toBe("http://h/api/v1/music/services/Spotify%20Free/link");
+      expect(f.calls[1]!.init.method).toBe("POST");
+      expect(f.calls[2]!.url).toBe("http://h/api/v1/music/services/Spotify%20Free/link/complete");
+    });
+
+    it("unwraps favourites and playlists", async () => {
+      const f = fakeFetch([{ status: 200, body: { items: [item] } }, { status: 200, body: { items: [] } }]);
+      const c = api(f);
+      expect(await c.favorites()).toEqual([item]);
+      expect(await c.playlists()).toEqual([]);
+      expect(f.calls[0]!.url).toBe("http://h/api/v1/library/favorites");
+      expect(f.calls[1]!.url).toBe("http://h/api/v1/library/playlists");
+    });
+
+    it("pages playlist items", async () => {
+      const f = fakeFetch([{ status: 200, body: { items: [item], total: 9 } }]);
+      const r = await api(f).playlistItems("SQ:3", 10, 5);
+      expect(f.calls[0]!.url).toBe("http://h/api/v1/library/playlists/SQ%3A3/items?offset=10&limit=5");
+      expect(r.total).toBe(9);
+    });
+
+    it("creates a playlist and returns its id", async () => {
+      const f = fakeFetch([{ status: 201, body: { id: "SQ:7" } }]);
+      expect(await api(f).createPlaylist("Mix")).toBe("SQ:7");
+      expect(JSON.parse(String(f.calls[0]!.init.body))).toEqual({ title: "Mix" });
+    });
+
+    it("adds to a playlist from a queue position or a uri", async () => {
+      const f = fakeFetch();
+      const c = api(f);
+      await c.addToPlaylist("SQ:3", { group_id: "G", queue_position: 4 });
+      await c.addToPlaylist("SQ:3", { uri: "u", metadata: "m" });
+      expect(f.calls[0]!.url).toBe("http://h/api/v1/library/playlists/SQ%3A3/items");
+      expect(f.calls[0]!.init.method).toBe("POST");
+      expect(JSON.parse(String(f.calls[0]!.init.body))).toEqual({ group_id: "G", queue_position: 4 });
+      expect(JSON.parse(String(f.calls[1]!.init.body))).toEqual({ uri: "u", metadata: "m" });
+    });
+  });
 });
