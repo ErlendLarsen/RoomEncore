@@ -10,12 +10,24 @@ from ..model import MediaItem, MediaKind
 
 class FakeProvider:
     def __init__(self, name: str, items: list[MediaItem],
-                 albums: dict[str, list[MediaItem]] | None = None) -> None:
+                 albums: dict[str, list[MediaItem]] | None = None,
+                 linkable: bool = False) -> None:
         self.name = name
         self.items = items
         self.albums = albums or {}
         self.delay_s = 0.0
         self._error: Exception | None = None
+        if linkable:  # only linkable fakes look like SMAPI services (they have begin_link)
+            self._is_linked = False
+            self.linked = lambda: self._is_linked
+            self.begin_link = self._begin_link
+            self.complete_link = self._complete_link
+
+    async def _begin_link(self) -> str:
+        return "https://link.example/code"
+
+    async def _complete_link(self) -> None:
+        self._is_linked = True
 
     def fail_with(self, exc: Exception | None) -> None:
         self._error = exc

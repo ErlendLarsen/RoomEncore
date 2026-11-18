@@ -8,8 +8,29 @@ import uvicorn
 from roomencore.app import create_app
 from roomencore.config import Settings, tls_files
 from roomencore.logs import RedactToken
+from roomencore.model import MediaItem
+from roomencore.music.apple import AppleCatalog
+from roomencore.music.fake import FakeProvider
+from roomencore.music.registry import Music
+from roomencore.music.smapi import SmapiService
+from roomencore.music.tokens import TokenFile
 from roomencore.sonos.fake import FakeBackend
 from roomencore.sonos.soco_backend import SocoBackend
+
+
+def _demo_providers() -> list[FakeProvider]:
+    def item(service: str, id: str, title: str, kind: str, sub: str) -> MediaItem:
+        return MediaItem(id=id, title=title, subtitle=sub, art_url=None, kind=kind,  # type: ignore[arg-type]
+                         service=service, uri=f"demo:{id}", metadata=None)
+
+    def provider(service: str, linkable: bool) -> FakeProvider:
+        album = item(service, "demo-album", "Demo Album", "album", "Demo Artist")
+        tracks = [item(service, f"demo-t{n}", f"Demo Track {n}", "track", "Demo Artist")
+                  for n in (1, 2, 3)]
+        return FakeProvider(service, [album, *tracks,
+                                      item(service, "demo-pl", "Demo Mix", "playlist", "Playlist")],
+                            albums={"demo-album": tracks}, linkable=linkable)
+    return [provider("Apple Music", False), provider("Spotify", True)]
 
 
 def main() -> None:
@@ -18,14 +39,19 @@ def main() -> None:
     if os.environ.get("ROOMENCORE_FAKE") == "1":
         backend = FakeBackend([("RINCON_DEMO_A", "Living Room"), ("RINCON_DEMO_B", "Kitchen"),
                                ("RINCON_DEMO_C", "Bathroom")])
+        music = Music(_demo_providers())
     else:
         backend = SocoBackend(settings)
+        tokens = TokenFile(settings.data_dir / "music-tokens.json")
+        music = Music([AppleCatalog(settings.country),
+                       *(SmapiService(n, device=backend.any_speaker, tokens=tokens)
+                         for n in settings.smapi_services)])
     logging.getLogger("uvicorn.error").addFilter(RedactToken())  # uvicorn logs WS paths there
     logging.getLogger("uvicorn.access").addFilter(RedactToken())
     tls = tls_files(settings)
     if not tls:
         logging.getLogger("roomencore").info("HTTPS off: certificate not found")
-    uvicorn.run(create_app(settings, backend), host=settings.host, port=settings.port,
+    uvicorn.run(create_app(settings, backend, music), host=settings.host, port=settings.port,
                 log_level=settings.log_level,
                 ssl_certfile=tls[0] if tls else None, ssl_keyfile=tls[1] if tls else None)
 

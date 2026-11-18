@@ -272,6 +272,17 @@ class SocoBackend:
 
     # ---------- helpers ----------
 
+    def any_speaker(self) -> Speaker | None:
+        """First available coordinator speaker, for service calls that need a device."""
+        if not self._store:
+            return None
+        state = self._store.snapshot()
+        for gid in state.groups:
+            room = state.rooms.get(gid)
+            if room and room.available and gid in self._speakers:
+                return self._speakers[gid]
+        return None
+
     def _group_of(self, room_id: str) -> str | None:
         room = self._store.snapshot().rooms.get(room_id) if self._store else None
         return room.group_id if room else None

@@ -340,3 +340,17 @@ async def test_queue_reads_the_private_queue_the_speaker_plays():
         assert total == 18 and a.browsed[-1] == "Q:16"
     finally:
         await backend.stop()
+
+
+async def test_any_speaker_is_first_available_coordinator_or_none():
+    a = StubSpeaker("RINCON_A", "Living Room", "10.0.0.5")
+    backend, store = await start([a], poll=60)
+    try:
+        assert backend.any_speaker() is a
+        a.fail = True
+        with pytest.raises(SpeakerError):
+            await backend.play("RINCON_A")  # marks the room unavailable
+        assert backend.any_speaker() is None
+    finally:
+        await backend.stop()
+    assert SocoBackend(Settings()).any_speaker() is None

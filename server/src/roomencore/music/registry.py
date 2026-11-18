@@ -23,6 +23,9 @@ class Music:
     def remove(self, name: str) -> None:
         self._providers = [p for p in self._providers if p.name != name]
 
+    def providers(self) -> list[MusicProvider]:
+        return list(self._providers)
+
     def provider(self, name: str) -> MusicProvider:
         for p in self._providers:
             if p.name == name:
