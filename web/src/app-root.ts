@@ -18,7 +18,11 @@ import "./views/album-view";
 import "./views/library-view";
 import "./views/playlist-view";
 import "./views/services-sheet";
-import type { MediaItem } from "@roomencore/client";
+import "./views/item-menu";
+import "./views/playlist-sheet";
+import type { MenuChoice } from "./views/item-menu";
+import type { PlaylistSource } from "./views/playlist-sheet";
+import type { Group, MediaItem } from "@roomencore/client";
 import { artSrc, setArtToken } from "./art";
 import { QueueModel } from "./queue-model";
 import { SearchModel } from "./search-model";
@@ -74,6 +78,12 @@ export class AppRoot extends LitElement {
   @state() private toast = { text: "", seq: 0 };
   /** A detail view pushed over the current tab. The tab underneath stays mounted, so Back finds its scroll position. */
   @state() private pushed: { kind: "album" | "playlist"; item: MediaItem } | null = null;
+  /** The ⋯ menu and the playlist sheet float above everything, pushed layers and other sheets included. Their content stays
+   *  while they animate out, so only the `Open` flags flip on close. */
+  @state() private menu: { heading: string; choices: MenuChoice[]; item?: MediaItem; source: PlaylistSource } | null = null;
+  @state() private menuOpen = false;
+  @state() private adding: PlaylistSource | null = null;
+  @state() private addOpen = false;
   private api: ApiClient | null = null;
   private queue: QueueModel | null = null;
   private search: SearchModel | null = null;
@@ -83,12 +93,18 @@ export class AppRoot extends LitElement {
 
   connectedCallback() {
     super.connectedCallback();
+    this.addEventListener("more", this.onMore);
+    this.addEventListener("playing-more", this.onPlayingMore);
+    this.addEventListener("playlist-add", this.onPlaylistAdd);
     const token = readToken(location, localStorage, history);
     if (token) this.connect(token);
   }
 
   disconnectedCallback() {
     super.disconnectedCallback();
+    this.removeEventListener("more", this.onMore);
+    this.removeEventListener("playing-more", this.onPlayingMore);
+    this.removeEventListener("playlist-add", this.onPlaylistAdd);
     this.detach();
   }
 
@@ -151,6 +167,30 @@ export class AppRoot extends LitElement {
     return this.queue;
   }
 
+  private onMore = (e: Event) => {
+    const item = (e as CustomEvent<MediaItem>).detail;
+    const choices: MenuChoice[] = item.queueable ? ["play_now", "next", "end", "playlist"] : ["play_now"]; // a station can't be queued
+    this.menu = { heading: item.title, choices, item, source: item.metadata ? { uri: item.uri, metadata: item.metadata } : { uri: item.uri } };
+    this.menuOpen = true;
+  };
+
+  private onPlayingMore = (e: Event) => {
+    const { title, ...source } = (e as CustomEvent<{ title: string } & PlaylistSource>).detail;
+    this.menu = { heading: title, choices: ["playlist"], source };
+    this.menuOpen = true;
+  };
+
+  private onPlaylistAdd = (e: Event) => { this.adding = (e as CustomEvent<PlaylistSource>).detail; this.addOpen = true; };
+
+  private onChoose(c: MenuChoice, group: Group | null) {
+    const m = this.menu;
+    this.menuOpen = false;
+    if (!m) return;
+    if (c === "playlist") { this.adding = m.source; this.addOpen = true; return; }
+    if (!m.item || !group || !this.actions) return this.say("Choose a room first");
+    this.say(this.actions.playItem(group.id, m.item, c, () => this.say("Couldn't add that. Try again.")));
+  }
+
   private say(text: string) { this.toast = { text, seq: this.toast.seq + 1 }; }
 
   private searchModel() {
@@ -182,10 +222,11 @@ export class AppRoot extends LitElement {
     const close = () => { this.sheet = "none"; };
     const queue = this.queueFor(id);
     const openQueue = () => { this.sheet = "queue"; };
+    const over = this.sheet !== "none" || this.menuOpen || this.addOpen;
     return html`
       <div class="ambient">${art ? html`<img src=${artSrc(art)} alt="" />` : nothing}</div>
       ${this.offline ? html`<div role="status" class="glass">${icon("wifiOff")} Reconnecting…</div>` : nothing}
-      <div class="stage" ?data-back=${this.sheet !== "none"} ?inert=${this.sheet !== "none" || !!this.pushed}>
+      <div class="stage" ?data-back=${over} ?inert=${over || !!this.pushed}>
         <header>
           <button class="pill glass" aria-label="Choose room: ${group?.name ?? "none"}" @click=${() => { this.sheet = "rooms"; }}>
             ${icon("speaker")}<span>${group?.name ?? "No rooms"}</span>${icon("chevronDown")}</button>
@@ -204,7 +245,7 @@ export class AppRoot extends LitElement {
                   @toast=${(e: CustomEvent<string>) => this.say(e.detail)}></re-library>`}
         </main>
       </div>
-      ${this.pushed ? html`<div class="push" ?inert=${this.sheet !== "none"}>${this.pushed.kind === "playlist"
+      ${this.pushed ? html`<div class="push" ?inert=${over}>${this.pushed.kind === "playlist"
         ? html`<re-playlist .api=${this.api} .item=${this.pushed.item} .group=${group} .actions=${this.actions}
           @back=${() => { this.pushed = null; }} @toast=${(e: CustomEvent<string>) => this.say(e.detail)}></re-playlist>`
         : html`<re-album .api=${this.api} .item=${this.pushed.item} .group=${group} .actions=${this.actions}
@@ -227,6 +268,10 @@ export class AppRoot extends LitElement {
         @select=${(e: CustomEvent<string>) => { this.store?.select(e.detail); close(); }}></re-room-switcher>
       <re-services ?open=${this.sheet === "services"} .api=${this.api} @close=${close}
         @linked=${() => { this.libraryRev++; }}></re-services>
+      <re-item-menu ?open=${this.menuOpen} .heading=${this.menu?.heading ?? ""} .choices=${this.menu?.choices ?? []}
+        @choose=${(e: CustomEvent<MenuChoice>) => this.onChoose(e.detail, group)} @close=${() => { this.menuOpen = false; }}></re-item-menu>
+      <re-playlist-sheet ?open=${this.addOpen} .api=${this.api} .source=${this.adding}
+        @toast=${(e: CustomEvent<string>) => this.say(e.detail)} @close=${() => { this.addOpen = false; }}></re-playlist-sheet>
       <re-group-sheet ?open=${this.sheet === "group"} .state=${s} .group=${group} .actions=${this.actions}
         @close=${close}></re-group-sheet>`;
   }

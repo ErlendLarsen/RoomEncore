@@ -27,6 +27,7 @@ export class NowPlaying extends LitElement {
       background: radial-gradient(60% 45% at 50% 30%, rgb(var(--art)) 0%, rgb(var(--art) / .3) 60%, transparent 100%); }
     .amb img { width: 100%; height: 100%; object-fit: cover; opacity: .55; }
     .top { display: flex; justify-content: space-between; align-items: center; font-size: 13px; }
+    .acts { display: flex; }
     .big { width: min(100%, 52vh); aspect-ratio: 1; margin: var(--s4) auto var(--s5); border-radius: var(--r-art);
       box-shadow: var(--shadow-art); --icon: 48px; }
     h2 { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -.01em; line-height: 1.2; }
@@ -129,7 +130,9 @@ export class NowPlaying extends LitElement {
         <div class="top">
           <button aria-label="Close now playing" @click=${this.close}>${icon("chevronDown")}</button>
           <span class="muted">${g?.name ?? ""}</span>
-          <button aria-label="Queue" @click=${() => this.dispatchEvent(new CustomEvent("queue", { bubbles: true, composed: true }))}>${icon("queue")}</button>
+          <span class="acts">${cur != null ? html`<button data-more aria-label="More for ${t?.title ?? "this track"}"
+            @click=${() => this.dispatchEvent(new CustomEvent("playing-more", { detail: { title: t?.title ?? "", group_id: g!.id, queue_position: cur }, bubbles: true, composed: true }))}>${icon("more")}</button>` : nothing}
+          <button aria-label="Queue" @click=${() => this.dispatchEvent(new CustomEvent("queue", { bubbles: true, composed: true }))}>${icon("queue")}</button></span>
         </div>
         ${g ? html`
           <div class="deck"><div class="rail" data-rail ?data-drag=${this.still}

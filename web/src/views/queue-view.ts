@@ -123,6 +123,12 @@ export class QueueView extends LitElement {
     void a.moveInQueue(g.id, pos, to).then(() => m.reload());
   }
 
+  private addToPlaylist(pos: number) {
+    const g = this.group;
+    this.menu = null;
+    if (g) this.dispatchEvent(new CustomEvent("playlist-add", { detail: { group_id: g.id, queue_position: pos }, bubbles: true, composed: true }));
+  }
+
   private down(e: PointerEvent, pos: number) {
     if (e.button !== 0 || (e.target as HTMLElement).closest(".more")) return;
     const el = e.currentTarget as HTMLElement;
@@ -211,6 +217,7 @@ export class QueueView extends LitElement {
         <p class="muted">${t?.title ?? ""}</p>
         <button role="menuitem" @click=${() => this.run("play", pos)}>${icon("play")}Play now</button>
         ${pos !== cur ? html`<button role="menuitem" @click=${() => this.run("play_next", pos)}>${icon("playNext")}Play next</button>` : nothing}
+        <button role="menuitem" @click=${() => this.addToPlaylist(pos)}>${icon("plus")}Add to playlist</button>
         ${pos !== 0 ? html`<button role="menuitem" @click=${() => this.run("top", pos)}>${icon("toTop")}Move to top</button>` : nothing}
         <button role="menuitem" class="danger" @click=${() => this.run("remove", pos)}>${icon("remove")}Remove</button>
       </div>`;

@@ -1,0 +1,50 @@
+import { LitElement, css, html, nothing } from "lit";
+import { customElement, property } from "lit/decorators.js";
+import { icon } from "../icons";
+import { parts, shared } from "../shared";
+
+export type MenuChoice = "play_now" | "next" | "end" | "playlist";
+
+/** The ⋯ action sheet for one item. Which rows show is the owner's call (`choices`), so a station gets Play now alone.
+ *  Fires `choose` (detail: MenuChoice) and `close`. */
+@customElement("re-item-menu")
+export class ItemMenu extends LitElement {
+  static styles = [shared, parts, css`
+    .panel { border-radius: var(--r-sheet) var(--r-sheet) 0 0; padding: var(--s2) var(--s2) calc(env(safe-area-inset-bottom) + var(--s2)); }
+    .grip { width: 36px; height: 4px; border-radius: 2px; background: var(--track); margin: 0 auto var(--s2); }
+    p { margin: 0; padding: 0 var(--s3) var(--s2); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .go { width: 100%; justify-content: flex-start; gap: var(--s3); padding: 0 var(--s3); border-radius: var(--r-tile);
+      font-size: 17px; --icon: 22px; }
+  `];
+
+  @property({ type: Boolean, reflect: true }) open = false;
+  @property() heading = "";
+  @property({ attribute: false }) choices: MenuChoice[] = [];
+
+  protected updated(changed: Map<string, unknown>) {
+    if (changed.has("open") && this.open) this.renderRoot.querySelector<HTMLElement>(".go")?.focus();
+  }
+
+  private close = () => this.dispatchEvent(new CustomEvent("close", { bubbles: true, composed: true }));
+  private choose(c: MenuChoice) { this.dispatchEvent(new CustomEvent("choose", { detail: c, bubbles: true, composed: true })); }
+
+  private row(c: MenuChoice, ico: Parameters<typeof icon>[0], label: string) {
+    return this.choices.includes(c)
+      ? html`<button class="go" role="menuitem" @click=${() => this.choose(c)}>${icon(ico)}${label}</button>` : nothing;
+  }
+
+  render() {
+    return html`<div class="sheet" ?open=${this.open} ?inert=${!this.open}>
+      <div class="scrim" @click=${this.close}></div>
+      <div class="panel glass" role="dialog" aria-modal="true" aria-label="Actions for ${this.heading}"
+        @keydown=${(e: KeyboardEvent) => e.key === "Escape" && this.close()}>
+        <div class="grip"></div>
+        <p class="muted">${this.heading}</p>
+        <div role="menu">
+          ${this.row("play_now", "play", "Play now")}${this.row("next", "playNext", "Play next")}
+          ${this.row("end", "queue", "Add to queue")}${this.row("playlist", "plus", "Add to playlist")}
+        </div>
+      </div>
+    </div>`;
+  }
+}
