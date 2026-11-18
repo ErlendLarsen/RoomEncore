@@ -18,22 +18,22 @@ export class HomeView extends LitElement {
       text-align: left; justify-content: flex-start; }
     .now .art { width: 64px; height: 64px; box-shadow: 0 8px 18px -6px rgb(0 0 0 / .5); }
     .t { flex: 1; min-width: 0; }
-    .t b { font-weight: 500; font-size: 15px; }
-    .t .s { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .t b { font-weight: 600; font-size: 17px; }
+    .t .s { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .chip { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: var(--track); white-space: nowrap; }
     .bar { height: 3px; border-radius: 2px; background: var(--track); margin-top: var(--s2); }
     .bar i { display: block; height: 100%; border-radius: inherit; background: var(--fg); }
-    h2 { margin: var(--s2) 0 0; font-size: 13px; font-weight: 500; }
+    h2 { margin: var(--s4) 0 0; font-size: 20px; font-weight: 600; letter-spacing: -.01em; }
     .rooms { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--s2); }
-    .tile { padding: var(--s3) var(--s3) var(--s1); border-radius: var(--r-tile); display: grid; gap: 0; }
+    .tile { padding: var(--s1) var(--s3) var(--s2); border-radius: var(--r-tile); display: grid; gap: 0; }
     .tile[data-here] { background: rgb(var(--art) / .32); }
     .tile[data-off] { opacity: .5; }
     .name { all: unset; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: var(--s2);
-      font-size: 15px; font-weight: 500; min-height: 28px; --icon: 16px; }
+      font-size: 17px; font-weight: 500; min-height: 44px; --icon: 16px; }
     .name:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; border-radius: 6px; }
-    .state { font-size: 11px; font-weight: 400; }
-    .vol { display: grid; grid-template-columns: 1fr 22px; align-items: center; gap: var(--s2); }
-    .vol .n { font-size: 11px; text-align: right; }
+    .state { font-size: 13px; font-weight: 400; }
+    .vol { display: grid; grid-template-columns: 1fr 26px; align-items: center; gap: var(--s2); }
+    .vol .n { font-size: 13px; text-align: right; }
     .empty { padding: var(--s5); text-align: center; }
     .next { display: grid; gap: 0; padding: var(--s1) var(--s3); width: 100%; box-sizing: border-box; text-align: left; }
     .next > div { display: flex; align-items: center; gap: var(--s3); min-height: 48px; }
@@ -60,7 +60,7 @@ export class HomeView extends LitElement {
     return html`<div class="tile glass" ?data-here=${r.group_id === this.group?.id} ?data-off=${!r.available}>
       <button class="name" @click=${() => this.emit("select", r.group_id)} aria-label="Show ${r.name}">
         <span>${r.name}</span>
-        <span class="state mono muted" style="display:flex;gap:4px;align-items:center">${status}${grouped ? html`<span aria-label="Grouped">${icon("link")}</span>` : nothing}</span>
+        <span class="state muted" style="display:flex;gap:4px;align-items:center">${status}${grouped ? html`<span aria-label="Grouped">${icon("link")}</span>` : nothing}</span>
       </button>
       <div class="vol">
         <input type="range" min="0" max="100" .value=${String(r.volume)} style=${pct(r.volume, 100)}

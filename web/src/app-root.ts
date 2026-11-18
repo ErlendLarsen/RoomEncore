@@ -39,7 +39,7 @@ export class AppRoot extends LitElement {
     @media (prefers-reduced-motion: reduce) { .stage[data-back] { transform: none; } }
     .ambient img { width: 100%; height: 100%; object-fit: cover; opacity: .5; }
     main { padding: 0 var(--s4) calc(140px + env(safe-area-inset-bottom)); }
-    h1 { font-size: 20px; font-weight: 500; letter-spacing: -.02em; margin: var(--s2) 0 var(--s3); }
+    h1 { font-size: 34px; font-weight: 700; letter-spacing: -.02em; line-height: 1.15; margin: var(--s1) 0 var(--s4); }
     .dock { position: fixed; left: var(--s2); right: var(--s2); bottom: calc(env(safe-area-inset-bottom) + var(--s2));
       z-index: 20; display: grid; gap: var(--s2); }
     nav { display: flex; justify-content: space-around; padding: var(--s1) 0; border-radius: 18px; }
