@@ -8,4 +8,3 @@ arch: [amd64, aarch64]
 host_network: true
 ports:
   8584/tcp: 8584
-init: false

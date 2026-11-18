@@ -25,5 +25,7 @@ docker compose -f compose.example.yml up -d
 
 The API token is printed in the log on first start (`docker compose logs`).
 
-**Home Assistant add-on:** Settings → Add-ons → Add-on store → ⋮ → Repositories, add
-`https://github.com/ErlendLarsen/RoomEncore`, then install **RoomEncore**. The token is in the add-on log.
+**Home Assistant app (add-on):** Settings → Apps → Install app → ⋮ → Repositories, add
+`https://github.com/ErlendLarsen/RoomEncore`, then install **RoomEncore**. The token is in the app's Log tab.
+For a local install, copy `addon/roomencore` into the host's `local_apps` folder (Samba or SSH app),
+then App store → ⋮ → Check for updates → **Local apps** → RoomEncore.
