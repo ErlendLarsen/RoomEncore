@@ -32,6 +32,12 @@ from roomencore.sonos.mapping import (
     play_mode_for,
     reorder_insert_before,
 )
+from roomencore.sonos.queues import (
+    active_queue_id,
+    browse_queue,
+    queue_total,
+    remove_from_active_queue,
+)
 from roomencore.state import StateStore
 
 log = logging.getLogger(__name__)
@@ -237,7 +243,7 @@ class SocoBackend:
             try:
                 groups[gid] = self._read_group(coord, members, rooms)
                 if check_queues:
-                    sizes[gid] = int(coord.queue_size)
+                    sizes[gid] = queue_total(coord, active_queue_id(coord))
             except SPEAKER_ERRORS as exc:
                 log.debug("Group read failed for %s: %s", gid, exc)
                 rooms[gid] = replace(rooms[gid], available=False)
@@ -378,10 +384,9 @@ class SocoBackend:
     async def get_queue(self, group_id: str, offset: int,
                         limit: int) -> tuple[list[QueueItem], int]:
         coord = self._coordinator(group_id)
-        queue = await self._run(group_id, coord.get_queue, start=offset, max_items=limit,
-                                full_album_art_uri=True)
-        items = [QueueItem(offset + i, _queue_track(item)) for i, item in enumerate(queue)]
-        return items, int(getattr(queue, "total_matches", len(items)))
+        queue, total = await self._run(
+            group_id, lambda: browse_queue(coord, active_queue_id(coord), offset, limit))
+        return [QueueItem(offset + i, _queue_track(item)) for i, item in enumerate(queue)], total
 
     async def enqueue(self, group_id: str, uri: str, metadata: str | None,
                       mode: EnqueueMode) -> None:
@@ -416,7 +421,7 @@ class SocoBackend:
     async def _checked_queue_cmd(self, group_id: str, positions: list[int],
                                  fn: Callable[[Speaker], Any]) -> None:
         coord = self._coordinator(group_id)
-        size = int(await self._run(group_id, lambda: coord.queue_size))
+        size = await self._run(group_id, lambda: queue_total(coord, active_queue_id(coord)))
         for p in positions:
             if not 0 <= p < size:
                 raise InvalidRequest(f"position {p} out of range (queue has {size})")
@@ -427,7 +432,7 @@ class SocoBackend:
 
     async def queue_remove(self, group_id: str, position: int) -> None:
         await self._checked_queue_cmd(group_id, [position],
-                                      lambda c: c.remove_from_queue(position))
+                                      lambda c: remove_from_active_queue(c, position))
 
     async def queue_move(self, group_id: str, from_position: int, to_position: int) -> None:
         before = reorder_insert_before(from_position, to_position)

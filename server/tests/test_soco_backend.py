@@ -19,6 +19,15 @@ class StubSpeaker:
         self.queue_size = 0
         self.fail = False
         self.group = SimpleNamespace(coordinator=self, members={self})
+        self.media_uri = ""
+        self.browsed = []
+        self.avTransport = SimpleNamespace(GetMediaInfo=lambda a: {"CurrentURI": self.media_uri})
+        self.contentDirectory = SimpleNamespace(Browse=self._browse)
+
+    def _browse(self, args):
+        self._check()
+        self.browsed.append(dict(args)["ObjectID"])
+        return {"Result": "", "TotalMatches": str(self.queue_size)}
 
     def _check(self):
         if self.fail:
@@ -318,5 +327,16 @@ async def test_refresh_survives_speaker_with_no_coordinator_yet():
         await backend._refresh()
         rooms = store.snapshot().rooms
         assert rooms["A"].available is False and rooms["B"].available is False
+    finally:
+        await backend.stop()
+
+
+async def test_queue_reads_the_private_queue_the_speaker_plays():
+    a = StubSpeaker("A", "Bathroom", "10.0.0.5")
+    a.media_uri, a.queue_size = "x-rincon-queue:A#16", 18
+    backend, store = await start([a], poll=60)
+    try:
+        items, total = await backend.get_queue("A", 0, 100)
+        assert total == 18 and a.browsed[-1] == "Q:16"
     finally:
         await backend.stop()

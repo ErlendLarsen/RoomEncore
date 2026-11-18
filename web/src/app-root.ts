@@ -172,6 +172,7 @@ export class AppRoot extends LitElement {
         </nav>
       </div>
       <re-now-playing ?open=${this.sheet === "player"} .group=${group} .rooms=${rooms} .actions=${this.actions}
+        .queue=${queue} .rev=${this.queueRev}
         @close=${close} @queue=${openQueue}></re-now-playing>
       <re-queue ?open=${this.sheet === "queue"} .group=${group} .model=${queue} .rev=${this.queueRev} .actions=${this.actions}
         @close=${close}></re-queue>

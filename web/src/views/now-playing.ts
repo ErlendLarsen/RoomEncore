@@ -1,14 +1,17 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import type { Group, Room } from "@roomencore/client";
+import type { Group, Room, Track } from "@roomencore/client";
 import type { Actions } from "../actions";
 import { icon } from "../icons";
 import { clock, progressAt } from "../progress";
+import type { QueueModel } from "../queue-model";
 import { parts, shared } from "../shared";
 import { Ticker } from "../ticker";
 import { classifySwipe } from "../swipe";
 import { cover, pct, playButton } from "./bits";
 import "./volume-panel";
+
+const GAP = 24;
 
 /** Full player, slid up over the app. */
 @customElement("re-now-playing")
@@ -29,8 +32,14 @@ export class NowPlaying extends LitElement {
     .ctl .mode { --icon: 20px; color: var(--fg-2); }
     .ctl .mode[aria-pressed=true] { color: var(--fg); }
     .ctl .play { --icon: 28px; }
-    [data-art] { touch-action: pan-y; transition: transform var(--t-state) var(--ease-out); }
-    [data-art][data-drag] { transition: none; }
+    .deck { overflow: hidden; margin: 0 calc(-1 * var(--s5)); padding: var(--s4) var(--s5) var(--s5); }
+    .rail { position: relative; width: min(100%, 52vh); margin: 0 auto; touch-action: pan-y; --gap: ${GAP}px;
+      transition: transform var(--t-sheet-out) var(--ease-out); }
+    .rail[data-drag] { transition: none; }
+    .rail .big { width: 100%; margin: 0; }
+    [data-slot=prev], [data-slot=next] { position: absolute; top: 0; width: 100%; }
+    [data-slot=prev] { right: calc(100% + var(--gap)); }
+    [data-slot=next] { left: calc(100% + var(--gap)); }
     re-volume-panel { margin-top: auto; }
   `];
 
@@ -39,33 +48,70 @@ export class NowPlaying extends LitElement {
   @property({ attribute: false }) rooms: Room[] = [];
   @property({ attribute: false }) actions: Actions | null = null;
   @state() private dragging: number | null = null;
-  @state() private artDx: number | null = null;
-  private art: { x: number; y: number; t: number } | null = null;
+  @property({ attribute: false }) queue: QueueModel | null = null;
+  @property({ type: Number }) rev = 0;
+  @state() private artDx = 0;
+  @state() private still = false; // no transition: while the finger drives, or when re-centring
+  /** The cover we slid to, shown until the speaker reports the new track. */
+  @state() private pending: { track: Track; from: string | null | undefined } | null = null;
+  private art: { x: number; y: number; t: number; w: number } | null = null;
+  private timers: number[] = [];
   constructor() { super(); new Ticker(this); }
 
   private close = () => this.dispatchEvent(new CustomEvent("close", { bubbles: true, composed: true }));
 
-  /** Swipe the art: left skips ahead, right goes back. The art follows the finger, then settles. */
+  disconnectedCallback() { super.disconnectedCallback(); this.timers.forEach(clearTimeout); }
+
+  protected willUpdate() {
+    if (this.pending && this.group?.track?.uri !== this.pending.from) this.pending = null;
+  }
+
+  private neighbour(offset: number) {
+    const g = this.group, q = this.queue, cur = g?.queue_position;
+    if (!g || !q || cur == null || q.groupId !== g.id) return undefined;
+    return q.item(cur + offset)?.track;
+  }
+
+  /** Carousel: the art follows the finger with the neighbouring covers beside it. Past ~a third
+   *  of its width (or a flick) it slides the rest of the way and skips; otherwise it snaps back. */
   private artDown = (e: PointerEvent) => {
-    this.art = { x: e.clientX, y: e.clientY, t: e.timeStamp };
-    (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+    const el = e.currentTarget as HTMLElement;
+    this.art = { x: e.clientX, y: e.clientY, t: e.timeStamp, w: el.getBoundingClientRect().width };
+    el.setPointerCapture?.(e.pointerId);
   };
   private artMove = (e: PointerEvent) => {
-    if (this.art) this.artDx = e.clientX - this.art.x;
+    if (!this.art) return;
+    this.still = true;
+    this.artDx = e.clientX - this.art.x;
   };
+  private artEnd = () => { this.art = null; this.still = false; this.artDx = 0; };
   private artUp = (e: PointerEvent) => {
     const a = this.art, g = this.group;
+    if (!a || !g) return this.artEnd();
+    const dx = e.clientX - a.x, dy = e.clientY - a.y;
+    const far = Math.abs(dx) >= Math.max(80, a.w * 0.35) && Math.abs(dy) < Math.abs(dx);
+    const dir = classifySwipe(dx, dy, e.timeStamp - a.t) ?? (far ? (dx < 0 ? "left" : "right") : null);
+    if (!dir) return this.artEnd();
     this.art = null;
-    this.artDx = null;
-    if (!a || !g) return;
-    const swipe = classifySwipe(e.clientX - a.x, e.clientY - a.y, e.timeStamp - a.t);
-    if (swipe === "left") this.actions?.next(g.id);
-    else if (swipe === "right") this.actions?.previous(g.id);
+    this.still = false;
+    this.artDx = (dir === "left" ? -1 : 1) * (a.w + GAP);
+    const to = this.neighbour(dir === "left" ? 1 : -1);
+    if (to) this.pending = { track: to, from: g.track?.uri };
+    if (dir === "left") this.actions?.next(g.id);
+    else this.actions?.previous(g.id);
+    this.timers.push(window.setTimeout(() => {
+      this.still = true; // re-centre on the new cover without sliding back
+      this.artDx = 0;
+      requestAnimationFrame(() => { this.still = false; });
+    }, 260));
+    this.timers.push(window.setTimeout(() => { this.pending = null; }, 3000));
   };
 
   render() {
     const g = this.group;
-    const t = g?.track;
+    const t = this.pending?.track ?? g?.track;
+    const cur = g?.queue_position;
+    if (g && cur != null && this.queue?.groupId === g.id) this.queue.ensure(Math.max(0, cur - 1), cur + 2);
     const dur = t?.duration_s ?? 0;
     const pos = this.dragging ?? (g ? progressAt(g, Date.now()) ?? 0 : 0);
     return html`<div class="sheet" ?open=${this.open} ?inert=${!this.open}>
@@ -78,9 +124,13 @@ export class NowPlaying extends LitElement {
           <button aria-label="Queue" @click=${() => this.dispatchEvent(new CustomEvent("queue", { bubbles: true, composed: true }))}>${icon("queue")}</button>
         </div>
         ${g ? html`
-          <div data-art ?data-drag=${this.artDx !== null} style=${this.artDx ? `transform:translateX(${this.artDx}px)` : ""}
-            @pointerdown=${this.artDown} @pointermove=${this.artMove} @pointerup=${this.artUp}
-            @pointercancel=${() => { this.art = null; this.artDx = null; }}>${cover(t, "big")}</div>
+          <div class="deck"><div class="rail" data-rail ?data-drag=${this.still}
+            style=${this.artDx ? `transform:translateX(${this.artDx}px)` : ""}
+            @pointerdown=${this.artDown} @pointermove=${this.artMove} @pointerup=${this.artUp} @pointercancel=${this.artEnd}>
+            <div data-slot="prev" aria-hidden="true">${cover(this.pending ? undefined : this.neighbour(-1), "big")}</div>
+            <div data-slot="cur">${cover(t, "big")}</div>
+            <div data-slot="next" aria-hidden="true">${cover(this.pending ? undefined : this.neighbour(1), "big")}</div>
+          </div></div>
           <h2>${t?.title ?? "Nothing playing"}</h2>
           <div class="sub muted">${[t?.artist, t?.album].filter(Boolean).join(" · ")}</div>
           <input type="range" min="0" max=${dur} step="1" .value=${String(Math.floor(pos))} style=${pct(pos, dur)}
