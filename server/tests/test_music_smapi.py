@@ -50,9 +50,11 @@ class StandIn:
             raise self.fail
         return [track()]
 
+    metadata = None
+
     def get_metadata(self, item="root", index=0, count=100):
         self.calls.append(("meta", item))
-        return [track()]
+        return StandIn.metadata or [track()]
 
 
 @pytest.fixture
@@ -119,3 +121,81 @@ async def test_album_lists_tracks(make):
     tokens.save_token_pair(9, "hh", ("t", "k"))
     head, tracks = await svc.album("spotify:album:1")
     assert head.kind == "album" and head.title == "25" and len(tracks) == 1
+
+
+def album_track(**tm):
+    return get_class("MediaMetadataTrack").from_music_service(Svc(), {
+        "id": "spotify:track:9", "itemType": "track", "title": "Opener", "trackMetadata": tm})
+
+
+async def test_album_header_from_track_metadata(make):
+    svc, tokens = make()
+    tokens.save_token_pair(9, "hh", ("t", "k"))
+    StandIn.metadata = [album_track(artist="Brian - Eno", album="Ambient - 1")]
+    head, _ = await svc.album("a")
+    assert (head.title, head.subtitle) == ("Ambient - 1", "Brian - Eno")
+    StandIn.metadata = [album_track(artist="Adele")]
+    head, _ = await svc.album("a")
+    assert (head.title, head.subtitle) == ("Opener", "Adele")
+    StandIn.metadata = None
+
+
+def test_service_creation_is_thread_safe(tmp_path):
+    import threading
+    import time
+
+    class Slow(StandIn):
+        def __init__(self, *a, **k):
+            time.sleep(0.05)
+            super().__init__(*a, **k)
+
+    StandIn.instances = []
+    svc = SmapiService("Spotify", lambda: object(), TokenFile(tmp_path / "t.json"), factory=Slow)
+    got = []
+    ts = [threading.Thread(target=lambda: got.append(svc._service())) for _ in range(2)]
+    [t.start() for t in ts]
+    [t.join() for t in ts]
+    assert got[0] is got[1] and len(StandIn.instances) == 1
+
+
+def test_linked_false_when_construction_fails(tmp_path):
+    from requests import ConnectionError as ReqError
+    from soco.exceptions import MusicServiceException
+
+    for exc in (MusicServiceException("x"), ReqError("down"), OSError("net")):
+        def boom(*a, exc=exc, **k):
+            raise exc
+        svc = SmapiService("Spotify", lambda: object(), TokenFile(tmp_path / "t.json"),
+                           factory=boom)
+        assert svc.linked() is False
+
+
+async def test_search_skips_failing_category_but_auth_still_raises(make):
+    from soco.exceptions import MusicServiceException
+    svc, tokens = make()
+    tokens.save_token_pair(9, "hh", ("t", "k"))
+    await svc.search("x", ["track"], 1)
+    inst = StandIn.instances[0]
+    real = inst.search
+
+    def flaky(category, term="", index=0, count=100):
+        if category == "albums":
+            raise MusicServiceException("boom")
+        return real(category, term, index, count)
+    inst.search = flaky
+    items = await svc.search("x", ["album", "track"], 1)
+    assert [i.kind for i in items] == ["track"]
+
+    def expired(*a, **k):
+        raise MusicServiceException("fault", "Client.AuthTokenExpired")
+    inst.search = expired
+    with pytest.raises(NeedsLink):
+        await svc.search("x", ["track"], 1)
+
+
+def test_corrupt_token_file_warns_without_contents(tmp_path, caplog):
+    p = tmp_path / "t.json"
+    p.write_text("{secret-token-garbage")
+    with caplog.at_level("WARNING"):
+        assert TokenFile(p).has_service(9) is False
+    assert caplog.records and "secret-token" not in caplog.text

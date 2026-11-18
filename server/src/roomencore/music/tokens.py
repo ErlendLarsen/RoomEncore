@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 from pathlib import Path
 
 from soco.music_services.token_store import TokenStoreBase
+
+log = logging.getLogger(__name__)
 
 
 class TokenFile(TokenStoreBase):
@@ -19,7 +22,10 @@ class TokenFile(TokenStoreBase):
     def _read(self) -> dict:
         try:
             return json.loads(self._path.read_text())
-        except (FileNotFoundError, ValueError):
+        except FileNotFoundError:
+            return {}
+        except ValueError:
+            log.warning("music token file is corrupt; treating it as empty")
             return {}
 
     @staticmethod
