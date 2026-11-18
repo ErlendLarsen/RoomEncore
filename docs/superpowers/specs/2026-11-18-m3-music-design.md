@@ -1,6 +1,6 @@
 # M3 Music: design
 
-Status: for approval · 2026-11-18 · Spec: `docs/specs/2026-11-17-roomencore-design.md` §2.1, §5, §9 (M3) · Spike: `docs/spikes/2026-11-17-m0-music-search.md`
+Status: approved · 2026-11-18 · Spec: `docs/specs/2026-11-17-roomencore-design.md` §2.1, §5, §9 (M3) · Spike: `docs/spikes/2026-11-17-m0-music-search.md`
 
 ## Intent
 
@@ -10,15 +10,16 @@ Done means: search finds music and plays or enqueues it on the selected room; Li
 
 ## Goals
 
-- **Unified search** (Search tab): type-ahead, results grouped by service (Apple Music, Spotify), filter chips All / Songs / Albums / Playlists. Tap plays now; swipe right = Play next, swipe left = Add to queue; a ⋯ button opens Play now / Play next / Add to queue / Add to playlist.
+- **Unified search** (Search tab): type-ahead, results grouped by service (Apple Music, Spotify), filter chips All / Songs / Albums / Playlists. Tap a song plays it now; **tap an album opens it** (album view below); swipe right = Play next, swipe left = Add to queue; a ⋯ button opens Play now / Play next / Add to queue / Add to playlist.
 - **Spotify link** (user decision: Apple Music + Spotify): one-time link from the app (open Sonos's link page, log in, come back). Token stored on the server.
+- **Album view** (user decision): cover, title, artist, and Play / Play next / Add to queue / Shuffle for the whole album, then its tracks as normal rows (tap plays from that track, swipe/⋯ as everywhere).
 - **Library tab**: Favourites and Playlists (Sonos playlists) as two segments. Tap plays; same swipe/⋯ actions. A Sonos playlist opens to show its tracks.
 - **Add to playlist**: from search results, queue rows and now playing. Sheet lists Sonos playlists plus "New playlist".
 - Everything is in the public API (HA uses it in M4).
 
 ## Non-goals (M3)
 
-- Artist results, album drill-down (tapping an album plays it), Spotify/Apple *personal* libraries, editing playlists beyond adding (remove/reorder/rename/delete), other SMAPI services beyond what works generically, recently played, radio search.
+- Artist results, Spotify/Apple *personal* libraries, editing playlists beyond adding (remove/reorder/rename/delete), other SMAPI services beyond what works generically, recently played, radio search.
 - Fixing `docs/backlog.md` look issues.
 
 ## Anti-goals
@@ -41,7 +42,7 @@ Done means: search finds music and plays or enqueues it on the selected room; Li
 ### Server
 
 - **`MediaItem`** (model): `id, title, subtitle, art_url, kind (track|album|playlist|favorite|station), service, uri, metadata, queueable`. `queueable=false` for radio streams.
-- **`music/` package**, behind one protocol `MusicProvider { name; async search(query, kinds, limit) -> list[MediaItem] }`:
+- **`music/` package**, behind one protocol `MusicProvider { name; async search(query, kinds, limit) -> list[MediaItem]; async album(album_id) -> (MediaItem, list[MediaItem]) }`:
   - `AppleCatalog`: iTunes Search API over `aiohttp` (already a dependency); `uri` = the `music.apple.com` link (the existing enqueue already plays share links). Country from a new setting `ROOMENCORE_COUNTRY` / add-on option `country` (default `us`). Art upscaled to 600px. **Results cached 10 min** per (query, kinds): iTunes allows ~20 requests/min per IP.
   - `SmapiService`: wraps SoCo `MusicService` (run in a thread). `uri` + DIDL from the SoCo item. Only active when linked. Token file `<data_dir>/music-tokens.json` (mode 600).
   - `FakeProvider` for tests and `ROOMENCORE_FAKE=1`.
@@ -50,6 +51,7 @@ Done means: search finds music and plays or enqueues it on the selected room; Li
 - **Share links into playlists**: a small helper builds the same container uri + DIDL that SoCo's ShareLinkPlugin sends, so `add_to_playlist` works for Apple links (`AddURIToSavedQueue`). Unproven on real speakers: checked first, silently (playlist writes make no sound).
 - **API** (`/api/v1`, bearer token):
   - `GET /music/search?q=&kinds=track,album,playlist&limit=20` → `{sections: [{service, items, error?}]}`
+  - `GET /music/albums/{service}/{album_id}` → `{album, tracks}` (Apple: iTunes lookup `entity=song`, cached like search; Spotify: SMAPI `get_metadata`)
   - `GET /music/services` → `[{name, linked, kind: catalogue|smapi}]`: the household's subscribed services plus the Apple catalogue. Apple Music's own SMAPI entry is left out (it fails, M0).
   - `POST /music/services/{name}/link` → `{url}`; `POST /music/services/{name}/link/complete` → `{linked}` (server keeps the pending link code in memory)
   - `GET /library/favorites`, `GET /library/playlists`, `GET /library/playlists/{id}/items?offset&limit`, `POST /library/playlists {title}` → `{id}`
@@ -59,6 +61,7 @@ Done means: search finds music and plays or enqueues it on the selected room; Li
 
 - `packages/client`: types and methods for the routes above.
 - `web/src/views/search-view.ts`: 16px search field, chips, debounce 300 ms, min 2 chars, stale answers dropped (sequence number). Sections by service; a "Link Spotify" row when Spotify is subscribed but not linked.
+- `web/src/views/album-view.ts`: pushed view with header controls and track rows; Shuffle = enqueue album with `replace`, turn shuffle on, play.
 - `web/src/views/library-view.ts`: segmented Favourites / Playlists, playlist detail, "Music services" row → link flow.
 - `web/src/views/media-row.ts`: shared row (art, title, subtitle, swipe, ⋯), reused by search and library.
 - `web/src/views/playlist-sheet.ts`: add-to-playlist sheet with "New playlist".
@@ -67,7 +70,8 @@ Done means: search finds music and plays or enqueues it on the selected room; Li
 
 ## Decisions made by Claude (open to change)
 
-1. No artists and no album drill-down in M3 (smallest complete change; tapping an album plays it).
+1. No artist results in M3. Albums open (user decision). Search *playlists* (Apple/Spotify) still play on tap; opening them is a follow-up.
+7. "Play from this track" inside an album enqueues the whole album with `replace` and jumps to that track, so the rest of the album follows.
 2. Station favourites play now only; Play next / Add to queue are hidden for them.
 3. "New playlist" is in M3: without it a household with no Sonos playlists can't use add-to-playlist.
 4. Country is a server setting, default `us` (set `no` for this household).
