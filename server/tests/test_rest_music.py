@@ -6,7 +6,10 @@ from roomencore.config import Settings
 from roomencore.model import MediaItem
 from roomencore.music.fake import FakeProvider
 from roomencore.music.registry import Music
+from roomencore.music.smapi import SmapiService
+from roomencore.music.tokens import TokenFile
 from tests.conftest import TOKEN
+from tests.test_music_smapi import StandIn
 
 
 def item(id, title, kind="track", service="Apple Music", subtitle="Artist"):
@@ -97,8 +100,12 @@ def test_link_failure_maps_to_speaker_error_without_leaking(tmp_path, fake):
 
 
 def test_secret_never_in_responses(tmp_path, fake):
-    spotify = FakeProvider("Spotify", [item("t1", "Love", service="Spotify")], linkable=True)
-    spotify.token = "SECRET"
+    tokens = TokenFile(tmp_path / "music-tokens.json")
+    tokens.save_token_pair(9, "hh", ("SECRET", "SECRET-KEY"))
+    spotify = SmapiService("Spotify", lambda: object(), tokens, factory=StandIn)
     with _client_with(tmp_path, fake, spotify) as c:
-        assert "SECRET" not in c.get("/api/v1/music/search", params={"q": "love"}).text
-        assert "SECRET" not in c.get("/api/v1/music/services").text
+        found = c.get("/api/v1/music/search", params={"q": "hello", "kinds": "track"})
+        listed = c.get("/api/v1/music/services")
+    assert found.json()["sections"][0]["items"], "search must return real items"
+    assert listed.json()[0]["linked"] is True
+    assert "SECRET" not in found.text and "SECRET" not in listed.text
