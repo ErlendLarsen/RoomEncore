@@ -16,9 +16,14 @@ import volume from "@tabler/icons/outline/volume.svg?raw";
 import volumeOff from "@tabler/icons/outline/volume-3.svg?raw";
 import link from "@tabler/icons/outline/link.svg?raw";
 import music from "@tabler/icons/outline/music.svg?raw";
+import queue from "@tabler/icons/outline/playlist.svg?raw";
+import more from "@tabler/icons/outline/dots.svg?raw";
+import playNext from "@tabler/icons/outline/player-track-next.svg?raw";
+import remove from "@tabler/icons/outline/trash.svg?raw";
+import toTop from "@tabler/icons/outline/arrow-bar-to-up.svg?raw";
 
 const svgs = { home, search, books, speaker, chevronDown, wifiOff, play, pause, prev, next, shuffle, repeat,
-  repeatOne, volume, volumeOff, link, music };
+  repeatOne, volume, volumeOff, link, music, queue, more, playNext, remove, toTop };
 export type IconName = keyof typeof svgs;
 
 /** Decorative Tabler icon; the control around it carries the accessible name. */

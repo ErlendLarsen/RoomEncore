@@ -11,6 +11,8 @@ import "./views/mini-player";
 import "./views/now-playing";
 import "./views/room-switcher";
 import "./views/group-sheet";
+import "./views/queue-view";
+import { QueueModel } from "./queue-model";
 
 const BANNER_DELAY_MS = 2000;
 const TABS = [["home", "Home"], ["search", "Search"], ["books", "Library"]] as const;
@@ -51,7 +53,10 @@ export class AppRoot extends LitElement {
   @state() private tab: Tab = "home";
   @state() private offline = false;
   @state() private paired = false;
-  @state() private sheet: "none" | "player" | "rooms" | "group" = "none";
+  @state() private sheet: "none" | "player" | "rooms" | "group" | "queue" = "none";
+  @state() private queueRev = 0;
+  private api: ApiClient | null = null;
+  private queue: QueueModel | null = null;
   private actions: Actions | null = null;
   private unsubscribe: (() => void) | null = null;
   private bannerTimer: ReturnType<typeof setTimeout> | null = null;
@@ -72,19 +77,21 @@ export class AppRoot extends LitElement {
     const api = new ApiClient(location.origin, token);
     const wsUrl = `${location.origin.replace(/^http/, "ws")}/api/v1/ws`;
     const store = new HouseholdStore(api, (onMessage, onStatus) => new StateSocket(wsUrl, token, { onMessage, onStatus }));
-    this.attach(store, new Actions(store, api));
+    this.attach(store, new Actions(store, api), api);
     void store.start();
   }
 
   /** Attach a store (tests pass a fake). */
-  attach(store: StoreLike, actions: Actions | null = null) {
+  attach(store: StoreLike, actions: Actions | null = null, api: ApiClient | null = null) {
     this.detach();
     this.store = store;
     this.actions = actions;
+    this.api = api;
     this.paired = true;
     this.unsubscribe = store.subscribe((e) => {
       if (e.type === "auth_required") return this.unpair();
       if (e.type === "change") this.onStatus();
+      if (e.type === "queue_changed") this.queue?.onQueueChanged(e.group_id);
       this.requestUpdate();
     });
     this.onStatus();
@@ -95,6 +102,7 @@ export class AppRoot extends LitElement {
     this.unsubscribe = null;
     this.store?.stop();
     this.store = null;
+    this.queue = null;
     this.clearBanner();
   }
 
@@ -102,6 +110,13 @@ export class AppRoot extends LitElement {
     localStorage.removeItem(TOKEN_KEY);
     this.detach();
     this.paired = false;
+  }
+
+  /** One queue model for the selected group, replaced when the selection changes. */
+  private queueFor(id: string | null) {
+    if (!this.api || !id) return null;
+    if (this.queue?.groupId !== id) this.queue = new QueueModel(this.api, id, () => { this.queueRev++; });
+    return this.queue;
   }
 
   private onStatus() {
@@ -126,6 +141,8 @@ export class AppRoot extends LitElement {
     const rooms = group && s ? group.member_ids.map((m) => s.rooms[m]).filter((r) => r !== undefined) : [];
     const art = group?.track?.art_url;
     const close = () => { this.sheet = "none"; };
+    const queue = this.queueFor(id);
+    const openQueue = () => { this.sheet = "queue"; };
     return html`
       <div class="ambient">${art ? html`<img src=${art} alt="" />` : nothing}</div>
       ${this.offline ? html`<div role="status" class="glass">${icon("wifiOff")} Reconnecting…</div>` : nothing}
@@ -138,6 +155,7 @@ export class AppRoot extends LitElement {
           <h1>${TABS.find(([t]) => t === this.tab)![1]}</h1>
           ${this.tab === "home"
             ? html`<re-home .state=${s} .group=${group} .actions=${this.actions}
+                .queue=${queue} .rev=${this.queueRev} @queue=${openQueue}
                 @expand=${() => { this.sheet = "player"; }} @select=${(e: CustomEvent<string>) => this.store?.select(e.detail)}></re-home>`
             : html`<p class="muted">Coming with music search.</p>`}
         </main>
@@ -150,7 +168,9 @@ export class AppRoot extends LitElement {
         </nav>
       </div>
       <re-now-playing ?open=${this.sheet === "player"} .group=${group} .rooms=${rooms} .actions=${this.actions}
-        @close=${close}></re-now-playing>
+        @close=${close} @queue=${openQueue}></re-now-playing>
+      <re-queue ?open=${this.sheet === "queue"} .group=${group} .model=${queue} .rev=${this.queueRev} .actions=${this.actions}
+        @close=${close}></re-queue>
       <re-room-switcher ?open=${this.sheet === "rooms"} .groups=${s ? Object.values(s.groups).sort((a, b) => a.name.localeCompare(b.name)) : []}
         .selected=${id} @close=${close} @group=${() => { this.sheet = "group"; }}
         @select=${(e: CustomEvent<string>) => { this.store?.select(e.detail); close(); }}></re-room-switcher>

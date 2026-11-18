@@ -4,6 +4,7 @@ import type { Group, HouseholdState, Room } from "@roomencore/client";
 import type { Actions } from "../actions";
 import { icon } from "../icons";
 import { progressAt } from "../progress";
+import { type QueueModel, startTimes } from "../queue-model";
 import { parts, shared } from "../shared";
 import { Ticker } from "../ticker";
 import { cover, pct, playButton } from "./bits";
@@ -34,11 +35,17 @@ export class HomeView extends LitElement {
     .vol { display: grid; grid-template-columns: 1fr 22px; align-items: center; gap: var(--s2); }
     .vol .n { font-size: 11px; text-align: right; }
     .empty { padding: var(--s5); text-align: center; }
+    .next { display: grid; gap: 0; padding: var(--s1) var(--s3); width: 100%; box-sizing: border-box; text-align: left; }
+    .next > div { display: flex; align-items: center; gap: var(--s3); min-height: 48px; }
+    .next .art { width: 36px; height: 36px; --icon: 16px; }
+    .next .at { font-size: 11px; }
   `];
 
   @property({ attribute: false }) state: HouseholdState | null = null;
   @property({ attribute: false }) group: Group | null = null;
   @property({ attribute: false }) actions: Actions | null = null;
+  @property({ attribute: false }) queue: QueueModel | null = null;
+  @property({ type: Number }) rev = 0;
   constructor() { super(); new Ticker(this); }
 
   private emit(type: string, detail?: string) {
@@ -64,6 +71,25 @@ export class HomeView extends LitElement {
     </div>`;
   }
 
+  /** The next two tracks with when they start; tap for the whole queue. */
+  private upNext(g: Group | null, pos: number) {
+    const q = this.queue, cur = g?.queue_position;
+    if (!g || !q || cur == null || q.groupId !== g.id) return nothing;
+    q.ensure(cur, cur + 3);
+    const items = [cur, cur + 1, cur + 2].map((p) => q.item(p)).filter((i) => i !== undefined);
+    const times = startTimes(items, cur, pos, Date.now());
+    const next = items.slice(1);
+    if (!next.length) return nothing;
+    const fmt = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" });
+    return html`<h2>Up next</h2>
+      <button class="next glass" aria-label="Open queue" @click=${() => this.emit("queue")}>
+        ${next.map((i) => html`<div>${cover(i.track)}
+          <div class="t"><b>${i.track.title}</b><div class="s muted">${i.track.artist ?? ""}</div></div>
+          ${times.get(i.position) ? html`<span class="at mono muted">${fmt.format(times.get(i.position)!)}</span>` : nothing}
+        </div>`)}
+      </button>`;
+  }
+
   render() {
     const s = this.state;
     if (!s) return html`<p class="empty muted">Loading rooms…</p>`;
@@ -84,6 +110,7 @@ export class HomeView extends LitElement {
         ${g.track ? playButton(g, () => this.actions?.togglePlay(g.id), 44) : nothing}
       </button>` : nothing}
       <h2>Rooms</h2>
-      <div class="rooms">${rooms.map((r) => this.tile(r))}</div>`;
+      <div class="rooms">${rooms.map((r) => this.tile(r))}</div>
+      ${this.upNext(g, pos)}`;
   }
 }

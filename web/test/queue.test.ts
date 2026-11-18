@@ -1,0 +1,102 @@
+import { describe, expect, it } from "vitest";
+import type { QueueItem, Track } from "@roomencore/client";
+import { QueueModel, playNextTarget, startTimes } from "../src/queue-model";
+import { classifySwipe } from "../src/swipe";
+import { loadSwipeSettings } from "../src/settings";
+import "../src/views/queue-view";
+import type { QueueView } from "../src/views/queue-view";
+import { group } from "./fixtures";
+
+const track = (title: string, duration_s: number | null): Track =>
+  ({ title, artist: "A", album: null, art_url: null, duration_s, uri: title, service: null });
+const items = (durs: Array<number | null>, from = 0): QueueItem[] => durs.map((d, i) => ({ position: from + i, track: track(`t${from + i}`, d) }));
+
+function fakeQueueApi(total: number) {
+  const calls: Array<[string, number, number]> = [];
+  return {
+    calls,
+    getQueue: async (g: string, offset: number, limit: number) => {
+      calls.push([g, offset, limit]);
+      const n = Math.max(0, Math.min(limit, total - offset));
+      return { items: items(Array(n).fill(200), offset), total, queue_version: 1 };
+    },
+  };
+}
+const flush = () => new Promise((r) => setTimeout(r, 0));
+
+describe("startTimes", () => {
+  it("chains from the rest of the current track", () => {
+    const now = 1_000_000;
+    const t = startTimes(items([200, 180, 240]), 0, 30, now);
+    expect(t.get(1)!.getTime()).toBe(now + 170_000);
+    expect(t.get(2)!.getTime()).toBe(now + 350_000);
+  });
+  it("stops after an unknown duration", () => {
+    const t = startTimes(items([200, null, 240, 100]), 0, 30, 0);
+    expect(t.has(1)).toBe(true);
+    expect(t.has(2)).toBe(false);
+    expect(t.has(3)).toBe(false);
+  });
+});
+
+describe("classifySwipe", () => {
+  it("a long drag right", () => expect(classifySwipe(90, 5, 400)).toBe("right"));
+  it("a fast flick left", () => expect(classifySwipe(-45, 3, 150)).toBe("left"));
+  it("too vertical", () => expect(classifySwipe(50, 40, 300)).toBeNull());
+  it("too short and slow", () => expect(classifySwipe(60, 0, 400)).toBeNull());
+});
+
+describe("playNextTarget", () => {
+  it("lands right after the current item when moving from after it", () => expect(playNextTarget(10, 3)).toBe(4));
+  it("lands right after it when moving from before it (the current item shifts up)", () => expect(playNextTarget(1, 3)).toBe(3));
+});
+
+describe("swipe settings", () => {
+  it("default to right = play next, left = remove", () => {
+    localStorage.clear();
+    expect(loadSwipeSettings()).toEqual({ swipeRight: "play_next", swipeLeft: "remove" });
+  });
+});
+
+describe("QueueModel", () => {
+  it("refetches the visible page on queue_changed for its group only", async () => {
+    const api = fakeQueueApi(300);
+    const m = new QueueModel(api, "LR", () => {});
+    m.ensure(0, 20);
+    await flush();
+    expect(api.calls).toEqual([["LR", 0, 100]]);
+    m.onQueueChanged("OTHER");
+    await flush();
+    expect(api.calls.length).toBe(1);
+    m.onQueueChanged("LR");
+    await flush();
+    expect(api.calls).toEqual([["LR", 0, 100], ["LR", 0, 100]]);
+  });
+
+  it("loads only the pages a range needs", async () => {
+    const api = fakeQueueApi(2166);
+    const m = new QueueModel(api, "LR", () => {});
+    m.ensure(950, 1010);
+    await flush();
+    expect(api.calls.map((c) => c[1])).toEqual([900, 1000]);
+    expect(m.total).toBe(2166);
+    expect(m.item(1005)?.track.title).toBe("t1005");
+  });
+});
+
+describe("<re-queue>", () => {
+  it("renders fewer than 60 rows for a 2,166-item queue", async () => {
+    const m = new QueueModel(fakeQueueApi(2166), "LR", () => {});
+    m.ensure(0, 40);
+    await flush();
+    const el = document.createElement("re-queue") as QueueView;
+    el.open = true;
+    el.group = group({ queue_position: 0 });
+    el.model = m;
+    document.body.append(el);
+    await el.updateComplete;
+    const rows = el.shadowRoot!.querySelectorAll("[data-row]").length;
+    expect(rows).toBeGreaterThan(0);
+    expect(rows).toBeLessThan(60);
+  });
+});

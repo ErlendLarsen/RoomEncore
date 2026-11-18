@@ -78,4 +78,15 @@ export class Actions {
     const muted = !this.store.state?.rooms[r]?.muted;
     void this.store.act(withRoom(r, () => ({ muted })), () => this.api.setRoomMute(r, muted), `mute:${r}`);
   }
+
+  /** Queue edits: the queue view updates its own list; these only reach the server. */
+  playFromQueue(g: string, position: number) {
+    void this.store.act(withGroup(g, () => ({ queue_position: position })), () => this.api.playFromQueue(g, position), `qplay:${g}`);
+  }
+  removeFromQueue(g: string, position: number) {
+    return this.store.act((s) => s, () => this.api.removeFromQueue(g, position), `qedit:${g}`);
+  }
+  moveInQueue(g: string, from: number, to: number) {
+    return this.store.act((s) => s, () => this.api.moveInQueue(g, from, to), `qedit:${g}`);
+  }
 }
