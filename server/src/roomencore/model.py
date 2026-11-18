@@ -7,6 +7,7 @@ from typing import Any, Literal
 
 Playback = Literal["playing", "paused", "stopped", "transitioning"]
 Repeat = Literal["off", "all", "one"]
+MediaKind = Literal["track", "album", "playlist", "favorite", "station"]
 
 
 @dataclass(frozen=True)
@@ -18,6 +19,21 @@ class Track:
     duration_s: int | None
     uri: str | None
     service: str | None
+
+
+@dataclass(frozen=True)
+class MediaItem:
+    """Something a music provider can show and queue."""
+
+    id: str
+    title: str
+    subtitle: str | None
+    art_url: str | None
+    kind: MediaKind
+    service: str
+    uri: str
+    metadata: str | None
+    queueable: bool = True
 
 
 @dataclass(frozen=True)

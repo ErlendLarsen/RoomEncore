@@ -17,10 +17,15 @@ class SpeakerError(RoomEncoreError):
     """A speaker failed or could not be reached."""
 
 
+class NeedsLink(RoomEncoreError):
+    """A music service needs to be (re)linked before it can be used."""
+
+
 ERROR_CODES: dict[type[RoomEncoreError], tuple[int, str]] = {
     NotFound: (404, "not_found"),
     InvalidRequest: (400, "invalid_request"),
     SpeakerError: (502, "speaker_error"),
+    NeedsLink: (409, "needs_link"),
 }
 
 
