@@ -1,4 +1,5 @@
 import type { ApiClient, Group, HouseholdState, HouseholdStore, Repeat, Room } from "@roomencore/client";
+import { type GroupRequest, regroupPatch } from "./grouping";
 import { progressAt } from "./progress";
 import { throttle } from "./throttle";
 
@@ -18,7 +19,7 @@ const withRoom = (id: string, f: (r: Room) => Partial<Room>) => (s: HouseholdSta
 export class Actions {
   private sliders = new Map<string, (v: number) => Promise<void>>();
 
-  constructor(private store: Pick<HouseholdStore, "act" | "state">, private api: ApiClient) {}
+  constructor(private store: Pick<HouseholdStore, "act" | "state" | "select">, private api: ApiClient) {}
 
   private group(id: string) { return this.store.state?.groups[id]; }
 
@@ -64,6 +65,13 @@ export class Actions {
   setRoomVolume(r: string, volume: number) {
     const send = this.slider(`r:${r}`, (v) => this.api.setRoomVolume(r, v));
     void this.store.act(withRoom(r, () => ({ volume })), () => send(volume), `rvol:${r}`);
+  }
+
+  /** Apply the group sheet; the selection follows the coordinator. */
+  regroup(req: GroupRequest) {
+    void this.store.act(regroupPatch(req.coordinatorId, req.memberIds),
+      () => this.api.regroup(req.coordinatorId, req.memberIds), "group");
+    this.store.select(req.coordinatorId);
   }
 
   toggleMute(r: string) {

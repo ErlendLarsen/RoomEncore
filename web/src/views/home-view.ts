@@ -53,7 +53,7 @@ export class HomeView extends LitElement {
     return html`<div class="tile glass" ?data-here=${r.group_id === this.group?.id} ?data-off=${!r.available}>
       <button class="name" @click=${() => this.emit("select", r.group_id)} aria-label="Show ${r.name}">
         <span>${r.name}</span>
-        ${status ? html`<span class="state mono muted">${status}</span>` : grouped ? icon("link") : nothing}
+        <span class="state mono muted" style="display:flex;gap:4px;align-items:center">${status}${grouped ? html`<span aria-label="Grouped">${icon("link")}</span>` : nothing}</span>
       </button>
       <div class="vol">
         <input type="range" min="0" max="100" .value=${String(r.volume)} style=${pct(r.volume, 100)}

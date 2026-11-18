@@ -10,6 +10,7 @@ import "./views/home-view";
 import "./views/mini-player";
 import "./views/now-playing";
 import "./views/room-switcher";
+import "./views/group-sheet";
 
 const BANNER_DELAY_MS = 2000;
 const TABS = [["home", "Home"], ["search", "Search"], ["books", "Library"]] as const;
@@ -50,7 +51,7 @@ export class AppRoot extends LitElement {
   @state() private tab: Tab = "home";
   @state() private offline = false;
   @state() private paired = false;
-  @state() private sheet: "none" | "player" | "rooms" = "none";
+  @state() private sheet: "none" | "player" | "rooms" | "group" = "none";
   private actions: Actions | null = null;
   private unsubscribe: (() => void) | null = null;
   private bannerTimer: ReturnType<typeof setTimeout> | null = null;
@@ -151,7 +152,9 @@ export class AppRoot extends LitElement {
       <re-now-playing ?open=${this.sheet === "player"} .group=${group} .rooms=${rooms} .actions=${this.actions}
         @close=${close}></re-now-playing>
       <re-room-switcher ?open=${this.sheet === "rooms"} .groups=${s ? Object.values(s.groups).sort((a, b) => a.name.localeCompare(b.name)) : []}
-        .selected=${id} @close=${close}
-        @select=${(e: CustomEvent<string>) => { this.store?.select(e.detail); close(); }}></re-room-switcher>`;
+        .selected=${id} @close=${close} @group=${() => { this.sheet = "group"; }}
+        @select=${(e: CustomEvent<string>) => { this.store?.select(e.detail); close(); }}></re-room-switcher>
+      <re-group-sheet ?open=${this.sheet === "group"} .state=${s} .group=${group} .actions=${this.actions}
+        @close=${close}></re-group-sheet>`;
   }
 }

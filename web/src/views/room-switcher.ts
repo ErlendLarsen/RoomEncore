@@ -21,6 +21,7 @@ export class RoomSwitcher extends LitElement {
     .t b { display: block; font-weight: 500; }
     .t span { font-size: 13px; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .on { --icon: 18px; color: var(--fg); }
+    .grp { padding: 0 var(--s3); border-radius: 999px; background: var(--track); font-size: 13px; --icon: 16px; margin-bottom: var(--s2); }
   `];
 
   @property({ type: Boolean, reflect: true }) open = false;
@@ -37,7 +38,9 @@ export class RoomSwitcher extends LitElement {
       <div class="panel glass" role="dialog" aria-modal="true" aria-label="Choose room"
         @keydown=${(e: KeyboardEvent) => e.key === "Escape" && this.emit("close")}>
         <div class="grip"></div>
-        <h2>Rooms</h2>
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <h2 style="margin:0">Rooms</h2>
+          <button class="grp" @click=${() => this.emit("group")}>${icon("link")}Group rooms</button></div>
         <ul>${this.groups.map((g) => html`<li><button aria-current=${g.id === this.selected ? "true" : "false"}
             @click=${() => this.emit("select", g.id)}>
           ${cover(g.track)}
