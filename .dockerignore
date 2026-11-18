@@ -1,0 +1,7 @@
+**/node_modules
+**/dist
+**/.venv
+**/.data
+.git
+.superpowers
+spike

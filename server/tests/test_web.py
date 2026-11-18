@@ -13,6 +13,8 @@ def web_client(tmp_path, fake):
     (web / "assets").mkdir(parents=True)
     (web / "index.html").write_text("<!doctype html><title>RoomEncore</title>")
     (web / "assets" / "a.js").write_text("export {}")
+    (web / "manifest.webmanifest").write_text("{}")
+    (web / "sw.js").write_text("")
     app = create_app(Settings(data_dir=tmp_path, token=TOKEN, web_dir=web), backend=fake)
     with TestClient(app) as c:
         yield c
@@ -44,3 +46,11 @@ def test_api_still_needs_token(web_client):
 
 def test_no_web_dir_means_no_root(client):
     assert client.get("/").status_code == 404
+
+
+def test_manifest_has_its_type_and_sw_is_not_cached(web_client):
+    m = web_client.get("/manifest.webmanifest")
+    assert m.status_code == 200
+    assert m.headers["content-type"].startswith("application/manifest+json")
+    sw = web_client.get("/sw.js")
+    assert sw.headers["cache-control"] == "no-cache"

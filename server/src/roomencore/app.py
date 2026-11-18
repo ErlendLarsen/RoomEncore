@@ -73,5 +73,7 @@ def _serve_web(app: FastAPI, web_dir: Path) -> None:
             raise HTTPException(status_code=404)
         file = (web_dir / path).resolve()
         if path and file.is_file() and file.is_relative_to(web_dir.resolve()):
-            return FileResponse(file)
+            # The browser must always check for a new service worker, or updates never land.
+            headers = {"Cache-Control": "no-cache"} if path == "sw.js" else None
+            return FileResponse(file, headers=headers)
         return FileResponse(index)
