@@ -6,7 +6,7 @@ import os
 import uvicorn
 
 from roomencore.app import create_app
-from roomencore.config import Settings
+from roomencore.config import Settings, tls_files
 from roomencore.sonos.fake import FakeBackend
 from roomencore.sonos.soco_backend import SocoBackend
 
@@ -19,8 +19,12 @@ def main() -> None:
                                ("RINCON_DEMO_C", "Bathroom")])
     else:
         backend = SocoBackend(settings)
+    tls = tls_files(settings)
+    if not tls:
+        logging.getLogger("roomencore").info("HTTPS off: certificate not found")
     uvicorn.run(create_app(settings, backend), host=settings.host, port=settings.port,
-                log_level=settings.log_level)
+                log_level=settings.log_level,
+                ssl_certfile=tls[0] if tls else None, ssl_keyfile=tls[1] if tls else None)
 
 
 if __name__ == "__main__":

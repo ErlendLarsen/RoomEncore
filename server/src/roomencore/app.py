@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
+from pathlib import Path
 
-from fastapi import APIRouter, Depends, FastAPI, Request
-from fastapi.responses import JSONResponse
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse, JSONResponse
 
 from roomencore import __version__
 from roomencore.api import queue, rest, ws
@@ -57,4 +58,20 @@ def create_app(settings: Settings, backend: SonosBackend | None = None) -> FastA
     app.include_router(public)
     app.include_router(protected)
     app.include_router(ws.router)
+    if settings.web_dir and settings.web_dir.is_dir():
+        _serve_web(app, settings.web_dir)
     return app
+
+
+def _serve_web(app: FastAPI, web_dir: Path) -> None:
+    """Static files at /, with index.html for app routes; /api keeps its JSON 404s."""
+    index = web_dir / "index.html"
+
+    @app.get("/{path:path}", include_in_schema=False)
+    async def web(path: str) -> FileResponse:
+        if path.startswith("api/"):
+            raise HTTPException(status_code=404)
+        file = (web_dir / path).resolve()
+        if path and file.is_file() and file.is_relative_to(web_dir.resolve()):
+            return FileResponse(file)
+        return FileResponse(index)

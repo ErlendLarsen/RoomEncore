@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import time
 from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import replace
 from typing import Any
@@ -254,7 +255,7 @@ class SocoBackend:
             volume=round(sum(r.volume for r in member_rooms) / len(member_rooms)),
             muted=all(r.muted for r in member_rooms),
             track=map_track(info, coord.ip_address),
-            position_s=parse_hms(info.get("position")), position_at=None,
+            position_s=parse_hms(info.get("position")), position_at=time.time(),
             queue_position=int(position) - 1 if str(position).isdigit() and int(position) > 0
             else None,
             queue_version=0, shuffle=shuffle, repeat=repeat)

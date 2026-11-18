@@ -2,9 +2,14 @@
 
 from __future__ import annotations
 
+import json
 import os
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
+
+ADDON_OPTIONS = Path("/data/options.json")  # written by the HA Supervisor
+ADDON_SSL = Path("/ssl")
 
 
 @dataclass(frozen=True)
@@ -15,10 +20,19 @@ class Settings:
     token: str | None = None
     poll_interval_s: float = 5.0
     log_level: str = "info"
+    web_dir: Path | None = None
+    certfile: Path | None = None
+    keyfile: Path | None = None
 
     @classmethod
-    def from_env(cls) -> Settings:
-        env = os.environ
+    def from_env(cls, env: Mapping[str, str] = os.environ,
+                 options_path: Path = ADDON_OPTIONS, ssl_dir: Path = ADDON_SSL) -> Settings:
+        options = json.loads(options_path.read_text()) if options_path.is_file() else {}
+        cert = env.get("ROOMENCORE_CERTFILE") or (
+            str(ssl_dir / options["certfile"]) if options.get("certfile") else None)
+        key = env.get("ROOMENCORE_KEYFILE") or (
+            str(ssl_dir / options["keyfile"]) if options.get("keyfile") else None)
+        web = env.get("ROOMENCORE_WEB_DIR")
         return cls(
             data_dir=Path(env.get("ROOMENCORE_DATA_DIR", "/data")),
             host=env.get("ROOMENCORE_HOST", "0.0.0.0"),
@@ -26,4 +40,13 @@ class Settings:
             token=env.get("ROOMENCORE_TOKEN") or None,
             poll_interval_s=float(env.get("ROOMENCORE_POLL_INTERVAL", "5.0")),
             log_level=env.get("ROOMENCORE_LOG_LEVEL", "info"),
+            web_dir=Path(web) if web else None,
+            certfile=Path(cert) if cert else None,
+            keyfile=Path(key) if key else None,
         )
+
+
+def tls_files(settings: Settings) -> tuple[Path, Path] | None:
+    """Cert and key when both exist; None means serve plain HTTP."""
+    c, k = settings.certfile, settings.keyfile
+    return (c, k) if c and k and c.is_file() and k.is_file() else None

@@ -8,3 +8,11 @@ arch: [amd64, aarch64]
 host_network: true
 ports:
   8584/tcp: 8584
+map:
+  - type: ssl
+options:
+  certfile: fullchain.pem
+  keyfile: privkey.pem
+schema:
+  certfile: str
+  keyfile: str

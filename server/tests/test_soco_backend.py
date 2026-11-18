@@ -292,3 +292,18 @@ async def test_rediscovery_replaces_speaker_whose_ip_changed():
         assert backend._speakers["A"].ip_address == "10.0.0.99"
     finally:
         await backend.stop()
+
+
+async def test_group_read_stamps_position_at():
+    import time
+    a = StubSpeaker("A", "Living Room", "10.0.0.5")
+    a.get_current_track_info = lambda: {"title": "T", "uri": "", "album_art": "",
+                                        "duration": "0:03:00", "position": "0:00:10",
+                                        "playlist_position": "1"}
+    backend, store = await start([a], poll=60)
+    try:
+        group = store.snapshot().groups["A"]
+        assert group.position_s == 10
+        assert group.position_at is not None and abs(group.position_at - time.time()) < 5
+    finally:
+        await backend.stop()

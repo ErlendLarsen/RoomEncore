@@ -10,3 +10,11 @@ Runs the RoomEncore server on your Home Assistant host.
 
 RoomEncore is not affiliated with Sonos. Speakers play music from the service directly;
 RoomEncore never streams audio.
+
+## HTTPS
+
+Put a certificate in Home Assistant's `/ssl` folder (for example from the Let's Encrypt app)
+and set `certfile`/`keyfile` in the app's Configuration tab (defaults: `fullchain.pem`,
+`privkey.pem`). If both files exist the app serves HTTPS on port 8584, which lets the web
+app cache itself for offline start. Otherwise it serves plain HTTP and logs
+`HTTPS off: certificate not found`.
