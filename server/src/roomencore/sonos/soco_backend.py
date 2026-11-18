@@ -215,7 +215,9 @@ class SocoBackend:
         coordinators: dict[str, Speaker] = {}
         for uid, spk in list(self._speakers.items()):  # discovery may add concurrently
             try:
-                coordinator = spk.group.coordinator
+                coordinator = spk.group.coordinator if spk.group else None
+                if coordinator is None:  # topology mid-update, e.g. during a regroup
+                    raise SoCoException("no group coordinator yet")
                 info = spk.get_speaker_info()
                 rooms[uid] = Room(uid, spk.player_name, info.get("model_name", ""),
                                   spk.ip_address, True, int(spk.volume), bool(spk.mute),

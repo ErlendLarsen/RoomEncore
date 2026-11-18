@@ -236,7 +236,9 @@ export class QueueView extends LitElement {
         </div>
         <div class="list" @scroll=${() => { this.top = this.list.scrollTop; }}>
           ${total ? html`<div class="spacer" style="height:${total * ROW}px">${rows}</div>`
-            : html`<p class="muted" style="padding:var(--s5);text-align:center">The queue is empty.</p>`}
+            : html`<p class="muted" style="padding:var(--s5);text-align:center">${g?.track
+              ? "This music plays from the queue of the app that started it, which Sonos doesn't share. Music added to the Sonos queue shows up here."
+              : "The queue is empty."}</p>`}
         </div>
         ${this.menu !== null ? this.menuView(this.menu) : nothing}
       </div>

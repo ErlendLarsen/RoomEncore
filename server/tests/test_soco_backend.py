@@ -307,3 +307,16 @@ async def test_group_read_stamps_position_at():
         assert group.position_at is not None and abs(group.position_at - time.time()) < 5
     finally:
         await backend.stop()
+
+
+async def test_refresh_survives_speaker_with_no_coordinator_yet():
+    a, b = StubSpeaker("A", "Living Room", "10.0.0.5"), StubSpeaker("B", "Kitchen", "10.0.0.6")
+    backend, store = await start([a, b], poll=60)
+    b.group = SimpleNamespace(coordinator=None, members={b})  # mid-regroup topology
+    a.group = None  # SoCo returns None when the speaker is missing from the topology
+    try:
+        await backend._refresh()
+        rooms = store.snapshot().rooms
+        assert rooms["A"].available is False and rooms["B"].available is False
+    finally:
+        await backend.stop()
