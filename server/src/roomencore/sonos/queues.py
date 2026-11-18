@@ -38,3 +38,25 @@ def remove_from_active_queue(spk: Any, position: int) -> None:
     spk.avTransport.RemoveTrackFromQueue([
         ("InstanceID", 0), ("ObjectID", f"Q:{active_queue_id(spk)}/{position + 1}"),
         ("UpdateID", "0")])
+
+
+def play_from_active_queue(spk: Any, position: int) -> None:
+    """Jump to a track. SoCo's play_from_queue always re-attaches Q:0, which drops (and
+    deletes) an app's private queue, so only do that when no queue is playing."""
+    uri = spk.avTransport.GetMediaInfo([("InstanceID", 0)]).get("CurrentURI") or ""
+    if not uri.startswith("x-rincon-queue:"):
+        spk.avTransport.SetAVTransportURI([
+            ("InstanceID", 0), ("CurrentURI", f"x-rincon-queue:{spk.uid}#0"),
+            ("CurrentURIMetaData", "")])
+    spk.avTransport.Seek([("InstanceID", 0), ("Unit", "TRACK_NR"), ("Target", position + 1)])
+    spk.avTransport.Play([("InstanceID", 0), ("Speed", 1)])
+
+
+def reorder_active_queue(spk: Any, start: int, insert_before: int) -> None:
+    """Move one track (0-based). Callers validate against the active queue's length;
+    SoCo's reorder_queue checks Q:0's length instead, which is 0 under a private queue."""
+    if insert_before in (start, start + 1):
+        return
+    spk.avTransport.ReorderTracksInQueue([
+        ("InstanceID", 0), ("StartingIndex", start + 1), ("NumberOfTracks", 1),
+        ("InsertBefore", insert_before + 1), ("UpdateID", 0)])

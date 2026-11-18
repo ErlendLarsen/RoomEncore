@@ -1,6 +1,12 @@
 from types import SimpleNamespace
 
-from roomencore.sonos.queues import active_queue_id, browse_queue, remove_from_active_queue
+from roomencore.sonos.queues import (
+    active_queue_id,
+    browse_queue,
+    play_from_active_queue,
+    remove_from_active_queue,
+    reorder_active_queue,
+)
 
 DIDL = ('<DIDL-Lite xmlns:dc="http://purl.org/dc/elements/1.1/" '
         'xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/" '
@@ -15,11 +21,16 @@ DIDL = ('<DIDL-Lite xmlns:dc="http://purl.org/dc/elements/1.1/" '
 class Spk:
     ip_address = "10.0.0.9"
 
+    uid = "RINCON_X"
+
     def __init__(self, uri):
         self.calls = []
+        rec = lambda name: lambda args: self.calls.append((name, dict(args)))  # noqa: E731
         self.avTransport = SimpleNamespace(
             GetMediaInfo=lambda args: {"CurrentURI": uri},
-            RemoveTrackFromQueue=lambda args: self.calls.append(dict(args)))
+            RemoveTrackFromQueue=lambda args: self.calls.append(dict(args)),
+            SetAVTransportURI=rec("set"), Seek=rec("seek"), Play=rec("play"),
+            ReorderTracksInQueue=rec("reorder"))
         self.contentDirectory = SimpleNamespace(Browse=self.browse)
 
     def browse(self, args):
@@ -49,3 +60,26 @@ def test_remove_targets_the_active_queue_one_based():
     spk = Spk("x-rincon-queue:RINCON_X#16")
     remove_from_active_queue(spk, 4)
     assert spk.calls[-1]["ObjectID"] == "Q:16/5"
+
+
+def test_play_stays_on_the_attached_private_queue():
+    spk = Spk("x-rincon-queue:RINCON_X#16")
+    play_from_active_queue(spk, 12)
+    assert [c[0] for c in spk.calls] == ["seek", "play"]
+    assert spk.calls[0][1]["Target"] == 13
+
+
+def test_play_switches_to_the_main_queue_when_not_on_a_queue():
+    spk = Spk("x-sonos-htastream:RINCON_X:spdif")
+    play_from_active_queue(spk, 0)
+    assert spk.calls[0] == ("set", {"InstanceID": 0, "CurrentURI": "x-rincon-queue:RINCON_X#0",
+                                    "CurrentURIMetaData": ""})
+
+
+def test_reorder_is_one_based_and_skips_no_ops():
+    spk = Spk("x-rincon-queue:RINCON_X#16")
+    reorder_active_queue(spk, 5, 2)
+    assert spk.calls[-1][1] | {} == {"InstanceID": 0, "StartingIndex": 6, "NumberOfTracks": 1,
+                                     "InsertBefore": 3, "UpdateID": 0}
+    reorder_active_queue(spk, 5, 6)  # inserting right after itself changes nothing
+    assert len(spk.calls) == 1

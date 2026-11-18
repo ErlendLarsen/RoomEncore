@@ -12,6 +12,7 @@ import "./views/now-playing";
 import "./views/room-switcher";
 import "./views/group-sheet";
 import "./views/queue-view";
+import { artSrc, setArtToken } from "./art";
 import { QueueModel } from "./queue-model";
 
 const BANNER_DELAY_MS = 2000;
@@ -75,6 +76,7 @@ export class AppRoot extends LitElement {
   /** Build the real client for this origin and attach it. */
   connect(token: string) {
     const api = new ApiClient(location.origin, token);
+    setArtToken(token);
     const wsUrl = `${location.origin.replace(/^http/, "ws")}/api/v1/ws`;
     const store = new HouseholdStore(api, (onMessage, onStatus) => new StateSocket(wsUrl, token, { onMessage, onStatus }));
     this.attach(store, new Actions(store, api), api);
@@ -148,7 +150,7 @@ export class AppRoot extends LitElement {
     const queue = this.queueFor(id);
     const openQueue = () => { this.sheet = "queue"; };
     return html`
-      <div class="ambient">${art ? html`<img src=${art} alt="" />` : nothing}</div>
+      <div class="ambient">${art ? html`<img src=${artSrc(art)} alt="" />` : nothing}</div>
       ${this.offline ? html`<div role="status" class="glass">${icon("wifiOff")} Reconnecting…</div>` : nothing}
       <div class="stage" ?data-back=${this.sheet !== "none"} ?inert=${this.sheet !== "none"}>
         <header>

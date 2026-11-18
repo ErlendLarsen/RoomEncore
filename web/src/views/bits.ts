@@ -1,9 +1,10 @@
 import { html } from "lit";
 import type { Group, Track } from "@roomencore/client";
+import { artSrc } from "../art";
 import { icon } from "../icons";
 
 export const cover = (track: Track | null | undefined, cls = "") => html`<div class="art ${cls}">
-  ${icon("music")}${track?.art_url ? html`<img src=${track.art_url} alt="" loading="lazy" @error=${(e: Event) => (e.target as HTMLElement).remove()} />` : ""}
+  ${icon("music")}${track?.art_url ? html`<img src=${artSrc(track.art_url)} alt="" loading="lazy" @error=${(e: Event) => (e.target as HTMLElement).remove()} />` : ""}
 </div>`;
 
 /** Play/pause with both icons stacked, so the swap is a crossfade rather than a jump. */

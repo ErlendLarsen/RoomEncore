@@ -2,6 +2,7 @@ import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import type { Group, Room, Track } from "@roomencore/client";
 import type { Actions } from "../actions";
+import { artSrc } from "../art";
 import { icon } from "../icons";
 import { clock, progressAt } from "../progress";
 import type { QueueModel } from "../queue-model";
@@ -36,6 +37,9 @@ export class NowPlaying extends LitElement {
     .rail { position: relative; width: min(100%, 52vh); margin: 0 auto; touch-action: pan-y; --gap: ${GAP}px;
       transition: transform var(--t-sheet-out) var(--ease-out); }
     .rail[data-drag] { transition: none; }
+    /* iOS: a touch on the image itself starts a callout or image drag and cancels the swipe */
+    .rail { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+    .rail img { pointer-events: none; -webkit-user-drag: none; }
     .rail .big { width: 100%; margin: 0; }
     [data-slot=prev], [data-slot=next] { position: absolute; top: 0; width: 100%; }
     [data-slot=prev] { right: calc(100% + var(--gap)); }
@@ -117,7 +121,7 @@ export class NowPlaying extends LitElement {
     return html`<div class="sheet" ?open=${this.open} ?inert=${!this.open}>
       <div class="panel" role="dialog" aria-modal="true" aria-label="Now playing"
         @keydown=${(e: KeyboardEvent) => e.key === "Escape" && this.close()}>
-        <div class="amb">${t?.art_url ? html`<img src=${t.art_url} alt="" />` : nothing}</div>
+        <div class="amb">${t?.art_url ? html`<img src=${artSrc(t.art_url)} alt="" />` : nothing}</div>
         <div class="top">
           <button aria-label="Close now playing" @click=${this.close}>${icon("chevronDown")}</button>
           <span class="muted">${g?.name ?? ""}</span>

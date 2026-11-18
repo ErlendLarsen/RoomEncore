@@ -35,8 +35,10 @@ from roomencore.sonos.mapping import (
 from roomencore.sonos.queues import (
     active_queue_id,
     browse_queue,
+    play_from_active_queue,
     queue_total,
     remove_from_active_queue,
+    reorder_active_queue,
 )
 from roomencore.state import StateStore
 
@@ -411,7 +413,7 @@ class SocoBackend:
                     timeout=ENQUEUE_TIMEOUT_S)
                 first = int(response["FirstTrackNumberEnqueued"])
             if mode == "play_now":
-                coord.play_from_queue(int(first) - 1)
+                play_from_active_queue(coord, int(first) - 1)
 
         await self._run(group_id, apply)
         if self._store:
@@ -437,14 +439,14 @@ class SocoBackend:
     async def queue_move(self, group_id: str, from_position: int, to_position: int) -> None:
         before = reorder_insert_before(from_position, to_position)
         await self._checked_queue_cmd(group_id, [from_position, to_position],
-                                      lambda c: c.reorder_queue(from_position, 1, before))
+                                      lambda c: reorder_active_queue(c, from_position, before))
 
     async def queue_clear(self, group_id: str) -> None:
         await self._checked_queue_cmd(group_id, [], lambda c: c.clear_queue())
 
     async def queue_play(self, group_id: str, position: int) -> None:
         await self._checked_queue_cmd(group_id, [position],
-                                      lambda c: c.play_from_queue(position))
+                                      lambda c: play_from_active_queue(c, position))
 
 
 def _queue_track(item: Any) -> Track:
