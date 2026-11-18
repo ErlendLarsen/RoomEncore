@@ -32,3 +32,11 @@ def test_https_on_when_both_files_exist(tmp_path):
 def test_web_dir_from_env(tmp_path):
     s = Settings.from_env({"ROOMENCORE_WEB_DIR": str(tmp_path)}, options_path=tmp_path / "x")
     assert s.web_dir == tmp_path
+
+
+def test_country_from_addon_options(tmp_path):
+    options = tmp_path / "options.json"
+    options.write_text(json.dumps({"country": "GB"}))
+    assert Settings.from_env({}, options_path=options).country == "gb"
+    assert Settings.from_env({"ROOMENCORE_COUNTRY": "NO"}, options_path=options).country == "no"
+    assert Settings.from_env({}, options_path=tmp_path / "x").country == "us"

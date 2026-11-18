@@ -65,3 +65,11 @@ async def test_add_remove_and_album():
     music.remove("Apple Music")
     with pytest.raises(NotFound):
         music.provider("Apple Music")
+
+
+async def test_provider_busy_maps_to_busy_code():
+    from roomencore.music.provider import ProviderBusy
+    p = FakeProvider("Apple Music", [])
+    p.fail_with(ProviderBusy())
+    out = await Music([p]).search("x", ["track"], 5)
+    assert out == [{"service": "Apple Music", "items": [], "error": "busy"}]

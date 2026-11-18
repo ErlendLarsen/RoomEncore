@@ -23,6 +23,7 @@ class Settings:
     web_dir: Path | None = None
     certfile: Path | None = None
     keyfile: Path | None = None
+    country: str = "us"
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] = os.environ,
@@ -43,6 +44,7 @@ class Settings:
             web_dir=Path(web) if web else None,
             certfile=Path(cert) if cert else None,
             keyfile=Path(key) if key else None,
+            country=(env.get("ROOMENCORE_COUNTRY") or options.get("country") or "us").lower(),
         )
 
 

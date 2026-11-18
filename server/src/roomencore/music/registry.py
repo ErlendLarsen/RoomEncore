@@ -7,7 +7,7 @@ import logging
 
 from ..errors import NeedsLink, NotFound
 from ..model import MediaKind
-from .provider import MusicProvider
+from .provider import MusicProvider, ProviderBusy
 
 log = logging.getLogger(__name__)
 
@@ -39,6 +39,8 @@ class Music:
             return {"service": p.name, "items": items}
         except NeedsLink:
             code = "relink"
+        except ProviderBusy:
+            code = "busy"
         except TimeoutError:
             code = "timeout"
         except Exception as exc:  # noqa: BLE001 - one provider must not break the others
