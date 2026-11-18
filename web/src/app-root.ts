@@ -14,6 +14,8 @@ import "./views/group-sheet";
 import "./views/queue-view";
 import "./views/search-view";
 import "./views/toast";
+import "./views/album-view";
+import type { MediaItem } from "@roomencore/client";
 import { artSrc, setArtToken } from "./art";
 import { QueueModel } from "./queue-model";
 import { SearchModel } from "./search-model";
@@ -40,6 +42,11 @@ export class AppRoot extends LitElement {
     .dock { transition: opacity var(--t-sheet-out) var(--ease-in); }
     .dock[data-back] { opacity: 0; transition: opacity var(--t-sheet) var(--ease-out); }
     @media (prefers-reduced-motion: reduce) { .stage[data-back] { transform: none; } }
+    .push { position: fixed; inset: 0; z-index: 12; overflow-y: auto; overscroll-behavior: contain; background: var(--bg);
+      padding: calc(env(safe-area-inset-top) + var(--s2)) var(--s4) calc(140px + env(safe-area-inset-bottom));
+      animation: push-in var(--t-sheet) var(--ease-out); }
+    @keyframes push-in { from { opacity: 0; transform: translateX(32px); } }
+    @media (prefers-reduced-motion: reduce) { @keyframes push-in { from { opacity: 0; } } }
     .ambient img { width: 100%; height: 100%; object-fit: cover; opacity: .5; }
     main { padding: 0 var(--s4) calc(140px + env(safe-area-inset-bottom)); }
     h1 { font-size: 34px; font-weight: 700; letter-spacing: -.02em; line-height: 1.15; margin: var(--s1) 0 var(--s4); }
@@ -61,6 +68,8 @@ export class AppRoot extends LitElement {
   @state() private queueRev = 0;
   @state() private searchRev = 0;
   @state() private toast = { text: "", seq: 0 };
+  /** A detail view pushed over the current tab. The tab underneath stays mounted, so Back finds its scroll position. */
+  @state() private pushed: { kind: "album"; item: MediaItem } | null = null;
   private api: ApiClient | null = null;
   private queue: QueueModel | null = null;
   private search: SearchModel | null = null;
@@ -121,6 +130,7 @@ export class AppRoot extends LitElement {
     this.queue = null;
     this.search?.stop();
     this.search = null;
+    this.pushed = null;
     this.clearBanner();
   }
 
@@ -171,12 +181,12 @@ export class AppRoot extends LitElement {
     return html`
       <div class="ambient">${art ? html`<img src=${artSrc(art)} alt="" />` : nothing}</div>
       ${this.offline ? html`<div role="status" class="glass">${icon("wifiOff")} Reconnecting…</div>` : nothing}
-      <div class="stage" ?data-back=${this.sheet !== "none"} ?inert=${this.sheet !== "none"}>
+      <div class="stage" ?data-back=${this.sheet !== "none"} ?inert=${this.sheet !== "none" || !!this.pushed}>
         <header>
           <button class="pill glass" aria-label="Choose room: ${group?.name ?? "none"}" @click=${() => { this.sheet = "rooms"; }}>
             ${icon("speaker")}<span>${group?.name ?? "No rooms"}</span>${icon("chevronDown")}</button>
         </header>
-        <main>
+        <main @open=${(e: CustomEvent<MediaItem>) => { this.pushed = { kind: "album", item: e.detail }; }}>
           <h1>${TABS.find(([t]) => t === this.tab)![1]}</h1>
           ${this.tab === "home"
             ? html`<re-home .state=${s} .group=${group} .actions=${this.actions}
@@ -188,11 +198,14 @@ export class AppRoot extends LitElement {
               : html`<p class="muted">Coming with the library.</p>`}
         </main>
       </div>
+      ${this.pushed ? html`<div class="push" ?inert=${this.sheet !== "none"}>
+        <re-album .api=${this.api} .item=${this.pushed.item} .group=${group} .actions=${this.actions}
+          @back=${() => { this.pushed = null; }} @toast=${(e: CustomEvent<string>) => this.say(e.detail)}></re-album></div>` : nothing}
       <div class="dock" ?data-back=${this.sheet !== "none"} ?inert=${this.sheet !== "none"}>
         ${this.tab !== "home" ? html`<re-mini-player .group=${group} .actions=${this.actions}
           @expand=${() => { this.sheet = "player"; }}></re-mini-player>` : nothing}
         <nav class="glass" aria-label="Main">
-          ${TABS.map(([t, label]) => html`<button aria-current=${this.tab === t ? "page" : "false"} @click=${() => { this.tab = t; }}>${icon(t)}${label}</button>`)}
+          ${TABS.map(([t, label]) => html`<button aria-current=${this.tab === t ? "page" : "false"} @click=${() => { this.tab = t; this.pushed = null; }}>${icon(t)}${label}</button>`)}
         </nav>
       </div>
       <re-toast .message=${this.toast.text} .seq=${this.toast.seq}></re-toast>
