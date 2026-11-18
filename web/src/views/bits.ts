@@ -1,0 +1,20 @@
+import { html } from "lit";
+import type { Group, Track } from "@roomencore/client";
+import { icon } from "../icons";
+
+export const cover = (track: Track | null | undefined, cls = "") => html`<div class="art ${cls}">
+  ${icon("music")}${track?.art_url ? html`<img src=${track.art_url} alt="" loading="lazy" @error=${(e: Event) => (e.target as HTMLElement).remove()} />` : ""}
+</div>`;
+
+/** Play/pause with both icons stacked, so the swap is a crossfade rather than a jump. */
+export const playButton = (g: Group, onClick: () => void, size = 44) => {
+  const playing = g.playback === "playing";
+  return html`<button class="play" data-play style="width:${size}px;height:${size}px;box-shadow:var(--shadow-play)"
+    aria-label=${playing ? "Pause" : "Play"} @click=${(e: Event) => { e.stopPropagation(); onClick(); }}>
+    <span ?data-off=${playing}>${icon("play")}</span>
+    <span ?data-off=${!playing}>${icon("pause")}</span>
+  </button>`;
+};
+
+/** A range input's filled part, as a CSS variable (WebKit has no ::range-progress). */
+export const pct = (v: number, max: number) => `--pct:${max > 0 ? (100 * v) / max : 0}%`;

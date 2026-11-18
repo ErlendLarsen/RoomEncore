@@ -16,3 +16,37 @@ export const shared = css`
   .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
   .muted { color: var(--fg-2); }
 `;
+
+/** Cover art, the play button and sliders, used by several views. */
+export const parts = css`
+  .art { position: relative; overflow: hidden; flex: none; background: rgb(var(--art)); border-radius: var(--r-art-sm);
+    display: grid; place-items: center; color: rgb(255 255 255 / .7); }
+  .art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .art::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+    box-shadow: inset 0 0 0 .5px rgb(255 255 255 / .14); }
+  .play { position: relative; border-radius: 50%; background: var(--fg); color: var(--bg); }
+  .play > span { position: absolute; display: grid; transition: opacity var(--t-press) var(--ease-out), transform var(--t-state) var(--ease-out); }
+  .play > span[data-off] { opacity: 0; transform: scale(.8); }
+  input[type=range] { -webkit-appearance: none; appearance: none; background: transparent; margin: 0; width: 100%;
+    height: 32px; cursor: pointer; --pct: 0%; touch-action: pan-y; }
+  input[type=range]::-webkit-slider-runnable-track { height: 5px; border-radius: 3px;
+    background: linear-gradient(var(--fg), var(--fg)) 0 / var(--pct) 100% no-repeat, var(--track); }
+  input[type=range]::-moz-range-track { height: 5px; border-radius: 3px; background: var(--track); }
+  input[type=range]::-moz-range-progress { height: 5px; border-radius: 3px; background: var(--fg); }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; margin-top: -5.5px;
+    border-radius: 50%; background: var(--fg); box-shadow: 0 2px 6px rgb(0 0 0 / .35); }
+  input[type=range]::-moz-range-thumb { width: 16px; height: 16px; border: 0; border-radius: 50%; background: var(--fg); }
+  .sheet { position: fixed; inset: 0; z-index: 40; pointer-events: none; }
+  .sheet .scrim { position: absolute; inset: 0; background: var(--scrim); opacity: 0;
+    transition: opacity var(--t-sheet-out) var(--ease-in); }
+  .sheet .panel { position: absolute; left: 0; right: 0; bottom: 0; transform: translateY(100%);
+    transition: transform var(--t-sheet-out) var(--ease-in); }
+  .sheet[open] { pointer-events: auto; }
+  .sheet[open] .scrim { opacity: 1; transition: opacity var(--t-sheet) var(--ease-out); }
+  .sheet[open] .panel { transform: none; transition: transform var(--t-sheet) var(--ease-out); }
+  @media (prefers-reduced-motion: reduce) {
+    .sheet .panel, .sheet[open] .panel { transform: none; opacity: 0; transition: opacity var(--t-sheet) linear; }
+    .sheet[open] .panel { opacity: 1; }
+    .play > span { transition: opacity var(--t-press) linear; transform: none !important; }
+  }
+`;

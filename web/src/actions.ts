@@ -1,0 +1,73 @@
+import type { ApiClient, Group, HouseholdState, HouseholdStore, Repeat, Room } from "@roomencore/client";
+import { progressAt } from "./progress";
+import { throttle } from "./throttle";
+
+const SLIDER_MS = 150;
+const NEXT_REPEAT: Record<Repeat, Repeat> = { off: "all", all: "one", one: "off" };
+
+const withGroup = (id: string, f: (g: Group) => Partial<Group>) => (s: HouseholdState): HouseholdState => {
+  const g = s.groups[id];
+  return g ? { ...s, groups: { ...s.groups, [id]: { ...g, ...f(g) } } } : s;
+};
+const withRoom = (id: string, f: (r: Room) => Partial<Room>) => (s: HouseholdState): HouseholdState => {
+  const r = s.rooms[id];
+  return r ? { ...s, rooms: { ...s.rooms, [id]: { ...r, ...f(r) } } } : s;
+};
+
+/** Every control in the app: an optimistic patch plus the API call, through the store. */
+export class Actions {
+  private sliders = new Map<string, (v: number) => Promise<void>>();
+
+  constructor(private store: Pick<HouseholdStore, "act" | "state">, private api: ApiClient) {}
+
+  private group(id: string) { return this.store.state?.groups[id]; }
+
+  private slider(key: string, send: (v: number) => Promise<unknown>) {
+    let t = this.sliders.get(key);
+    if (!t) this.sliders.set(key, (t = throttle(send, SLIDER_MS)));
+    return t;
+  }
+
+  togglePlay(g: string) {
+    const playing = this.group(g)?.playback === "playing";
+    const now = Date.now();
+    void this.store.act(
+      withGroup(g, (x) => playing
+        ? { playback: "paused", position_s: progressAt(x, now), position_at: now / 1000 } // freeze the bar where it is
+        : { playback: "playing", position_at: now / 1000 }),
+      () => (playing ? this.api.pause(g) : this.api.play(g)), `play:${g}`);
+  }
+
+  next(g: string) { void this.store.act((s) => s, () => this.api.next(g), `skip:${g}`); }
+  previous(g: string) { void this.store.act((s) => s, () => this.api.previous(g), `skip:${g}`); }
+
+  seek(g: string, position_s: number) {
+    void this.store.act(withGroup(g, () => ({ position_s, position_at: Date.now() / 1000 })),
+      () => this.api.seek(g, position_s), `seek:${g}`);
+  }
+
+  toggleShuffle(g: string) {
+    const shuffle = !this.group(g)?.shuffle;
+    void this.store.act(withGroup(g, () => ({ shuffle })), () => this.api.setPlayMode(g, { shuffle }), `shuffle:${g}`);
+  }
+
+  cycleRepeat(g: string) {
+    const repeat = NEXT_REPEAT[this.group(g)?.repeat ?? "off"];
+    void this.store.act(withGroup(g, () => ({ repeat })), () => this.api.setPlayMode(g, { repeat }), `repeat:${g}`);
+  }
+
+  setGroupVolume(g: string, volume: number) {
+    const send = this.slider(`g:${g}`, (v) => this.api.setGroupVolume(g, v));
+    void this.store.act(withGroup(g, () => ({ volume })), () => send(volume), `gvol:${g}`);
+  }
+
+  setRoomVolume(r: string, volume: number) {
+    const send = this.slider(`r:${r}`, (v) => this.api.setRoomVolume(r, v));
+    void this.store.act(withRoom(r, () => ({ volume })), () => send(volume), `rvol:${r}`);
+  }
+
+  toggleMute(r: string) {
+    const muted = !this.store.state?.rooms[r]?.muted;
+    void this.store.act(withRoom(r, () => ({ muted })), () => this.api.setRoomMute(r, muted), `mute:${r}`);
+  }
+}

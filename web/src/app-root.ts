@@ -4,13 +4,18 @@ import { ApiClient, HouseholdStore, StateSocket } from "@roomencore/client";
 import { TOKEN_KEY, readToken } from "./pairing";
 import { icon } from "./icons";
 import { shared } from "./shared";
+import { Actions } from "./actions";
 import "./views/pairing-view";
+import "./views/home-view";
+import "./views/mini-player";
+import "./views/now-playing";
+import "./views/room-switcher";
 
 const BANNER_DELAY_MS = 2000;
 const TABS = [["home", "Home"], ["search", "Search"], ["books", "Library"]] as const;
 type Tab = (typeof TABS)[number][0];
 
-type StoreLike = Pick<HouseholdStore, "subscribe" | "stop" | "start" | "status" | "state" | "selectedGroupId">;
+type StoreLike = Pick<HouseholdStore, "subscribe" | "stop" | "start" | "status" | "state" | "selectedGroupId" | "select">;
 
 /** Pairing until a token works, then the shell: room pill, content, mini player slot, bottom tabs. */
 @customElement("re-app")
@@ -23,6 +28,12 @@ export class AppRoot extends LitElement {
     header { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; justify-content: space-between;
       padding: calc(env(safe-area-inset-top) + var(--s2)) var(--s4) var(--s2); }
     .pill { min-height: 36px; padding: 0 var(--s3); border-radius: 999px; font-size: 13px; --icon: 16px; }
+    .stage { transform-origin: 50% 0; transition: transform var(--t-sheet-out) var(--ease-in), opacity var(--t-sheet-out) var(--ease-in); }
+    .stage[data-back] { transform: scale(.94); opacity: .55; transition-duration: var(--t-sheet); transition-timing-function: var(--ease-out); }
+    .dock { transition: opacity var(--t-sheet-out) var(--ease-in); }
+    .dock[data-back] { opacity: 0; transition: opacity var(--t-sheet) var(--ease-out); }
+    @media (prefers-reduced-motion: reduce) { .stage[data-back] { transform: none; } }
+    .ambient img { width: 100%; height: 100%; object-fit: cover; opacity: .5; }
     main { padding: 0 var(--s4) calc(140px + env(safe-area-inset-bottom)); }
     h1 { font-size: 20px; font-weight: 500; letter-spacing: -.02em; margin: var(--s2) 0 var(--s3); }
     .dock { position: fixed; left: var(--s2); right: var(--s2); bottom: calc(env(safe-area-inset-bottom) + var(--s2));
@@ -39,6 +50,8 @@ export class AppRoot extends LitElement {
   @state() private tab: Tab = "home";
   @state() private offline = false;
   @state() private paired = false;
+  @state() private sheet: "none" | "player" | "rooms" = "none";
+  private actions: Actions | null = null;
   private unsubscribe: (() => void) | null = null;
   private bannerTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -58,14 +71,15 @@ export class AppRoot extends LitElement {
     const api = new ApiClient(location.origin, token);
     const wsUrl = `${location.origin.replace(/^http/, "ws")}/api/v1/ws`;
     const store = new HouseholdStore(api, (onMessage, onStatus) => new StateSocket(wsUrl, token, { onMessage, onStatus }));
-    this.attach(store);
+    this.attach(store, new Actions(store, api));
     void store.start();
   }
 
   /** Attach a store (tests pass a fake). */
-  attach(store: StoreLike) {
+  attach(store: StoreLike, actions: Actions | null = null) {
     this.detach();
     this.store = store;
+    this.actions = actions;
     this.paired = true;
     this.unsubscribe = store.subscribe((e) => {
       if (e.type === "auth_required") return this.unpair();
@@ -107,22 +121,37 @@ export class AppRoot extends LitElement {
     }
     const s = this.store.state;
     const id = this.store.selectedGroupId;
-    const group = id ? s?.groups[id] : undefined;
+    const group = (id ? s?.groups[id] : undefined) ?? null;
+    const rooms = group && s ? group.member_ids.map((m) => s.rooms[m]).filter((r) => r !== undefined) : [];
+    const art = group?.track?.art_url;
+    const close = () => { this.sheet = "none"; };
     return html`
-      <div class="ambient"></div>
+      <div class="ambient">${art ? html`<img src=${art} alt="" />` : nothing}</div>
       ${this.offline ? html`<div role="status" class="glass">${icon("wifiOff")} Reconnecting…</div>` : nothing}
-      <header>
-        <button class="pill glass" aria-label="Choose room">${icon("speaker")}<span>${group?.name ?? "No rooms"}</span>${icon("chevronDown")}</button>
-      </header>
-      <main>
-        <h1>${TABS.find(([t]) => t === this.tab)![1]}</h1>
-        ${this.tab === "home" ? nothing : html`<p class="muted">Coming with music search.</p>`}
-      </main>
-      <div class="dock">
-        <slot name="mini"></slot>
+      <div class="stage" ?data-back=${this.sheet !== "none"} ?inert=${this.sheet !== "none"}>
+        <header>
+          <button class="pill glass" aria-label="Choose room: ${group?.name ?? "none"}" @click=${() => { this.sheet = "rooms"; }}>
+            ${icon("speaker")}<span>${group?.name ?? "No rooms"}</span>${icon("chevronDown")}</button>
+        </header>
+        <main>
+          <h1>${TABS.find(([t]) => t === this.tab)![1]}</h1>
+          ${this.tab === "home"
+            ? html`<re-home .state=${s} .group=${group} .actions=${this.actions}
+                @expand=${() => { this.sheet = "player"; }} @select=${(e: CustomEvent<string>) => this.store?.select(e.detail)}></re-home>`
+            : html`<p class="muted">Coming with music search.</p>`}
+        </main>
+      </div>
+      <div class="dock" ?data-back=${this.sheet !== "none"} ?inert=${this.sheet !== "none"}>
+        ${this.tab !== "home" ? html`<re-mini-player .group=${group} .actions=${this.actions}
+          @expand=${() => { this.sheet = "player"; }}></re-mini-player>` : nothing}
         <nav class="glass" aria-label="Main">
           ${TABS.map(([t, label]) => html`<button aria-current=${this.tab === t ? "page" : "false"} @click=${() => { this.tab = t; }}>${icon(t)}${label}</button>`)}
         </nav>
-      </div>`;
+      </div>
+      <re-now-playing ?open=${this.sheet === "player"} .group=${group} .rooms=${rooms} .actions=${this.actions}
+        @close=${close}></re-now-playing>
+      <re-room-switcher ?open=${this.sheet === "rooms"} .groups=${s ? Object.values(s.groups).sort((a, b) => a.name.localeCompare(b.name)) : []}
+        .selected=${id} @close=${close}
+        @select=${(e: CustomEvent<string>) => { this.store?.select(e.detail); close(); }}></re-room-switcher>`;
   }
 }
