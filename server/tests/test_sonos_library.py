@@ -89,6 +89,28 @@ def test_favourites_mark_stations_not_queueable():
     assert mix.art_url == "https://a/b.jpg"
 
 
+def test_one_malformed_favourite_never_fails_the_list():
+    from xml.etree.ElementTree import ParseError
+
+    class Malformed(Fav):
+        @property
+        def reference(self):
+            raise ParseError("not well-formed")
+
+    class NoArt(Fav):
+        @property
+        def album_art_uri(self):
+            raise ValueError("odd item")
+
+        @album_art_uri.setter
+        def album_art_uri(self, _v):
+            pass
+
+    spk = Spk(favs=[Malformed("Bad", "x"), NoArt("Odd", "x-sonos-http:o"),
+                    Fav("Ok", "x-sonos-http:t")])
+    assert [f.title for f in library.favorites(spk)] == ["Ok"]
+
+
 def test_favourites_skip_entries_without_metadata():
     spk = Spk(favs=[Fav("Broken", None), Fav("Ok", "x-sonos-http:t")])
     assert [f.title for f in library.favorites(spk)] == ["Ok"]

@@ -5,7 +5,7 @@ import pytest
 from soco.exceptions import SoCoException
 
 from roomencore.config import Settings
-from roomencore.errors import SpeakerError
+from roomencore.errors import InvalidRequest, SpeakerError
 from roomencore.sonos.soco_backend import SocoBackend
 from roomencore.state import StateStore
 
@@ -358,8 +358,6 @@ async def test_any_speaker_is_first_available_coordinator_or_none():
 
 # ---------- M3: library and station play ----------
 
-from roomencore.errors import InvalidRequest  # noqa: E402
-
 QUEUE_DIDL = ('<DIDL-Lite xmlns:dc="http://purl.org/dc/elements/1.1/" '
               'xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/" '
               'xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/">'
@@ -411,6 +409,11 @@ async def test_queue_item_didl_reads_the_active_private_queue():
         assert uri == "x-sonos-http:t" and "<dc:title>Song</dc:title>" in didl
         with pytest.raises(InvalidRequest):
             await backend.queue_item_didl("A", 7)
+        a.calls.clear()
+        a.browsed.clear()
+        with pytest.raises(InvalidRequest):
+            await backend.queue_item_didl("A", -1)
+        assert a.calls == [] and a.browsed == []
     finally:
         await backend.stop()
 
@@ -419,11 +422,12 @@ async def test_station_next_is_invalid_without_speaker_calls():
     a = LibrarySpeaker("A", "Bathroom", "10.0.0.5")
     backend, _ = await start([a], poll=60)
     a.calls.clear()
+    a.browsed.clear()
     try:
         for mode in ("next", "end", "replace"):
             with pytest.raises(InvalidRequest):
                 await backend.enqueue("A", "x-sonosapi-stream:s1?sid=254", "<m/>", mode)
-        assert a.calls == []
+        assert a.calls == [] and a.browsed == []
     finally:
         await backend.stop()
 

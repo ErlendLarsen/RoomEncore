@@ -448,9 +448,11 @@ class SocoBackend:
 
     async def queue_item_didl(self, group_id: str, position: int) -> tuple[str, str]:
         coord = self._coordinator(group_id)
+        if position < 0:
+            raise InvalidRequest(f"position {position} out of range")
         items, total = await self._run(
             group_id, lambda: browse_queue(coord, active_queue_id(coord), position, 1))
-        if position < 0 or not items:
+        if not items:
             raise InvalidRequest(f"position {position} out of range (queue has {total})")
         return items[0].get_uri(), to_didl_string(items[0])
 

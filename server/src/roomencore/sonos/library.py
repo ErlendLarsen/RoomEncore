@@ -5,15 +5,17 @@ Library data is household-wide, so any reachable speaker answers. Run these in a
 
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 from soco.data_structures import to_didl_string
-from soco.exceptions import SoCoException
 from soco.plugins.sharelink import ShareLinkPlugin
 
 from roomencore.errors import InvalidRequest, NotFound
 from roomencore.model import MediaItem
 from roomencore.music.streams import is_stream
+
+log = logging.getLogger(__name__)
 
 APPEND = 4294967295  # 2**32 - 1: "at the end", as SoCo's add_item_to_sonos_playlist sends
 
@@ -40,16 +42,20 @@ def favorites(spk: Any) -> list[MediaItem]:
     items = []
     for fav in spk.music_library.get_sonos_favorites(complete_result=True):
         try:
-            uri = fav.reference.get_uri()
-        except (SoCoException, IndexError):  # no resMD or no resource: not playable
-            continue
-        station = is_stream(uri)
-        items.append(MediaItem(
-            id=fav.item_id, title=fav.title, subtitle=getattr(fav, "description", None) or None,
-            art_url=_art(spk, getattr(fav, "album_art_uri", None)),
-            kind="station" if station else "favorite", service="Sonos", uri=uri,
-            metadata=fav.resource_meta_data, queueable=not station))
+            items.append(_favorite(spk, fav))
+        except Exception as exc:  # noqa: BLE001 - one odd favourite must not hide the rest
+            log.debug("Skipping favourite %r: %s", getattr(fav, "title", "?"), exc)
     return items
+
+
+def _favorite(spk: Any, fav: Any) -> MediaItem:
+    uri = fav.reference.get_uri()  # raises without resMD/resource, or on bad XML
+    station = is_stream(uri)
+    return MediaItem(
+        id=fav.item_id, title=fav.title, subtitle=getattr(fav, "description", None) or None,
+        art_url=_art(spk, getattr(fav, "album_art_uri", None)),
+        kind="station" if station else "favorite",
+        service="Sonos", uri=uri, metadata=fav.resource_meta_data, queueable=not station)
 
 
 def playlists(spk: Any) -> list[MediaItem]:
