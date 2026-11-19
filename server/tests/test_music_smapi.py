@@ -1,4 +1,6 @@
 import stat
+import threading
+import time
 
 import pytest
 from soco.exceptions import MusicServiceAuthException
@@ -210,3 +212,20 @@ async def test_auth_fault_drops_token_so_service_shows_unlinked(make):
     with pytest.raises(NeedsLink):
         await svc.search("x", ["track"], 1)
     assert not svc.linked()
+
+
+async def test_search_asks_for_each_kind_at_once(make):
+    # One SOAP round trip per kind; one after another, "All" took longer than the per-service limit.
+    svc, tokens = make()
+    tokens.save_token_pair(9, "hh", ("t", "k"))
+    await svc.search("warm", ["track"], 1)
+    inst = StandIn.instances[0]
+    both = threading.Barrier(3, timeout=2)
+
+    def slow(category, term="", index=0, count=100):
+        both.wait()  # only passes when all three kinds are in flight together
+        time.sleep(0.01)
+        return [track()]
+    inst.search = slow
+    items = await svc.search("x", ["track", "album", "playlist"], 1)
+    assert len(items) == 3
