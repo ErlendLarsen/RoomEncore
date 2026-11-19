@@ -1,5 +1,5 @@
 import { LitElement, css, html, nothing } from "lit";
-import { customElement, state } from "lit/decorators.js";
+import { customElement, property, state } from "lit/decorators.js";
 import { ApiClient, HouseholdStore, StateSocket } from "@roomencore/client";
 import { TOKEN_KEY, readToken } from "./pairing";
 import { icon } from "./icons";
@@ -20,9 +20,10 @@ import "./views/playlist-view";
 import "./views/services-sheet";
 import "./views/item-menu";
 import "./views/playlist-sheet";
+import "./views/scene-editor";
 import type { MenuChoice } from "./views/item-menu";
 import type { PlaylistSource } from "./views/playlist-sheet";
-import type { Group, MediaItem } from "@roomencore/client";
+import type { Group, MediaItem, Scene } from "@roomencore/client";
 import { artSrc, setArtToken } from "./art";
 import { QueueModel } from "./queue-model";
 import { SearchModel } from "./search-model";
@@ -67,6 +68,8 @@ export class AppRoot extends LitElement {
       border-radius: 999px; font-size: 13px; --icon: 16px; }
   `];
 
+  /** False hides scene New/Edit (Task 7: non-admin Home Assistant users). */
+  @property({ type: Boolean }) canEdit = true;
   @state() private store: StoreLike | null = null;
   @state() private tab: Tab = "home";
   @state() private offline = false;
@@ -84,6 +87,10 @@ export class AppRoot extends LitElement {
   @state() private menuOpen = false;
   @state() private adding: PlaylistSource | null = null;
   @state() private addOpen = false;
+  @state() private scenes: Scene[] = [];
+  /** The scene being edited (null: a new one). Kept while the editor animates out. */
+  @state() private editing: Scene | null = null;
+  @state() private editorOpen = false;
   private api: ApiClient | null = null;
   private queue: QueueModel | null = null;
   private search: SearchModel | null = null;
@@ -137,10 +144,26 @@ export class AppRoot extends LitElement {
         if (m?.type === "error") this.say(m.detail || m.error || "Something went wrong");
       }
       if (e.type === "queue_changed") this.queue?.onQueueChanged(e.group_id, e.queue_version);
+      if (e.type === "scenes_changed") void this.loadScenes();
       this.requestUpdate();
     });
     this.onStatus();
+    void this.loadScenes();
   }
+
+  private async loadScenes() {
+    if (!this.api) return;
+    try { this.scenes = (await this.api.scenes()) ?? []; } catch { /* keep what we have */ }
+  }
+
+  private playScene(id: string) {
+    const s = this.scenes.find((x) => x.id === id);
+    if (!this.api || !s) return;
+    this.say(`Playing ${s.name}`);
+    this.api.playScene(id).catch(() => this.say(`Couldn't play ${s.name}`));
+  }
+
+  private editScene(scene: Scene | null) { this.editing = scene; this.editorOpen = true; }
 
   private detach() {
     this.unsubscribe?.();
@@ -151,6 +174,8 @@ export class AppRoot extends LitElement {
     this.search?.stop();
     this.search = null;
     this.pushed = null;
+    this.scenes = [];
+    this.editorOpen = false;
     this.clearBanner();
   }
 
@@ -222,7 +247,7 @@ export class AppRoot extends LitElement {
     const close = () => { this.sheet = "none"; };
     const queue = this.queueFor(id);
     const openQueue = () => { this.sheet = "queue"; };
-    const over = this.sheet !== "none" || this.menuOpen || this.addOpen;
+    const over = this.sheet !== "none" || this.menuOpen || this.addOpen || this.editorOpen;
     return html`
       <div class="ambient">${art ? html`<img src=${artSrc(art)} alt="" />` : nothing}</div>
       ${this.offline ? html`<div role="status" class="glass">${icon("wifiOff")} Reconnecting…</div>` : nothing}
@@ -237,6 +262,10 @@ export class AppRoot extends LitElement {
           ${this.tab === "home"
             ? html`<re-home .state=${s} .group=${group} .actions=${this.actions}
                 .queue=${queue} .rev=${this.queueRev} @queue=${openQueue}
+                .scenes=${this.scenes} .canEdit=${this.canEdit}
+                @play-scene=${(e: CustomEvent<string>) => this.playScene(e.detail)}
+                @edit-scene=${(e: CustomEvent<string>) => this.editScene(this.scenes.find((x) => x.id === e.detail) ?? null)}
+                @new-scene=${() => this.editScene(null)}
                 @expand=${() => { this.sheet = "player"; }} @select=${(e: CustomEvent<string>) => this.store?.select(e.detail)}></re-home>`
             : this.tab === "search"
               ? html`<re-search .model=${this.searchModel()} .rev=${this.searchRev} .group=${group} .actions=${this.actions}
@@ -272,6 +301,8 @@ export class AppRoot extends LitElement {
         @choose=${(e: CustomEvent<MenuChoice>) => this.onChoose(e.detail, group)} @close=${() => { this.menuOpen = false; }}></re-item-menu>
       <re-playlist-sheet ?open=${this.addOpen} .api=${this.api} .source=${this.adding}
         @toast=${(e: CustomEvent<string>) => this.say(e.detail)} @close=${() => { this.addOpen = false; }}></re-playlist-sheet>
+      <re-scene-editor ?open=${this.editorOpen} .scene=${this.editing} .rooms=${s ? Object.values(s.rooms) : []} .api=${this.api}
+        @saved=${() => void this.loadScenes()} @close=${() => { this.editorOpen = false; }}></re-scene-editor>
       <re-group-sheet ?open=${this.sheet === "group"} .state=${s} .group=${group} .actions=${this.actions}
         @close=${close}></re-group-sheet>`;
   }
