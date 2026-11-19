@@ -160,6 +160,36 @@ async def test_regroup_state_is_fresh_immediately():
         await backend.stop()
 
 
+async def test_dropping_the_coordinator_hands_the_music_to_the_room_left():
+    # Bathroom leads Bathroom + Kitchen; untick Bathroom -> Kitchen keeps playing, Bathroom leaves.
+    CachedTopologySpeaker.registry, CachedTopologySpeaker.topology = {}, {}
+    CachedTopologySpeaker.pending = {}
+    bath = CachedTopologySpeaker("A", "Bathroom", "10.0.0.5")
+    kitchen = CachedTopologySpeaker("B", "Kitchen", "10.0.0.6")
+    handed = []
+
+    def delegate(args):
+        args = dict(args)
+        handed.append((args["NewCoordinator"], args["RejoinGroup"]))
+        pend = CachedTopologySpeaker.pending
+        for uid, coord in list(CachedTopologySpeaker.topology.items()):
+            if coord == "A":
+                pend[uid] = args["NewCoordinator"]
+        pend["A"] = "A"
+
+    bath.avTransport.DelegateGroupCoordinationTo = delegate
+    backend, store = await start([bath, kitchen], poll=60)
+    try:
+        await backend.regroup("A", ["B"])
+        assert store.snapshot().groups["A"].member_ids == ("A", "B")
+        assert await backend.regroup("B", []) == "B"
+        assert handed == [("B", False)]
+        groups = store.snapshot().groups
+        assert groups["B"].member_ids == ("B",) and groups["A"].member_ids == ("A",)
+    finally:
+        await backend.stop()
+
+
 async def test_refresh_tolerates_discovery_adding_speakers_mid_read():
     a = StubSpeaker("A", "Living Room", "10.0.0.5")
     backend, store = await start([a], poll=60)

@@ -368,12 +368,23 @@ class SocoBackend:
         coord = self._room(coordinator_id)
         wanted = [m for m in dict.fromkeys(member_ids) if m != coordinator_id]
         speakers = [self._room(m) for m in wanted]
-        current = self._store.snapshot().groups.get(coordinator_id) if self._store else None
-        dropped = [m for m in (current.member_ids if current else ()) if m != coordinator_id
-                   and m not in wanted]
+        snap = self._store.snapshot() if self._store else None
+        room = snap.rooms.get(coordinator_id) if snap else None
+        current = snap.groups.get(room.group_id) if snap and room else None
+        old = current.coordinator_id if current else None
+        # The leading room was unticked: hand it the music instead of breaking the group up.
+        handover = old is not None and old != coordinator_id and old not in wanted
+        dropped = [m for m in (current.member_ids if current else ())
+                   if m not in (coordinator_id, old if handover else None) and m not in wanted]
 
         def apply() -> None:
-            if coord.group.coordinator.uid != coordinator_id:
+            if handover:
+                self._speakers[old].avTransport.DelegateGroupCoordinationTo([
+                    ("InstanceID", 0), ("NewCoordinator", coordinator_id), ("RejoinGroup", False)])
+                state = getattr(coord, "zone_group_state", None)
+                if state is not None:
+                    state.poll(coord)
+            elif coord.group.coordinator.uid != coordinator_id:
                 coord.unjoin()
             for uid in dropped:
                 self._speakers[uid].unjoin()
