@@ -44,7 +44,30 @@ Apple API ids map directly onto Sonos item ids; no SMAPI call needed. Account co
 | Station `ra.…` | `x-sonosapi-radio:radio%3Ara.<id>?sid=204&flags=8300&sn=3` → `SetAVTransportURI` | `100c706cradio%3A…` (prefix not checked), `object.item.audioItem.audioBroadcast` | ✅ 2–5 s, new track each start |
 | Library album | `x-rincon-cpcontainer:1004206clibraryalbum%3A…` (from favourites, M0) | | not re-tested |
 
-Not tested: single songs by id (expect `x-sonos-http:song%3A<id>.mp4?sid=204…`), live DRM radio (`ra.<num>`), skipping on stations.
+## Verified URI table (M3 Task 1, 2026-11-19)
+
+Checked with `spike/m3_uri_check.py`, Living Room at volume 0. Every row: `AddURIToQueue` with the DIDL below, then `play_from_queue(0)`. Ids are public catalogue items (iTunes search, a public Spotify editorial playlist).
+
+| Item | URI | DIDL item id / class | Result |
+|---|---|---|---|
+| Apple song | `x-sonos-http:song%3A<id>.mp4?sid=204&flags=8232&sn=<sn>` | `10032020song%3A<id>`, `object.item.audioItem.musicTrack` | ✅ playing in 2.4 s |
+| Apple catalogue album | `x-rincon-cpcontainer:1004206calbum%3A<id>?sid=204&flags=8300&sn=<sn>` | same id, `object.container.album.musicAlbum` | ✅ 2.7 s, 5 tracks |
+| Apple library album | `x-rincon-cpcontainer:1004206clibraryalbum%3Al.<id>?…` | same id, `musicAlbum` | not re-tested (needs a library id from the Apple API); pattern from M0 favourites. Fallback: share link |
+| Apple library song (seen in queues) | `x-sonos-http:librarytrack%3Ai.<id>.mp4?sid=204&flags=8232&sn=<sn>` | | observed, not played |
+| Spotify track | `x-sonos-spotify:spotify%3Atrack%3A<id>?sid=9&flags=8232&sn=<sn>` | `00032020spotify%3Atrack%3A<id>`, `musicTrack` | ✅ 2.3 s |
+| Spotify album | `x-rincon-cpcontainer:1004206cspotify%3Aalbum%3A<id>?sid=9&flags=8300&sn=<sn>` | same id, `object.container.album.musicAlbum` | ✅ 1.5 s |
+| Spotify playlist | `x-rincon-cpcontainer:1006206cspotify%3Aplaylist%3A<id>?sid=9&flags=8300&sn=<sn>` | same id, `object.container.playlistContainer` | ✅ 1.6 s, 50 tracks |
+
+Findings:
+
+- **Spotify is `sid=9` on this household, not 12.** Real queue items read `x-sonos-spotify:…?sid=9&flags=8232&sn=2`; SoCo's service list also gives Spotify sid 9, service type 2311. Do not hard-code 12; take sid from the household (queue/favourite URIs, else the service list).
+- **desc** is `SA_RINCON<type>_X_#Svc<type>-<suffix>-Token`, with type = sid·256+7 (Apple 52231, Spotify 2311). Spotify accepted suffix `0` (`SA_RINCON2311_X_#Svc2311-0-Token`). Apple's suffix is household-specific and must be read from a favourite or queue metadata.
+- **sn** comes from existing URIs (Apple `sn=3`, Spotify `sn=2` here). Queue item URIs carry it even when there is no favourite, so discovery should read favourites, then the queue.
+- **Account listing** (`/status/accounts` via SoCo `Account.get_accounts`) returned one unrelated account with `sn=0` and no desc: not usable for discovery.
+- **SMAPI Spotify search** needs AppLink auth, so item ids could not be checked by search. Sonos queue URIs embed the plain Spotify URI (`spotify:track:<id>`), so refs can use Spotify URIs as ids.
+- Apple songs play with `flags=8232` (what Sonos itself writes); 8224 was not needed.
+
+Not tested (M2 spike): single songs by id (expect `x-sonos-http:song%3A<id>.mp4?sid=204…`), live DRM radio (`ra.<num>`), skipping on stations.
 
 ## Risks
 

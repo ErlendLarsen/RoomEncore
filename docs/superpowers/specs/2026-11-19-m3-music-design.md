@@ -175,8 +175,8 @@ URI patterns:
   - Catalogue playlist: `…1006206cplaylist%3Apl.<id>`
   - Album: `…1004206calbum%3A<id>`
   - Station: `x-sonosapi-radio:radio%3Ara.<id>…` with class `audioBroadcast`
-  - Single song: not yet verified. Expected `x-sonos-http:song%3A<id>.mp4?sid=…&flags=8224&sn=…`.
-- **Spotify:** not yet verified. Expected `x-rincon-cpcontainer:1006206cspotify%3Aplaylist%3A<id>?sid=12…` and `x-sonos-spotify:spotify%3Atrack%3A<id>?sid=12&flags=8224&sn=…`.
+  - Single song: `x-sonos-http:song%3A<id>.mp4?sid=204&flags=8232&sn=…`, item id `10032020song%3A<id>` (verified M3 Task 1).
+- **Spotify:** verified M3 Task 1. sid is read from the household (9 here, not 12). Track `x-sonos-spotify:spotify%3Atrack%3A<id>?sid=<sid>&flags=8232&sn=…` (item id `00032020…`); album `x-rincon-cpcontainer:1004206cspotify%3Aalbum%3A<id>?…&flags=8300…`; playlist `…1006206cspotify%3Aplaylist%3A<id>…`. desc `SA_RINCON<sid·256+7>_X_#Svc<…>-0-Token`.
 - **Fallback for any unverified pattern:** SoCo's share-link plugin with the service's public URL (music.apple.com or open.spotify.com). M0 proved this path for Apple albums. It needs no account values.
 - **First plan step:** a short manual check on the real speakers, muted, confirms the unverified patterns (Apple song, Apple album, Spotify track/album/playlist) before code depends on them.
 
