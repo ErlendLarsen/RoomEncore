@@ -7,7 +7,7 @@ const clamp = (n: number) => Math.max(0, Math.min(100, Math.round(n)));
 @customElement("re-volume")
 export class Volume extends LitElement {
   static styles = css`
-    :host { display: block; position: relative; overflow: hidden; border-radius: inherit; touch-action: none;
+    :host { display: block; position: relative; overflow: hidden; border-radius: inherit; touch-action: pan-y;
       cursor: pointer; user-select: none; -webkit-user-select: none; }
     :host([disabled]) { opacity: .4; cursor: default; }
     :host(:focus-visible) { outline: 2px solid var(--fg); }

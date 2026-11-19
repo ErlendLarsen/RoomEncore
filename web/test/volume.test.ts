@@ -104,4 +104,10 @@ describe("<re-volume>", () => {
     key(el, "ArrowRight");
     expect(seen).toEqual([]);
   });
+
+  it("lets the page scroll vertically (touch-action: pan-y)", async () => {
+    const { Volume } = await import("../src/views/volume");
+    const css = String((Volume.styles as { cssText?: string }).cssText ?? Volume.styles);
+    expect(css).toContain("touch-action: pan-y");
+  });
 });

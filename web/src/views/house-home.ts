@@ -52,6 +52,7 @@ export class HouseHome extends LitElement {
     .spk[data-in] { --fill: rgb(201 141 107 / .34); }
     .spk[data-off] { opacity: .5; }
     .spk re-volume { position: absolute; inset: 0; z-index: 0; border-radius: inherit; }
+    .spk re-volume[disabled] { opacity: 1; }
     .spk .lk { position: relative; z-index: 1; width: 44px; height: 44px; border-radius: 50%; --icon: 18px; }
     .spk .lk i { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: rgb(0 0 0 / .25); }
     .spk .lk[aria-pressed=true] i { background: var(--fg); color: var(--bg); }
