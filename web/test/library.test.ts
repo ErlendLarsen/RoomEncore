@@ -110,7 +110,23 @@ describe("<re-services>", () => {
   const btn = (el: ServicesSheet, text: string) =>
     [...el.shadowRoot!.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent!.includes(text))!;
   const tab = { location: { href: "" }, close: vi.fn(), opener: {} };
-  beforeEach(() => { tab.location.href = ""; tab.close.mockClear(); vi.stubGlobal("open", vi.fn(() => tab)); });
+  beforeEach(() => { tab.location.href = ""; tab.close.mockClear(); vi.stubGlobal("open", vi.fn(() => tab)); localStorage.clear(); });
+
+  it("a pending link survives a reload, so Done is still there when the person comes back", async () => {
+    // The login can replace the app's page (or iOS can reload the PWA) before Done is tapped.
+    let linked = false;
+    const api = { musicServices: async () => svcs(linked), beginLink: async () => "https://x",
+      completeLink: vi.fn(async () => { linked = true; }) };
+    const first = await sheet(api);
+    btn(first, "Link").click(); await flush(first);
+    first.remove();
+    const again = await sheet(api);
+    btn(again, "Done – I've logged in").click(); await flush(again); await flush(again);
+    expect(api.completeLink).toHaveBeenCalledWith("Spotify");
+    again.remove();
+    const after = await sheet(api);
+    expect(btn(after, "Done")).toBeUndefined();
+  });
 
   it("Link opens the tab synchronously, sets its URL after beginLink, then Done calls completeLink and refreshes", async () => {
     let linked = false;

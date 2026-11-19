@@ -3,6 +3,9 @@ import { customElement, property, state } from "lit/decorators.js";
 import { ApiError, type ApiClient, type MusicService } from "@roomencore/client";
 import { parts, shared } from "../shared";
 
+const PENDING = "roomencore.linking";
+const pending = () => { try { return localStorage.getItem(PENDING); } catch { return null; } };
+
 /** Music services and linking. Link opens the service's login in a new tab; once the person has logged in, Done checks it.
  *  Never polls: each check is one tap. Fires `close` and `linked`. */
 @customElement("re-services")
@@ -31,11 +34,18 @@ export class ServicesSheet extends LitElement {
   @state() private error: { name: string; text: string } | null = null;
 
   willUpdate(changed: Map<string, unknown>) {
-    if (changed.has("open") && this.open) { this.waiting = null; this.error = null; void this.refresh(); }
+    if (changed.has("open") && this.open) { this.waiting = pending(); this.error = null; void this.refresh(); }
   }
 
   private async refresh() {
     try { this.services = (await this.api?.musicServices()) ?? this.services; } catch { /* keep what we have */ }
+    if (this.services.some((s) => s.name === this.waiting && s.linked)) this.setWaiting(null);
+  }
+
+  /** Remembered across reloads: the login can replace this page, or iOS can reload the app, before Done. */
+  private setWaiting(name: string | null) {
+    this.waiting = name;
+    try { if (name) localStorage.setItem(PENDING, name); else localStorage.removeItem(PENDING); } catch { /* storage off */ }
   }
 
   private close = () => this.dispatchEvent(new CustomEvent("close", { bubbles: true, composed: true }));
@@ -47,8 +57,8 @@ export class ServicesSheet extends LitElement {
     this.busy = true; this.error = null;
     try {
       const url = await this.api!.beginLink(name);
+      this.setWaiting(name);
       if (tab) tab.location.href = url; else window.open(url, "_blank");
-      this.waiting = name;
     } catch {
       tab?.close();
       this.error = { name, text: "Couldn't start linking. Try again." };
@@ -61,7 +71,7 @@ export class ServicesSheet extends LitElement {
     this.busy = true; this.error = null;
     try {
       await this.api!.completeLink(name);
-      this.waiting = null;
+      this.setWaiting(null);
       await this.refresh();
       this.dispatchEvent(new CustomEvent("linked", { bubbles: true, composed: true }));
     } catch (e) {
