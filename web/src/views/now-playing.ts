@@ -21,7 +21,8 @@ export class NowPlaying extends LitElement {
   static styles = [shared, parts, css`
     :host([house]) * { scrollbar-width: none; }
     :host([house]) *::-webkit-scrollbar { display: none; }
-    .panel { top: 0; left: 0; right: 0; display: flex; flex-direction: column; overflow: hidden auto; overscroll-behavior: contain;
+    .sheet .panel { left: 0; right: 0; }
+    .panel { top: 0; display: flex; flex-direction: column; overflow: hidden auto; overscroll-behavior: contain;
       background: var(--bg); isolation: isolate;
       padding: calc(var(--sa-t) + var(--s2)) calc(var(--sa-r) + var(--s5)) calc(var(--sa-b) + var(--s4)) calc(var(--sa-l) + var(--s5)); }
     /* The blur needs room past the edges; clip it so it never makes the panel scrollable. */
