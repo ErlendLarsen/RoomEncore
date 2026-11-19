@@ -1,0 +1,97 @@
+import pytest
+
+from roomencore.errors import InvalidRequest
+from roomencore.model import MediaItem
+from roomencore.scenes.model import Scene, SceneRoom
+from roomencore.scenes.player import play_scene
+from roomencore.state import StateStore
+
+
+async def started(fake):
+    store = StateStore()
+    await fake.start(store)
+    return store
+
+
+def item(uri="uri:song", kind="playlist", queueable=True):
+    return MediaItem(id="x", title="X", subtitle=None, art_url=None, kind=kind,
+                     service="Sonos", uri=uri, metadata=None, queueable=queueable)
+
+
+def scene(rooms=(("RINCON_B", 30), ("RINCON_C", 40)), coordinator="RINCON_B",
+          source=None, shuffle=True, repeat="all"):
+    return Scene(id="s1", name="S", rooms=tuple(SceneRoom(r, v) for r, v in rooms),
+                 coordinator_room_id=coordinator, source=source, shuffle=shuffle,
+                 repeat=repeat)
+
+
+async def test_groups_sets_volumes_modes_and_plays(fake):
+    store = await started(fake)
+    await play_scene(fake, store, scene(source=item()))
+    state = store.snapshot()
+    group = state.groups["RINCON_B"]
+    assert set(group.member_ids) == {"RINCON_B", "RINCON_C"}
+    assert group.coordinator_id == "RINCON_B"
+    assert state.rooms["RINCON_B"].volume == 30
+    assert state.rooms["RINCON_C"].volume == 40
+    assert group.shuffle is True and group.repeat == "all"
+    assert group.playback == "playing"
+    assert group.track.uri == "uri:song"
+
+
+async def test_station_plays_without_queue_clear(fake):
+    store = await started(fake)
+    uri = "x-sonosapi-stream:s1"
+    await play_scene(fake, store, scene(source=item(uri, "station", False)))
+    group = store.snapshot().groups["RINCON_B"]
+    assert group.playback == "playing"
+    assert group.track.uri == uri
+
+
+async def test_rooms_outside_scene_untouched(fake):
+    store = await started(fake)
+    await fake.set_room_volume("RINCON_A", 55)
+    await fake.enqueue("RINCON_A", "uri:a", None, "play_now")
+    before = store.snapshot()
+    await play_scene(fake, store, scene(source=item()))
+    after = store.snapshot()
+    assert after.groups["RINCON_A"] == before.groups["RINCON_A"]
+    assert after.rooms["RINCON_A"].volume == 55
+    assert after.groups["RINCON_A"].playback == "playing"
+
+
+async def test_missing_room_skipped(fake):
+    store = await started(fake)
+    await play_scene(fake, store, scene(
+        rooms=(("RINCON_B", 30), ("RINCON_GONE", 10), ("RINCON_C", 40)), source=item()))
+    group = store.snapshot().groups["RINCON_B"]
+    assert set(group.member_ids) == {"RINCON_B", "RINCON_C"}
+    assert group.playback == "playing"
+
+
+async def test_missing_coordinator_first_present_room_leads(fake):
+    store = await started(fake)
+    await play_scene(fake, store, scene(
+        rooms=(("RINCON_GONE", 10), ("RINCON_C", 40), ("RINCON_B", 30)),
+        coordinator="RINCON_GONE", source=item()))
+    group = store.snapshot().groups["RINCON_C"]
+    assert group.coordinator_id == "RINCON_C"
+    assert set(group.member_ids) == {"RINCON_B", "RINCON_C"}
+    assert group.playback == "playing"
+
+
+async def test_all_rooms_missing_raises_invalid_request(fake):
+    store = await started(fake)
+    with pytest.raises(InvalidRequest):
+        await play_scene(fake, store, scene(rooms=(("NOPE", 10),), coordinator="NOPE"))
+
+
+async def test_no_source_only_groups_and_volumes(fake):
+    store = await started(fake)
+    await play_scene(fake, store, scene(source=None))
+    state = store.snapshot()
+    group = state.groups["RINCON_B"]
+    assert set(group.member_ids) == {"RINCON_B", "RINCON_C"}
+    assert state.rooms["RINCON_C"].volume == 40
+    assert group.playback == "stopped"
+    assert group.track is None
