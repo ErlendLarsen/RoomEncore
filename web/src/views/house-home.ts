@@ -7,6 +7,7 @@ import { icon } from "../icons";
 import { clock, progressAt } from "../progress";
 import { type QueueModel, startTimes } from "../queue-model";
 import { parts, shared } from "../shared";
+import { swipeHandlers } from "../swipe";
 import { Ticker } from "../ticker";
 import { cover, playButton } from "./bits";
 import "./scenes-shelf";
@@ -37,7 +38,11 @@ export class HouseHome extends LitElement {
     .bar { height: 4px; border-radius: 2px; background: var(--track); margin-top: 22px; }
     .bar i { display: block; height: 100%; border-radius: inherit; background: var(--fg); }
     .times { display: flex; justify-content: space-between; margin-top: 8px; font-size: 13px; }
+    .coverwrap { touch-action: pan-y; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; width: fit-content; }
+    .coverwrap img { pointer-events: none; -webkit-user-drag: none; }
     .ctl { display: flex; gap: var(--s4); align-items: center; margin-top: var(--s4); }
+    .ctl .mode { width: 44px; height: 44px; border-radius: 50%; --icon: 20px; color: var(--fg-2); }
+    .ctl .mode[aria-pressed=true] { color: var(--fg); }
     .round { width: 58px; height: 58px; border-radius: 50%; background: rgb(255 255 255 / .1); }
     .play { box-shadow: none !important; --icon: 30px; }
     .next { all: unset; box-sizing: border-box; cursor: pointer; display: block; width: 100%; }
@@ -110,6 +115,18 @@ export class HouseHome extends LitElement {
     </div>`;
   }
 
+  private coverSwipe = swipeHandlers((dir) => {
+    const g = this.group;
+    if (!g) return;
+    if (dir === "left") this.actions?.next(g.id); else this.actions?.previous(g.id);
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const out = dir === "left" ? -40 : 40;
+    this.shadowRoot?.querySelector<HTMLElement>("[data-cover]")?.animate?.(
+      [{ transform: "translateX(0)", opacity: 1 }, { transform: `translateX(${out}px)`, opacity: 0 },
+        { transform: `translateX(${-out}px)`, opacity: 0 }, { transform: "translateX(0)", opacity: 1 }],
+      { duration: 180, easing: "ease-out" });
+  });
+
   private upNext(g: Group | null, pos: number) {
     const q = this.queue, cur = g?.queue_position;
     if (!g || !q || cur == null || q.groupId !== g.id) return nothing;
@@ -141,16 +158,21 @@ export class HouseHome extends LitElement {
     const playing = rooms.filter((r) => s.groups[r.group_id]?.playback === "playing").length;
     return html`<div class="grid">
       <section class="stage" aria-label="Now playing">
-        ${cover(g?.track)}
+        <div class="coverwrap" data-cover @pointerdown=${this.coverSwipe.down} @pointermove=${this.coverSwipe.move}
+          @pointerup=${this.coverSwipe.up} @pointercancel=${this.coverSwipe.cancel}>${cover(g?.track)}</div>
         <button class="title" aria-label="Open now playing" @click=${() => this.emit("expand")}>${g?.track?.title ?? "Nothing playing"}</button>
         <div class="artist" ?data-one=${!!g?.track}>${g?.track ? [g.track.artist, g.track.album].filter(Boolean).join(" · ") : g ? `${g.name} is quiet. Pick something in Search or Library.` : ""}</div>
         ${g?.track ? html`
           <div class="bar"><i style="width:${dur ? Math.min(100, (100 * pos) / dur) : 0}%"></i></div>
           <div class="times mono muted"><span>${clock(pos)}</span><span>${dur ? `−${clock(Math.max(0, dur - pos))}` : ""}</span></div>
           <div class="ctl">
+            <button class="mode" aria-label="Shuffle" aria-pressed=${g.shuffle ? "true" : "false"}
+              @click=${() => this.actions?.toggleShuffle(g.id)}>${icon("shuffle")}</button>
             <button class="round" aria-label="Previous" @click=${() => this.actions?.previous(g.id)}>${icon("prev")}</button>
             ${playButton(g, () => this.actions?.togglePlay(g.id), 72)}
             <button class="round" aria-label="Next" @click=${() => this.actions?.next(g.id)}>${icon("next")}</button>
+            <button class="mode" aria-label="Repeat: ${g.repeat}" aria-pressed=${g.repeat !== "off" ? "true" : "false"}
+              @click=${() => this.actions?.cycleRepeat(g.id)}>${icon(g.repeat === "one" ? "repeatOne" : "repeat")}</button>
           </div>` : nothing}
       </section>
       <div class="side">

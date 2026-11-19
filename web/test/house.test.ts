@@ -80,3 +80,45 @@ describe("House mode", () => {
     expect(setGroupVolume).toHaveBeenCalledWith("LR", 55);
   });
 });
+
+describe("House stage cover and modes", () => {
+  async function stage() {
+    const el = document.createElement("re-house-home") as HouseHome;
+    const s = threeRooms();
+    const calls: string[] = [];
+    el.state = s;
+    el.group = s.groups.LR!;
+    el.actions = { next: (g: string) => calls.push(`next:${g}`), previous: (g: string) => calls.push(`prev:${g}`),
+      toggleShuffle: (g: string) => calls.push(`shuffle:${g}`), cycleRepeat: (g: string) => calls.push(`repeat:${g}`) } as never;
+    document.body.append(el);
+    await el.updateComplete;
+    return { el, calls, cov: el.shadowRoot!.querySelector<HTMLElement>("[data-cover]")! };
+  }
+  const swipe = (t: HTMLElement, dx: number) => {
+    const ev = (type: string, x: number) => new PointerEvent(type, { clientX: x, clientY: 100, pointerId: 1, bubbles: true });
+    t.dispatchEvent(ev("pointerdown", 200));
+    t.dispatchEvent(ev("pointermove", 200 + dx));
+    t.dispatchEvent(ev("pointerup", 200 + dx));
+  };
+
+  it("left swipe on the cover skips, right goes back, a tap does nothing", async () => {
+    const { cov, calls } = await stage();
+    swipe(cov, -120);
+    swipe(cov, 120);
+    swipe(cov, 3);
+    expect(calls).toEqual(["next:LR", "prev:LR"]);
+  });
+
+  it("shows Shuffle and Repeat around the transport controls", async () => {
+    const { el, calls } = await stage();
+    const labels = [...el.shadowRoot!.querySelectorAll(".ctl button")].map((b) => b.getAttribute("aria-label"));
+    expect(labels[0]).toBe("Shuffle");
+    expect(labels[1]).toBe("Previous");
+    expect(labels[3]).toBe("Next");
+    expect(labels[4]).toMatch(/^Repeat/);
+    const b = [...el.shadowRoot!.querySelectorAll<HTMLButtonElement>(".ctl .mode")];
+    expect(b[0]!.getAttribute("aria-pressed")).toBe("false");
+    b[0]!.click(); b[1]!.click();
+    expect(calls).toEqual(["shuffle:LR", "repeat:LR"]);
+  });
+});

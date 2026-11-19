@@ -35,7 +35,7 @@ export class NowPlaying extends LitElement {
     .sub { font-size: 17px; margin: 2px 0 var(--s2); }
     .times { display: flex; justify-content: space-between; font-size: 11px; margin-top: -4px; }
     .ctl { display: flex; justify-content: space-between; align-items: center; margin: var(--s3) 0 var(--s4); --icon: 26px; }
-    .ctl .mode { --icon: 20px; color: var(--fg-2); }
+    .ctl .mode { width: 44px; height: 44px; border-radius: 50%; --icon: 20px; color: var(--fg-2); }
     .ctl .mode[aria-pressed=true] { color: var(--fg); }
     .ctl .play { --icon: 28px; }
     /* Free space splits above the title and above the volume, like the system player. */

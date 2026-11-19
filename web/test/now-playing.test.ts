@@ -45,6 +45,16 @@ describe("now playing art swipe", () => {
     await el.updateComplete;
     expect(el.shadowRoot!.querySelector("h2")!.textContent).toBe("t2");
   });
+  it("has Shuffle and Repeat mode buttons that call the actions", async () => {
+    const { el } = await mount();
+    const calls: string[] = [];
+    el.actions = { toggleShuffle: (g: string) => calls.push(`shuffle:${g}`), cycleRepeat: (g: string) => calls.push(`repeat:${g}`) } as never;
+    await el.updateComplete;
+    const b = [...el.shadowRoot!.querySelectorAll<HTMLButtonElement>(".ctl .mode")];
+    expect(b[0]!.getAttribute("aria-pressed")).toBe("false");
+    b[0]!.click(); b[1]!.click();
+    expect(calls).toEqual(["shuffle:LR", "repeat:LR"]);
+  });
   it("ignores a short drag", async () => {
     const { art, calls } = await mount();
     drag(art, 20);
