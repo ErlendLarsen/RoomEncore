@@ -24,7 +24,11 @@ export class ApiClient {
       method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal,
     });
     const text = await res.text();
-    const data = text ? JSON.parse(text) : undefined;
+    let data: any;
+    try { data = text ? JSON.parse(text) : undefined; } catch {
+      if (!res.ok) throw new ApiError(res.status, "http_error"); // e.g. a plain-text 500
+      throw new ApiError(res.status, "bad_response");
+    }
     if (!res.ok) throw new ApiError(res.status, data?.error ?? "http_error", data?.detail);
     return data as T;
   }

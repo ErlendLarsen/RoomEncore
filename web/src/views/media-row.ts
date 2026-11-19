@@ -76,7 +76,7 @@ export class MediaRow extends LitElement {
     this.down = false;
     if (!this.swiping) return;
     const row = e.currentTarget as HTMLElement;
-    const swipe = classifySwipe(this.dx, e.clientY - this.y0, e.timeStamp - this.t0);
+    const swipe = e.type === "pointercancel" ? null : classifySwipe(this.dx, e.clientY - this.y0, e.timeStamp - this.t0);
     row.style.transition = ""; row.style.transform = ""; row.removeAttribute("data-drag");
     const under = this.renderRoot.querySelector<HTMLElement>(".under")!;
     delete under.dataset.dir; under.removeAttribute("data-armed");

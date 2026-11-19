@@ -267,7 +267,7 @@ export class AppRoot extends LitElement {
         .selected=${id} @close=${close} @group=${() => { this.sheet = "group"; }}
         @select=${(e: CustomEvent<string>) => { this.store?.select(e.detail); close(); }}></re-room-switcher>
       <re-services ?open=${this.sheet === "services"} .api=${this.api} @close=${close}
-        @linked=${() => { this.libraryRev++; }}></re-services>
+        @linked=${() => { this.libraryRev++; this.search?.refresh(); }}></re-services>
       <re-item-menu ?open=${this.menuOpen} .heading=${this.menu?.heading ?? ""} .choices=${this.menu?.choices ?? []}
         @choose=${(e: CustomEvent<MenuChoice>) => this.onChoose(e.detail, group)} @close=${() => { this.menuOpen = false; }}></re-item-menu>
       <re-playlist-sheet ?open=${this.addOpen} .api=${this.api} .source=${this.adding}

@@ -74,7 +74,7 @@ export class ServicesSheet extends LitElement {
 
   private row(s: MusicService) {
     const err = this.error?.name === s.name ? this.error.text : null;
-    const action = s.linked || s.kind !== "smapi" ? html`<span class="s muted">${s.linked ? "Linked" : "Built in"}</span>`
+    const action = s.linked || s.kind !== "smapi" ? html`<span class="s muted">${s.kind !== "smapi" ? "Built in" : "Linked"}</span>`
       : this.waiting === s.name
         ? html`<button class="act primary" ?disabled=${this.busy} @click=${() => void this.done(s.name)}>Done – I've logged in</button>`
         : html`<button class="act" ?disabled=${this.busy} aria-label="Link ${s.name}" @click=${() => void this.link(s.name)}>Link</button>`;

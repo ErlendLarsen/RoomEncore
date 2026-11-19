@@ -5,6 +5,7 @@ import type { Actions } from "../actions";
 import { artSrc } from "../art";
 import { icon } from "../icons";
 import { clock, progressAt } from "../progress";
+import { isQueueUri } from "../queue-uri";
 import type { QueueModel } from "../queue-model";
 import { parts, shared } from "../shared";
 import { Ticker } from "../ticker";
@@ -130,7 +131,7 @@ export class NowPlaying extends LitElement {
         <div class="top">
           <button aria-label="Close now playing" @click=${this.close}>${icon("chevronDown")}</button>
           <span class="muted">${g?.name ?? ""}</span>
-          <span class="acts">${cur != null ? html`<button data-more aria-label="More for ${t?.title ?? "this track"}"
+          <span class="acts">${cur != null && isQueueUri(g?.track?.uri) ? html`<button data-more aria-label="More for ${t?.title ?? "this track"}"
             @click=${() => this.dispatchEvent(new CustomEvent("playing-more", { detail: { title: t?.title ?? "", group_id: g!.id, queue_position: cur }, bubbles: true, composed: true }))}>${icon("more")}</button>` : nothing}
           <button aria-label="Queue" @click=${() => this.dispatchEvent(new CustomEvent("queue", { bubbles: true, composed: true }))}>${icon("queue")}</button></span>
         </div>

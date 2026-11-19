@@ -1,0 +1,84 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { MediaItem, SearchSection } from "@roomencore/client";
+import { SearchModel } from "../src/search-model";
+import "../src/views/media-row";
+import "../src/views/search-view";
+import "../src/views/now-playing";
+import "../src/views/services-sheet";
+import type { MediaRow } from "../src/views/media-row";
+import type { SearchView } from "../src/views/search-view";
+import type { NowPlaying } from "../src/views/now-playing";
+import type { ServicesSheet } from "../src/views/services-sheet";
+import { group } from "./fixtures";
+
+afterEach(() => { vi.useRealTimers(); document.body.innerHTML = ""; });
+
+const item = (over: Partial<MediaItem> = {}): MediaItem =>
+  ({ id: "1", title: "Dreams", subtitle: "Fleetwood Mac", art_url: null, kind: "track", service: "Apple Music",
+    uri: "u:1", metadata: null, queueable: true, ...over });
+
+describe("media row", () => {
+  it("a pointercancel resets the row without emitting", async () => {
+    const el = document.createElement("re-media-row") as MediaRow;
+    el.item = item();
+    document.body.append(el);
+    await el.updateComplete;
+    const fired: string[] = [];
+    for (const t of ["next", "end"]) el.addEventListener(t, () => fired.push(t));
+    const r = el.shadowRoot!.querySelector<HTMLElement>(".row")!;
+    const ev = (type: string, x: number) => r.dispatchEvent(new PointerEvent(type, { clientX: x, clientY: 0, button: 0, bubbles: true }));
+    ev("pointerdown", 100); ev("pointermove", 150); ev("pointermove", 220); ev("pointercancel", 220);
+    expect(fired).toEqual([]);
+    expect(r.style.transform).toBe("");
+    expect(r.hasAttribute("data-drag")).toBe(false);
+  });
+});
+
+describe("search", () => {
+  it("an empty section with no error renders no bare header", async () => {
+    const el = document.createElement("re-search") as SearchView;
+    el.model = { sections: [{ service: "Spotify", items: [] }, { service: "Apple Music", items: [item()] }],
+      loading: false, failed: false, query: "dre", kind: "all" } as never;
+    document.body.append(el);
+    await el.updateComplete;
+    expect([...el.shadowRoot!.querySelectorAll("h2")].map((h) => h.textContent)).toEqual(["Apple Music"]);
+  });
+
+  it("refresh re-runs the current query at once, and not when empty", () => {
+    vi.useFakeTimers();
+    const calls: string[] = [];
+    const api = { search: (q: string) => { calls.push(q); return new Promise<SearchSection[]>(() => {}); } };
+    const m = new SearchModel(api, () => {});
+    m.setQuery("dre"); vi.advanceTimersByTime(300);
+    m.refresh();
+    expect(calls).toEqual(["dre", "dre"]);
+    m.setQuery(""); m.refresh();
+    expect(calls).toHaveLength(2);
+  });
+});
+
+describe("now playing more menu", () => {
+  const more = async (uri: string | null) => {
+    const el = document.createElement("re-now-playing") as NowPlaying;
+    el.group = group({ queue_position: 0, track: { ...group().track!, uri } });
+    document.body.append(el);
+    await el.updateComplete;
+    return el.shadowRoot!.querySelector("[data-more]");
+  };
+  it("is offered for a queue track", async () => { expect(await more("x-sonos-spotify:abc")).not.toBeNull(); });
+  it.each(["x-sonosapi-stream:s1", "x-rincon-mp3radio://a", "aac://a", "x-rincon-stream:RINCON_1",
+    "x-sonos-htastream:RINCON_1:spdif", "x-sonosapi-hls-static:x", "hls-radio://x", null])(
+    "is hidden while %s plays", async (uri) => { expect(await more(uri)).toBeNull(); });
+});
+
+describe("services sheet", () => {
+  it("shows the catalogue as Built in, not Linked", async () => {
+    const el = document.createElement("re-services") as ServicesSheet;
+    el.api = { musicServices: async () => [{ name: "Apple Music", kind: "catalogue", linked: true }] } as never;
+    document.body.append(el);
+    el.open = true;
+    await el.updateComplete; await new Promise((r) => setTimeout(r, 0)); await el.updateComplete;
+    expect(el.shadowRoot!.textContent).toContain("Built in");
+    expect(el.shadowRoot!.textContent).not.toContain("Linked");
+  });
+});

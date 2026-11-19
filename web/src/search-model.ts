@@ -33,6 +33,13 @@ export class SearchModel {
     void this.run();
   }
 
+  /** Ask again for the current query, e.g. after a service was linked. */
+  refresh() {
+    if (this.query.trim().length < MIN_CHARS) return;
+    this.clear();
+    void this.run();
+  }
+
   stop() { this.clear(); }
 
   private clear() {

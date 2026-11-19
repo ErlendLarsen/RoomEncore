@@ -55,6 +55,7 @@ export class SearchView extends LitElement {
 
   private section(s: SearchSection) {
     const err = s.error;
+    if (!err && !s.items.length) return nothing;
     return html`<section><h2>${s.service}</h2>
       ${err === "relink"
         ? html`<button class="link" data-link @click=${() => this.dispatchEvent(new CustomEvent("link-service", { detail: { service: s.service }, bubbles: true, composed: true }))}>

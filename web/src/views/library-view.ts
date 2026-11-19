@@ -27,7 +27,7 @@ export class LibraryView extends LitElement {
     .go { color: var(--fg-2); }
     .go svg, .chev svg { transform: rotate(180deg); }
     .seg { display: flex; padding: 2px; margin: var(--s2) 0 var(--s3); border-radius: 10px; background: var(--track); }
-    .seg button { flex: 1; min-height: 40px; border-radius: 8px; font-size: 15px; font-weight: 500; color: var(--fg-2);
+    .seg button { flex: 1; min-height: 44px; border-radius: 8px; font-size: 15px; font-weight: 500; color: var(--fg-2);
       transition: background var(--t-state) var(--ease-out), color var(--t-state) var(--ease-out), transform var(--t-press) var(--ease-out); }
     .seg button[aria-pressed=true] { background: var(--fg); color: var(--bg); }
     .item { display: flex; align-items: center; }
