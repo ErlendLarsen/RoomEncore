@@ -56,8 +56,7 @@ class SonosAccounts:
         self._path.unlink(missing_ok=True)
 
     async def _items(self) -> list:
-        recents = getattr(self._backend, "get_recents", None)
-        return await self._backend.get_favorites() + (await recents() if recents else [])
+        return await self._backend.get_favorites() + await self._backend.get_recents()
 
     def _load(self) -> dict:
         try:

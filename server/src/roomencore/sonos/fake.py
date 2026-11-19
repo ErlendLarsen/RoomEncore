@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from roomencore.errors import InvalidRequest, NotFound
+from roomencore.errors import InvalidRequest, NotFound, PlaylistChanged
 from roomencore.model import (
     Group,
     MediaItem,
@@ -53,6 +53,9 @@ class FakeBackend:
         self._store: StateStore | None = None
         self.favorites: list[MediaItem] = []
         self.playlists: dict[str, tuple[str, list[MediaItem]]] = {}
+        self.recents: list[MediaItem] = []
+        self.playlist_calls: list[tuple] = []
+        self._update_ids: dict[str, int] = {}
 
     # --- test hooks ---
     def fail_next(self, exc: Exception) -> None:
@@ -221,6 +224,7 @@ class FakeBackend:
         self._check_fail()
         n = 1 + max((int(p.split(":")[1]) for p in self.playlists), default=0)
         self.playlists[f"SQ:{n}"] = (title, [])
+        self._bump(f"SQ:{n}")
         return f"SQ:{n}"
 
     async def add_to_playlist(self, playlist_id: str, uri: str, metadata: str | None) -> None:
@@ -228,6 +232,41 @@ class FakeBackend:
         items = self._playlist(playlist_id)[1]
         items.append(MediaItem(id=uri, title=uri, subtitle=None, art_url=None, kind="track",
                                service="Sonos", uri=uri, metadata=metadata))
+        self._bump(playlist_id)
+
+    async def get_recents(self) -> list[MediaItem]:
+        self._check_fail()
+        return list(self.recents)
+
+    async def get_playlist_update_id(self, playlist_id: str) -> int:
+        self._check_fail()
+        self._playlist(playlist_id)
+        return self._update_ids.get(playlist_id, 0)
+
+    async def remove_from_playlist(self, playlist_id: str, positions: list[int],
+                                   update_id: int) -> None:
+        items = self._edit(playlist_id, update_id, ("remove", playlist_id, positions, update_id))
+        for pos in sorted(set(positions), reverse=True):
+            del items[pos]
+        self._bump(playlist_id)
+
+    async def reorder_playlist(self, playlist_id: str, from_positions: list[int],
+                               to_positions: list[int], update_id: int) -> None:
+        items = self._edit(playlist_id, update_id,
+                           ("reorder", playlist_id, from_positions, to_positions, update_id))
+        for src, dst in zip(from_positions, to_positions, strict=True):
+            items.insert(dst, items.pop(src))
+        self._bump(playlist_id)
+
+    async def rename_playlist(self, playlist_id: str, title: str) -> None:
+        self._check_fail()
+        self.playlists[playlist_id] = (title, self._playlist(playlist_id)[1])
+        self._bump(playlist_id)
+
+    async def delete_playlist(self, playlist_id: str) -> None:
+        self._check_fail()
+        self._playlist(playlist_id)
+        del self.playlists[playlist_id]
 
     async def queue_item_didl(self, group_id: str, position: int) -> tuple[str, str]:
         g = self._cmd(group_id)
@@ -236,6 +275,17 @@ class FakeBackend:
         return uri, f"<didl:{uri}>"
 
     # --- internals ---
+    def _bump(self, playlist_id: str) -> None:
+        self._update_ids[playlist_id] = self._update_ids.get(playlist_id, 0) + 1
+
+    def _edit(self, playlist_id: str, update_id: int, call: tuple) -> list[MediaItem]:
+        self._check_fail()
+        items = self._playlist(playlist_id)[1]
+        self.playlist_calls.append(call)
+        if update_id != self._update_ids.get(playlist_id, 0):
+            raise PlaylistChanged("playlist changed; reload and retry")
+        return items
+
     def _playlist(self, playlist_id: str) -> tuple[str, list[MediaItem]]:
         if playlist_id not in self.playlists:
             raise NotFound(f"playlist {playlist_id} not found")

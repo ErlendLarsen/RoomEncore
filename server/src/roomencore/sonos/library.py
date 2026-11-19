@@ -7,11 +7,12 @@ from __future__ import annotations
 
 import logging
 from typing import Any
+from xml.sax.saxutils import escape
 
 from soco.data_structures import to_didl_string
 from soco.plugins.sharelink import ShareLinkPlugin
 
-from roomencore.errors import InvalidRequest, NotFound
+from roomencore.errors import InvalidRequest, NotFound, PlaylistChanged
 from roomencore.model import MediaItem
 from roomencore.music.streams import is_stream
 
@@ -90,11 +91,52 @@ def add_to_playlist(spk: Any, playlist_id: str, uri: str, metadata: str | None) 
     _require(spk, playlist_id)
     if ShareLinkPlugin(spk).is_share_link(uri):
         uri, metadata = share_link_didl(spk, uri)
-    response, _ = spk.music_library._music_lib_search(playlist_id, 0, 1)
     spk.avTransport.AddURIToSavedQueue([
-        ("InstanceID", 0), ("UpdateID", response["UpdateID"]), ("ObjectID", playlist_id),
+        ("InstanceID", 0), ("UpdateID", _update_id(spk, playlist_id)), ("ObjectID", playlist_id),
         ("EnqueuedURI", uri), ("EnqueuedURIMetaData", metadata or ""),
         ("AddAtIndex", APPEND)])
+
+
+def update_id(spk: Any, playlist_id: str) -> int:
+    _require(spk, playlist_id)
+    return _update_id(spk, playlist_id)
+
+
+def _update_id(spk: Any, playlist_id: str) -> int:
+    response, _ = spk.music_library._music_lib_search(playlist_id, 0, 1)
+    return int(response["UpdateID"])
+
+
+def _checked(spk: Any, playlist_id: str, expected: int) -> Any:
+    playlist = _find(spk, playlist_id)
+    if _update_id(spk, playlist_id) != expected:
+        raise PlaylistChanged("playlist changed; reload and retry")
+    return playlist
+
+
+def remove_from_playlist(spk: Any, playlist_id: str, positions: list[int],
+                         expected: int) -> None:
+    playlist = _checked(spk, playlist_id, expected)
+    gone = sorted(set(positions), reverse=True)  # highest first, so earlier ones don't shift
+    spk.reorder_sonos_playlist(playlist, gone, [None] * len(gone), update_id=expected)
+
+
+def reorder_playlist(spk: Any, playlist_id: str, from_positions: list[int],
+                     to_positions: list[int], expected: int) -> None:
+    playlist = _checked(spk, playlist_id, expected)
+    spk.reorder_sonos_playlist(playlist, from_positions, to_positions, update_id=expected)
+
+
+def rename_playlist(spk: Any, playlist_id: str, title: str) -> None:
+    playlist = _find(spk, playlist_id)
+    spk.contentDirectory.UpdateObject([
+        ("ObjectID", playlist_id),
+        ("CurrentTagValue", f"<dc:title>{escape(playlist.title)}</dc:title>"),
+        ("NewTagValue", f"<dc:title>{escape(title)}</dc:title>")])
+
+
+def delete_playlist(spk: Any, playlist_id: str) -> None:
+    spk.remove_sonos_playlist(_find(spk, playlist_id))
 
 
 def share_link_didl(spk: Any, url: str) -> tuple[str, str]:
@@ -111,6 +153,12 @@ def share_link_didl(spk: Any, url: str) -> tuple[str, str]:
 
 def _require(spk: Any, playlist_id: str) -> None:
     # Browsing an unknown SQ:n returns an empty result rather than an error.
-    if playlist_id not in {p.item_id for p in spk.get_sonos_playlists(complete_result=True)}:
-        raise NotFound(f"playlist {playlist_id} not found")
+    _find(spk, playlist_id)
+
+
+def _find(spk: Any, playlist_id: str) -> Any:
+    for p in spk.get_sonos_playlists(complete_result=True):
+        if p.item_id == playlist_id:
+            return p
+    raise NotFound(f"playlist {playlist_id} not found")
 
