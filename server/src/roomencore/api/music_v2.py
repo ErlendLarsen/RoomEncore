@@ -7,7 +7,8 @@ from fastapi import APIRouter, Depends, Query, Request
 
 from roomencore.api.deps import get_registry
 from roomencore.errors import InvalidRequest, NotSupported
-from roomencore.music.model import KINDS, Capability
+from roomencore.music.home import build_home
+from roomencore.music.model import KINDS, Capability, Page, parse_ref
 from roomencore.music.ref_registry import Registry
 from roomencore.music.search import search_all
 
@@ -48,4 +49,42 @@ async def search_more(provider: str, kind: str, q: Q, registry: Reg,
     page = pages.get(kind)
     if page is None:
         raise NotSupported(f"{provider} cannot search {kind}")
+    return _page(page)
+
+
+def _page(page: Page) -> dict:
     return {"items": [i.to_json() for i in page.items], "next": page.next}
+
+
+@router.get("/music/providers")
+async def providers(registry: Reg) -> list[dict]:
+    return [{"id": p.id, "name": p.name, "status": p.status(),
+             "capabilities": sorted(c.value for c in p.capabilities),
+             "library_kinds": list(p.library_kinds)} for p in registry.providers()]
+
+
+@router.get("/music/home")
+async def home(registry: Reg) -> dict:
+    return {"shelves": [{"title": s.title, "provider": s.provider,
+                         "items": [i.to_json() for i in s.items]}
+                        for s in await build_home(registry)]}
+
+
+@router.get("/music/items/{ref:path}/children")
+async def children(ref: str, registry: Reg, cursor: str | None = None) -> dict:
+    parse_ref(ref)
+    return _page(await registry.for_ref(ref).children(ref, cursor))
+
+
+@router.get("/music/items/{ref:path}")
+async def item(ref: str, registry: Reg) -> dict:
+    parse_ref(ref)
+    return (await registry.for_ref(ref).item(ref)).to_json()
+
+
+@router.get("/music/{provider}/library/{kind}")
+async def library(provider: str, kind: str, registry: Reg, cursor: str | None = None) -> dict:
+    p = registry.require(provider, Capability.LIBRARY)
+    if kind not in p.library_kinds:
+        raise NotSupported(f"{p.name} has no {kind} library")
+    return _page(await p.library(kind, cursor))
