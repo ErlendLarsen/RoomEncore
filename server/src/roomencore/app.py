@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -19,6 +20,7 @@ from roomencore.music.registry import Music
 from roomencore.scenes.store import SceneStore
 from roomencore.sonos.backend import SonosBackend
 from roomencore.state import StateStore
+from roomencore.supervisor import announce
 
 
 def create_app(settings: Settings, backend: SonosBackend | None = None,
@@ -30,9 +32,12 @@ def create_app(settings: Settings, backend: SonosBackend | None = None,
     async def lifespan(_: FastAPI):
         if backend is not None:
             await backend.start(store)
+        # Fire and forget: a slow or absent Supervisor must never delay startup.
+        announcing = asyncio.create_task(announce(settings, app.state.token))
         try:
             yield
         finally:
+            announcing.cancel()
             if backend is not None:
                 await backend.stop()
             db.close()

@@ -6,6 +6,9 @@ url: https://github.com/ErlendLarsen/RoomEncore
 image: ghcr.io/erlendlarsen/roomencore
 arch: [amd64, aarch64]
 host_network: true
+hassio_api: true
+discovery:
+  - roomencore
 ports:
   8584/tcp: 8584
 map:
