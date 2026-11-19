@@ -66,14 +66,18 @@ export class AppRoot extends LitElement {
     [role=status] { position: fixed; top: calc(env(safe-area-inset-top) + 56px); left: 50%; transform: translateX(-50%);
       z-index: 30; display: flex; gap: var(--s2); align-items: center; padding: var(--s2) var(--s4);
       border-radius: 999px; font-size: 13px; --icon: 16px; }
+    .note { margin: 0; padding: var(--s5) var(--s4); color: var(--fg-2); }
   `];
 
   /** False hides scene New/Edit (Task 7: non-admin Home Assistant users). */
   @property({ type: Boolean }) canEdit = true;
+  /** Inside the Home Assistant card: the card attaches the store, so no token, pairing or local storage of it. */
+  @property({ type: Boolean }) embedded = false;
   @state() private store: StoreLike | null = null;
   @state() private tab: Tab = "home";
   @state() private offline = false;
   @state() private paired = false;
+  @state() private refused = false;
   @state() private sheet: "none" | "player" | "rooms" | "group" | "queue" | "services" = "none";
   @state() private queueRev = 0;
   @state() private searchRev = 0;
@@ -103,6 +107,7 @@ export class AppRoot extends LitElement {
     this.addEventListener("more", this.onMore);
     this.addEventListener("playing-more", this.onPlayingMore);
     this.addEventListener("playlist-add", this.onPlaylistAdd);
+    if (this.embedded) return;
     const token = readToken(location, localStorage, history);
     if (token) this.connect(token);
   }
@@ -132,6 +137,7 @@ export class AppRoot extends LitElement {
     this.actions = actions;
     this.api = api;
     this.paired = true;
+    this.refused = false;
     this.unsubscribe = store.subscribe((e) => {
       if (e.type === "auth_required") return this.unpair();
       if (e.type === "change") {
@@ -180,7 +186,8 @@ export class AppRoot extends LitElement {
   }
 
   private unpair() {
-    localStorage.removeItem(TOKEN_KEY);
+    if (this.embedded) this.refused = true;
+    else localStorage.removeItem(TOKEN_KEY);
     this.detach();
     this.paired = false;
   }
@@ -236,6 +243,10 @@ export class AppRoot extends LitElement {
   }
 
   render() {
+    if (this.embedded && !this.store) {
+      return html`<p class="note" role="status">${this.refused
+        ? "RoomEncore refused Home Assistant's connection. Check the RoomEncore integration." : "Connecting to RoomEncore…"}</p>`;
+    }
     if (!this.paired || !this.store) {
       return html`<div class="ambient"></div><re-pairing @paired=${(e: CustomEvent<string>) => this.connect(e.detail)}></re-pairing>`;
     }
@@ -295,7 +306,7 @@ export class AppRoot extends LitElement {
       <re-room-switcher ?open=${this.sheet === "rooms"} .groups=${s ? Object.values(s.groups).sort((a, b) => a.name.localeCompare(b.name)) : []}
         .selected=${id} @close=${close} @group=${() => { this.sheet = "group"; }}
         @select=${(e: CustomEvent<string>) => { this.store?.select(e.detail); close(); }}></re-room-switcher>
-      <re-services ?open=${this.sheet === "services"} .api=${this.api} @close=${close}
+      <re-services ?open=${this.sheet === "services"} .api=${this.api} .canEdit=${this.canEdit} @close=${close}
         @linked=${() => { this.libraryRev++; this.search?.refresh(); }}></re-services>
       <re-item-menu ?open=${this.menuOpen} .heading=${this.menu?.heading ?? ""} .choices=${this.menu?.choices ?? []}
         @choose=${(e: CustomEvent<MenuChoice>) => this.onChoose(e.detail, group)} @close=${() => { this.menuOpen = false; }}></re-item-menu>

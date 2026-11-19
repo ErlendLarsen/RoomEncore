@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { artSrc, setArtToken } from "../src/art";
+import { setArtToken, webArtSrc as artSrc } from "../src/art";
 
 describe("artSrc", () => {
   it("routes speaker http art through the server on an https page", () => {

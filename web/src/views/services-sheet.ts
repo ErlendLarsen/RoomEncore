@@ -27,6 +27,8 @@ export class ServicesSheet extends LitElement {
   `];
 
   @property({ type: Boolean, reflect: true }) open = false;
+  /** False (non-admin Home Assistant users): shows link state only, no Link or Done. */
+  @property({ type: Boolean }) canEdit = true;
   @property({ attribute: false }) api: Pick<ApiClient, "musicServices" | "beginLink" | "completeLink"> | null = null;
   @state() private services: MusicService[] = [];
   @state() private waiting: string | null = null;
@@ -85,6 +87,7 @@ export class ServicesSheet extends LitElement {
   private row(s: MusicService) {
     const err = this.error?.name === s.name ? this.error.text : null;
     const action = s.linked || s.kind !== "smapi" ? html`<span class="s muted">${s.kind !== "smapi" ? "Built in" : "Linked"}</span>`
+      : !this.canEdit ? html`<span class="s muted">Not linked</span>`
       : this.waiting === s.name
         ? html`<button class="act primary" ?disabled=${this.busy} @click=${() => void this.done(s.name)}>Done – I've logged in</button>`
         : html`<button class="act" ?disabled=${this.busy} aria-label="Link ${s.name}" @click=${() => void this.link(s.name)}>Link</button>`;
