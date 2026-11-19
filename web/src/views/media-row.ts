@@ -9,7 +9,10 @@ import { classifySwipe } from "../swipe";
 const SLOP = 8;
 const ARM = 80;
 
-/** One search result or library item. Tap plays (an album opens); swipe right = play next, left = add to queue;
+/** Albums and music-service playlists open their track list on tap; Sonos playlists have their own chevron. */
+export const opens = (it: MediaItem) => it.kind === "album" || (it.kind === "playlist" && it.service !== "Sonos");
+
+/** One search result or library item. Tap plays (an album or service playlist opens); swipe right = play next, left = add to queue;
  *  ⋯ asks for the menu. Events: play, open, next, end, more. */
 @customElement("re-media-row")
 export class MediaRow extends LitElement {
@@ -85,14 +88,14 @@ export class MediaRow extends LitElement {
 
   private tap() {
     if (this.swallow) return void (this.swallow = false);
-    this.emit(this.item.kind === "album" ? "open" : "play");
+    this.emit(opens(this.item) ? "open" : "play");
   }
 
   render() {
     const it = this.item;
     return html`<div class="under"><span></span></div>
       <div class="row" @pointerdown=${this.onDown} @pointermove=${this.onMove} @pointerup=${this.onUp} @pointercancel=${this.onUp}>
-        <button class="main" aria-label="${it.kind === "album" ? "Open" : "Play"} ${it.title}" @click=${this.tap}>
+        <button class="main" aria-label="${opens(it) ? "Open" : "Play"} ${it.title}" @click=${this.tap}>
           <div class="art">${icon(it.kind === "album" ? "album" : "music")}${it.art_url
             ? html`<img src=${artSrc(it.art_url)} alt="" loading="lazy" @error=${(e: Event) => (e.target as HTMLElement).remove()} />` : nothing}</div>
           <div class="t"><b>${it.title}</b>${it.subtitle ? html`<span class="muted">${it.subtitle}</span>` : nothing}</div>

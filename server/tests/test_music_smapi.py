@@ -229,3 +229,21 @@ async def test_search_asks_for_each_kind_at_once(make):
     inst.search = slow
     items = await svc.search("x", ["track", "album", "playlist"], 1)
     assert len(items) == 3
+
+
+async def test_playlists_use_the_container_id_sonos_accepts(make):
+    # SoCo's generic 0fffffff prefix made the speaker answer UPnP 804 on enqueue.
+    svc, tokens = make()
+    tokens.save_token_pair(9, "hh", ("t", "k"))
+    mix = get_class("MediaCollectionPlaylist").from_music_service(Svc(), {
+        "id": "spotify:playlist:37i9", "itemType": "playlist", "title": "Rock & Roll",
+        "albumArtURI": "http://art/p.jpg"})
+    await svc.search("warm", ["track"], 1)
+    StandIn.instances[0].search = lambda *a, **k: [mix]
+    [item] = await svc.search("rock", ["playlist"], 1)
+    assert item.id == "spotify:playlist:37i9" and item.kind == "playlist"
+    assert item.uri == "x-rincon-cpcontainer:1006206cspotify%3aplaylist%3a37i9"
+    assert 'id="1006206cspotify%3aplaylist%3a37i9"' in item.metadata
+    assert "object.container.playlistContainer" in item.metadata
+    assert "Rock &amp; Roll" in item.metadata
+    assert ">SA_RINCON2311_X_#Svc2311-0-Token</desc>" in item.metadata

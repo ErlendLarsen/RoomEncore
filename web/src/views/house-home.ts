@@ -86,7 +86,7 @@ export class HouseHome extends LitElement {
   @property({ type: Number }) rev = 0;
   @property({ attribute: false }) scenes: Scene[] = [];
   @property({ type: Boolean }) canEdit = true;
-  constructor() { super(); new Ticker(this); }
+  constructor() { super(); new Ticker(this, () => this.group?.playback === "playing" && this.isConnected); }
 
   private emit(type: string, detail?: string) {
     this.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));

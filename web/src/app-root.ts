@@ -71,6 +71,8 @@ export class AppRoot extends LitElement {
     .note { margin: 0; padding: var(--s5) var(--s4); color: var(--fg-2); }
     /* House mode (the Home Assistant card in the House dashboard's style): an unblurred glow instead of the blurred art,
        round rail buttons, and only opacity/transform transitions (iPad 6). */
+    /* No live blur anywhere in House mode: sheets and panels get a near-opaque fill (inherits into every view). */
+    :host([house]) { --blur: none; --glass: rgb(22 28 38 / .97); }
     :host([house]) .ambient { inset: 0; filter: none; transition: none;
       background: radial-gradient(60% 55% at 22% 18%, rgb(var(--art) / .5) 0%, rgb(var(--art) / .14) 55%, transparent 100%); }
     :host([house]) .ambient img { display: none; }
@@ -340,7 +342,7 @@ export class AppRoot extends LitElement {
           <button class="pill glass" aria-label="Choose room: ${group?.name ?? "none"}" @click=${() => { this.sheet = "rooms"; }}>
             ${icon("speaker")}<span>${group?.name ?? "No rooms"}</span>${icon("chevronDown")}</button>
         </header>
-        <main @open=${(e: CustomEvent<MediaItem>) => { this.pushed = { kind: e.detail.kind === "playlist" ? "playlist" : "album", item: e.detail }; }}
+        <main @open=${(e: CustomEvent<MediaItem>) => { this.pushed = { kind: e.detail.kind === "playlist" && e.detail.service === "Sonos" ? "playlist" : "album", item: e.detail }; }}
           @link-service=${() => { this.sheet = "services"; }} @services=${() => { this.sheet = "services"; }}>
           ${this.house && this.tab === "home" ? nothing : html`<h1>${TABS.find(([t]) => t === this.tab)![1]}</h1>`}
           ${this.tab === "home" && this.house
