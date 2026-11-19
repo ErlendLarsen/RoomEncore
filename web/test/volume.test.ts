@@ -7,6 +7,12 @@ function ptr(type: string, x: number, id = 1, y = 0, button = 0): Event {
   return typeof PointerEvent !== "undefined" ? new PointerEvent(type, init) : new MouseEvent(type, init);
 }
 
+function touch(type: string, x: number, y: number): Event {
+  const e = new Event(type, { bubbles: true, composed: true, cancelable: true });
+  Object.defineProperty(e, "touches", { value: [{ clientX: x, clientY: y }] });
+  return e;
+}
+
 async function mount(value: number, disabled = false) {
   const el = document.createElement("re-volume") as Volume;
   el.value = value;
@@ -58,25 +64,55 @@ describe("<re-volume>", () => {
     expect(seen).toEqual([]);
   });
 
-  it("restores the start value on cancel after dragging", async () => {
+  it("keeps the dragged value on cancel and stops following", async () => {
     const { el, seen } = await mount(30);
     el.dispatchEvent(ptr("pointerdown", 0));
     el.dispatchEvent(ptr("pointermove", 6));
     el.dispatchEvent(ptr("pointermove", 46));
     expect(seen.at(-1)).toBe(50);
     el.dispatchEvent(ptr("pointercancel", 46));
-    expect(seen.at(-1)).toBe(30);
     el.dispatchEvent(ptr("pointermove", 90));
-    expect(seen.at(-1)).toBe(30);
+    expect(seen).toEqual([50]);
   });
 
-  it("restores on lostpointercapture", async () => {
+  it("stops on lostpointercapture", async () => {
     const { el, seen } = await mount(30);
     el.dispatchEvent(ptr("pointerdown", 0));
     el.dispatchEvent(ptr("pointermove", 6));
     el.dispatchEvent(ptr("pointermove", 46));
     el.dispatchEvent(ptr("lostpointercapture", 46));
-    expect(seen.at(-1)).toBe(30);
+    el.dispatchEvent(ptr("pointermove", 90));
+    expect(seen).toEqual([50]);
+  });
+
+  it("claims a sideways touch so a parent scroller cannot take it", async () => {
+    const { el } = await mount(30);
+    el.dispatchEvent(touch("touchstart", 100, 100));
+    const first = touch("touchmove", 103, 101);
+    el.dispatchEvent(first);
+    expect(first.defaultPrevented).toBe(true);
+    const later = touch("touchmove", 103, 140);
+    el.dispatchEvent(later);
+    expect(later.defaultPrevented).toBe(true);
+  });
+
+  it("leaves an upright touch to the page", async () => {
+    const { el } = await mount(30);
+    el.dispatchEvent(touch("touchstart", 100, 100));
+    const first = touch("touchmove", 101, 104);
+    el.dispatchEvent(first);
+    expect(first.defaultPrevented).toBe(false);
+    const later = touch("touchmove", 160, 104);
+    el.dispatchEvent(later);
+    expect(later.defaultPrevented).toBe(false);
+  });
+
+  it("does not claim touches while disabled", async () => {
+    const { el } = await mount(30, true);
+    el.dispatchEvent(touch("touchstart", 100, 100));
+    const first = touch("touchmove", 110, 100);
+    el.dispatchEvent(first);
+    expect(first.defaultPrevented).toBe(false);
   });
 
   it("ignores non-primary buttons", async () => {
