@@ -10,9 +10,10 @@ from roomencore.state import StateStore
 
 async def play_scene(backend: SonosBackend, store: StateStore, scene: Scene) -> None:
     known = store.snapshot().rooms
-    present = [r for r in scene.rooms if r.room_id in known]
+    # an unavailable room stays in the snapshot; joining it would time out mid-scene
+    present = [r for r in scene.rooms if r.room_id in known and known[r.room_id].available]
     if not present:
-        raise InvalidRequest("none of the scene's rooms exist")
+        raise InvalidRequest("none of the scene's rooms are available")
     ids = [r.room_id for r in present]
     coordinator = scene.coordinator_room_id if scene.coordinator_room_id in ids else ids[0]
 

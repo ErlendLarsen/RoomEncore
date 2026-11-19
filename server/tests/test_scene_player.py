@@ -98,6 +98,38 @@ async def test_all_rooms_missing_raises_invalid_request(fake):
         await play_scene(fake, store, scene(rooms=(("NOPE", 10),), coordinator="NOPE"))
 
 
+async def test_unavailable_room_skipped(fake):
+    store = await started(fake)
+    fake.set_unavailable("RINCON_C")
+    await play_scene(fake, store, scene(
+        rooms=(("RINCON_B", 30), ("RINCON_C", 40), ("RINCON_A", 20)), source=item()))
+    state = store.snapshot()
+    group = state.groups["RINCON_B"]
+    assert set(group.member_ids) == {"RINCON_A", "RINCON_B"}
+    assert group.playback == "playing"
+    assert state.rooms["RINCON_C"].volume != 40
+
+
+async def test_unavailable_coordinator_first_available_room_leads(fake):
+    store = await started(fake)
+    fake.set_unavailable("RINCON_B")
+    await play_scene(fake, store, scene(
+        rooms=(("RINCON_B", 30), ("RINCON_C", 40), ("RINCON_A", 20)),
+        coordinator="RINCON_B", source=item()))
+    group = store.snapshot().groups["RINCON_C"]
+    assert group.coordinator_id == "RINCON_C"
+    assert set(group.member_ids) == {"RINCON_A", "RINCON_C"}
+    assert group.playback == "playing"
+
+
+async def test_all_rooms_unavailable_raises_invalid_request(fake):
+    store = await started(fake)
+    fake.set_unavailable("RINCON_B")
+    fake.set_unavailable("RINCON_C")
+    with pytest.raises(InvalidRequest):
+        await play_scene(fake, store, scene())
+
+
 async def test_no_source_only_groups_and_volumes(fake):
     store = await started(fake)
     await play_scene(fake, store, scene(source=None))
