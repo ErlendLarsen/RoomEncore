@@ -120,3 +120,38 @@ describe("<re-queue>", () => {
     expect(rows).toBeLessThan(60);
   });
 });
+
+describe("queue sheet drag-to-close", () => {
+  async function drag(dy: number, ms: number) {
+    const el = document.createElement("re-queue") as QueueView;
+    el.open = true;
+    document.body.append(el);
+    await el.updateComplete;
+    let closed = 0;
+    el.addEventListener("close", () => closed++);
+    const head = el.shadowRoot!.querySelector<HTMLElement>(".head")!;
+    const ev = (type: string, y: number, t: number) => {
+      const e = new PointerEvent(type, { clientX: 10, clientY: y, pointerId: 1, button: 0, bubbles: true });
+      Object.defineProperty(e, "timeStamp", { value: t });
+      head.dispatchEvent(e);
+    };
+    ev("pointerdown", 100, 1000);
+    ev("pointermove", 100 + dy, 1000 + ms);
+    const panel = el.shadowRoot!.querySelector<HTMLElement>(".panel")!;
+    const during = panel.style.transform;
+    ev("pointerup", 100 + dy, 1000 + ms);
+    return { closed, during, after: panel.style.transform };
+  }
+  it("closes after a 120px drag", async () => {
+    const r = await drag(120, 600);
+    expect(r.closed).toBe(1);
+    expect(r.during).toBe("translateY(120px)");
+  });
+  it("snaps back after a short slow drag", async () => {
+    const r = await drag(40, 400);
+    expect(r.closed).toBe(0);
+    expect(r.after).toBe("");
+  });
+  it("closes on a flick", async () => expect((await drag(50, 120)).closed).toBe(1));
+  it("never follows upward", async () => expect((await drag(-80, 300)).during).toBe("translateY(0px)"));
+});

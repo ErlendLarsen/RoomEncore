@@ -9,7 +9,9 @@ import { cover } from "./bits";
 @customElement("re-room-switcher")
 export class RoomSwitcher extends LitElement {
   static styles = [shared, parts, css`
-    .panel { border-radius: var(--r-sheet) var(--r-sheet) 0 0; padding: var(--s2) var(--s4) calc(env(safe-area-inset-bottom) + var(--s4));
+    :host([house]) * { scrollbar-width: none; }
+    :host([house]) *::-webkit-scrollbar { display: none; }
+    .panel { border-radius: var(--r-sheet) var(--r-sheet) 0 0; padding: var(--s2) var(--s4) calc(var(--sa-b) + var(--s4));
       max-height: 80dvh; overflow: auto; }
     .grip { width: 36px; height: 4px; border-radius: 2px; background: var(--track); margin: 0 auto var(--s3); }
     h2 { margin: 0 0 var(--s2); font-size: 17px; font-weight: 500; }
@@ -24,6 +26,8 @@ export class RoomSwitcher extends LitElement {
     .grp { padding: 0 var(--s3); border-radius: 999px; background: var(--track); font-size: 13px; --icon: 16px; margin-bottom: var(--s2); }
   `];
 
+  /** House mode (the HA card): no scrollbars. */
+  @property({ type: Boolean, reflect: true }) house = false;
   @property({ type: Boolean, reflect: true }) open = false;
   @property({ attribute: false }) groups: Group[] = [];
   @property({ attribute: false }) selected: string | null = null;

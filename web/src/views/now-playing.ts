@@ -19,9 +19,12 @@ const GAP = 24;
 @customElement("re-now-playing")
 export class NowPlaying extends LitElement {
   static styles = [shared, parts, css`
+    :host([house]) * { scrollbar-width: none; }
+    :host([house]) *::-webkit-scrollbar { display: none; }
+    .sheet .panel { left: 0; right: 0; }
     .panel { top: 0; display: flex; flex-direction: column; overflow: hidden auto; overscroll-behavior: contain;
       background: var(--bg); isolation: isolate;
-      padding: calc(env(safe-area-inset-top) + var(--s2)) var(--s5) calc(env(safe-area-inset-bottom) + var(--s4)); }
+      padding: calc(var(--sa-t) + var(--s2)) calc(var(--sa-r) + var(--s5)) calc(var(--sa-b) + var(--s4)) calc(var(--sa-l) + var(--s5)); }
     /* The blur needs room past the edges; clip it so it never makes the panel scrollable. */
     .ambwrap { position: absolute; inset: 0; overflow: hidden; z-index: -1; pointer-events: none; }
     .amb { position: absolute; inset: -80px; filter: blur(50px) saturate(1.3); opacity: .9;
@@ -35,7 +38,7 @@ export class NowPlaying extends LitElement {
     .sub { font-size: 17px; margin: 2px 0 var(--s2); }
     .times { display: flex; justify-content: space-between; font-size: 11px; margin-top: -4px; }
     .ctl { display: flex; justify-content: space-between; align-items: center; margin: var(--s3) 0 var(--s4); --icon: 26px; }
-    .ctl .mode { --icon: 20px; color: var(--fg-2); }
+    .ctl .mode { width: 44px; height: 44px; border-radius: 50%; --icon: 20px; color: var(--fg-2); }
     .ctl .mode[aria-pressed=true] { color: var(--fg); }
     .ctl .play { --icon: 28px; }
     /* Free space splits above the title and above the volume, like the system player. */
@@ -53,6 +56,8 @@ export class NowPlaying extends LitElement {
     re-volume-panel { margin-top: auto; }
   `];
 
+  /** House mode (the HA card): no scrollbars. */
+  @property({ type: Boolean, reflect: true }) house = false;
   @property({ type: Boolean, reflect: true }) open = false;
   @property({ attribute: false }) group: Group | null = null;
   @property({ attribute: false }) rooms: Room[] = [];

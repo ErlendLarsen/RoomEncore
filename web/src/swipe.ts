@@ -7,3 +7,25 @@ export function classifySwipe(dx: number, dy: number, dtMs: number): Swipe | nul
   if (ax >= 80 || (ax >= 40 && dtMs <= 200)) return dx > 0 ? "right" : "left";
   return null;
 }
+
+/** Pointer handlers that report a swipe; `swiped` is true right after one, so the click that follows can be swallowed. */
+export function swipeHandlers(on: (s: Swipe) => void) {
+  let o: { x: number; y: number; t: number } | null = null;
+  const h = {
+    swiped: false,
+    down(e: PointerEvent) {
+      h.swiped = false;
+      o = { x: e.clientX, y: e.clientY, t: e.timeStamp };
+      (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+    },
+    move(_e: PointerEvent) {},
+    up(e: PointerEvent) {
+      if (!o) return;
+      const s = classifySwipe(e.clientX - o.x, e.clientY - o.y, e.timeStamp - o.t);
+      o = null;
+      if (s) { h.swiped = true; on(s); }
+    },
+    cancel() { o = null; },
+  };
+  return h;
+}

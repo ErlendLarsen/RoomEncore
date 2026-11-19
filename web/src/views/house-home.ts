@@ -7,9 +7,11 @@ import { icon } from "../icons";
 import { clock, progressAt } from "../progress";
 import { type QueueModel, startTimes } from "../queue-model";
 import { parts, shared } from "../shared";
+import { swipeHandlers } from "../swipe";
 import { Ticker } from "../ticker";
-import { cover, pct, playButton } from "./bits";
+import { cover, playButton } from "./bits";
 import "./scenes-shelf";
+import "./volume";
 
 /** The card's home in the House dashboard's style: the playing group on a stage at the left, and glass panels at the
  *  right for every speaker (volume as the row's fill, link to join the shown group) and Up next. Stacks on a phone.
@@ -19,6 +21,7 @@ export class HouseHome extends LitElement {
   static styles = [shared, parts, css`
     :host { display: block; container-type: inline-size; --section-title: 17px; --section-top: 0px; }
     .grid { display: grid; gap: var(--s5); }
+    .grid > * { min-width: 0; }
     @container (min-width: 720px) {
       .grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 32px; align-items: start; }
       .stage { position: sticky; top: var(--s2); }
@@ -36,7 +39,13 @@ export class HouseHome extends LitElement {
     .bar { height: 4px; border-radius: 2px; background: var(--track); margin-top: 22px; }
     .bar i { display: block; height: 100%; border-radius: inherit; background: var(--fg); }
     .times { display: flex; justify-content: space-between; margin-top: 8px; font-size: 13px; }
+    .coverwrap { touch-action: pan-y; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; width: fit-content; }
+    .coverwrap img { pointer-events: none; -webkit-user-drag: none; }
+    /* Phone: the cover runs the full content width, like the screen it sits on. */
+    @container (max-width: 719px) { .coverwrap { width: 100%; } .stage .art { width: min(100%, 440px); } }
     .ctl { display: flex; gap: var(--s4); align-items: center; margin-top: var(--s4); }
+    .ctl .mode { width: 44px; height: 44px; border-radius: 50%; --icon: 20px; color: var(--fg-2); }
+    .ctl .mode[aria-pressed=true] { color: var(--fg); }
     .round { width: 58px; height: 58px; border-radius: 50%; background: rgb(255 255 255 / .1); }
     .play { box-shadow: none !important; --icon: 30px; }
     .next { all: unset; box-sizing: border-box; cursor: pointer; display: block; width: 100%; }
@@ -50,14 +59,8 @@ export class HouseHome extends LitElement {
     .spk { --fill: rgb(255 255 255 / .16); }
     .spk[data-in] { --fill: rgb(201 141 107 / .34); }
     .spk[data-off] { opacity: .5; }
-    .spk input[type=range] { position: absolute; inset: 0; height: 100%; z-index: 0; border-radius: inherit; }
-    .spk input[type=range]::-webkit-slider-runnable-track { height: 100%; border-radius: 0;
-      background: linear-gradient(var(--fill), var(--fill)) 0 / var(--pct) 100% no-repeat; }
-    .spk input[type=range]::-moz-range-track { height: 100%; background: transparent; }
-    .spk input[type=range]::-moz-range-progress { height: 100%; background: var(--fill); }
-    .spk input[type=range]::-webkit-slider-thumb { width: 2px; height: 58px; margin-top: 0; border-radius: 0; box-shadow: none;
-      background: rgb(255 255 255 / .5); }
-    .spk input[type=range]::-moz-range-thumb { width: 2px; height: 58px; border-radius: 0; background: rgb(255 255 255 / .5); }
+    .spk re-volume { position: absolute; inset: 0; z-index: 0; border-radius: inherit; }
+    .spk re-volume[disabled] { opacity: 1; }
     .spk .lk { position: relative; z-index: 1; width: 44px; height: 44px; border-radius: 50%; --icon: 18px; }
     .spk .lk i { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: rgb(0 0 0 / .25); }
     .spk .lk[aria-pressed=true] i { background: var(--fg); color: var(--bg); }
@@ -66,6 +69,7 @@ export class HouseHome extends LitElement {
     .spk .who small { font-size: 13px; color: var(--fg-2); white-space: nowrap; }
     .spk .v { position: relative; z-index: 1; pointer-events: none; margin-left: auto; font: 200 24px/1 var(--font-display); }
     .all { display: flex; align-items: center; gap: var(--s3); font-size: 13px; color: var(--fg-2); margin-top: var(--s1); }
+    .all re-volume { flex: 1; height: 28px; border-radius: 14px; background: var(--track); --fill: var(--fg-2); }
     .row { display: flex; gap: var(--s3); align-items: center; min-height: 48px; }
     .row .at { font: 300 20px/1 var(--font-display); width: 52px; flex: none; white-space: nowrap; font-variant-numeric: tabular-nums; }
     .row .art { width: 36px; height: 36px; --icon: 16px; }
@@ -104,9 +108,8 @@ export class HouseHome extends LitElement {
     const inShown = !!g && g.member_ids.includes(r.id);
     const status = !r.available ? "Offline" : own && own.id !== g?.id && own.playback === "playing" ? (own.track?.title ?? "Playing") : "";
     return html`<div class="spk" ?data-in=${inShown} ?data-off=${!r.available}>
-      <input type="range" min="0" max="100" .value=${String(r.volume)} style=${pct(r.volume, 100)}
-        aria-label="Volume for ${r.name}" ?disabled=${!r.available}
-        @input=${(e: Event) => this.actions?.setRoomVolume(r.id, Number((e.target as HTMLInputElement).value))} />
+      <re-volume .value=${r.volume} label="Volume for ${r.name}" ?disabled=${!r.available}
+        @volume=${(e: CustomEvent<number>) => this.actions?.setRoomVolume(r.id, e.detail)}></re-volume>
       ${g ? html`<button class="lk" aria-pressed=${inShown ? "true" : "false"} ?disabled=${!r.available || (inShown && g.member_ids.length === 1)}
         aria-label="${inShown ? "Remove" : "Add"} ${r.name} ${inShown ? "from" : "to"} ${g.name}"
         @click=${() => this.toggleIn(r)}><i>${icon("link")}</i></button>` : nothing}
@@ -114,6 +117,18 @@ export class HouseHome extends LitElement {
       <span class="v mono" aria-hidden="true">${r.volume}</span>
     </div>`;
   }
+
+  private coverSwipe = swipeHandlers((dir) => {
+    const g = this.group;
+    if (!g) return;
+    if (dir === "left") this.actions?.next(g.id); else this.actions?.previous(g.id);
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const out = dir === "left" ? -40 : 40;
+    this.shadowRoot?.querySelector<HTMLElement>("[data-cover]")?.animate?.(
+      [{ transform: "translateX(0)", opacity: 1 }, { transform: `translateX(${out}px)`, opacity: 0 },
+        { transform: `translateX(${-out}px)`, opacity: 0 }, { transform: "translateX(0)", opacity: 1 }],
+      { duration: 180, easing: "ease-out" });
+  });
 
   private upNext(g: Group | null, pos: number) {
     const q = this.queue, cur = g?.queue_position;
@@ -146,26 +161,31 @@ export class HouseHome extends LitElement {
     const playing = rooms.filter((r) => s.groups[r.group_id]?.playback === "playing").length;
     return html`<div class="grid">
       <section class="stage" aria-label="Now playing">
-        ${cover(g?.track)}
+        <div class="coverwrap" data-cover @pointerdown=${this.coverSwipe.down} @pointermove=${this.coverSwipe.move}
+          @pointerup=${this.coverSwipe.up} @pointercancel=${this.coverSwipe.cancel}>${cover(g?.track)}</div>
         <button class="title" aria-label="Open now playing" @click=${() => this.emit("expand")}>${g?.track?.title ?? "Nothing playing"}</button>
         <div class="artist" ?data-one=${!!g?.track}>${g?.track ? [g.track.artist, g.track.album].filter(Boolean).join(" · ") : g ? `${g.name} is quiet. Pick something in Search or Library.` : ""}</div>
         ${g?.track ? html`
           <div class="bar"><i style="width:${dur ? Math.min(100, (100 * pos) / dur) : 0}%"></i></div>
           <div class="times mono muted"><span>${clock(pos)}</span><span>${dur ? `−${clock(Math.max(0, dur - pos))}` : ""}</span></div>
           <div class="ctl">
+            <button class="mode" aria-label="Shuffle" aria-pressed=${g.shuffle ? "true" : "false"}
+              @click=${() => this.actions?.toggleShuffle(g.id)}>${icon("shuffle")}</button>
             <button class="round" aria-label="Previous" @click=${() => this.actions?.previous(g.id)}>${icon("prev")}</button>
             ${playButton(g, () => this.actions?.togglePlay(g.id), 72)}
             <button class="round" aria-label="Next" @click=${() => this.actions?.next(g.id)}>${icon("next")}</button>
+            <button class="mode" aria-label="Repeat: ${g.repeat}" aria-pressed=${g.repeat !== "off" ? "true" : "false"}
+              @click=${() => this.actions?.cycleRepeat(g.id)}>${icon(g.repeat === "one" ? "repeatOne" : "repeat")}</button>
           </div>` : nothing}
       </section>
       <div class="side">
         <section class="panel glass" aria-label="Speakers">
           <h3>Speakers <span>${playing} of ${rooms.length} playing</span></h3>
           ${rooms.map((r) => this.speaker(r))}
-          ${g && g.member_ids.length > 1 ? html`<label class="all">All
-            <input type="range" min="0" max="100" .value=${String(g.volume)} style=${pct(g.volume, 100)} aria-label="Volume for ${g.name}"
-              @input=${(e: Event) => this.actions?.setGroupVolume(g.id, Number((e.target as HTMLInputElement).value))} />
-            <span class="mono">${g.volume}</span></label>` : nothing}
+          ${g && g.member_ids.length > 1 ? html`<div class="all">All
+            <re-volume .value=${g.volume} label="Volume for ${g.name}"
+              @volume=${(e: CustomEvent<number>) => this.actions?.setGroupVolume(g.id, e.detail)}></re-volume>
+            <span class="mono">${g.volume}</span></div>` : nothing}
         </section>
         ${this.upNext(g, pos)}
         <re-scenes .scenes=${this.scenes} .canEdit=${this.canEdit}></re-scenes>

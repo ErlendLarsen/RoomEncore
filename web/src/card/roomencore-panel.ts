@@ -30,7 +30,8 @@ const STYLES = `${themeCss.replaceAll(":root", ":host").replace(/html, body \{[^
   --r-tile: 14px; --r-panel: 18px;
   background: var(--bg); color: var(--fg); font-family: var(--font); font-size: 17px; -webkit-font-smoothing: antialiased;
 }
-re-app { display: block; height: 100%; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+re-app { display: block; height: 100%; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+re-app::-webkit-scrollbar { display: none; }
 `;
 
 /** `custom:roomencore-panel`: the RoomEncore app inside Home Assistant, talking to the server only through the

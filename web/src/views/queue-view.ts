@@ -24,13 +24,15 @@ interface Drag { pos: number; el: HTMLElement; x0: number; y0: number; t0: numbe
 @customElement("re-queue")
 export class QueueView extends LitElement {
   static styles = [shared, parts, css`
-    .panel { top: calc(env(safe-area-inset-top) + 24px); display: flex; flex-direction: column;
+    :host([house]) * { scrollbar-width: none; }
+    :host([house]) *::-webkit-scrollbar { display: none; }
+    .panel { top: calc(var(--sa-t) + 24px); display: flex; flex-direction: column;
       border-radius: var(--r-sheet) var(--r-sheet) 0 0; }
-    .head { display: flex; align-items: center; justify-content: space-between; padding: var(--s2) var(--s2) 0 var(--s4); }
+    .head { touch-action: none; display: flex; align-items: center; justify-content: space-between; padding: var(--s2) var(--s2) 0 var(--s4); }
     h2 { margin: 0; font-size: 17px; font-weight: 500; }
     .count { font-size: 11px; }
     .list { flex: 1; overflow-y: auto; overscroll-behavior: contain; position: relative;
-      padding-bottom: env(safe-area-inset-bottom); }
+      padding-bottom: var(--sa-b); }
     .spacer { position: relative; }
     .slot { position: absolute; left: 0; right: 0; height: ${ROW}px; overflow: hidden; }
     .under { position: absolute; inset: 2px var(--s2); border-radius: var(--r-tile); display: flex; align-items: center;
@@ -54,7 +56,7 @@ export class QueueView extends LitElement {
     .t span { font-size: 13px; }
     .at { font-size: 11px; }
     .more { --icon: 18px; color: var(--fg-2); }
-    .menu { position: absolute; inset: auto var(--s2) calc(env(safe-area-inset-bottom) + var(--s2)); z-index: 2;
+    .menu { position: absolute; inset: auto var(--s2) calc(var(--sa-b) + var(--s2)); z-index: 2;
       padding: var(--s2); display: grid; gap: 2px; animation: rise var(--t-state) var(--ease-out);
       background: color-mix(in srgb, var(--bg) 94%, transparent); }
     .menu p { margin: var(--s1) var(--s3) var(--s2); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -69,6 +71,8 @@ export class QueueView extends LitElement {
     }
   `];
 
+  /** House mode (the HA card): no scrollbars. */
+  @property({ type: Boolean, reflect: true }) house = false;
   @property({ type: Boolean, reflect: true }) open = false;
   @property({ attribute: false }) group: Group | null = null;
   @property({ attribute: false }) model: QueueModel | null = null;
@@ -83,6 +87,34 @@ export class QueueView extends LitElement {
   private swallowClick = false;
   private settings = loadSwipeSettings();
   private wasOpen = false;
+
+  private sheetDrag: { id: number; y0: number; t0: number; dy: number } | null = null;
+  @query(".panel") private panel!: HTMLElement;
+
+  private headDown(e: PointerEvent) {
+    if (e.button !== 0 || (e.target as HTMLElement).closest("button")) return;
+    this.sheetDrag = { id: e.pointerId, y0: e.clientY, t0: e.timeStamp, dy: 0 };
+    (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+  }
+
+  private headMove(e: PointerEvent) {
+    const d = this.sheetDrag;
+    if (!d || e.pointerId !== d.id) return;
+    d.dy = e.clientY - d.y0;
+    this.panel.style.transition = "none";
+    this.panel.style.transform = `translateY(${Math.max(0, d.dy)}px)`;
+  }
+
+  private headUp(e: PointerEvent) {
+    const d = this.sheetDrag;
+    if (!d || e.pointerId !== d.id) return;
+    this.sheetDrag = null;
+    const dt = e.timeStamp - d.t0;
+    const shut = e.type === "pointerup" && (d.dy >= 120 || (d.dy >= 50 && dt <= 150));
+    this.panel.style.transition = "";
+    this.panel.style.transform = "";
+    if (shut) this.close();
+  }
 
   private close = () => { this.menu = null; this.dispatchEvent(new CustomEvent("close", { bubbles: true, composed: true })); };
 
@@ -237,7 +269,8 @@ export class QueueView extends LitElement {
       <div class="scrim" @click=${this.close}></div>
       <div class="panel glass" role="dialog" aria-modal="true" aria-label="Queue"
         @keydown=${(e: KeyboardEvent) => e.key === "Escape" && this.close()}>
-        <div class="head">
+        <div class="head" @pointerdown=${this.headDown} @pointermove=${this.headMove}
+          @pointerup=${this.headUp} @pointercancel=${this.headUp}>
           <h2>Queue <span class="count mono muted">${total}</span></h2>
           <button aria-label="Close queue" @click=${this.close}>${icon("chevronDown")}</button>
         </div>

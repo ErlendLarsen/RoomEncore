@@ -45,7 +45,7 @@ export class AppRoot extends LitElement {
       background: radial-gradient(70% 45% at 30% 15%, rgb(var(--art)) 0%, rgb(var(--art) / .35) 55%, transparent 100%);
       transition: background var(--t-art) var(--ease-out); }
     header { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; justify-content: space-between;
-      padding: calc(env(safe-area-inset-top) + var(--s2)) var(--s4) var(--s2); }
+      padding: calc(var(--sa-t) + var(--s2)) calc(var(--sa-r) + var(--s4)) var(--s2) calc(var(--sa-l) + var(--s4)); }
     .pill { min-height: 36px; padding: 0 var(--s3); border-radius: 999px; font-size: 13px; --icon: 16px; }
     .stage { transform-origin: 50% 0; transition: transform var(--t-sheet-out) var(--ease-in), opacity var(--t-sheet-out) var(--ease-in); }
     .stage[data-back] { transform: scale(.94); opacity: .55; transition-duration: var(--t-sheet); transition-timing-function: var(--ease-out); }
@@ -53,19 +53,19 @@ export class AppRoot extends LitElement {
     .dock[data-back] { opacity: 0; transition: opacity var(--t-sheet) var(--ease-out); }
     @media (prefers-reduced-motion: reduce) { .stage[data-back] { transform: none; } }
     .push { position: fixed; inset: 0; z-index: 12; overflow-y: auto; overscroll-behavior: contain; background: var(--bg);
-      padding: calc(env(safe-area-inset-top) + var(--s2)) var(--s4) calc(140px + env(safe-area-inset-bottom));
+      padding: calc(var(--sa-t) + var(--s2)) calc(var(--sa-r) + var(--s4)) calc(190px + var(--sa-b)) calc(var(--sa-l) + var(--s4));
       animation: push-in var(--t-sheet) var(--ease-out); }
     @keyframes push-in { from { opacity: 0; transform: translateX(32px); } }
     @media (prefers-reduced-motion: reduce) { @keyframes push-in { from { opacity: 0; } } }
     .ambient img { width: 100%; height: 100%; object-fit: cover; opacity: .5; }
-    main { padding: 0 var(--s4) calc(140px + env(safe-area-inset-bottom)); }
+    main { padding: 0 calc(var(--sa-r) + var(--s4)) calc(190px + var(--sa-b)) calc(var(--sa-l) + var(--s4)); }
     h1 { font-size: 34px; font-weight: 700; letter-spacing: -.02em; line-height: 1.15; margin: var(--s1) 0 var(--s4); }
-    .dock { position: fixed; left: var(--s2); right: var(--s2); bottom: calc(env(safe-area-inset-bottom) + var(--s2));
-      z-index: 20; display: grid; gap: var(--s2); }
+    .dock { position: fixed; left: calc(var(--sa-l) + var(--s2)); right: calc(var(--sa-r) + var(--s2)); bottom: calc(var(--sa-b) + var(--s2));
+      z-index: 20; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s2); }
     nav { display: flex; justify-content: space-around; padding: var(--s1) 0; border-radius: 18px; }
     nav button { flex-direction: column; gap: 2px; font-size: 11px; color: var(--fg-2); min-width: 64px; }
     nav button[aria-current="page"] { color: var(--fg); }
-    [role=status] { position: fixed; top: calc(env(safe-area-inset-top) + 56px); left: 50%; transform: translateX(-50%);
+    [role=status] { position: fixed; top: calc(var(--sa-t) + 56px); left: 50%; transform: translateX(-50%);
       z-index: 30; display: flex; gap: var(--s2); align-items: center; padding: var(--s2) var(--s4);
       border-radius: 999px; font-size: 13px; --icon: 16px; }
     .note { margin: 0; padding: var(--s5) var(--s4); color: var(--fg-2); }
@@ -75,8 +75,13 @@ export class AppRoot extends LitElement {
       background: radial-gradient(60% 55% at 22% 18%, rgb(var(--art) / .5) 0%, rgb(var(--art) / .14) 55%, transparent 100%); }
     :host([house]) .ambient img { display: none; }
     :host([house]) main { padding-top: var(--s3); }
-    :host([house]) header { position: static; }
-    :host([house]) .dock { left: 0; right: 0; bottom: 0; padding: var(--s5) var(--s2) calc(env(safe-area-inset-bottom) + var(--s2));
+    /* House phone: the dock (mini player + rail with labels) is about 227px tall. */
+    :host([house]) main, :host([house]) .push { padding-bottom: calc(240px + var(--sa-b)); }
+    :host([house]) .push { scrollbar-width: none; }
+    :host([house]) .push::-webkit-scrollbar { display: none; }
+    :host([house]) header { position: static; padding-top: calc(var(--sa-t) + 12px); }
+    :host([house]) .dock { left: 0; right: 0; bottom: 0;
+      padding: var(--s5) calc(var(--sa-r) + var(--s2)) calc(var(--sa-b) + var(--s2)) calc(var(--sa-l) + var(--s2));
       background: linear-gradient(rgb(14 17 24 / 0), var(--bg) 28px); }
     :host([house]) nav { background: none; box-shadow: none; gap: var(--s2); }
     :host([house]) nav button { gap: 6px; font-size: 11px; font-weight: 600; min-width: 62px; }
@@ -84,14 +89,16 @@ export class AppRoot extends LitElement {
       background: rgb(255 255 255 / .1); --icon: 22px; }
     :host([house]) nav button[aria-current="page"] i { background: var(--fg); color: var(--bg); }
     /* The House dashboard's own metrics: pills 38px high in 15px semibold on a dark wash, the rail 30px from the
-       right edge from 87px down (62px circles, 13px labels, 16px apart), text 48px from the left. */
+       right edge centred vertically (62px circles, 13px labels, 16px apart), text 48px from the left. */
     :host([house]) .pill { min-height: 38px; gap: 8px; padding: 0 15px; font-size: 15px; font-weight: 600; --icon: 18px;
       background: rgb(0 0 0 / .35); box-shadow: none; }
     @media (min-width: 700px) {
-      :host([house]) header { padding: 22px 124px 0 32px; }
-      :host([house]) main { padding: 24px 124px calc(120px + env(safe-area-inset-bottom)) 48px; }
-      :host([house]) .dock { left: 48px; right: 124px; bottom: calc(env(safe-area-inset-bottom) + var(--s2)); padding: 0; background: none; }
-      :host([house]) nav { position: fixed; right: 30px; top: 87px; flex-direction: column; gap: 16px; padding: 0; }
+      /* Landscape iPhones land here too: the notch side adds its inset (0 on the iPad). */
+      :host([house]) header { padding: calc(var(--sa-t) + 22px) calc(var(--sa-r) + 124px) 0 calc(var(--sa-l) + 32px); }
+      :host([house]) main { padding: 24px calc(var(--sa-r) + 124px) calc(170px + var(--sa-b)) calc(var(--sa-l) + 48px); }
+      :host([house]) .push { padding-bottom: calc(170px + var(--sa-b)); }
+      :host([house]) .dock { left: calc(var(--sa-l) + 48px); right: calc(var(--sa-r) + 124px); bottom: calc(var(--sa-b) + 16px); padding: 0; background: none; }
+      :host([house]) nav { position: fixed; right: calc(var(--sa-r) + 30px); top: 50%; transform: translateY(-50%); flex-direction: column; gap: 16px; padding: 0; }
       :host([house]) nav button { font-size: 13px; }
       :host([house]) nav button i { width: 62px; height: 62px; --icon: 26px; }
     }
@@ -296,6 +303,17 @@ export class AppRoot extends LitElement {
     this.offline = false;
   }
 
+  private get over() { return this.sheet !== "none" || this.menuOpen || this.addOpen || this.editorOpen; }
+  private wasOver = false;
+
+  /** Tell a host (the HA card) when a sheet or layer opens or closes, so it can stop its own scrolling. */
+  protected updated() {
+    const over = this.over;
+    if (over === this.wasOver) return;
+    this.wasOver = over;
+    this.dispatchEvent(new CustomEvent("roomencore-sheet", { detail: { open: over }, bubbles: true, composed: true }));
+  }
+
   render() {
     if (this.embedded && !this.store) {
       return html`<p class="note" role="status">${this.refused
@@ -312,7 +330,7 @@ export class AppRoot extends LitElement {
     const close = () => { this.sheet = "none"; };
     const queue = this.queueFor(id);
     const openQueue = () => { this.sheet = "queue"; };
-    const over = this.sheet !== "none" || this.menuOpen || this.addOpen || this.editorOpen;
+    const over = this.over;
     return html`
       <div class="ambient">${art ? html`<img src=${artSrc(art)} alt="" />` : nothing}</div>
       ${this.offline ? html`<div role="status" class="glass">${icon("wifiOff")} Reconnecting…</div>` : nothing}
@@ -353,28 +371,28 @@ export class AppRoot extends LitElement {
         : html`<re-album .api=${this.api} .item=${this.pushed.item} .group=${group} .actions=${this.actions}
           @back=${() => { this.pushed = null; }} @toast=${(e: CustomEvent<string>) => this.say(e.detail)}></re-album>`}</div>` : nothing}
       <div class="dock" ?data-back=${this.sheet !== "none"} ?inert=${this.sheet !== "none"}>
-        ${this.tab !== "home" ? html`<re-mini-player .group=${group} .actions=${this.actions}
-          @expand=${() => { this.sheet = "player"; }}></re-mini-player>` : nothing}
+        ${this.tab !== "home" ? html`<re-mini-player .group=${group} .actions=${this.actions} ?house=${this.house}
+          @queue=${openQueue} @expand=${() => { this.sheet = "player"; }}></re-mini-player>` : nothing}
         <nav class="glass" aria-label="Main">
           ${TABS.map(([t, label]) => html`<button aria-current=${this.tab === t ? "page" : "false"} @click=${() => { this.tab = t; this.pushed = null; }}>${this.house ? html`<i>${icon(t)}</i>${HOUSE_LABELS[t] ?? label}` : html`${icon(t)}${label}`}</button>`)}
         </nav>
       </div>
       <re-toast .message=${this.toast.text} .seq=${this.toast.seq}></re-toast>
-      <re-now-playing ?open=${this.sheet === "player"} .group=${group} .rooms=${rooms} .actions=${this.actions}
+      <re-now-playing ?house=${this.house} ?open=${this.sheet === "player"} .group=${group} .rooms=${rooms} .actions=${this.actions}
         .queue=${queue} .rev=${this.queueRev}
         @close=${close} @queue=${openQueue}></re-now-playing>
-      <re-queue ?open=${this.sheet === "queue"} .group=${group} .model=${queue} .rev=${this.queueRev} .actions=${this.actions}
+      <re-queue ?house=${this.house} ?open=${this.sheet === "queue"} .group=${group} .model=${queue} .rev=${this.queueRev} .actions=${this.actions}
         @close=${close}></re-queue>
-      <re-room-switcher ?open=${this.sheet === "rooms"} .groups=${s ? Object.values(s.groups).sort((a, b) => a.name.localeCompare(b.name)) : []}
+      <re-room-switcher ?house=${this.house} ?open=${this.sheet === "rooms"} .groups=${s ? Object.values(s.groups).sort((a, b) => a.name.localeCompare(b.name)) : []}
         .selected=${id} @close=${close} @group=${() => { this.sheet = "group"; }}
         @select=${(e: CustomEvent<string>) => { this.store?.select(e.detail); close(); }}></re-room-switcher>
       <re-services ?open=${this.sheet === "services"} .api=${this.api} .canEdit=${this.canEdit} @close=${close}
         @linked=${() => { this.libraryRev++; this.search?.refresh(); }}></re-services>
       <re-item-menu ?open=${this.menuOpen} .heading=${this.menu?.heading ?? ""} .choices=${this.menu?.choices ?? []}
         @choose=${(e: CustomEvent<MenuChoice>) => this.onChoose(e.detail, group)} @close=${() => { this.menuOpen = false; }}></re-item-menu>
-      <re-playlist-sheet ?open=${this.addOpen} .api=${this.api} .source=${this.adding}
+      <re-playlist-sheet ?house=${this.house} ?open=${this.addOpen} .api=${this.api} .source=${this.adding}
         @toast=${(e: CustomEvent<string>) => this.say(e.detail)} @close=${() => { this.addOpen = false; }}></re-playlist-sheet>
-      <re-scene-editor ?open=${this.editorOpen} .scene=${this.editing} .rooms=${s ? Object.values(s.rooms) : []} .api=${this.api}
+      <re-scene-editor ?house=${this.house} ?open=${this.editorOpen} .scene=${this.editing} .rooms=${s ? Object.values(s.rooms) : []} .api=${this.api}
         @saved=${() => void this.loadScenes()} @close=${() => { this.editorOpen = false; }}></re-scene-editor>
       <re-group-sheet ?open=${this.sheet === "group"} .state=${s} .group=${group} .actions=${this.actions}
         @close=${close}></re-group-sheet>`;

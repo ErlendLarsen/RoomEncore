@@ -30,6 +30,16 @@ describe("House mode", () => {
     expect(root.querySelector("nav button")!.textContent).toContain("Playing");
   });
 
+  it("passes house to the sheets so they can hide their scrollbars", async () => {
+    const el = document.createElement("re-app") as AppRoot;
+    el.house = true;
+    document.body.append(el);
+    el.attach((await storeWith(threeRooms())) as never);
+    await el.updateComplete;
+    for (const tag of ["re-queue", "re-now-playing", "re-room-switcher", "re-playlist-sheet", "re-scene-editor"])
+      expect(el.shadowRoot!.querySelector(tag)!.hasAttribute("house"), tag).toBe(true);
+  });
+
   it("showRoom selects the group holding that room, also when called before the state arrives", async () => {
     const el = document.createElement("re-app") as AppRoot;
     el.house = true;
@@ -56,5 +66,69 @@ describe("House mode", () => {
     expect(el.shadowRoot!.querySelector("h3")!.textContent).toContain("2 of 3 playing");
     (rows[0]!.querySelector("button.lk") as HTMLButtonElement).click();
     expect(regroup).toHaveBeenCalledWith({ kind: "regroup", coordinatorId: "LR", memberIds: ["K", "B"] });
+  });
+
+  it("speaker and All volumes use re-volume and call the actions", async () => {
+    const el = document.createElement("re-house-home") as HouseHome;
+    const s = threeRooms();
+    const setRoomVolume = vi.fn(), setGroupVolume = vi.fn();
+    el.state = s;
+    el.group = s.groups.LR!;
+    el.actions = { setRoomVolume, setGroupVolume } as never;
+    document.body.append(el);
+    await el.updateComplete;
+    const root = el.shadowRoot!;
+    expect(root.querySelector("input[type=range]")).toBeNull();
+    const vols = [...root.querySelectorAll("re-volume")];
+    const bath = root.querySelector(".spk re-volume") as HTMLElement;
+    expect(bath.getAttribute("label")).toBe("Volume for Bathroom");
+    bath.dispatchEvent(new CustomEvent("volume", { detail: 42 }));
+    expect(setRoomVolume).toHaveBeenCalledWith("B", 42);
+    const all = vols[vols.length - 1]!;
+    expect(all.getAttribute("label")).toBe(`Volume for ${s.groups.LR!.name}`);
+    all.dispatchEvent(new CustomEvent("volume", { detail: 55 }));
+    expect(setGroupVolume).toHaveBeenCalledWith("LR", 55);
+  });
+});
+
+describe("House stage cover and modes", () => {
+  async function stage() {
+    const el = document.createElement("re-house-home") as HouseHome;
+    const s = threeRooms();
+    const calls: string[] = [];
+    el.state = s;
+    el.group = s.groups.LR!;
+    el.actions = { next: (g: string) => calls.push(`next:${g}`), previous: (g: string) => calls.push(`prev:${g}`),
+      toggleShuffle: (g: string) => calls.push(`shuffle:${g}`), cycleRepeat: (g: string) => calls.push(`repeat:${g}`) } as never;
+    document.body.append(el);
+    await el.updateComplete;
+    return { el, calls, cov: el.shadowRoot!.querySelector<HTMLElement>("[data-cover]")! };
+  }
+  const swipe = (t: HTMLElement, dx: number) => {
+    const ev = (type: string, x: number) => new PointerEvent(type, { clientX: x, clientY: 100, pointerId: 1, bubbles: true });
+    t.dispatchEvent(ev("pointerdown", 200));
+    t.dispatchEvent(ev("pointermove", 200 + dx));
+    t.dispatchEvent(ev("pointerup", 200 + dx));
+  };
+
+  it("left swipe on the cover skips, right goes back, a tap does nothing", async () => {
+    const { cov, calls } = await stage();
+    swipe(cov, -120);
+    swipe(cov, 120);
+    swipe(cov, 3);
+    expect(calls).toEqual(["next:LR", "prev:LR"]);
+  });
+
+  it("shows Shuffle and Repeat around the transport controls", async () => {
+    const { el, calls } = await stage();
+    const labels = [...el.shadowRoot!.querySelectorAll(".ctl button")].map((b) => b.getAttribute("aria-label"));
+    expect(labels[0]).toBe("Shuffle");
+    expect(labels[1]).toBe("Previous");
+    expect(labels[3]).toBe("Next");
+    expect(labels[4]).toMatch(/^Repeat/);
+    const b = [...el.shadowRoot!.querySelectorAll<HTMLButtonElement>(".ctl .mode")];
+    expect(b[0]!.getAttribute("aria-pressed")).toBe("false");
+    b[0]!.click(); b[1]!.click();
+    expect(calls).toEqual(["shuffle:LR", "repeat:LR"]);
   });
 });

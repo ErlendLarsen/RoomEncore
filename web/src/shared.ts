@@ -2,7 +2,12 @@ import { css } from "lit";
 
 /** Pieces every view uses: glass layer, icon sizing, focus ring, press feedback. */
 export const shared = css`
-  :host { color: var(--fg); font-family: var(--font); }
+  /* Safe areas: Home Assistant publishes --safe-area-inset-*; the web app falls back to env(). */
+  :host { color: var(--fg); font-family: var(--font);
+    --sa-t: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+    --sa-b: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+    --sa-l: var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
+    --sa-r: var(--safe-area-inset-right, env(safe-area-inset-right, 0px)); }
   svg { width: var(--icon, 22px); height: var(--icon, 22px); stroke-width: 1.75; flex: none; }
   button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer;
     min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center;
@@ -39,7 +44,7 @@ export const parts = css`
   .sheet { position: fixed; inset: 0; z-index: 40; pointer-events: none; }
   .sheet .scrim { position: absolute; inset: 0; background: var(--scrim); opacity: 0;
     transition: opacity var(--t-sheet-out) var(--ease-in); }
-  .sheet .panel { position: absolute; left: 0; right: 0; bottom: 0; transform: translateY(100%);
+  .sheet .panel { position: absolute; left: var(--sa-l); right: var(--sa-r); bottom: 0; transform: translateY(100%);
     transition: transform var(--t-sheet-out) var(--ease-in); }
   .sheet[open] { pointer-events: auto; }
   .sheet[open] .scrim { opacity: 1; transition: opacity var(--t-sheet) var(--ease-out); }
