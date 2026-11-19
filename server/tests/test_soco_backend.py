@@ -375,6 +375,13 @@ class LibrarySpeaker(StubSpeaker):
         self.calls = []
         self.avTransport = SimpleNamespace(GetMediaInfo=self._media_info,
                                            AddURIToQueue=self._add)
+        self.queue_service = SimpleNamespace(
+            AddURI=self._queue_add,
+            RemoveAllTracks=lambda args: self.calls.append(("RemoveAllTracks", dict(args))))
+
+    def _queue_add(self, args, timeout=None):
+        self.calls.append(("AddURI", dict(args)))
+        return {"FirstTrackNumberEnqueued": "1"}
 
     def _media_info(self, args):
         self.calls.append("GetMediaInfo")
@@ -443,6 +450,33 @@ async def test_station_play_now_uses_play_uri():
         plays = [c for c in a.calls if isinstance(c, tuple)]
         assert plays == [("play_uri", "x-sonosapi-stream:s1?sid=254", "<m/>"),
                          ("play_uri", "x-rincon-mp3radio:http://x", "")]
+        assert "AddURIToQueue" not in a.calls and "clear_queue" not in a.calls
+    finally:
+        await backend.stop()
+
+
+async def test_enqueue_writes_into_the_playing_private_queue():
+    # Another app's queue (Q:16) is attached: AddURIToQueue / clear_queue only touch
+    # the unattached Q:0, so the track would never play.
+    a = LibrarySpeaker("A", "Bathroom", "10.0.0.5")
+    a.media_uri = "x-rincon-queue:RINCON_C#16"
+    backend, _ = await start([a], poll=60)
+    a.calls.clear()
+    try:
+        await backend.enqueue("A", "x-sonos-http:t", "<m/>", "end")
+        await backend.enqueue("A", "https://open.spotify.com/track/6rqhFgbbKwnb9MLmUQDhG6",
+                              None, "replace")
+        writes = [c for c in a.calls if isinstance(c, tuple)]
+        assert writes[0] == ("AddURI", {"QueueID": 16, "UpdateID": 0,
+                                        "EnqueuedURI": "x-sonos-http:t",
+                                        "EnqueuedURIMetaData": "<m/>",
+                                        "DesiredFirstTrackNumberEnqueued": 0,
+                                        "EnqueueAsNext": 0})
+        assert writes[1] == ("RemoveAllTracks", {"QueueID": 16, "UpdateID": 0})
+        share = writes[2][1]
+        assert share["QueueID"] == 16
+        assert share["EnqueuedURI"] == "spotify%3atrack%3a6rqhFgbbKwnb9MLmUQDhG6"
+        assert "<DIDL-Lite" in share["EnqueuedURIMetaData"]
         assert "AddURIToQueue" not in a.calls and "clear_queue" not in a.calls
     finally:
         await backend.stop()

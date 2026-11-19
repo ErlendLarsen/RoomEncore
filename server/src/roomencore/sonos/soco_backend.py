@@ -37,7 +37,9 @@ from roomencore.sonos.mapping import (
 )
 from roomencore.sonos.queues import (
     active_queue_id,
+    add_to_active_queue,
     browse_queue,
+    clear_active_queue,
     play_from_active_queue,
     queue_total,
     remove_from_active_queue,
@@ -416,21 +418,16 @@ class SocoBackend:
                                                          else 1)
 
         def apply() -> None:
+            # Writes go to the queue that is playing, even another app's private one.
             if mode == "replace":
-                coord.clear_queue()
-            plugin = ShareLinkPlugin(coord)
-            if plugin.is_share_link(uri):
-                first = plugin.add_share_link_to_queue(uri, position=position,
-                                                       timeout=ENQUEUE_TIMEOUT_S)
-            else:
-                response = coord.avTransport.AddURIToQueue(
-                    [("InstanceID", 0), ("EnqueuedURI", uri),
-                     ("EnqueuedURIMetaData", metadata or ""),
-                     ("DesiredFirstTrackNumberEnqueued", position), ("EnqueueAsNext", 0)],
-                    timeout=ENQUEUE_TIMEOUT_S)
-                first = int(response["FirstTrackNumberEnqueued"])
+                clear_active_queue(coord)
+            item_uri, item_meta = uri, metadata or ""
+            if ShareLinkPlugin(coord).is_share_link(uri):
+                item_uri, item_meta = library.share_link_didl(coord, uri)
+            first = add_to_active_queue(coord, item_uri, item_meta, position,
+                                        timeout=ENQUEUE_TIMEOUT_S)
             if mode == "play_now":
-                play_from_active_queue(coord, int(first) - 1)
+                play_from_active_queue(coord, first - 1)
 
         await self._run(group_id, apply)
         if self._store:
@@ -478,7 +475,7 @@ class SocoBackend:
                                       lambda c: reorder_active_queue(c, from_position, before))
 
     async def queue_clear(self, group_id: str) -> None:
-        await self._checked_queue_cmd(group_id, [], lambda c: c.clear_queue())
+        await self._checked_queue_cmd(group_id, [], clear_active_queue)
 
     async def queue_play(self, group_id: str, position: int) -> None:
         await self._checked_queue_cmd(group_id, [position],
