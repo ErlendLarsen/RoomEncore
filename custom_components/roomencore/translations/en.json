@@ -1,0 +1,36 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to RoomEncore",
+        "description": "Enter the address of your RoomEncore server and its API token. The token is printed in the server's log at start-up.",
+        "data": {
+          "url": "Server URL",
+          "token": "API token"
+        },
+        "data_description": {
+          "url": "For example http://192.168.1.10:8584",
+          "token": "The bearer token the server prints at start-up."
+        }
+      },
+      "hassio_confirm": {
+        "title": "RoomEncore found",
+        "description": "The RoomEncore add-on is running at {host}. Add it?"
+      }
+    },
+    "error": {
+      "cannot_connect": "Could not reach the RoomEncore server.",
+      "invalid_auth": "The server did not accept the token.",
+      "invalid_url": "Enter a full http:// or https:// address."
+    },
+    "abort": {
+      "already_configured": "This RoomEncore server is already set up."
+    }
+  },
+  "issues": {
+    "server_too_old": {
+      "title": "RoomEncore server is too old",
+      "description": "The RoomEncore server runs version {version}. Update the RoomEncore server or add-on to {minimum} or newer."
+    }
+  }
+}
