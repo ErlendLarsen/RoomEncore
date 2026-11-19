@@ -3,6 +3,7 @@
 from fastapi import Request
 
 from roomencore.music.accounts import AccountStore
+from roomencore.music.playlist_edits import PlaylistEditor
 from roomencore.music.ref_registry import Registry
 from roomencore.music.registry import Music
 from roomencore.sonos.backend import SonosBackend
@@ -27,3 +28,7 @@ def get_registry(request: Request) -> Registry:
 
 def get_accounts(request: Request) -> AccountStore:
     return request.app.state.accounts
+
+
+def get_editor(request: Request) -> PlaylistEditor:
+    return request.app.state.playlist_editor

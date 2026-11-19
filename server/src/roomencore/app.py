@@ -17,6 +17,7 @@ from roomencore.config import Settings
 from roomencore.db import open_db
 from roomencore.errors import RoomEncoreError, error_code
 from roomencore.music.accounts import AccountStore
+from roomencore.music.playlist_edits import PlaylistEditor
 from roomencore.music.ref_registry import Registry
 from roomencore.music.registry import Music
 from roomencore.music.search import SearchCache
@@ -55,6 +56,7 @@ def create_app(settings: Settings, backend: SonosBackend | None = None,
     app.state.registry = registry if registry is not None else Registry()
     app.state.accounts = AccountStore(settings.data_dir / "music-accounts.json")
     app.state.search_cache = SearchCache()
+    app.state.playlist_editor = PlaylistEditor(app.state.registry, app.state.store)
 
     @app.exception_handler(Unauthorized)
     async def unauthorized(_: Request, __: Unauthorized) -> JSONResponse:

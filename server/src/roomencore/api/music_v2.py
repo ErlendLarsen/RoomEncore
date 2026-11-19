@@ -3,18 +3,22 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, Query, Request, Response
+from pydantic import BaseModel, Field
 
-from roomencore.api.deps import get_registry
+from roomencore.api.deps import get_editor, get_registry
 from roomencore.errors import InvalidRequest, NotSupported
 from roomencore.music.home import build_home
 from roomencore.music.model import KINDS, Capability, Page, parse_ref
+from roomencore.music.playlist_edits import PlaylistEditor
 from roomencore.music.ref_registry import Registry
 from roomencore.music.search import search_all
 
 router = APIRouter()
 Reg = Annotated[Registry, Depends(get_registry)]
 Q = Annotated[str, Query(min_length=1, max_length=200)]
+Ed = Annotated[PlaylistEditor, Depends(get_editor)]
+Ids = Annotated[list[str], Field(min_length=1, max_length=1000)]
 
 SEARCH_KINDS = ["track", "album", "artist", "playlist", "station"]
 
@@ -88,3 +92,70 @@ async def library(provider: str, kind: str, registry: Reg, cursor: str | None = 
     if kind not in p.library_kinds:
         raise NotSupported(f"{p.name} has no {kind} library")
     return _page(await p.library(kind, cursor))
+
+
+class NameBody(BaseModel):
+    name: Annotated[str, Field(min_length=1, max_length=200)]
+
+
+class AddBody(BaseModel):
+    refs: Ids
+    position: Annotated[int | None, Field(ge=0)] = None
+
+
+class EntriesBody(BaseModel):
+    entries: Ids
+
+
+def _done() -> Response:
+    return Response(status_code=204)
+
+
+@router.post("/music/{provider}/playlists", status_code=201)
+async def create_playlist(provider: str, body: NameBody, editor: Ed) -> dict:
+    return (await editor.create(provider, body.name)).to_json()
+
+
+# The /items and /order routes must come before the bare {ref:path} ones, which would
+# otherwise swallow the suffix into the ref.
+@router.post("/music/playlists/{ref:path}/items")
+async def add_items(ref: str, body: AddBody, editor: Ed) -> dict:
+    return await editor.add(ref, body.refs, body.position)
+
+
+@router.delete("/music/playlists/{ref:path}/items", status_code=204)
+async def remove_items(ref: str, body: EntriesBody, editor: Ed) -> Response:
+    await editor.remove(ref, body.entries)
+    return _done()
+
+
+@router.put("/music/playlists/{ref:path}/order", status_code=204)
+async def reorder(ref: str, body: EntriesBody, editor: Ed) -> Response:
+    await editor.reorder(ref, body.entries)
+    return _done()
+
+
+@router.patch("/music/playlists/{ref:path}", status_code=204)
+async def rename_playlist(ref: str, body: NameBody, editor: Ed) -> Response:
+    await editor.rename(ref, body.name)
+    return _done()
+
+
+@router.delete("/music/playlists/{ref:path}", status_code=204)
+async def delete_playlist(ref: str, editor: Ed) -> Response:
+    await editor.delete(ref)
+    return _done()
+
+
+@router.put("/music/library/{ref:path}", status_code=204)
+async def save(ref: str, registry: Reg) -> Response:
+    parse_ref(ref)
+    await registry.require(ref, Capability.SAVE).save(ref)
+    return _done()
+
+
+@router.delete("/music/library/{ref:path}", status_code=204)
+async def unsave(ref: str, registry: Reg) -> Response:
+    parse_ref(ref)
+    await registry.require(ref, Capability.SAVE).unsave(ref)
+    return _done()

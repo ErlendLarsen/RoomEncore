@@ -182,7 +182,7 @@ class FakeProvider(ProviderBase):
         new = [(self._new_entry(), self._own(r)[1]) for r in refs]
         at = len(pl["entries"]) if position is None else position
         pl["entries"][at:at] = new
-        return None
+        return [e for e, _ in new]
 
     async def remove_from_playlist(self, ref, entries) -> None:
         await self._hit("remove_from_playlist")

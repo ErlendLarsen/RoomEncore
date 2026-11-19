@@ -76,3 +76,11 @@ def test_scene_changes_pushed(client):
         assert ws.receive_json() == {"type": "scenes_changed"}
         client.delete("/api/v1/scenes/s")
         assert ws.receive_json() == {"type": "scenes_changed"}
+
+
+def test_music_events_forwarded_as_is(client):
+    store = client.app.state.store
+    with client.websocket_connect(WS) as ws:
+        ws.receive_json()
+        client.portal.call(store.music_event, {"type": "music_accounts_changed"})
+        assert ws.receive_json() == {"type": "music_accounts_changed"}
