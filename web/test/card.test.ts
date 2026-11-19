@@ -122,6 +122,17 @@ async function card(config: Record<string, unknown>, f: ReturnType<typeof fakeHa
   return { el, app };
 }
 
+describe("<roomencore-panel> in the House dashboard", () => {
+  it("runs the app in House mode, and showRoom picks that room's group", async () => {
+    const f = fakeHass();
+    const { el, app } = await card({ type: "custom:roomencore-panel" }, f);
+    expect(app.house).toBe(true);
+    const show = vi.spyOn(app, "showRoom");
+    el.showRoom("Kitchen");
+    expect(show).toHaveBeenCalledWith("Kitchen");
+  });
+});
+
 describe("<roomencore-panel>", () => {
   it("works without entry_id, shows the shell and never pairing or a stored token", async () => {
     const f = fakeHass();
