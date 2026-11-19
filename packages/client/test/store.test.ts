@@ -123,4 +123,10 @@ describe("HouseholdStore", () => {
     push({ type: "queue_changed", group_id: "A", queue_version: 4 });
     expect(events).toContainEqual({ type: "queue_changed", group_id: "A", queue_version: 4 });
   });
+
+  it("forwards scenes_changed", async () => {
+    const { store, events, push } = setup(); await store.start();
+    push({ type: "scenes_changed" });
+    expect(events).toContainEqual({ type: "scenes_changed" });
+  });
 });

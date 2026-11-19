@@ -114,4 +114,49 @@ describe("ApiClient", () => {
       expect(JSON.parse(String(f.calls[1]!.init.body))).toEqual({ uri: "u", metadata: "m" });
     });
   });
+
+  describe("scenes", () => {
+    const draft = {
+      name: "Morning", rooms: [{ room_id: "R1", volume: 20 }], coordinator_room_id: "R1",
+      source: null, shuffle: false, repeat: "off" as const,
+    };
+    const scene = { id: "s/1", ...draft };
+
+    it("lists scenes", async () => {
+      const f = fakeFetch([{ status: 200, body: [scene] }]);
+      expect(await new ApiClient("http://h", "t", f.fn).scenes()).toEqual([scene]);
+      expect(f.calls[0]!.url).toBe("http://h/api/v1/scenes");
+      expect(f.calls[0]!.init.method).toBe("GET");
+    });
+
+    it("creates a scene", async () => {
+      const f = fakeFetch([{ status: 201, body: scene }]);
+      expect(await new ApiClient("http://h", "t", f.fn).createScene(draft)).toEqual(scene);
+      expect(f.calls[0]!.url).toBe("http://h/api/v1/scenes");
+      expect(f.calls[0]!.init.method).toBe("POST");
+      expect(JSON.parse(String(f.calls[0]!.init.body))).toEqual(draft);
+    });
+
+    it("updates a scene, encoding the id", async () => {
+      const f = fakeFetch([{ status: 200, body: scene }]);
+      await new ApiClient("http://h", "t", f.fn).updateScene("s/1", draft);
+      expect(f.calls[0]!.url).toBe("http://h/api/v1/scenes/s%2F1");
+      expect(f.calls[0]!.init.method).toBe("PUT");
+      expect(JSON.parse(String(f.calls[0]!.init.body))).toEqual(draft);
+    });
+
+    it("deletes a scene", async () => {
+      const f = fakeFetch([{ status: 204 }]);
+      await new ApiClient("http://h", "t", f.fn).deleteScene("s/1");
+      expect(f.calls[0]!.url).toBe("http://h/api/v1/scenes/s%2F1");
+      expect(f.calls[0]!.init.method).toBe("DELETE");
+    });
+
+    it("plays a scene", async () => {
+      const f = fakeFetch([{ status: 202, body: { accepted: true } }]);
+      await new ApiClient("http://h", "t", f.fn).playScene("s/1");
+      expect(f.calls[0]!.url).toBe("http://h/api/v1/scenes/s%2F1/play");
+      expect(f.calls[0]!.init.method).toBe("POST");
+    });
+  });
 });

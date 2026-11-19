@@ -72,8 +72,20 @@ export interface SearchSection {
 
 export interface MusicService { name: string; kind: "catalogue" | "smapi"; linked: boolean }
 
+export interface SceneRoom { room_id: string; volume: number }
+export interface SceneDraft {
+  name: string;
+  rooms: SceneRoom[];
+  coordinator_room_id: string;
+  source: MediaItem | null;
+  shuffle: boolean;
+  repeat: Repeat;
+}
+export interface Scene extends SceneDraft { id: string }
+
 export type ServerMessage =
   | { type: "state"; state: HouseholdState }
   | { type: "queue_changed"; group_id: string; queue_version: number }
+  | { type: "scenes_changed" }
   | { type: "error"; group_id: string; error: string; detail: string }
   | { type: "pong" };

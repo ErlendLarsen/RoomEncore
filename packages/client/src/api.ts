@@ -1,5 +1,5 @@
 import type {
-  EnqueueMode, HouseholdState, MediaItem, MusicService, QueuePage, Repeat, SearchSection,
+  EnqueueMode, HouseholdState, MediaItem, MusicService, QueuePage, Repeat, Scene, SceneDraft, SearchSection,
 } from "./types";
 
 export class ApiError extends Error {
@@ -113,4 +113,10 @@ export class ApiClient {
                 | { group_id: string; queue_position: number }) {
     return this.req<void>("POST", `/library/playlists/${enc(id)}/items`, what);
   }
+
+  scenes() { return this.req<Scene[]>("GET", "/scenes"); }
+  createScene(d: SceneDraft) { return this.req<Scene>("POST", "/scenes", d); }
+  updateScene(id: string, d: SceneDraft) { return this.req<Scene>("PUT", `/scenes/${enc(id)}`, d); }
+  deleteScene(id: string) { return this.req<void>("DELETE", `/scenes/${enc(id)}`); }
+  playScene(id: string) { return this.req<{ accepted: boolean }>("POST", `/scenes/${enc(id)}/play`); }
 }
