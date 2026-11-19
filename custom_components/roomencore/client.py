@@ -13,6 +13,7 @@ from collections.abc import Callable
 from typing import Any
 
 import aiohttp
+from yarl import URL
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -41,10 +42,12 @@ class RoomEncoreClient:
         return {"Authorization": f"Bearer {self._token}"}
 
     async def request(self, method: str, path: str, body: Any = None) -> tuple[int, Any]:
-        """One REST call. Returns (status, parsed JSON or None); raises CannotConnect."""
+        """One REST call. Returns (status, parsed JSON or None); raises CannotConnect.
+        `path` must already be percent-encoded; it is sent exactly as given."""
         try:
             async with self._session.request(
-                method, self.url + path, json=body, headers=self._headers, timeout=TIMEOUT
+                method, URL(self.url + path, encoded=True), json=body, headers=self._headers,
+                timeout=TIMEOUT,
             ) as resp:
                 text = await resp.text()
                 try:

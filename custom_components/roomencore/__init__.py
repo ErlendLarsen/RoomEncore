@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import secrets
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
@@ -15,10 +16,13 @@ from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.typing import ConfigType
 
+from .art_view import ArtView
 from .client import CannotConnect, InvalidAuth, RoomEncoreClient
 from .const import CONF_TOKEN, CONF_URL, DOMAIN, ISSUE_SERVER_TOO_OLD, MIN_SERVER
+from .frontend import async_setup_frontend
 from .services import async_setup_services
 from .version import is_older
+from .websocket import async_setup_websocket
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -33,6 +37,8 @@ class RoomEncoreData:
     state: dict
     listeners: set[Listener] = field(default_factory=set)
     connected: bool = True  # the WebSocket is open (setup just read the state over REST)
+    # Unlocks /api/roomencore/art for the card. Memory only, new on every setup.
+    art_key: str = field(default_factory=lambda: secrets.token_urlsafe(32), repr=False)
 
 
 type RoomEncoreConfigEntry = ConfigEntry[RoomEncoreData]
@@ -54,8 +60,12 @@ def raise_if_too_old(hass: HomeAssistant, entry: ConfigEntry, version: str) -> N
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Actions are registered once per HA; each call picks its server."""
+    """Actions, card commands and views are registered once per HA; each call picks its
+    server."""
     async_setup_services(hass)
+    async_setup_websocket(hass)
+    hass.http.register_view(ArtView())
+    await async_setup_frontend(hass)
     return True
 
 

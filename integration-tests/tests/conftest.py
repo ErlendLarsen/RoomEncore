@@ -5,8 +5,9 @@ from __future__ import annotations
 
 import asyncio
 import sys
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Callable, Iterator
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 
@@ -25,6 +26,13 @@ def frontend_loaded(hass) -> None:
     """The manifest depends on frontend, whose package isn't installed here. Mark it as
     already set up so entry setup doesn't try to load it."""
     hass.config.components.add("frontend")
+
+
+@pytest.fixture(autouse=True)
+def no_extra_js() -> Iterator[None]:
+    """frontend isn't really set up, so registering the card's JS URL would fail."""
+    with patch("custom_components.roomencore.frontend.add_extra_js_url"):
+        yield
 
 
 @pytest.fixture
