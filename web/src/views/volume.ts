@@ -25,6 +25,10 @@ export class Volume extends LitElement {
   private x0 = 0;
   private y0 = 0;
   private v0 = 0;
+  /** Axis the current touch took on its first move: "x" is ours, "y" belongs to the page. */
+  private touchAxis: "x" | "y" | null = null;
+  private tx0 = 0;
+  private ty0 = 0;
 
   private get shown() { return this.drag ?? this.value; }
 
@@ -37,6 +41,10 @@ export class Volume extends LitElement {
     this.addEventListener("pointercancel", this.cancel);
     this.addEventListener("lostpointercapture", this.cancel);
     this.addEventListener("keydown", this.keys);
+    // iOS ignores touch-action against a parent scroller (the House page strip), so a sideways drag would
+    // pan the strip and cancel ours. Claiming the touch on its first move keeps the pointer stream.
+    this.addEventListener("touchstart", this.touchStart, { passive: true });
+    this.addEventListener("touchmove", this.touchMove, { passive: false });
   }
 
   disconnectedCallback() {
@@ -47,6 +55,8 @@ export class Volume extends LitElement {
     this.removeEventListener("pointercancel", this.cancel);
     this.removeEventListener("lostpointercapture", this.cancel);
     this.removeEventListener("keydown", this.keys);
+    this.removeEventListener("touchstart", this.touchStart);
+    this.removeEventListener("touchmove", this.touchMove);
   }
 
   protected willUpdate() {
@@ -109,11 +119,29 @@ export class Volume extends LitElement {
     this.reset();
   };
 
+  // The speakers already have the dragged value, so a cancel keeps it rather than jumping back.
   private cancel = (e: Event) => {
     if ((e as PointerEvent).pointerId !== this.activeId) return;
-    const dragged = this.drag !== null && this.drag !== this.v0;
     this.reset();
-    if (dragged) this.emit(this.v0);
+  };
+
+  private touchStart = (e: TouchEvent) => {
+    const t = e.touches[0];
+    this.touchAxis = null;
+    if (!t) return;
+    this.tx0 = t.clientX;
+    this.ty0 = t.clientY;
+  };
+
+  private touchMove = (e: TouchEvent) => {
+    const t = e.touches[0];
+    if (!t || this.disabled) return;
+    if (this.touchAxis === null) {
+      const dx = Math.abs(t.clientX - this.tx0), dy = Math.abs(t.clientY - this.ty0);
+      if (dx === dy) return;
+      this.touchAxis = dx > dy ? "x" : "y";
+    }
+    if (this.touchAxis === "x" && e.cancelable) e.preventDefault();
   };
 
   private keys = (e: KeyboardEvent) => {

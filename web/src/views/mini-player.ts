@@ -21,6 +21,8 @@ export class MiniPlayer extends LitElement {
     .t b { display: block; font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .t span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
     .ctl { width: 44px; height: 44px; display: grid; place-items: center; flex: none; --icon: 22px; }
+    .spk { height: 28px; padding: 0 var(--s2); border-radius: 14px; display: inline-flex; align-items: center; gap: 6px; flex: none;
+      background: var(--track); font-size: 13px; --icon: 16px; }
     .vol { flex: 1; height: 28px; border-radius: 14px; background: var(--track); --fill: var(--fg-2); }
     .n { min-width: 2.5ch; text-align: right; font-size: 13px; font-variant-numeric: tabular-nums; }
   `];
@@ -32,7 +34,8 @@ export class MiniPlayer extends LitElement {
   render() {
     const g = this.group;
     if (!g?.track) return nothing;
-    const q = () => this.dispatchEvent(new CustomEvent("queue", { bubbles: true, composed: true }));
+    const send = (type: string) => () => this.dispatchEvent(new CustomEvent(type, { bubbles: true, composed: true }));
+    const q = send("queue");
     return html`<div class="bar glass">
       <div class="row">
         <button class="open" aria-label="Open now playing: ${g.track.title}"
@@ -46,6 +49,7 @@ export class MiniPlayer extends LitElement {
         <button class="ctl" aria-label="Queue" @click=${q}>${icon("queue")}</button>
       </div>
       <div class="row">
+        <button class="spk" aria-label="Speakers" @click=${send("group")}>${icon("speaker")}${g.member_ids.length > 1 ? g.member_ids.length : nothing}</button>
         <re-volume class="vol" .value=${g.volume} label="Volume for ${g.name}"
           @volume=${(e: CustomEvent<number>) => this.actions?.setGroupVolume(g.id, e.detail)}></re-volume>
         <span class="n muted">${g.volume}</span>

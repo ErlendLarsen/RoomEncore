@@ -24,26 +24,25 @@ export class HouseHome extends LitElement {
     .grid > * { min-width: 0; }
     @container (min-width: 720px) {
       .grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 32px; align-items: start; }
-      .stage { position: sticky; top: var(--s2); }
+      .stage { position: sticky; top: var(--s2); width: min(100%, 400px, 46vh); }
     }
-    .stage { display: grid; gap: 0; }
-    @container (max-width: 719px) { .title { font-size: 40px; margin-top: 20px; } }
-    .stage .art { width: min(300px, 70vw); aspect-ratio: 1; height: auto; border-radius: var(--r-art);
+    /* Everything on the stage shares the cover's width, so the controls sit centred under it. */
+    .stage { display: grid; gap: 0; width: min(100%, 440px); }
+    @container (max-width: 719px) { .title { font-size: 34px; margin-top: 20px; } }
+    .stage .art { width: 100%; aspect-ratio: 1; height: auto; border-radius: var(--r-art);
       box-shadow: var(--shadow-art); --icon: 48px; }
-    .title { all: unset; cursor: pointer; display: block; margin: 26px 0 6px; font: 200 56px/1.02 var(--font-display);
-      letter-spacing: -.03em; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
-      overflow: hidden; }
+    /* One line, so a long title never pushes the controls down. */
+    .title { all: unset; cursor: pointer; display: block; margin: 26px 0 6px; font: 200 44px/1.1 var(--font-display);
+      letter-spacing: -.03em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .title:focus-visible { outline: 2px solid var(--fg); outline-offset: 4px; border-radius: 6px; }
     .artist { font: 300 21px/1.25 var(--font-display); color: var(--fg-2); }
     .artist[data-one] { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .bar { height: 4px; border-radius: 2px; background: var(--track); margin-top: 22px; }
     .bar i { display: block; height: 100%; border-radius: inherit; background: var(--fg); }
     .times { display: flex; justify-content: space-between; margin-top: 8px; font-size: 13px; }
-    .coverwrap { touch-action: pan-y; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; width: fit-content; }
+    .coverwrap { touch-action: pan-y; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
     .coverwrap img { pointer-events: none; -webkit-user-drag: none; }
-    /* Phone: the cover runs the full content width, like the screen it sits on. */
-    @container (max-width: 719px) { .coverwrap { width: 100%; } .stage .art { width: min(100%, 440px); } }
-    .ctl { display: flex; gap: var(--s4); align-items: center; margin-top: var(--s4); }
+    .ctl { display: flex; justify-content: space-between; align-items: center; margin-top: var(--s4); }
     .ctl .mode { width: 44px; height: 44px; border-radius: 50%; --icon: 20px; color: var(--fg-2); }
     .ctl .mode[aria-pressed=true] { color: var(--fg); }
     .round { width: 58px; height: 58px; border-radius: 50%; background: rgb(255 255 255 / .1); }

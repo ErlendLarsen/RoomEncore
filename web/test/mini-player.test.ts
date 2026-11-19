@@ -53,6 +53,17 @@ describe("<re-mini-player>", () => {
     expect(e.bubbles && e.composed).toBe(true);
   });
 
+  it("the Speakers button emits a bubbling composed group event", async () => {
+    const { q } = await mount();
+    const ev = vi.fn();
+    document.addEventListener("group", ev);
+    q("[aria-label=Speakers]").click();
+    document.removeEventListener("group", ev);
+    expect(ev).toHaveBeenCalledOnce();
+    const e = ev.mock.calls[0]![0] as Event;
+    expect(e.bubbles && e.composed).toBe(true);
+  });
+
   it("tapping the text area expands", async () => {
     const { el, q } = await mount();
     const expand = vi.fn();

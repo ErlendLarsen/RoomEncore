@@ -76,4 +76,16 @@ describe("<re-app>", () => {
     await el.updateComplete;
     expect(seen).toEqual([true, false]);
   });
+
+  it("the mini player's group event opens the group sheet", async () => {
+    const el = await mount();
+    localStorage.setItem(TOKEN_KEY, "t");
+    el.attach(fakeStore() as never);
+    (el as unknown as { tab: string }).tab = "search";
+    await el.updateComplete;
+    const mini = el.shadowRoot!.querySelector("re-mini-player")!;
+    mini.dispatchEvent(new CustomEvent("group", { bubbles: true, composed: true }));
+    await el.updateComplete;
+    expect((el as unknown as { sheet: string }).sheet).toBe("group");
+  });
 });

@@ -73,3 +73,8 @@ async def test_provider_busy_maps_to_busy_code():
     p.fail_with(ProviderBusy())
     out = await Music([p]).search("x", ["track"], 5)
     assert out == [{"service": "Apple Music", "items": [], "error": "busy"}]
+
+
+def test_each_service_gets_eight_seconds_inside_the_integration_limit():
+    # The Home Assistant integration gives a whole request 10 s; a service gets most of it.
+    assert Music([])._timeout_s == 8.0

@@ -13,7 +13,7 @@ log = logging.getLogger(__name__)
 
 
 class Music:
-    def __init__(self, providers: list[MusicProvider], timeout_s: float = 4.0) -> None:
+    def __init__(self, providers: list[MusicProvider], timeout_s: float = 8.0) -> None:
         self._providers = list(providers)
         self._timeout_s = timeout_s
 
