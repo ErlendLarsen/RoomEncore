@@ -9,12 +9,14 @@ from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 
 from roomencore import __version__
-from roomencore.api import art, library, queue, rest, ws
+from roomencore.api import art, library, queue, rest, scenes, ws
 from roomencore.api import music as music_api
 from roomencore.auth import Unauthorized, load_or_create_token, require_token
 from roomencore.config import Settings
+from roomencore.db import open_db
 from roomencore.errors import RoomEncoreError, error_code
 from roomencore.music.registry import Music
+from roomencore.scenes.store import SceneStore
 from roomencore.sonos.backend import SonosBackend
 from roomencore.state import StateStore
 
@@ -22,6 +24,7 @@ from roomencore.state import StateStore
 def create_app(settings: Settings, backend: SonosBackend | None = None,
                music: Music | None = None) -> FastAPI:
     store = StateStore()
+    db = open_db(settings.data_dir / "roomencore.db")
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
@@ -32,6 +35,7 @@ def create_app(settings: Settings, backend: SonosBackend | None = None,
         finally:
             if backend is not None:
                 await backend.stop()
+            db.close()
 
     app = FastAPI(title="RoomEncore", version=__version__, lifespan=lifespan)
     app.state.settings = settings
@@ -39,6 +43,7 @@ def create_app(settings: Settings, backend: SonosBackend | None = None,
     app.state.store = store
     app.state.backend = backend
     app.state.music = music if music is not None else Music([])
+    app.state.scenes = SceneStore(db)
 
     @app.exception_handler(Unauthorized)
     async def unauthorized(_: Request, __: Unauthorized) -> JSONResponse:
@@ -60,6 +65,7 @@ def create_app(settings: Settings, backend: SonosBackend | None = None,
     protected.include_router(queue.router)
     protected.include_router(music_api.router)
     protected.include_router(library.router)
+    protected.include_router(scenes.router)
 
     public.include_router(art.router)
     app.include_router(public)

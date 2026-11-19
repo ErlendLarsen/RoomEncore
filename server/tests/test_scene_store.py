@@ -113,3 +113,9 @@ def test_from_dict():
 def test_get_missing_raises_not_found(store):
     with pytest.raises(NotFound):
         store.get("nope")
+
+
+def test_duplicate_room_ids_rejected(store):
+    rooms = (SceneRoom("RINCON_A", 30), SceneRoom("RINCON_A", 40))
+    with pytest.raises(InvalidRequest):
+        store.create(draft(rooms=rooms))

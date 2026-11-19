@@ -24,6 +24,9 @@ def validate(draft: SceneDraft) -> None:
         raise InvalidRequest("scene needs at least one room")
     if any(not 0 <= r.volume <= 100 for r in draft.rooms):
         raise InvalidRequest("volume must be 0-100")
+    ids = [r.room_id for r in draft.rooms]
+    if len(set(ids)) != len(ids):
+        raise InvalidRequest("scene lists a room twice")
     if draft.coordinator_room_id not in {r.room_id for r in draft.rooms}:
         raise InvalidRequest("coordinator must be one of the scene rooms")
     if draft.source is not None and draft.source.kind not in SOURCE_KINDS:
