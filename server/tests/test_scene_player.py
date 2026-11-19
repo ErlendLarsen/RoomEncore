@@ -46,6 +46,18 @@ async def test_station_plays_without_queue_clear(fake):
     group = store.snapshot().groups["RINCON_B"]
     assert group.playback == "playing"
     assert group.track.uri == uri
+    assert group.shuffle is False and group.repeat == "off"  # not set for radio
+
+
+async def test_queueable_source_replaces_prefilled_queue(fake):
+    store = await started(fake)
+    await fake.regroup("RINCON_B", ["RINCON_C"])
+    await fake.enqueue("RINCON_B", "uri:old1", None, "end")
+    await fake.enqueue("RINCON_B", "uri:old2", None, "end")
+    await play_scene(fake, store, scene(source=item()))
+    queue, total = await fake.get_queue("RINCON_B", 0, 50)
+    assert [q.track.uri for q in queue] == ["uri:song"]
+    assert total == 1
 
 
 async def test_rooms_outside_scene_untouched(fake):
