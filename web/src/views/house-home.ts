@@ -8,8 +8,9 @@ import { clock, progressAt } from "../progress";
 import { type QueueModel, startTimes } from "../queue-model";
 import { parts, shared } from "../shared";
 import { Ticker } from "../ticker";
-import { cover, pct, playButton } from "./bits";
+import { cover, playButton } from "./bits";
 import "./scenes-shelf";
+import "./volume";
 
 /** The card's home in the House dashboard's style: the playing group on a stage at the left, and glass panels at the
  *  right for every speaker (volume as the row's fill, link to join the shown group) and Up next. Stacks on a phone.
@@ -50,14 +51,7 @@ export class HouseHome extends LitElement {
     .spk { --fill: rgb(255 255 255 / .16); }
     .spk[data-in] { --fill: rgb(201 141 107 / .34); }
     .spk[data-off] { opacity: .5; }
-    .spk input[type=range] { position: absolute; inset: 0; height: 100%; z-index: 0; border-radius: inherit; }
-    .spk input[type=range]::-webkit-slider-runnable-track { height: 100%; border-radius: 0;
-      background: linear-gradient(var(--fill), var(--fill)) 0 / var(--pct) 100% no-repeat; }
-    .spk input[type=range]::-moz-range-track { height: 100%; background: transparent; }
-    .spk input[type=range]::-moz-range-progress { height: 100%; background: var(--fill); }
-    .spk input[type=range]::-webkit-slider-thumb { width: 2px; height: 58px; margin-top: 0; border-radius: 0; box-shadow: none;
-      background: rgb(255 255 255 / .5); }
-    .spk input[type=range]::-moz-range-thumb { width: 2px; height: 58px; border-radius: 0; background: rgb(255 255 255 / .5); }
+    .spk re-volume { position: absolute; inset: 0; z-index: 0; border-radius: inherit; }
     .spk .lk { position: relative; z-index: 1; width: 44px; height: 44px; border-radius: 50%; --icon: 18px; }
     .spk .lk i { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: rgb(0 0 0 / .25); }
     .spk .lk[aria-pressed=true] i { background: var(--fg); color: var(--bg); }
@@ -66,6 +60,7 @@ export class HouseHome extends LitElement {
     .spk .who small { font-size: 13px; color: var(--fg-2); white-space: nowrap; }
     .spk .v { position: relative; z-index: 1; pointer-events: none; margin-left: auto; font: 200 24px/1 var(--font-display); }
     .all { display: flex; align-items: center; gap: var(--s3); font-size: 13px; color: var(--fg-2); margin-top: var(--s1); }
+    .all re-volume { flex: 1; height: 28px; border-radius: 14px; background: var(--track); --fill: var(--fg-2); }
     .row { display: flex; gap: var(--s3); align-items: center; min-height: 48px; }
     .row .at { font: 300 20px/1 var(--font-display); width: 52px; flex: none; white-space: nowrap; font-variant-numeric: tabular-nums; }
     .row .art { width: 36px; height: 36px; --icon: 16px; }
@@ -104,9 +99,8 @@ export class HouseHome extends LitElement {
     const inShown = !!g && g.member_ids.includes(r.id);
     const status = !r.available ? "Offline" : own && own.id !== g?.id && own.playback === "playing" ? (own.track?.title ?? "Playing") : "";
     return html`<div class="spk" ?data-in=${inShown} ?data-off=${!r.available}>
-      <input type="range" min="0" max="100" .value=${String(r.volume)} style=${pct(r.volume, 100)}
-        aria-label="Volume for ${r.name}" ?disabled=${!r.available}
-        @input=${(e: Event) => this.actions?.setRoomVolume(r.id, Number((e.target as HTMLInputElement).value))} />
+      <re-volume .value=${r.volume} label="Volume for ${r.name}" ?disabled=${!r.available}
+        @volume=${(e: CustomEvent<number>) => this.actions?.setRoomVolume(r.id, e.detail)}></re-volume>
       ${g ? html`<button class="lk" aria-pressed=${inShown ? "true" : "false"} ?disabled=${!r.available || (inShown && g.member_ids.length === 1)}
         aria-label="${inShown ? "Remove" : "Add"} ${r.name} ${inShown ? "from" : "to"} ${g.name}"
         @click=${() => this.toggleIn(r)}><i>${icon("link")}</i></button>` : nothing}
@@ -162,10 +156,10 @@ export class HouseHome extends LitElement {
         <section class="panel glass" aria-label="Speakers">
           <h3>Speakers <span>${playing} of ${rooms.length} playing</span></h3>
           ${rooms.map((r) => this.speaker(r))}
-          ${g && g.member_ids.length > 1 ? html`<label class="all">All
-            <input type="range" min="0" max="100" .value=${String(g.volume)} style=${pct(g.volume, 100)} aria-label="Volume for ${g.name}"
-              @input=${(e: Event) => this.actions?.setGroupVolume(g.id, Number((e.target as HTMLInputElement).value))} />
-            <span class="mono">${g.volume}</span></label>` : nothing}
+          ${g && g.member_ids.length > 1 ? html`<div class="all">All
+            <re-volume .value=${g.volume} label="Volume for ${g.name}"
+              @volume=${(e: CustomEvent<number>) => this.actions?.setGroupVolume(g.id, e.detail)}></re-volume>
+            <span class="mono">${g.volume}</span></div>` : nothing}
         </section>
         ${this.upNext(g, pos)}
         <re-scenes .scenes=${this.scenes} .canEdit=${this.canEdit}></re-scenes>

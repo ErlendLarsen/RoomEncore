@@ -57,4 +57,26 @@ describe("House mode", () => {
     (rows[0]!.querySelector("button.lk") as HTMLButtonElement).click();
     expect(regroup).toHaveBeenCalledWith({ kind: "regroup", coordinatorId: "LR", memberIds: ["K", "B"] });
   });
+
+  it("speaker and All volumes use re-volume and call the actions", async () => {
+    const el = document.createElement("re-house-home") as HouseHome;
+    const s = threeRooms();
+    const setRoomVolume = vi.fn(), setGroupVolume = vi.fn();
+    el.state = s;
+    el.group = s.groups.LR!;
+    el.actions = { setRoomVolume, setGroupVolume } as never;
+    document.body.append(el);
+    await el.updateComplete;
+    const root = el.shadowRoot!;
+    expect(root.querySelector("input[type=range]")).toBeNull();
+    const vols = [...root.querySelectorAll("re-volume")];
+    const bath = root.querySelector(".spk re-volume") as HTMLElement;
+    expect(bath.getAttribute("label")).toBe("Volume for Bathroom");
+    bath.dispatchEvent(new CustomEvent("volume", { detail: 42 }));
+    expect(setRoomVolume).toHaveBeenCalledWith("B", 42);
+    const all = vols[vols.length - 1]!;
+    expect(all.getAttribute("label")).toBe(`Volume for ${s.groups.LR!.name}`);
+    all.dispatchEvent(new CustomEvent("volume", { detail: 55 }));
+    expect(setGroupVolume).toHaveBeenCalledWith("LR", 55);
+  });
 });
