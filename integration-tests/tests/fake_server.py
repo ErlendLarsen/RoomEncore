@@ -4,7 +4,8 @@ Built in: public `GET /api/v1/health`, bearer-checked `GET /api/v1/state`, and t
 WebSocket `/api/v1/ws?token=` (sends the state first, closes with 4401 on a bad token).
 
 Extend it per test with `server.on(method, path, handler)`. `path` may hold `{name}`
-placeholders; the handler gets `(request, body, **params)` and returns `(status, body)`.
+placeholders; the handler gets `(request, body, **params)` and returns `(status, body)`;
+`body` may be JSON-able, bytes (served as image/jpeg) or a ready `web.Response`.
 Every request (except the WebSocket) lands in `server.requests`.
 """
 
@@ -34,7 +35,7 @@ class FakeServer:
     def __init__(self, token: str = "test-token", version: str = "0.4.0") -> None:
         self.token = token
         self.version = version
-        self.state: dict[str, Any] = {"rooms": {}, "groups": [], "version": 1}
+        self.state: dict[str, Any] = {"rooms": {}, "groups": {}, "version": 1}
         self.requests: list[Recorded] = []
         self.ws_connects = 0
         self._sockets: set[web.WebSocketResponse] = set()
@@ -108,6 +109,8 @@ class FakeServer:
             if method == request.method and match:
                 result = handler(request, body, **match.groupdict())
                 status, payload = await result if isinstance(result, Awaitable) else result
+                if isinstance(payload, web.StreamResponse):
+                    return payload
                 if payload is None:
                     return web.Response(status=status)
                 if isinstance(payload, bytes):

@@ -69,13 +69,15 @@ class RoomEncoreClient:
             raise CannotConnect(f"state returned {status}")
         return body
 
-    async def art(self, url: str) -> bytes | None:
-        """Speaker artwork through the server, or None if it can't be had."""
+    async def art(self, url: str) -> tuple[bytes, str] | None:
+        """Speaker artwork through the server as (bytes, content type), or None."""
         params = {"u": url, "token": self._token}
         try:
             async with self._session.get(f"{self.url}{API}/art", params=params,
                                          timeout=TIMEOUT) as resp:
-                return await resp.read() if resp.status == 200 else None
+                if resp.status != 200:
+                    return None
+                return await resp.read(), resp.content_type
         except (aiohttp.ClientError, TimeoutError):
             return None
 

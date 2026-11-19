@@ -5,6 +5,7 @@ from unittest.mock import patch
 
 import aiohttp
 import pytest
+from aiohttp import web
 
 from custom_components.roomencore import client as client_mod
 from custom_components.roomencore.client import CannotConnect, InvalidAuth, RoomEncoreClient
@@ -58,16 +59,16 @@ async def test_undecodable_body_is_cannot_connect(fake_server: FakeServer, sessi
         await client.get_state()
 
 
-async def test_art_returns_bytes_or_none(fake_server: FakeServer, session) -> None:
+async def test_art_returns_bytes_and_type_or_none(fake_server: FakeServer, session) -> None:
     seen = {}
 
     def art(request, body):
         seen.update(request.query)
-        return 200, b"jpeg"
+        return 200, web.Response(body=b"png", content_type="image/png")
 
     fake_server.on("GET", "/api/v1/art", art)
     client = RoomEncoreClient(session, fake_server.url, fake_server.token)
-    assert await client.art("http://10.0.0.5:1400/getaa?x=1") == b"jpeg"
+    assert await client.art("http://10.0.0.5:1400/getaa?x=1") == (b"png", "image/png")
     assert seen == {"u": "http://10.0.0.5:1400/getaa?x=1", "token": fake_server.token}
     fake_server.reply("GET", "/api/v1/art", 400, {"error": "bad"})
     assert await client.art("http://elsewhere/") is None

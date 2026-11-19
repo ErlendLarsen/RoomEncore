@@ -7,7 +7,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import EVENT_HOMEASSISTANT_STOP
+from homeassistant.const import EVENT_HOMEASSISTANT_STOP, Platform
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryError, ConfigEntryNotReady
 from homeassistant.helpers import issue_registry as ir
@@ -20,6 +20,7 @@ from .version import is_older
 _LOGGER = logging.getLogger(__name__)
 
 Listener = Callable[[dict], None]
+PLATFORMS = [Platform.MEDIA_PLAYER]
 
 
 @dataclass
@@ -27,6 +28,7 @@ class RoomEncoreData:
     client: RoomEncoreClient
     state: dict
     listeners: set[Listener] = field(default_factory=set)
+    connected: bool = True  # the WebSocket is open (setup just read the state over REST)
 
 
 type RoomEncoreConfigEntry = ConfigEntry[RoomEncoreData]
@@ -37,18 +39,21 @@ def too_old_issue_id(entry: ConfigEntry) -> str:
     return f"{ISSUE_SERVER_TOO_OLD}_{entry.entry_id}"
 
 
+def raise_if_too_old(hass: HomeAssistant, entry: ConfigEntry, version: str) -> None:
+    if is_older(version, MIN_SERVER):
+        # NotReady, not False: HA keeps retrying, so updating the add-on fixes it unaided.
+        ir.async_create_issue(
+            hass, DOMAIN, too_old_issue_id(entry), is_fixable=False,
+            severity=ir.IssueSeverity.ERROR, translation_key=ISSUE_SERVER_TOO_OLD,
+            translation_placeholders={"version": version, "minimum": MIN_SERVER})
+        raise ConfigEntryNotReady(f"RoomEncore server {version} is older than {MIN_SERVER}")
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: RoomEncoreConfigEntry) -> bool:
     client = RoomEncoreClient(async_get_clientsession(hass), entry.data[CONF_URL],
                               entry.data[CONF_TOKEN])
     try:
-        version = str((await client.health()).get("version", "0"))
-        if is_older(version, MIN_SERVER):
-            # NotReady, not False: HA keeps retrying, so updating the add-on fixes it unaided.
-            ir.async_create_issue(
-                hass, DOMAIN, too_old_issue_id(entry), is_fixable=False,
-                severity=ir.IssueSeverity.ERROR, translation_key=ISSUE_SERVER_TOO_OLD,
-                translation_placeholders={"version": version, "minimum": MIN_SERVER})
-            raise ConfigEntryNotReady(f"RoomEncore server {version} is older than {MIN_SERVER}")
+        raise_if_too_old(hass, entry, str((await client.health()).get("version", "0")))
         state = await client.get_state()
     except InvalidAuth as exc:
         raise ConfigEntryError("RoomEncore server refused the token") from exc
@@ -59,10 +64,24 @@ async def async_setup_entry(hass: HomeAssistant, entry: RoomEncoreConfigEntry) -
     data = RoomEncoreData(client, state)
     entry.runtime_data = data
 
+    async def check_version() -> None:
+        """The server may have been swapped for an older one while we were away."""
+        try:
+            raise_if_too_old(hass, entry, str((await client.health()).get("version", "0")))
+        except CannotConnect:
+            return
+        except ConfigEntryNotReady:
+            hass.config_entries.async_schedule_reload(entry.entry_id)  # setup fails, retries
+
     @callback
     def on_message(message: dict) -> None:
         if message.get("type") == "state" and isinstance(message.get("state"), dict):
             data.state = message["state"]
+        elif message.get("type") == "status":
+            data.connected = message.get("status") == "open"
+            if data.connected:
+                entry.async_create_background_task(hass, check_version(),
+                                                   "roomencore version check")
         for listener in list(data.listeners):
             try:
                 listener(message)
@@ -73,11 +92,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: RoomEncoreConfigEntry) -
     entry.async_on_unload(stop)
     entry.async_on_unload(
         hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, lambda _event: stop()))
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: RoomEncoreConfigEntry) -> bool:
-    return True
+    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: RoomEncoreConfigEntry) -> None:
