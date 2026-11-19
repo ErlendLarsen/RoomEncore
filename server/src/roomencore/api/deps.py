@@ -3,6 +3,7 @@
 from fastapi import Request
 
 from roomencore.music.accounts import AccountStore
+from roomencore.music.connect import ProviderFactory
 from roomencore.music.playlist_edits import PlaylistEditor
 from roomencore.music.ref_registry import Registry
 from roomencore.music.registry import Music
@@ -32,3 +33,7 @@ def get_accounts(request: Request) -> AccountStore:
 
 def get_editor(request: Request) -> PlaylistEditor:
     return request.app.state.playlist_editor
+
+
+def get_factory(request: Request) -> ProviderFactory:
+    return request.app.state.accounts_factory

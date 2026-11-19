@@ -21,11 +21,15 @@ class Registry:
     def remove(self, id_: str) -> None:
         self._providers.pop(id_, None)
 
+    def peek(self, id_: str) -> Provider | None:
+        """The provider in this slot, connected or not."""
+        return self._providers.get(id_)
+
     def get(self, id_: str) -> Provider:
-        try:
-            return self._providers[id_]
-        except KeyError:
-            raise ProviderNotConnected(f"{id_} is not connected") from None
+        provider = self._providers.get(id_)
+        if provider is None or provider.status() == "not_connected":
+            raise ProviderNotConnected(f"{id_} is not connected")
+        return provider
 
     def for_ref(self, ref: str) -> Provider:
         return self.get(parse_ref(ref)[0])

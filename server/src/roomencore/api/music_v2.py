@@ -6,8 +6,9 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query, Request, Response
 from pydantic import BaseModel, Field
 
-from roomencore.api.deps import get_editor, get_registry
+from roomencore.api.deps import get_editor, get_factory, get_registry
 from roomencore.errors import InvalidRequest, NotSupported
+from roomencore.music.connect import ProviderFactory
 from roomencore.music.home import build_home
 from roomencore.music.model import KINDS, Capability, Page, parse_ref
 from roomencore.music.playlist_edits import PlaylistEditor
@@ -18,6 +19,7 @@ router = APIRouter()
 Reg = Annotated[Registry, Depends(get_registry)]
 Q = Annotated[str, Query(min_length=1, max_length=200)]
 Ed = Annotated[PlaylistEditor, Depends(get_editor)]
+Fac = Annotated[ProviderFactory, Depends(get_factory)]
 Ids = Annotated[list[str], Field(min_length=1, max_length=1000)]
 
 SEARCH_KINDS = ["track", "album", "artist", "playlist", "station"]
@@ -158,4 +160,31 @@ async def save(ref: str, registry: Reg) -> Response:
 async def unsave(ref: str, registry: Reg) -> Response:
     parse_ref(ref)
     await registry.require(ref, Capability.SAVE).unsave(ref)
+    return _done()
+
+
+async def _body(request: Request) -> dict:
+    # Read raw so a rejected paste never comes back in a validation error.
+    try:
+        body = await request.json()
+    except ValueError:
+        body = None
+    if not isinstance(body, dict):
+        raise InvalidRequest("body must be a JSON object")
+    return body
+
+
+@router.post("/music/accounts/{provider}/connect")
+async def connect(provider: str, request: Request, factory: Fac) -> dict:
+    return await factory.connect(provider, await _body(request))
+
+
+@router.post("/music/accounts/{provider}/complete")
+async def complete(provider: str, request: Request, factory: Fac) -> dict:
+    return await factory.complete(provider, await _body(request))
+
+
+@router.delete("/music/accounts/{provider}", status_code=204)
+async def disconnect(provider: str, factory: Fac, which: str | None = None) -> Response:
+    await factory.disconnect(provider, which)
     return _done()

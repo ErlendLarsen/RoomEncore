@@ -74,6 +74,7 @@ async def search_all(registry: Registry, q: str, kinds: list[str],
                      timeout_s: float = 2.5, cache: SearchCache | None = None) -> dict:
     chosen = [p for p in registry.providers()
               if Capability.SEARCH in p.capabilities
+              and p.status() != "not_connected"
               and (providers is None or p.id in providers)]
     groups = await asyncio.gather(*(_one(p, q, kinds, limit, timeout_s, cache) for p in chosen))
     return {"groups": list(groups)}
