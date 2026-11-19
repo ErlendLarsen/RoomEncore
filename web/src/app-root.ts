@@ -96,7 +96,8 @@ export class AppRoot extends LitElement {
       /* Landscape iPhones land here too: the notch side adds its inset (0 on the iPad). */
       :host([house]) header { padding: calc(var(--sa-t) + 22px) calc(var(--sa-r) + 124px) 0 calc(var(--sa-l) + 32px); }
       :host([house]) main { padding: 24px calc(var(--sa-r) + 124px) calc(170px + var(--sa-b)) calc(var(--sa-l) + 48px); }
-      :host([house]) .push { padding-bottom: calc(170px + var(--sa-b)); }
+      /* Album and playlist pages keep clear of the rail, like main. */
+      :host([house]) .push { padding: calc(var(--sa-t) + 22px) calc(var(--sa-r) + 124px) calc(170px + var(--sa-b)) calc(var(--sa-l) + 48px); }
       :host([house]) .dock { left: calc(var(--sa-l) + 48px); right: calc(var(--sa-r) + 124px); bottom: calc(var(--sa-b) + 16px); padding: 0; background: none; }
       :host([house]) nav { position: fixed; right: calc(var(--sa-r) + 30px); top: 50%; transform: translateY(-50%); flex-direction: column; gap: 16px; padding: 0; }
       :host([house]) nav button { font-size: 13px; }
@@ -372,7 +373,7 @@ export class AppRoot extends LitElement {
           @back=${() => { this.pushed = null; }} @toast=${(e: CustomEvent<string>) => this.say(e.detail)}></re-album>`}</div>` : nothing}
       <div class="dock" ?data-back=${this.sheet !== "none"} ?inert=${this.sheet !== "none"}>
         ${this.tab !== "home" ? html`<re-mini-player .group=${group} .actions=${this.actions} ?house=${this.house}
-          @queue=${openQueue} @expand=${() => { this.sheet = "player"; }}></re-mini-player>` : nothing}
+          @queue=${openQueue} @group=${() => { this.sheet = "group"; }} @expand=${() => { this.sheet = "player"; }}></re-mini-player>` : nothing}
         <nav class="glass" aria-label="Main">
           ${TABS.map(([t, label]) => html`<button aria-current=${this.tab === t ? "page" : "false"} @click=${() => { this.tab = t; this.pushed = null; }}>${this.house ? html`<i>${icon(t)}</i>${HOUSE_LABELS[t] ?? label}` : html`${icon(t)}${label}`}</button>`)}
         </nav>
