@@ -10,29 +10,26 @@ const RETRY_MS = 30_000;
 
 export interface PanelConfig { type?: string; entry_id?: string }
 
-/** The app's tokens, scoped to the card, then HA's theme variables mapped over them where they exist.
- *  Fonts: HA's own (no Geist files in the card). The card is the containing block for the app's fixed layers
- *  (transform), so sheets and the dock stay inside the panel rather than covering HA's sidebar. */
+/** The app's tokens, scoped to the card, then the House dashboard's look over them: always dark (#0e1118), SF type,
+ *  no blur (iPad 6), sheets in the House sheet colour. The card is the containing block for the app's fixed layers
+ *  (transform), so sheets and the rail stay inside the card rather than covering HA's sidebar or the House pages. */
 const STYLES = `${themeCss.replaceAll(":root", ":host").replace(/html, body \{[^}]*\}/, "")}
-:host {
+:host, :host(:not([dark])) {
   display: block; position: relative; overflow: hidden; transform: translateZ(0);
   height: calc(100dvh - var(--header-height, 56px));
-  --font: var(--ha-font-family-body, var(--paper-font-body1_-_font-family, Roboto, system-ui, sans-serif));
-  --font-mono: var(--ha-font-family-code, ui-monospace, monospace);
-  --bg: var(--primary-background-color, #0A1117);
-  --fg: var(--primary-text-color, #EEF3F7);
-  --fg-2: var(--secondary-text-color, rgb(238 243 247 / .68));
-  --danger: var(--error-color, #D2604F);
-  --track: color-mix(in srgb, var(--fg) 16%, transparent);
-  --glass: color-mix(in srgb, var(--card-background-color, var(--bg)) 72%, transparent);
+  color-scheme: dark;
+  --font: -apple-system, "SF Pro Text", system-ui, sans-serif;
+  --font-display: -apple-system, "SF Pro Display", system-ui, sans-serif;
+  --font-mono: var(--font);
+  --bg: #0e1118; --fg: #fff; --fg-2: rgb(255 255 255 / .7); --danger: #e0715e;
+  --track: rgb(255 255 255 / .16);
+  --glass: #1a1f2b; --glass-edge: transparent; --blur: none;
+  --scrim: rgb(0 0 0 / .5);
+  --shadow-art: 0 30px 60px -14px rgb(0 0 0 / .6);
+  --shadow-glass: 0 20px 60px rgb(0 0 0 / .45);
+  --r-tile: 14px; --r-panel: 18px;
   background: var(--bg); color: var(--fg); font-family: var(--font); font-size: 17px; -webkit-font-smoothing: antialiased;
 }
-:host([dark]) { color-scheme: dark; --glass-edge: rgb(255 255 255 / .2); --scrim: rgb(0 0 0 / .45);
-  --shadow-art: 0 30px 60px -14px rgb(0 0 0 / .6);
-  --shadow-glass: inset 0 .5px 0 var(--glass-edge), 0 12px 28px -14px rgb(0 0 0 / .55); }
-:host(:not([dark])) { color-scheme: light; --glass-edge: rgb(255 255 255 / .9); --scrim: rgb(15 26 34 / .25);
-  --shadow-art: 0 24px 48px -16px rgb(15 26 34 / .35);
-  --shadow-glass: inset 0 .5px 0 var(--glass-edge), 0 1px 2px rgb(15 26 34 / .06), 0 10px 24px -12px rgb(15 26 34 / .18); }
 re-app { display: block; height: 100%; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 `;
 
@@ -57,6 +54,7 @@ export class RoomEncorePanel extends HTMLElement {
     style.textContent = STYLES;
     this.app = document.createElement("re-app") as AppRoot;
     this.app.embedded = true;
+    this.app.house = true;
     this.app.canEdit = false;
     this.app.addEventListener("refused", this.onRefused);
     root.append(style, this.app);
@@ -83,6 +81,9 @@ export class RoomEncorePanel extends HTMLElement {
   get hass(): HassLike | null { return this.current; }
 
   getCardSize() { return 12; }
+
+  /** Show the group that holds this room (its RoomEncore name, any case). For dashboards that open the card from a room. */
+  showRoom(name: string) { this.app.showRoom(name); }
 
   connectedCallback() { this.maybeStart(); }
 

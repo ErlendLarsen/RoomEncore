@@ -7,6 +7,7 @@ import { shared } from "./shared";
 import { Actions } from "./actions";
 import "./views/pairing-view";
 import "./views/home-view";
+import "./views/house-home";
 import "./views/mini-player";
 import "./views/now-playing";
 import "./views/room-switcher";
@@ -30,6 +31,7 @@ import { SearchModel } from "./search-model";
 
 const BANNER_DELAY_MS = 2000;
 const TABS = [["home", "Home"], ["search", "Search"], ["books", "Library"]] as const;
+const HOUSE_LABELS: Record<string, string> = { home: "Playing" };
 type Tab = (typeof TABS)[number][0];
 
 type StoreLike = Pick<HouseholdStore, "subscribe" | "stop" | "start" | "status" | "state" | "selectedGroupId" | "select">;
@@ -67,12 +69,37 @@ export class AppRoot extends LitElement {
       z-index: 30; display: flex; gap: var(--s2); align-items: center; padding: var(--s2) var(--s4);
       border-radius: 999px; font-size: 13px; --icon: 16px; }
     .note { margin: 0; padding: var(--s5) var(--s4); color: var(--fg-2); }
+    /* House mode (the Home Assistant card in the House dashboard's style): an unblurred glow instead of the blurred art,
+       round rail buttons, and only opacity/transform transitions (iPad 6). */
+    :host([house]) .ambient { inset: 0; filter: none; transition: none;
+      background: radial-gradient(60% 55% at 22% 18%, rgb(var(--art) / .5) 0%, rgb(var(--art) / .14) 55%, transparent 100%); }
+    :host([house]) .ambient img { display: none; }
+    :host([house]) main { padding-top: var(--s2); }
+    :host([house]) header { position: static; }
+    :host([house]) .dock { left: 0; right: 0; bottom: 0; padding: var(--s5) var(--s2) calc(env(safe-area-inset-bottom) + var(--s2));
+      background: linear-gradient(rgb(14 17 24 / 0), var(--bg) 45%); }
+    :host([house]) nav { background: none; box-shadow: none; gap: var(--s2); }
+    :host([house]) nav button { gap: 6px; font-size: 11px; font-weight: 600; min-width: 62px; }
+    :host([house]) nav button i { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%;
+      background: rgb(255 255 255 / .1); --icon: 22px; }
+    :host([house]) nav button[aria-current="page"] i { background: var(--fg); color: var(--bg); }
+    @media (min-width: 700px) {
+      :host([house]) main { padding: var(--s2) 112px calc(120px + env(safe-area-inset-bottom)) 40px; }
+      :host([house]) header { padding-left: 40px; padding-right: 112px; }
+      :host([house]) .dock { left: 40px; right: 112px; bottom: calc(env(safe-area-inset-bottom) + var(--s2)); padding: 0; background: none; }
+      :host([house]) nav { position: fixed; right: 18px; top: 50%; transform: translateY(-50%); flex-direction: column; padding: 0; }
+      :host([house]) nav button i { width: 58px; height: 58px; }
+    }
   `];
 
   /** False hides scene New/Edit (Task 7: non-admin Home Assistant users). */
   @property({ type: Boolean }) canEdit = true;
   /** Inside the Home Assistant card: the card attaches the store, so no token, pairing or local storage of it. */
   @property({ type: Boolean }) embedded = false;
+  /** The House dashboard's look: stage view on the first tab ("Playing"), round rail, glow. Set by the HA card. */
+  @property({ type: Boolean, reflect: true }) house = false;
+  /** A room name (lower case) whose group to show once the state has it. */
+  private pendingRoom: string | null = null;
   @state() private store: StoreLike | null = null;
   @state() private tab: Tab = "home";
   @state() private offline = false;
@@ -142,6 +169,7 @@ export class AppRoot extends LitElement {
       if (e.type === "auth_required") return this.unpair();
       if (e.type === "change") {
         this.onStatus();
+        this.applyRoom();
         const g = this.queue && store.state?.groups[this.queue.groupId];
         this.queue?.sync(g?.queue_version);
       }
@@ -154,7 +182,26 @@ export class AppRoot extends LitElement {
       this.requestUpdate();
     });
     this.onStatus();
+    this.applyRoom();
     void this.loadScenes();
+  }
+
+  /** Show the group that holds the named room (any case), back on the first tab with nothing open over it. Works before
+   *  the state arrives: the name waits for it. Unknown names change nothing. */
+  showRoom(name: string) {
+    this.pendingRoom = name.trim().toLowerCase();
+    this.tab = "home";
+    this.pushed = null;
+    this.sheet = "none";
+    this.applyRoom();
+  }
+
+  private applyRoom() {
+    const s = this.store?.state;
+    if (!this.pendingRoom || !s) return;
+    const room = Object.values(s.rooms).find((r) => r.name.toLowerCase() === this.pendingRoom);
+    this.pendingRoom = null;
+    if (room && this.store!.selectedGroupId !== room.group_id) this.store!.select(room.group_id);
   }
 
   private async loadScenes() {
@@ -271,8 +318,16 @@ export class AppRoot extends LitElement {
         </header>
         <main @open=${(e: CustomEvent<MediaItem>) => { this.pushed = { kind: e.detail.kind === "playlist" ? "playlist" : "album", item: e.detail }; }}
           @link-service=${() => { this.sheet = "services"; }} @services=${() => { this.sheet = "services"; }}>
-          <h1>${TABS.find(([t]) => t === this.tab)![1]}</h1>
-          ${this.tab === "home"
+          ${this.house && this.tab === "home" ? nothing : html`<h1>${TABS.find(([t]) => t === this.tab)![1]}</h1>`}
+          ${this.tab === "home" && this.house
+            ? html`<re-house-home .state=${s} .group=${group} .actions=${this.actions}
+                .queue=${queue} .rev=${this.queueRev} @queue=${openQueue}
+                .scenes=${this.scenes} .canEdit=${this.canEdit}
+                @play-scene=${(e: CustomEvent<string>) => this.playScene(e.detail)}
+                @edit-scene=${(e: CustomEvent<string>) => this.editScene(this.scenes.find((x) => x.id === e.detail) ?? null)}
+                @new-scene=${() => this.editScene(null)}
+                @expand=${() => { this.sheet = "player"; }}></re-house-home>`
+            : this.tab === "home"
             ? html`<re-home .state=${s} .group=${group} .actions=${this.actions}
                 .queue=${queue} .rev=${this.queueRev} @queue=${openQueue}
                 .scenes=${this.scenes} .canEdit=${this.canEdit}
@@ -296,7 +351,7 @@ export class AppRoot extends LitElement {
         ${this.tab !== "home" ? html`<re-mini-player .group=${group} .actions=${this.actions}
           @expand=${() => { this.sheet = "player"; }}></re-mini-player>` : nothing}
         <nav class="glass" aria-label="Main">
-          ${TABS.map(([t, label]) => html`<button aria-current=${this.tab === t ? "page" : "false"} @click=${() => { this.tab = t; this.pushed = null; }}>${icon(t)}${label}</button>`)}
+          ${TABS.map(([t, label]) => html`<button aria-current=${this.tab === t ? "page" : "false"} @click=${() => { this.tab = t; this.pushed = null; }}>${this.house ? html`<i>${icon(t)}</i>${HOUSE_LABELS[t] ?? label}` : html`${icon(t)}${label}`}</button>`)}
         </nav>
       </div>
       <re-toast .message=${this.toast.text} .seq=${this.toast.seq}></re-toast>

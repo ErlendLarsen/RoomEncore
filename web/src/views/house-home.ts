@@ -1,0 +1,174 @@
+import { LitElement, css, html, nothing } from "lit";
+import { customElement, property } from "lit/decorators.js";
+import type { Group, HouseholdState, Room, Scene } from "@roomencore/client";
+import type { Actions } from "../actions";
+import { groupRequest } from "../grouping";
+import { icon } from "../icons";
+import { clock, progressAt } from "../progress";
+import { type QueueModel, startTimes } from "../queue-model";
+import { parts, shared } from "../shared";
+import { Ticker } from "../ticker";
+import { cover, pct, playButton } from "./bits";
+import "./scenes-shelf";
+
+/** The card's home in the House dashboard's style: the playing group on a stage at the left, and glass panels at the
+ *  right for every speaker (volume as the row's fill, link to join the shown group) and Up next. Stacks on a phone.
+ *  Fires the same events as `re-home`. */
+@customElement("re-house-home")
+export class HouseHome extends LitElement {
+  static styles = [shared, parts, css`
+    :host { display: block; container-type: inline-size; }
+    .grid { display: grid; gap: var(--s5); }
+    @container (min-width: 720px) {
+      .grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 32px; align-items: start; }
+      .stage { position: sticky; top: var(--s2); }
+    }
+    .stage { display: grid; gap: 0; }
+    @container (max-width: 719px) { .title { font-size: 40px; margin-top: 20px; } }
+    .stage .art { width: min(300px, 70vw); aspect-ratio: 1; height: auto; border-radius: var(--r-art);
+      box-shadow: var(--shadow-art); --icon: 48px; }
+    .title { all: unset; cursor: pointer; display: block; margin: 26px 0 6px; font: 200 56px/1.02 var(--font-display);
+      letter-spacing: -.03em; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+      overflow: hidden; }
+    .title:focus-visible { outline: 2px solid var(--fg); outline-offset: 4px; border-radius: 6px; }
+    .artist { font: 300 21px/1.25 var(--font-display); color: var(--fg-2); }
+    .artist[data-one] { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .bar { height: 4px; border-radius: 2px; background: var(--track); margin-top: 22px; }
+    .bar i { display: block; height: 100%; border-radius: inherit; background: var(--fg); }
+    .times { display: flex; justify-content: space-between; margin-top: 8px; font-size: 13px; }
+    .ctl { display: flex; gap: var(--s4); align-items: center; margin-top: var(--s4); }
+    .round { width: 58px; height: 58px; border-radius: 50%; background: rgb(255 255 255 / .1); }
+    .play { box-shadow: none !important; --icon: 30px; }
+    .panel { padding: var(--s4) 18px; border-radius: 18px; background: rgb(255 255 255 / .07); box-shadow: none; }
+    h3 { display: flex; align-items: baseline; justify-content: space-between; margin: 0 0 var(--s3);
+      font: 700 17px/1.2 var(--font); }
+    h3 span { font-size: 13px; font-weight: 600; color: var(--fg-2); }
+    .spk { position: relative; height: 58px; border-radius: 14px; background: rgb(255 255 255 / .06); margin-bottom: var(--s2);
+      overflow: hidden; display: flex; align-items: center; gap: 10px; padding: 0 var(--s3) 0 var(--s2); }
+    .spk { --fill: rgb(255 255 255 / .16); }
+    .spk[data-in] { --fill: rgb(201 141 107 / .34); }
+    .spk[data-off] { opacity: .5; }
+    .spk input[type=range] { position: absolute; inset: 0; height: 100%; z-index: 0; border-radius: inherit; }
+    .spk input[type=range]::-webkit-slider-runnable-track { height: 100%; border-radius: 0;
+      background: linear-gradient(var(--fill), var(--fill)) 0 / var(--pct) 100% no-repeat; }
+    .spk input[type=range]::-moz-range-track { height: 100%; background: transparent; }
+    .spk input[type=range]::-moz-range-progress { height: 100%; background: var(--fill); }
+    .spk input[type=range]::-webkit-slider-thumb { width: 2px; height: 58px; margin-top: 0; border-radius: 0; box-shadow: none;
+      background: rgb(255 255 255 / .5); }
+    .spk input[type=range]::-moz-range-thumb { width: 2px; height: 58px; border-radius: 0; background: rgb(255 255 255 / .5); }
+    .spk .lk { position: relative; z-index: 1; width: 44px; height: 44px; border-radius: 50%; --icon: 18px; }
+    .spk .lk i { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: rgb(0 0 0 / .25); }
+    .spk .lk[aria-pressed=true] i { background: var(--fg); color: var(--bg); }
+    .spk .who { position: relative; z-index: 1; pointer-events: none; min-width: 0; display: flex; gap: var(--s2); align-items: baseline; }
+    .spk .who b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .spk .who small { font-size: 13px; color: var(--fg-2); white-space: nowrap; }
+    .spk .v { position: relative; z-index: 1; pointer-events: none; margin-left: auto; font: 200 24px/1 var(--font-display); }
+    .all { display: flex; align-items: center; gap: var(--s3); font-size: 13px; color: var(--fg-2); margin-top: var(--s1); }
+    .next { all: unset; cursor: pointer; display: block; width: 100%; }
+    .row { display: flex; gap: var(--s3); align-items: center; min-height: 48px; }
+    .row .at { font: 200 24px/1 var(--font-display); width: 64px; flex: none; }
+    .row .art { width: 36px; height: 36px; --icon: 16px; }
+    .row .t { min-width: 0; }
+    .row b { display: block; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .row small { font-size: 13px; color: var(--fg-2); }
+    .side { display: grid; gap: var(--s4); min-width: 0; }
+    .empty { padding: var(--s5); text-align: center; }
+  `];
+
+  @property({ attribute: false }) state: HouseholdState | null = null;
+  @property({ attribute: false }) group: Group | null = null;
+  @property({ attribute: false }) actions: Actions | null = null;
+  @property({ attribute: false }) queue: QueueModel | null = null;
+  @property({ type: Number }) rev = 0;
+  @property({ attribute: false }) scenes: Scene[] = [];
+  @property({ type: Boolean }) canEdit = true;
+  constructor() { super(); new Ticker(this); }
+
+  private emit(type: string, detail?: string) {
+    this.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
+  }
+
+  /** Join or leave the shown group: the same request the group sheet sends for that tick. */
+  private toggleIn(r: Room) {
+    const s = this.state, g = this.group;
+    if (!s || !g) return;
+    const ticked = g.member_ids.includes(r.id) ? g.member_ids.filter((id) => id !== r.id) : [...g.member_ids, r.id];
+    const req = groupRequest(g, ticked, s);
+    if (req) this.actions?.regroup(req);
+  }
+
+  private speaker(r: Room) {
+    const s = this.state!, g = this.group;
+    const own = s.groups[r.group_id];
+    const inShown = !!g && g.member_ids.includes(r.id);
+    const status = !r.available ? "Offline" : own && own.id !== g?.id && own.playback === "playing" ? (own.track?.title ?? "Playing") : "";
+    return html`<div class="spk" ?data-in=${inShown} ?data-off=${!r.available}>
+      <input type="range" min="0" max="100" .value=${String(r.volume)} style=${pct(r.volume, 100)}
+        aria-label="Volume for ${r.name}" ?disabled=${!r.available}
+        @input=${(e: Event) => this.actions?.setRoomVolume(r.id, Number((e.target as HTMLInputElement).value))} />
+      ${g ? html`<button class="lk" aria-pressed=${inShown ? "true" : "false"} ?disabled=${!r.available || (inShown && g.member_ids.length === 1)}
+        aria-label="${inShown ? "Remove" : "Add"} ${r.name} ${inShown ? "from" : "to"} ${g.name}"
+        @click=${() => this.toggleIn(r)}><i>${icon("link")}</i></button>` : nothing}
+      <span class="who"><b>${r.name}</b>${status ? html`<small>${status}</small>` : nothing}</span>
+      <span class="v mono" aria-hidden="true">${r.volume}</span>
+    </div>`;
+  }
+
+  private upNext(g: Group | null, pos: number) {
+    const q = this.queue, cur = g?.queue_position;
+    if (!g || !q || cur == null || q.groupId !== g.id) return nothing;
+    q.ensure(cur, cur + 4);
+    const items = [cur, cur + 1, cur + 2, cur + 3].map((p) => q.item(p)).filter((i) => i !== undefined);
+    const times = startTimes(items, cur, pos, Date.now());
+    const next = items.slice(1);
+    if (!next.length) return nothing;
+    const fmt = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" });
+    const left = q.total != null ? q.total - cur - 1 : null;
+    return html`<button class="next panel glass" aria-label="Open queue" @click=${() => this.emit("queue")}>
+      <h3>Up next ${left ? html`<span>${left} ${left === 1 ? "song" : "songs"}</span>` : nothing}</h3>
+      ${next.map((i) => html`<div class="row">
+        <span class="at mono">${times.get(i.position) ? fmt.format(times.get(i.position)!) : ""}</span>
+        ${cover(i.track)}
+        <div class="t"><b>${i.track.title}</b><small>${i.track.artist ?? ""}</small></div>
+      </div>`)}
+    </button>`;
+  }
+
+  render() {
+    const s = this.state;
+    if (!s) return html`<p class="empty muted">Loading rooms…</p>`;
+    const rooms = Object.values(s.rooms).sort((a, b) => a.name.localeCompare(b.name));
+    if (!rooms.length) return html`<p class="empty muted">No speakers found yet. They show up here when the server finds them on the network.</p>`;
+    const g = this.group;
+    const pos = g ? progressAt(g, Date.now()) ?? 0 : 0;
+    const dur = g?.track?.duration_s ?? 0;
+    const playing = rooms.filter((r) => s.groups[r.group_id]?.playback === "playing").length;
+    return html`<div class="grid">
+      <section class="stage" aria-label="Now playing">
+        ${cover(g?.track)}
+        <button class="title" aria-label="Open now playing" @click=${() => this.emit("expand")}>${g?.track?.title ?? "Nothing playing"}</button>
+        <div class="artist" ?data-one=${!!g?.track}>${g?.track ? [g.track.artist, g.track.album].filter(Boolean).join(" · ") : g ? `${g.name} is quiet. Pick something in Search or Library.` : ""}</div>
+        ${g?.track ? html`
+          <div class="bar"><i style="width:${dur ? Math.min(100, (100 * pos) / dur) : 0}%"></i></div>
+          <div class="times mono muted"><span>${clock(pos)}</span><span>${dur ? `−${clock(Math.max(0, dur - pos))}` : ""}</span></div>
+          <div class="ctl">
+            <button class="round" aria-label="Previous" @click=${() => this.actions?.previous(g.id)}>${icon("prev")}</button>
+            ${playButton(g, () => this.actions?.togglePlay(g.id), 72)}
+            <button class="round" aria-label="Next" @click=${() => this.actions?.next(g.id)}>${icon("next")}</button>
+          </div>` : nothing}
+      </section>
+      <div class="side">
+        <section class="panel glass" aria-label="Speakers">
+          <h3>Speakers <span>${playing} of ${rooms.length} playing</span></h3>
+          ${rooms.map((r) => this.speaker(r))}
+          ${g && g.member_ids.length > 1 ? html`<label class="all">All
+            <input type="range" min="0" max="100" .value=${String(g.volume)} style=${pct(g.volume, 100)} aria-label="Volume for ${g.name}"
+              @input=${(e: Event) => this.actions?.setGroupVolume(g.id, Number((e.target as HTMLInputElement).value))} />
+            <span class="mono">${g.volume}</span></label>` : nothing}
+        </section>
+        ${this.upNext(g, pos)}
+        <re-scenes .scenes=${this.scenes} .canEdit=${this.canEdit}></re-scenes>
+      </div>
+    </div>`;
+  }
+}
