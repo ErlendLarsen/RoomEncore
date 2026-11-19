@@ -1,6 +1,7 @@
 import { LitElement, css, html } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 
+const SLOP = 6;
 const clamp = (n: number) => Math.max(0, Math.min(100, Math.round(n)));
 
 /** Touch-friendly volume bar. Relative drag: a tap does nothing, dragging moves the value from where it was. */
@@ -22,6 +23,7 @@ export class Volume extends LitElement {
   @state() private drag: number | null = null;
   private activeId: number | null = null;
   private x0 = 0;
+  private y0 = 0;
   private v0 = 0;
 
   private get shown() { return this.drag ?? this.value; }
@@ -32,7 +34,8 @@ export class Volume extends LitElement {
     this.addEventListener("pointerdown", this.down);
     this.addEventListener("pointermove", this.move);
     this.addEventListener("pointerup", this.end);
-    this.addEventListener("pointercancel", this.end);
+    this.addEventListener("pointercancel", this.cancel);
+    this.addEventListener("lostpointercapture", this.cancel);
     this.addEventListener("keydown", this.keys);
   }
 
@@ -41,11 +44,13 @@ export class Volume extends LitElement {
     this.removeEventListener("pointerdown", this.down);
     this.removeEventListener("pointermove", this.move);
     this.removeEventListener("pointerup", this.end);
-    this.removeEventListener("pointercancel", this.end);
+    this.removeEventListener("pointercancel", this.cancel);
+    this.removeEventListener("lostpointercapture", this.cancel);
     this.removeEventListener("keydown", this.keys);
   }
 
   protected willUpdate() {
+    if (this.disabled && this.activeId !== null) this.reset();
     this.setAttribute("aria-valuemin", "0");
     this.setAttribute("aria-valuemax", "100");
     this.setAttribute("aria-valuenow", String(this.shown));
@@ -60,28 +65,55 @@ export class Volume extends LitElement {
   }
 
   private down = (e: Event) => {
-    if (this.disabled || this.activeId !== null) return;
     const p = e as PointerEvent;
+    if (this.disabled || this.activeId !== null || p.button !== 0) return;
     this.activeId = p.pointerId;
     this.x0 = p.clientX;
+    this.y0 = p.clientY;
     this.v0 = this.value;
-    this.drag = this.value;
     this.setPointerCapture?.(p.pointerId);
   };
 
   private move = (e: Event) => {
-    if (this.drag === null || (e as PointerEvent).pointerId !== this.activeId) return;
+    const p = e as PointerEvent;
+    if (this.activeId === null || p.pointerId !== this.activeId) return;
+    if (this.disabled) return this.reset();
+    if (this.drag === null) {
+      const dx = Math.abs(p.clientX - this.x0), dy = Math.abs(p.clientY - this.y0);
+      if (Math.max(dx, dy) < SLOP) return;
+      if (dx <= dy) {
+        // Vertical scroll: never start a drag for this pointer.
+        const id = this.activeId;
+        this.activeId = null;
+        this.releasePointerCapture?.(id);
+        return;
+      }
+      this.x0 = p.clientX; // measure from the threshold point so there is no jump
+      this.drag = this.v0;
+      return;
+    }
     const w = this.getBoundingClientRect().width || 1;
-    const v = clamp(this.v0 + ((e as PointerEvent).clientX - this.x0) / w * 100);
+    const v = clamp(this.v0 + (p.clientX - this.x0) / w * 100);
     if (v === this.drag) return;
     this.drag = v;
     this.emit(v);
   };
 
-  private end = (e: Event) => {
-    if ((e as PointerEvent).pointerId !== this.activeId) return;
+  private reset() {
     this.activeId = null;
     this.drag = null;
+  }
+
+  private end = (e: Event) => {
+    if ((e as PointerEvent).pointerId !== this.activeId) return;
+    this.reset();
+  };
+
+  private cancel = (e: Event) => {
+    if ((e as PointerEvent).pointerId !== this.activeId) return;
+    const dragged = this.drag !== null && this.drag !== this.v0;
+    this.reset();
+    if (dragged) this.emit(this.v0);
   };
 
   private keys = (e: KeyboardEvent) => {
