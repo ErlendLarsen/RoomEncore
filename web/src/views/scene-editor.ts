@@ -13,6 +13,8 @@ const NEXT_REPEAT: Record<Repeat, Repeat> = { off: "all", all: "one", one: "off"
 @customElement("re-scene-editor")
 export class SceneEditor extends LitElement {
   static styles = [shared, parts, css`
+    :host([house]) * { scrollbar-width: none; }
+    :host([house]) *::-webkit-scrollbar { display: none; }
     .panel { max-height: 88dvh; display: flex; flex-direction: column; border-radius: var(--r-sheet) var(--r-sheet) 0 0;
       padding: var(--s2) 0 0; }
     .grip { width: 36px; height: 4px; border-radius: 2px; background: var(--track); margin: 0 auto var(--s2); flex: none; }
@@ -58,6 +60,8 @@ export class SceneEditor extends LitElement {
     .err { margin: var(--s3) 0 0; font-size: 13px; color: var(--danger); }
   `];
 
+  /** House mode (the HA card): no scrollbars. */
+  @property({ type: Boolean, reflect: true }) house = false;
   @property({ type: Boolean, reflect: true }) open = false;
   @property({ attribute: false }) scene: Scene | null = null;
   @property({ attribute: false }) rooms: Room[] = [];

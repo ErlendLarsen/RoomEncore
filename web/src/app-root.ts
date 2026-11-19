@@ -75,7 +75,9 @@ export class AppRoot extends LitElement {
       background: radial-gradient(60% 55% at 22% 18%, rgb(var(--art) / .5) 0%, rgb(var(--art) / .14) 55%, transparent 100%); }
     :host([house]) .ambient img { display: none; }
     :host([house]) main { padding-top: var(--s3); }
-    :host([house]) header { position: static; }
+    :host([house]) .push { scrollbar-width: none; }
+    :host([house]) .push::-webkit-scrollbar { display: none; }
+    :host([house]) header { position: static; padding-top: calc(env(safe-area-inset-top) + 12px); }
     :host([house]) .dock { left: 0; right: 0; bottom: 0; padding: var(--s5) var(--s2) calc(env(safe-area-inset-bottom) + var(--s2));
       background: linear-gradient(rgb(14 17 24 / 0), var(--bg) 28px); }
     :host([house]) nav { background: none; box-shadow: none; gap: var(--s2); }
@@ -84,14 +86,14 @@ export class AppRoot extends LitElement {
       background: rgb(255 255 255 / .1); --icon: 22px; }
     :host([house]) nav button[aria-current="page"] i { background: var(--fg); color: var(--bg); }
     /* The House dashboard's own metrics: pills 38px high in 15px semibold on a dark wash, the rail 30px from the
-       right edge from 87px down (62px circles, 13px labels, 16px apart), text 48px from the left. */
+       right edge centred vertically (62px circles, 13px labels, 16px apart), text 48px from the left. */
     :host([house]) .pill { min-height: 38px; gap: 8px; padding: 0 15px; font-size: 15px; font-weight: 600; --icon: 18px;
       background: rgb(0 0 0 / .35); box-shadow: none; }
     @media (min-width: 700px) {
       :host([house]) header { padding: 22px 124px 0 32px; }
       :host([house]) main { padding: 24px 124px calc(170px + env(safe-area-inset-bottom)) 48px; }
       :host([house]) .dock { left: 48px; right: 124px; bottom: calc(env(safe-area-inset-bottom) + 16px); padding: 0; background: none; }
-      :host([house]) nav { position: fixed; right: 30px; top: 87px; flex-direction: column; gap: 16px; padding: 0; }
+      :host([house]) nav { position: fixed; right: 30px; top: 50%; transform: translateY(-50%); flex-direction: column; gap: 16px; padding: 0; }
       :host([house]) nav button { font-size: 13px; }
       :host([house]) nav button i { width: 62px; height: 62px; --icon: 26px; }
     }
@@ -371,21 +373,21 @@ export class AppRoot extends LitElement {
         </nav>
       </div>
       <re-toast .message=${this.toast.text} .seq=${this.toast.seq}></re-toast>
-      <re-now-playing ?open=${this.sheet === "player"} .group=${group} .rooms=${rooms} .actions=${this.actions}
+      <re-now-playing ?house=${this.house} ?open=${this.sheet === "player"} .group=${group} .rooms=${rooms} .actions=${this.actions}
         .queue=${queue} .rev=${this.queueRev}
         @close=${close} @queue=${openQueue}></re-now-playing>
-      <re-queue ?open=${this.sheet === "queue"} .group=${group} .model=${queue} .rev=${this.queueRev} .actions=${this.actions}
+      <re-queue ?house=${this.house} ?open=${this.sheet === "queue"} .group=${group} .model=${queue} .rev=${this.queueRev} .actions=${this.actions}
         @close=${close}></re-queue>
-      <re-room-switcher ?open=${this.sheet === "rooms"} .groups=${s ? Object.values(s.groups).sort((a, b) => a.name.localeCompare(b.name)) : []}
+      <re-room-switcher ?house=${this.house} ?open=${this.sheet === "rooms"} .groups=${s ? Object.values(s.groups).sort((a, b) => a.name.localeCompare(b.name)) : []}
         .selected=${id} @close=${close} @group=${() => { this.sheet = "group"; }}
         @select=${(e: CustomEvent<string>) => { this.store?.select(e.detail); close(); }}></re-room-switcher>
       <re-services ?open=${this.sheet === "services"} .api=${this.api} .canEdit=${this.canEdit} @close=${close}
         @linked=${() => { this.libraryRev++; this.search?.refresh(); }}></re-services>
       <re-item-menu ?open=${this.menuOpen} .heading=${this.menu?.heading ?? ""} .choices=${this.menu?.choices ?? []}
         @choose=${(e: CustomEvent<MenuChoice>) => this.onChoose(e.detail, group)} @close=${() => { this.menuOpen = false; }}></re-item-menu>
-      <re-playlist-sheet ?open=${this.addOpen} .api=${this.api} .source=${this.adding}
+      <re-playlist-sheet ?house=${this.house} ?open=${this.addOpen} .api=${this.api} .source=${this.adding}
         @toast=${(e: CustomEvent<string>) => this.say(e.detail)} @close=${() => { this.addOpen = false; }}></re-playlist-sheet>
-      <re-scene-editor ?open=${this.editorOpen} .scene=${this.editing} .rooms=${s ? Object.values(s.rooms) : []} .api=${this.api}
+      <re-scene-editor ?house=${this.house} ?open=${this.editorOpen} .scene=${this.editing} .rooms=${s ? Object.values(s.rooms) : []} .api=${this.api}
         @saved=${() => void this.loadScenes()} @close=${() => { this.editorOpen = false; }}></re-scene-editor>
       <re-group-sheet ?open=${this.sheet === "group"} .state=${s} .group=${group} .actions=${this.actions}
         @close=${close}></re-group-sheet>`;

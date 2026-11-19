@@ -24,6 +24,8 @@ interface Drag { pos: number; el: HTMLElement; x0: number; y0: number; t0: numbe
 @customElement("re-queue")
 export class QueueView extends LitElement {
   static styles = [shared, parts, css`
+    :host([house]) * { scrollbar-width: none; }
+    :host([house]) *::-webkit-scrollbar { display: none; }
     .panel { top: calc(env(safe-area-inset-top) + 24px); display: flex; flex-direction: column;
       border-radius: var(--r-sheet) var(--r-sheet) 0 0; }
     .head { touch-action: none; display: flex; align-items: center; justify-content: space-between; padding: var(--s2) var(--s2) 0 var(--s4); }
@@ -69,6 +71,8 @@ export class QueueView extends LitElement {
     }
   `];
 
+  /** House mode (the HA card): no scrollbars. */
+  @property({ type: Boolean, reflect: true }) house = false;
   @property({ type: Boolean, reflect: true }) open = false;
   @property({ attribute: false }) group: Group | null = null;
   @property({ attribute: false }) model: QueueModel | null = null;

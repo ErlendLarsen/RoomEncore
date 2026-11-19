@@ -21,6 +21,7 @@ export class HouseHome extends LitElement {
   static styles = [shared, parts, css`
     :host { display: block; container-type: inline-size; --section-title: 17px; --section-top: 0px; }
     .grid { display: grid; gap: var(--s5); }
+    .grid > * { min-width: 0; }
     @container (min-width: 720px) {
       .grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 32px; align-items: start; }
       .stage { position: sticky; top: var(--s2); }

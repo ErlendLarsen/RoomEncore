@@ -30,6 +30,16 @@ describe("House mode", () => {
     expect(root.querySelector("nav button")!.textContent).toContain("Playing");
   });
 
+  it("passes house to the sheets so they can hide their scrollbars", async () => {
+    const el = document.createElement("re-app") as AppRoot;
+    el.house = true;
+    document.body.append(el);
+    el.attach((await storeWith(threeRooms())) as never);
+    await el.updateComplete;
+    for (const tag of ["re-queue", "re-now-playing", "re-room-switcher", "re-playlist-sheet", "re-scene-editor"])
+      expect(el.shadowRoot!.querySelector(tag)!.hasAttribute("house"), tag).toBe(true);
+  });
+
   it("showRoom selects the group holding that room, also when called before the state arrives", async () => {
     const el = document.createElement("re-app") as AppRoot;
     el.house = true;

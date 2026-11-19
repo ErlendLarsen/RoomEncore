@@ -13,6 +13,8 @@ type Api = Pick<ApiClient, "playlists" | "createPlaylist" | "addToPlaylist">;
 @customElement("re-playlist-sheet")
 export class PlaylistSheet extends LitElement {
   static styles = [shared, parts, css`
+    :host([house]) * { scrollbar-width: none; }
+    :host([house]) *::-webkit-scrollbar { display: none; }
     .panel { max-height: 70dvh; display: flex; flex-direction: column; border-radius: var(--r-sheet) var(--r-sheet) 0 0;
       padding: var(--s2) var(--s4) calc(env(safe-area-inset-bottom) + var(--s4)); }
     .grip { width: 36px; height: 4px; border-radius: 2px; background: var(--track); margin: 0 auto var(--s3); flex: none; }
@@ -31,6 +33,8 @@ export class PlaylistSheet extends LitElement {
     .create { padding: 0 var(--s4); border-radius: 999px; font-size: 15px; font-weight: 500; background: var(--fg); color: var(--bg); }
   `];
 
+  /** House mode (the HA card): no scrollbars. */
+  @property({ type: Boolean, reflect: true }) house = false;
   @property({ type: Boolean, reflect: true }) open = false;
   @property({ attribute: false }) api: Api | null = null;
   @property({ attribute: false }) source: PlaylistSource | null = null;

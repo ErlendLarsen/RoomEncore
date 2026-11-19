@@ -19,6 +19,8 @@ const GAP = 24;
 @customElement("re-now-playing")
 export class NowPlaying extends LitElement {
   static styles = [shared, parts, css`
+    :host([house]) * { scrollbar-width: none; }
+    :host([house]) *::-webkit-scrollbar { display: none; }
     .panel { top: 0; display: flex; flex-direction: column; overflow: hidden auto; overscroll-behavior: contain;
       background: var(--bg); isolation: isolate;
       padding: calc(env(safe-area-inset-top) + var(--s2)) var(--s5) calc(env(safe-area-inset-bottom) + var(--s4)); }
@@ -53,6 +55,8 @@ export class NowPlaying extends LitElement {
     re-volume-panel { margin-top: auto; }
   `];
 
+  /** House mode (the HA card): no scrollbars. */
+  @property({ type: Boolean, reflect: true }) house = false;
   @property({ type: Boolean, reflect: true }) open = false;
   @property({ attribute: false }) group: Group | null = null;
   @property({ attribute: false }) rooms: Room[] = [];
