@@ -36,7 +36,14 @@ async def search(music: Registry, q: Annotated[str, Query(min_length=1, max_leng
 
 @router.get("/albums/{service}/{album_id}")
 async def album(service: str, album_id: str, music: Registry) -> dict:
-    head, tracks = await music.provider(service).album(album_id)
+    provider = music.provider(service)
+    try:
+        head, tracks = await provider.album(album_id)
+    except RoomEncoreError:
+        raise
+    except Exception as exc:  # noqa: BLE001 - never leak provider internals
+        log.warning("album lookup failed: service=%s error=%s", service, type(exc).__name__)
+        raise SpeakerError("could not reach the music service") from None
     return {"album": to_jsonable(head), "tracks": to_jsonable(tracks)}
 
 

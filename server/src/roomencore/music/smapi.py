@@ -72,6 +72,7 @@ class SmapiService:
                 return fn(svc)
             except Exception as exc:
                 if _is_auth_fault(exc):
+                    self._tokens.drop_service(svc.service_id)  # shows as unlinked, can relink
                     raise NeedsLink(self.name) from exc
                 raise
         return await asyncio.to_thread(run)

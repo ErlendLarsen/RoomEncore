@@ -119,3 +119,22 @@ async def test_mutating_result_does_not_change_cache():
     first = await cat.search("hello", ["track"], 5)
     first.clear()
     assert len(await cat.search("hello", ["track"], 5)) == 1
+
+
+async def test_album_within_ttl_is_served_from_cache():
+    f, clock = Fetch(ok(ALBUM, SONG)), Clock()
+    cat = AppleCatalog("us", fetch=f, now=clock)
+    first = await cat.album("77")
+    clock.t = 10
+    assert await cat.album("77") == first
+    assert len(f.calls) == 1
+
+
+async def test_album_rate_limited_serves_stale_then_busy_without_cache():
+    f, clock = Fetch(ok(ALBUM, SONG), (429, {})), Clock()
+    cat = AppleCatalog("us", fetch=f, now=clock)
+    first = await cat.album("77")
+    clock.t = 601
+    assert await cat.album("77") == first
+    with pytest.raises(ProviderBusy):
+        await AppleCatalog("us", fetch=Fetch((403, {}))).album("1")

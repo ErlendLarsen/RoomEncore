@@ -45,6 +45,17 @@ class TokenFile(TokenStoreBase):
     def save_token_pair(self, music_service_id, household_id, token_pair) -> None:
         data = self._read()
         data[self._key(music_service_id, household_id)] = list(token_pair)
+        self._write(data)
+
+    def drop_service(self, music_service_id) -> None:
+        """Forget a service's tokens so it shows as unlinked and can be relinked."""
+        prefix = f"{music_service_id}#"
+        data = self._read()
+        kept = {k: v for k, v in data.items() if not k.startswith(prefix)}
+        if kept != data:
+            self._write(kept)
+
+    def _write(self, data: dict) -> None:
         self._path.parent.mkdir(parents=True, exist_ok=True)
         tmp = self._path.with_name(self._path.name + ".tmp")
         fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)

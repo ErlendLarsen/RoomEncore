@@ -199,3 +199,14 @@ def test_corrupt_token_file_warns_without_contents(tmp_path, caplog):
     with caplog.at_level("WARNING"):
         assert TokenFile(p).has_service(9) is False
     assert caplog.records and "secret-token" not in caplog.text
+
+
+async def test_auth_fault_drops_token_so_service_shows_unlinked(make):
+    svc, tokens = make()
+    tokens.save_token_pair(9, "hh", ("t", "k"))
+    await svc.search("x", ["track"], 1)
+    assert svc.linked()
+    StandIn.instances[0].fail = MusicServiceAuthException("TokenRefreshRequired")
+    with pytest.raises(NeedsLink):
+        await svc.search("x", ["track"], 1)
+    assert not svc.linked()

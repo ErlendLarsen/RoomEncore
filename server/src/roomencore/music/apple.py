@@ -51,6 +51,7 @@ class AppleCatalog:
         self._ttl_s = ttl_s
         self._now = now
         self._cache: dict[tuple, tuple[float, list[MediaItem]]] = {}
+        self._albums: dict[str, tuple[float, tuple[MediaItem, list[MediaItem]]]] = {}
 
     async def search(self, query: str, kinds: list[MediaKind], limit: int) -> list[MediaItem]:
         wanted = [k for k in ("track", "album") if k in kinds]
@@ -75,9 +76,14 @@ class AppleCatalog:
         return list(items)
 
     async def album(self, album_id: str) -> tuple[MediaItem, list[MediaItem]]:
+        cached = self._albums.get(album_id)
+        if cached and self._now() - cached[0] < self._ttl_s:
+            return cached[1][0], list(cached[1][1])
         params = {"id": album_id, "entity": "song", "country": self._country}
         status, body = await self._fetch(LOOKUP_URL, params)
-        if status != 200:
+        if status != 200:  # rate-limited: serve the stale album if we have one
+            if cached:
+                return cached[1][0], list(cached[1][1])
             raise ProviderBusy(f"iTunes lookup returned {status}")
         results = body.get("results", [])
         head = next((r for r in results if r.get("wrapperType") == "collection"), None)
@@ -85,7 +91,9 @@ class AppleCatalog:
             raise NotFound(f"unknown album: {album_id}")
         raw_tracks = sorted((r for r in results if r.get("wrapperType") == "track"),
                             key=lambda r: (r.get("discNumber", 1), r.get("trackNumber", 0)))
-        return self._item(head), [self._item(r) for r in raw_tracks]
+        out = (self._item(head), [self._item(r) for r in raw_tracks])
+        self._albums[album_id] = (self._now(), out)
+        return out[0], list(out[1])
 
     def _item(self, r: dict) -> MediaItem:
         if r.get("wrapperType") == "track":

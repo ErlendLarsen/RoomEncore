@@ -109,3 +109,14 @@ def test_secret_never_in_responses(tmp_path, fake):
     assert found.json()["sections"][0]["items"], "search must return real items"
     assert listed.json()[0]["linked"] is True
     assert "SECRET" not in found.text and "SECRET" not in listed.text
+
+
+def test_album_busy_is_503_json_and_other_errors_502(client, music):
+    from roomencore.errors import ProviderBusy
+    apple = music.provider("Apple Music")
+    apple.fail_with(ProviderBusy("rate limited"))
+    r = client.get("/api/v1/music/albums/Apple%20Music/al1")
+    assert r.status_code == 503 and r.json()["error"] == "busy"
+    apple.fail_with(RuntimeError("secret-detail"))
+    r = client.get("/api/v1/music/albums/Apple%20Music/al1")
+    assert r.status_code == 502 and "secret-detail" not in r.text
