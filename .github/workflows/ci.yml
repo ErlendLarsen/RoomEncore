@@ -56,3 +56,26 @@ jobs:
           platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [test, integration, web]
+    runs-on: ubuntu-latest
+    permissions: {contents: write}
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: {node-version: 22, cache: npm}
+      - run: npm ci
+      - run: npm run build
+      - name: Zip the integration (manifest.json at the zip root, as HACS expects)
+        run: |
+          test -f custom_components/roomencore/www/roomencore-panel.js
+          cd custom_components/roomencore
+          zip -r ../../roomencore.zip . -x '__pycache__/*' '*/__pycache__/*' '*.pyc'
+      - name: Attach to the release for the tag (created if missing)
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 \
+            || gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --generate-notes
+          gh release upload "$GITHUB_REF_NAME" roomencore.zip --clobber
