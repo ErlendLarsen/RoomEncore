@@ -186,8 +186,10 @@ export class AppRoot extends LitElement {
   }
 
   private unpair() {
-    if (this.embedded) this.refused = true;
-    else localStorage.removeItem(TOKEN_KEY);
+    if (this.embedded) {
+      this.refused = true;
+      this.dispatchEvent(new CustomEvent("refused")); // the card may try again later
+    } else localStorage.removeItem(TOKEN_KEY);
     this.detach();
     this.paired = false;
   }

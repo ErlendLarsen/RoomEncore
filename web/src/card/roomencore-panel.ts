@@ -6,6 +6,8 @@ import { Actions } from "../actions";
 import { haArtSrc, setArtBuilder } from "../art";
 import { HaSocket, haFetch, type HassLike } from "./ha-transport";
 
+const RETRY_MS = 30_000;
+
 export interface PanelConfig { type?: string; entry_id?: string }
 
 /** The app's tokens, scoped to the card, then HA's theme variables mapped over them where they exist.
@@ -42,6 +44,11 @@ export class RoomEncorePanel extends HTMLElement {
   private app: AppRoot;
   private connection: unknown = null;
   private store: HouseholdStore | null = null;
+  /** True from the start of connecting (art key fetch) until stopped or refused. */
+  private active = false;
+  /** Bumped on stop, so a start still awaiting the art key gives up. */
+  private gen = 0;
+  private refusedAt = 0;
 
   constructor() {
     super();
@@ -51,6 +58,7 @@ export class RoomEncorePanel extends HTMLElement {
     this.app = document.createElement("re-app") as AppRoot;
     this.app.embedded = true;
     this.app.canEdit = false;
+    this.app.addEventListener("refused", this.onRefused);
     root.append(style, this.app);
   }
 
@@ -68,7 +76,7 @@ export class RoomEncorePanel extends HTMLElement {
     this.current = hass;
     this.app.canEdit = hass.user?.is_admin === true;
     this.toggleAttribute("dark", hass.themes?.darkMode ?? true);
-    if (this.store && hass.connection !== this.connection) this.restart(); // a new HA connection: subscribe again
+    if (this.active && hass.connection !== this.connection) this.restart(); // a new HA connection: subscribe again
     else this.maybeStart();
   }
 
@@ -82,20 +90,40 @@ export class RoomEncorePanel extends HTMLElement {
 
   private restart() { this.stop(); this.maybeStart(); }
 
+  /** Also cancels a start still waiting for the art key. */
   private stop() {
+    this.gen++;
+    this.active = false;
     this.store?.stop(); // the app detaches its own store when it leaves the DOM; this covers a restart while mounted
     this.store = null;
   }
 
+  /** The server refused the integration's token; the app already dropped its store. HA sets `hass` on every entity
+   *  change, so a retry waits RETRY_MS. */
+  private onRefused = () => {
+    this.refusedAt = Date.now();
+    this.gen++;
+    this.active = false;
+    this.store = null;
+  };
+
   private maybeStart() {
-    if (this.store || !this.current || !this.config || !this.isConnected) return;
-    const entry = this.config.entry_id;
-    const hass = () => this.current!;
+    if (this.active || !this.current || !this.config || !this.isConnected) return;
+    if (this.refusedAt && Date.now() - this.refusedAt < RETRY_MS) return;
+    this.active = true;
     this.connection = this.current.connection;
+    setArtBuilder((url) => url); // card mode: never the web app's /api/v1/art form, even before the key arrives
+    void this.start(++this.gen, this.config.entry_id);
+  }
+
+  /** The art key comes first: views render art from the first state and won't re-render until their data changes. */
+  private async start(gen: number, entry?: string) {
+    await this.loadArtKey(entry);
+    if (gen !== this.gen) return;
+    const hass = () => this.current!;
     const api = new ApiClient("", "ha", haFetch(hass, entry));
     const store = new HouseholdStore(api, (onMessage, onStatus) => new HaSocket(hass, entry, onMessage, onStatus));
     this.store = store;
-    void this.loadArtKey(entry);
     this.app.attach(store, new Actions(store, api), api);
     void store.start();
   }
@@ -105,7 +133,6 @@ export class RoomEncorePanel extends HTMLElement {
     try {
       const info = await this.current!.callWS<{ art_key: string }>(entry ? { type: "roomencore/info", entry_id: entry } : { type: "roomencore/info" });
       setArtBuilder(haArtSrc(info.art_key));
-      this.app.requestUpdate();
     } catch { /* speaker art won't load; the rest works */ }
   }
 }

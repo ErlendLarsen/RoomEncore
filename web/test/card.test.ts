@@ -11,7 +11,8 @@ import { group, household } from "./fixtures";
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
 /** A fake `hass`: callWS answers `roomencore/request` from `routes` (by "METHOD /path"), and subscribe hands out `push`. */
-function fakeHass(opts: { admin?: boolean; routes?: Record<string, { status: number; body?: unknown }> } = {}) {
+function fakeHass(opts: { admin?: boolean; routes?: Record<string, { status: number; body?: unknown }>;
+  info?: () => Promise<unknown> } = {}) {
   const sent: Array<Record<string, unknown>> = [];
   const subs: Array<Record<string, unknown>> = [];
   let listener: ((m: unknown) => void) | null = null;
@@ -21,7 +22,7 @@ function fakeHass(opts: { admin?: boolean; routes?: Record<string, { status: num
     user: { is_admin: opts.admin ?? true },
     callWS: vi.fn(async (msg: Record<string, unknown>) => {
       sent.push(msg);
-      if (msg.type === "roomencore/info") return { art_key: "k 1", entry_id: "e1" };
+      if (msg.type === "roomencore/info") return opts.info ? opts.info() : { art_key: "k 1", entry_id: "e1" };
       const r = routes[`${String(msg.method)} ${String(msg.path)}` as keyof typeof routes];
       return r ?? { status: 404, body: { error: "not_found", detail: "no route" } };
     }) as HassLike["callWS"],
@@ -153,6 +154,60 @@ describe("<roomencore-panel>", () => {
     expect(artSrc("http://10.0.0.5:1400/getaa?u=x"))
       .toBe("/api/roomencore/art?u=http%3A%2F%2F10.0.0.5%3A1400%2Fgetaa%3Fu%3Dx&key=k%201");
     expect(artSrc("https://cdn/a.jpg")).toBe("https://cdn/a.jpg");
+  });
+
+  it("waits for the art key before connecting, so art rendered from the first state uses it", async () => {
+    let resolve!: (v: unknown) => void;
+    const art = "http://10.0.0.5:1400/getaa?u=x";
+    const f = fakeHass({ info: () => new Promise((r) => { resolve = r; }),
+      routes: { "GET /api/v1/state": { status: 200, body: household(group({ track: { ...group().track!, art_url: art } })) } } });
+    const el = document.createElement("roomencore-panel") as RoomEncorePanel;
+    el.setConfig({});
+    document.body.append(el);
+    setArtBuilder(() => "web builder"); // stands in for the web app's builder: the card must replace it
+    el.hass = f.hass;
+    for (let i = 0; i < 5; i++) await tick();
+    expect(artSrc(art)).toBe(art); // card mode without a key: unchanged, never the web app's /api/v1/art form
+    expect(f.sent.map((m) => m.type)).toEqual(["roomencore/info"]);
+    expect(f.subs).toEqual([]);
+
+    resolve({ art_key: "late", entry_id: "e1" });
+    for (let i = 0; i < 5; i++) await tick();
+    const app = el.shadowRoot!.querySelector("re-app") as AppRoot;
+    await app.updateComplete;
+    const src = app.shadowRoot!.querySelector(".ambient img")!.getAttribute("src");
+    expect(src).toBe(`/api/roomencore/art?u=${encodeURIComponent(art)}&key=late`);
+  });
+
+  it("connects without a key when info fails, leaving speaker art unchanged", async () => {
+    const f = fakeHass({ info: () => Promise.reject(new Error("unknown command")) });
+    const { app } = await card({}, f);
+    expect(app.shadowRoot!.querySelector("nav")).not.toBeNull();
+    expect(artSrc("http://10.0.0.5:1400/a")).toBe("http://10.0.0.5:1400/a");
+  });
+
+  it("after the server refuses, a later hass update tries again (not on every update)", async () => {
+    let state: { status: number; body?: unknown } = { status: 401, body: { error: "unauthorized" } };
+    const f = fakeHass();
+    const call = f.hass.callWS as unknown as ReturnType<typeof vi.fn>;
+    const inner = call.getMockImplementation() as (m: Record<string, unknown>) => Promise<unknown>;
+    call.mockImplementation(async (m: Record<string, unknown>) => (m.path === "/api/v1/state" ? state : inner(m)));
+    const now = vi.spyOn(Date, "now").mockReturnValue(1_000_000);
+    const { el, app } = await card({}, f);
+    expect(app.shadowRoot!.textContent).toContain("refused");
+
+    state = { status: 200, body: household() };
+    el.hass = { ...f.hass };
+    for (let i = 0; i < 5; i++) await tick();
+    expect(f.subs).toHaveLength(1);
+
+    now.mockReturnValue(1_000_000 + 60_000);
+    el.hass = { ...f.hass };
+    for (let i = 0; i < 5; i++) await tick();
+    await app.updateComplete;
+    expect(f.subs).toHaveLength(2);
+    expect(app.shadowRoot!.querySelector("nav")).not.toBeNull();
+    now.mockRestore();
   });
 
   it("non-admins get canEdit=false and no Link in Music services", async () => {
