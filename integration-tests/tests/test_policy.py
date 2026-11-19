@@ -78,6 +78,12 @@ DENIED = [
     ("GET", "/api/v1/health"),
     ("GET", "/api/v1/art?u=http://x"),
     ("GET", ""),
+    ("GET", "/api/v1/state\n"),
+    ("GET", "/api/v1/state\r"),
+    ("GET", "/api/v1/state\r\nX-Evil: 1"),
+    ("GET", "/api/v1/music/search?q=x\n"),
+    ("GET", "/api/v1/music/search?q=x\r"),
+    ("GET", "/api/v1/music/search?q=x\t"),
     # unlisted routes and wrong methods
     ("DELETE", "/api/v1/state"),
     ("POST", "/api/v1/state"),

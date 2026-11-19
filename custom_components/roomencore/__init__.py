@@ -37,8 +37,21 @@ class RoomEncoreData:
     state: dict
     listeners: set[Listener] = field(default_factory=set)
     connected: bool = True  # the WebSocket is open (setup just read the state over REST)
-    # Unlocks /api/roomencore/art for the card. Memory only, new on every setup.
+    art_key: str = field(default="", repr=False)
+
+
+@dataclass
+class Kept:
+    """What outlives a reload (automatic on token rotation or a too-old server), so an open
+    card keeps its subscription and art key. Memory only, in hass.data, per entry."""
+    listeners: set[Listener] = field(default_factory=set)
+    # Unlocks /api/roomencore/art for the card. Random per entry, made once.
     art_key: str = field(default_factory=lambda: secrets.token_urlsafe(32), repr=False)
+    owner: RoomEncoreData | None = field(default=None, repr=False)  # the live setup
+
+
+def kept(hass: HomeAssistant, entry_id: str) -> Kept:
+    return hass.data.setdefault(DOMAIN, {}).setdefault(entry_id, Kept())
 
 
 type RoomEncoreConfigEntry = ConfigEntry[RoomEncoreData]
@@ -81,7 +94,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: RoomEncoreConfigEntry) -
         raise ConfigEntryNotReady("RoomEncore server is unreachable") from exc
     ir.async_delete_issue(hass, DOMAIN, too_old_issue_id(entry))
 
-    data = RoomEncoreData(client, state)
+    keep = kept(hass, entry.entry_id)
+    data = RoomEncoreData(client, state, listeners=keep.listeners, art_key=keep.art_key)
+    keep.owner = data
     entry.runtime_data = data
 
     async def check_version() -> None:
@@ -95,6 +110,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: RoomEncoreConfigEntry) -
 
     @callback
     def on_message(message: dict) -> None:
+        if keep.owner is not data:  # unloaded: a late "closed" must not follow the new "open"
+            return
         if message.get("type") == "state" and isinstance(message.get("state"), dict):
             data.state = message["state"]
         elif message.get("type") == "status":
@@ -102,11 +119,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: RoomEncoreConfigEntry) -
             if data.connected:
                 entry.async_create_background_task(hass, check_version(),
                                                    "roomencore version check")
-        for listener in list(data.listeners):
-            try:
-                listener(message)
-            except Exception:  # one bad subscriber must not stop the connection
-                _LOGGER.exception("RoomEncore listener failed")
+        notify(data.listeners, message)
 
     stop = client.listen(on_message)
     entry.async_on_unload(stop)
@@ -116,9 +129,25 @@ async def async_setup_entry(hass: HomeAssistant, entry: RoomEncoreConfigEntry) -
     return True
 
 
+def notify(listeners: set[Listener], message: dict) -> None:
+    for listener in list(listeners):
+        try:
+            listener(message)
+        except Exception:  # one bad subscriber must not stop the connection
+            _LOGGER.exception("RoomEncore listener failed")
+
+
 async def async_unload_entry(hass: HomeAssistant, entry: RoomEncoreConfigEntry) -> bool:
-    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    if not await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
+        return False
+    keep, data = kept(hass, entry.entry_id), entry.runtime_data
+    if keep.owner is data:
+        keep.owner = None
+        data.connected = False
+        notify(data.listeners, {"type": "status", "status": "closed"})
+    return True
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: RoomEncoreConfigEntry) -> None:
     ir.async_delete_issue(hass, DOMAIN, too_old_issue_id(entry))
+    hass.data.get(DOMAIN, {}).pop(entry.entry_id, None)

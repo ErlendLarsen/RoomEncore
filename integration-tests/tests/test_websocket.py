@@ -28,7 +28,8 @@ async def loaded(hass: HomeAssistant, fake_server: FakeServer):
         await hass.async_block_till_done()
         await wait_for(lambda: fake_server.ws_connects >= 1)
         yield entry
-        await hass.config_entries.async_unload(entry.entry_id)
+        if hass.config_entries.async_get_entry(entry.entry_id):  # a test may remove it
+            await hass.config_entries.async_unload(entry.entry_id)
 
 
 @pytest.fixture
@@ -150,7 +151,7 @@ async def test_bad_method_rejected(hass, ws, fake_server: FakeServer) -> None:
 
 
 async def next_event(ws) -> dict:
-    msg = await ws.receive_json()
+    msg = await ws.receive_json(timeout=5)
     assert msg["type"] == "event", msg
     return msg["event"]
 
@@ -201,3 +202,30 @@ async def test_info_returns_art_key_not_token(hass, ws_user, loaded,
     assert len(loaded.runtime_data.art_key) >= 32
     assert fake_server.token not in str(reply)
     assert loaded.runtime_data.art_key not in repr(loaded.runtime_data)
+
+
+async def test_reload_keeps_subscribers_and_art_key(hass, ws, loaded, hass_client_no_auth,
+                                                    fake_server: FakeServer) -> None:
+    """Reloads happen unaided (server too old, token rotation); an open card must recover."""
+    key = loaded.runtime_data.art_key
+    await ws.send_json_auto_id({"type": "roomencore/subscribe"})
+    assert (await ws.receive_json())["success"]
+    await next_event(ws)
+
+    assert await hass.config_entries.async_reload(loaded.entry_id)
+    await hass.async_block_till_done()
+    assert await next_event(ws) == {"type": "status", "status": "closed"}
+    assert await next_event(ws) == {"type": "status", "status": "open"}
+    assert await next_event(ws) == {"type": "state", "state": fake_server.state}
+
+    assert loaded.runtime_data.art_key == key
+    fake_server.reply("GET", "/api/v1/art", 200, b"img")
+    client = await hass_client_no_auth()
+    resp = await client.get("/api/roomencore/art", params={"u": "http://x:1400/a", "key": key})
+    assert resp.status == 200
+
+
+async def test_remove_drops_shared_state(hass, loaded) -> None:
+    assert loaded.entry_id in hass.data[DOMAIN]
+    assert await hass.config_entries.async_remove(loaded.entry_id)
+    assert loaded.entry_id not in hass.data.get(DOMAIN, {})

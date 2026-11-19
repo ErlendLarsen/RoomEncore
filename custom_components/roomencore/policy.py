@@ -16,7 +16,7 @@ PAGE = frozenset({"offset", "limit"})
 
 # (method, path after /api/v1 as an anchored regex, admin only, allowed query keys)
 ROUTES: list[tuple[str, re.Pattern[str], bool, frozenset[str]]] = [
-    (method, re.compile(rf"^{path}$"), admin, query)
+    (method, re.compile(path), admin, query)  # always used with fullmatch
     for method, path, admin, query in [
         ("GET", "/state", False, frozenset()),
         ("POST", rf"/groups/{ID}/(play|pause|next|previous|seek|volume|play-mode)", False,
@@ -52,20 +52,21 @@ ROUTES: list[tuple[str, re.Pattern[str], bool, frozenset[str]]] = [
 ]
 
 # One or more non-empty segments of unreserved/sub-delim characters or %XX escapes.
-SAFE_PATH = re.compile(r"^(/([A-Za-z0-9._~!$&'()*+,;=:@-]|%[0-9A-Fa-f]{2})+)+$")
+SAFE_PATH = re.compile(r"(/([A-Za-z0-9._~!$&'()*+,;=:@-]|%[0-9A-Fa-f]{2})+)+")
 # Escapes that could change the route once decoded: dots, slashes, backslashes, controls.
 BAD_ESCAPE = re.compile(r"%(2e|2f|5c|[01][0-9a-f]|7f)", re.IGNORECASE)
-SAFE_QUERY = re.compile(r"^([A-Za-z0-9._~!'()*=&+-]|%[0-9A-Fa-f]{2})*$")
+SAFE_QUERY = re.compile(r"([A-Za-z0-9._~!'()*=&+-]|%[0-9A-Fa-f]{2})*")
+CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 
 
 def _safe_path(path: str) -> bool:
-    if not SAFE_PATH.match(path) or BAD_ESCAPE.search(path):
+    if not SAFE_PATH.fullmatch(path) or BAD_ESCAPE.search(path):
         return False
     return all(segment not in (".", "..") for segment in path.split("/")) and ".." not in path
 
 
 def _query_ok(query: str, keys: frozenset[str]) -> bool:
-    if not keys or not SAFE_QUERY.match(query):
+    if not keys or not SAFE_QUERY.fullmatch(query):
         return False
     try:
         pairs = parse_qsl(query, keep_blank_values=True, strict_parsing=bool(query))
@@ -77,12 +78,14 @@ def _query_ok(query: str, keys: frozenset[str]) -> bool:
 
 def allowed(method: str, path: str, is_admin: bool) -> bool:
     """True when `method path` (as the card sends it, `/api/v1/...?query`) may be forwarded."""
+    if CONTROL.search(path):
+        return False
     route, has_query, query = path.partition("?")
     if not route.startswith(API + "/") or not _safe_path(route):
         return False
     rest = route[len(API):]
     for row_method, pattern, admin_only, keys in ROUTES:
-        if row_method == method and pattern.match(rest):
+        if row_method == method and pattern.fullmatch(rest):
             if has_query and not _query_ok(query, keys):
                 return False
             return is_admin or not admin_only
