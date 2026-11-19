@@ -9,7 +9,7 @@ import { parts, shared } from "../shared";
 @customElement("re-group-sheet")
 export class GroupSheet extends LitElement {
   static styles = [shared, parts, css`
-    .panel { border-radius: var(--r-sheet) var(--r-sheet) 0 0; padding: var(--s2) var(--s4) calc(env(safe-area-inset-bottom) + var(--s4)); }
+    .panel { border-radius: var(--r-sheet) var(--r-sheet) 0 0; padding: var(--s2) var(--s4) calc(var(--sa-b) + var(--s4)); }
     .grip { width: 36px; height: 4px; border-radius: 2px; background: var(--track); margin: 0 auto var(--s3); }
     .head { display: flex; justify-content: space-between; align-items: center; }
     h2 { margin: 0; font-size: 17px; font-weight: 500; }

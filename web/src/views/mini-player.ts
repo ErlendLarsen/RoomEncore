@@ -12,7 +12,7 @@ import "./volume";
 export class MiniPlayer extends LitElement {
   static styles = [shared, parts, css`
     :host { display: block; }
-    .bar { display: grid; gap: var(--s3); padding: var(--s3); border-radius: 18px; width: 100%; box-sizing: border-box; }
+    .bar { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s3); padding: var(--s3); border-radius: 18px; width: 100%; box-sizing: border-box; }
     :host([house]) .bar { background: rgb(26 31 43 / .92); -webkit-backdrop-filter: none; backdrop-filter: none; }
     .row { display: flex; align-items: center; gap: var(--s3); }
     .open { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--s3); text-align: left; justify-content: flex-start; }

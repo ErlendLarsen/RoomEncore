@@ -21,9 +21,9 @@ export class NowPlaying extends LitElement {
   static styles = [shared, parts, css`
     :host([house]) * { scrollbar-width: none; }
     :host([house]) *::-webkit-scrollbar { display: none; }
-    .panel { top: 0; display: flex; flex-direction: column; overflow: hidden auto; overscroll-behavior: contain;
+    .panel { top: 0; left: 0; right: 0; display: flex; flex-direction: column; overflow: hidden auto; overscroll-behavior: contain;
       background: var(--bg); isolation: isolate;
-      padding: calc(env(safe-area-inset-top) + var(--s2)) var(--s5) calc(env(safe-area-inset-bottom) + var(--s4)); }
+      padding: calc(var(--sa-t) + var(--s2)) calc(var(--sa-r) + var(--s5)) calc(var(--sa-b) + var(--s4)) calc(var(--sa-l) + var(--s5)); }
     /* The blur needs room past the edges; clip it so it never makes the panel scrollable. */
     .ambwrap { position: absolute; inset: 0; overflow: hidden; z-index: -1; pointer-events: none; }
     .amb { position: absolute; inset: -80px; filter: blur(50px) saturate(1.3); opacity: .9;

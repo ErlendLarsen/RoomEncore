@@ -26,13 +26,13 @@ export class QueueView extends LitElement {
   static styles = [shared, parts, css`
     :host([house]) * { scrollbar-width: none; }
     :host([house]) *::-webkit-scrollbar { display: none; }
-    .panel { top: calc(env(safe-area-inset-top) + 24px); display: flex; flex-direction: column;
+    .panel { top: calc(var(--sa-t) + 24px); display: flex; flex-direction: column;
       border-radius: var(--r-sheet) var(--r-sheet) 0 0; }
     .head { touch-action: none; display: flex; align-items: center; justify-content: space-between; padding: var(--s2) var(--s2) 0 var(--s4); }
     h2 { margin: 0; font-size: 17px; font-weight: 500; }
     .count { font-size: 11px; }
     .list { flex: 1; overflow-y: auto; overscroll-behavior: contain; position: relative;
-      padding-bottom: env(safe-area-inset-bottom); }
+      padding-bottom: var(--sa-b); }
     .spacer { position: relative; }
     .slot { position: absolute; left: 0; right: 0; height: ${ROW}px; overflow: hidden; }
     .under { position: absolute; inset: 2px var(--s2); border-radius: var(--r-tile); display: flex; align-items: center;
@@ -56,7 +56,7 @@ export class QueueView extends LitElement {
     .t span { font-size: 13px; }
     .at { font-size: 11px; }
     .more { --icon: 18px; color: var(--fg-2); }
-    .menu { position: absolute; inset: auto var(--s2) calc(env(safe-area-inset-bottom) + var(--s2)); z-index: 2;
+    .menu { position: absolute; inset: auto var(--s2) calc(var(--sa-b) + var(--s2)); z-index: 2;
       padding: var(--s2); display: grid; gap: 2px; animation: rise var(--t-state) var(--ease-out);
       background: color-mix(in srgb, var(--bg) 94%, transparent); }
     .menu p { margin: var(--s1) var(--s3) var(--s2); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

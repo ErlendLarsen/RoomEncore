@@ -41,6 +41,8 @@ export class HouseHome extends LitElement {
     .times { display: flex; justify-content: space-between; margin-top: 8px; font-size: 13px; }
     .coverwrap { touch-action: pan-y; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; width: fit-content; }
     .coverwrap img { pointer-events: none; -webkit-user-drag: none; }
+    /* Phone: the cover runs the full content width, like the screen it sits on. */
+    @container (max-width: 719px) { .coverwrap { width: 100%; } .stage .art { width: min(100%, 440px); } }
     .ctl { display: flex; gap: var(--s4); align-items: center; margin-top: var(--s4); }
     .ctl .mode { width: 44px; height: 44px; border-radius: 50%; --icon: 20px; color: var(--fg-2); }
     .ctl .mode[aria-pressed=true] { color: var(--fg); }

@@ -16,7 +16,7 @@ export class PlaylistSheet extends LitElement {
     :host([house]) * { scrollbar-width: none; }
     :host([house]) *::-webkit-scrollbar { display: none; }
     .panel { max-height: 70dvh; display: flex; flex-direction: column; border-radius: var(--r-sheet) var(--r-sheet) 0 0;
-      padding: var(--s2) var(--s4) calc(env(safe-area-inset-bottom) + var(--s4)); }
+      padding: var(--s2) var(--s4) calc(var(--sa-b) + var(--s4)); }
     .grip { width: 36px; height: 4px; border-radius: 2px; background: var(--track); margin: 0 auto var(--s3); flex: none; }
     .head { display: flex; justify-content: space-between; align-items: center; flex: none; }
     h2 { margin: 0; font-size: 17px; font-weight: 500; }

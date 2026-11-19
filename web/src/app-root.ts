@@ -45,7 +45,7 @@ export class AppRoot extends LitElement {
       background: radial-gradient(70% 45% at 30% 15%, rgb(var(--art)) 0%, rgb(var(--art) / .35) 55%, transparent 100%);
       transition: background var(--t-art) var(--ease-out); }
     header { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; justify-content: space-between;
-      padding: calc(env(safe-area-inset-top) + var(--s2)) var(--s4) var(--s2); }
+      padding: calc(var(--sa-t) + var(--s2)) calc(var(--sa-r) + var(--s4)) var(--s2) calc(var(--sa-l) + var(--s4)); }
     .pill { min-height: 36px; padding: 0 var(--s3); border-radius: 999px; font-size: 13px; --icon: 16px; }
     .stage { transform-origin: 50% 0; transition: transform var(--t-sheet-out) var(--ease-in), opacity var(--t-sheet-out) var(--ease-in); }
     .stage[data-back] { transform: scale(.94); opacity: .55; transition-duration: var(--t-sheet); transition-timing-function: var(--ease-out); }
@@ -53,19 +53,19 @@ export class AppRoot extends LitElement {
     .dock[data-back] { opacity: 0; transition: opacity var(--t-sheet) var(--ease-out); }
     @media (prefers-reduced-motion: reduce) { .stage[data-back] { transform: none; } }
     .push { position: fixed; inset: 0; z-index: 12; overflow-y: auto; overscroll-behavior: contain; background: var(--bg);
-      padding: calc(env(safe-area-inset-top) + var(--s2)) var(--s4) calc(190px + env(safe-area-inset-bottom));
+      padding: calc(var(--sa-t) + var(--s2)) calc(var(--sa-r) + var(--s4)) calc(190px + var(--sa-b)) calc(var(--sa-l) + var(--s4));
       animation: push-in var(--t-sheet) var(--ease-out); }
     @keyframes push-in { from { opacity: 0; transform: translateX(32px); } }
     @media (prefers-reduced-motion: reduce) { @keyframes push-in { from { opacity: 0; } } }
     .ambient img { width: 100%; height: 100%; object-fit: cover; opacity: .5; }
-    main { padding: 0 var(--s4) calc(190px + env(safe-area-inset-bottom)); }
+    main { padding: 0 calc(var(--sa-r) + var(--s4)) calc(190px + var(--sa-b)) calc(var(--sa-l) + var(--s4)); }
     h1 { font-size: 34px; font-weight: 700; letter-spacing: -.02em; line-height: 1.15; margin: var(--s1) 0 var(--s4); }
-    .dock { position: fixed; left: var(--s2); right: var(--s2); bottom: calc(env(safe-area-inset-bottom) + var(--s2));
-      z-index: 20; display: grid; gap: var(--s2); }
+    .dock { position: fixed; left: calc(var(--sa-l) + var(--s2)); right: calc(var(--sa-r) + var(--s2)); bottom: calc(var(--sa-b) + var(--s2));
+      z-index: 20; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s2); }
     nav { display: flex; justify-content: space-around; padding: var(--s1) 0; border-radius: 18px; }
     nav button { flex-direction: column; gap: 2px; font-size: 11px; color: var(--fg-2); min-width: 64px; }
     nav button[aria-current="page"] { color: var(--fg); }
-    [role=status] { position: fixed; top: calc(env(safe-area-inset-top) + 56px); left: 50%; transform: translateX(-50%);
+    [role=status] { position: fixed; top: calc(var(--sa-t) + 56px); left: 50%; transform: translateX(-50%);
       z-index: 30; display: flex; gap: var(--s2); align-items: center; padding: var(--s2) var(--s4);
       border-radius: 999px; font-size: 13px; --icon: 16px; }
     .note { margin: 0; padding: var(--s5) var(--s4); color: var(--fg-2); }
@@ -75,10 +75,13 @@ export class AppRoot extends LitElement {
       background: radial-gradient(60% 55% at 22% 18%, rgb(var(--art) / .5) 0%, rgb(var(--art) / .14) 55%, transparent 100%); }
     :host([house]) .ambient img { display: none; }
     :host([house]) main { padding-top: var(--s3); }
+    /* House phone: the dock (mini player + rail with labels) is about 227px tall. */
+    :host([house]) main, :host([house]) .push { padding-bottom: calc(240px + var(--sa-b)); }
     :host([house]) .push { scrollbar-width: none; }
     :host([house]) .push::-webkit-scrollbar { display: none; }
-    :host([house]) header { position: static; padding-top: calc(env(safe-area-inset-top) + 12px); }
-    :host([house]) .dock { left: 0; right: 0; bottom: 0; padding: var(--s5) var(--s2) calc(env(safe-area-inset-bottom) + var(--s2));
+    :host([house]) header { position: static; padding-top: calc(var(--sa-t) + 12px); }
+    :host([house]) .dock { left: 0; right: 0; bottom: 0;
+      padding: var(--s5) calc(var(--sa-r) + var(--s2)) calc(var(--sa-b) + var(--s2)) calc(var(--sa-l) + var(--s2));
       background: linear-gradient(rgb(14 17 24 / 0), var(--bg) 28px); }
     :host([house]) nav { background: none; box-shadow: none; gap: var(--s2); }
     :host([house]) nav button { gap: 6px; font-size: 11px; font-weight: 600; min-width: 62px; }
@@ -90,10 +93,12 @@ export class AppRoot extends LitElement {
     :host([house]) .pill { min-height: 38px; gap: 8px; padding: 0 15px; font-size: 15px; font-weight: 600; --icon: 18px;
       background: rgb(0 0 0 / .35); box-shadow: none; }
     @media (min-width: 700px) {
-      :host([house]) header { padding: 22px 124px 0 32px; }
-      :host([house]) main { padding: 24px 124px calc(170px + env(safe-area-inset-bottom)) 48px; }
-      :host([house]) .dock { left: 48px; right: 124px; bottom: calc(env(safe-area-inset-bottom) + 16px); padding: 0; background: none; }
-      :host([house]) nav { position: fixed; right: 30px; top: 50%; transform: translateY(-50%); flex-direction: column; gap: 16px; padding: 0; }
+      /* Landscape iPhones land here too: the notch side adds its inset (0 on the iPad). */
+      :host([house]) header { padding: calc(var(--sa-t) + 22px) calc(var(--sa-r) + 124px) 0 calc(var(--sa-l) + 32px); }
+      :host([house]) main { padding: 24px calc(var(--sa-r) + 124px) calc(170px + var(--sa-b)) calc(var(--sa-l) + 48px); }
+      :host([house]) .push { padding-bottom: calc(170px + var(--sa-b)); }
+      :host([house]) .dock { left: calc(var(--sa-l) + 48px); right: calc(var(--sa-r) + 124px); bottom: calc(var(--sa-b) + 16px); padding: 0; background: none; }
+      :host([house]) nav { position: fixed; right: calc(var(--sa-r) + 30px); top: 50%; transform: translateY(-50%); flex-direction: column; gap: 16px; padding: 0; }
       :host([house]) nav button { font-size: 13px; }
       :host([house]) nav button i { width: 62px; height: 62px; --icon: 26px; }
     }

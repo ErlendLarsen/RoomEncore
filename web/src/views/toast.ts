@@ -9,7 +9,7 @@ const SHOW_MS = 3000;
 @customElement("re-toast")
 export class Toast extends LitElement {
   static styles = [shared, css`
-    :host { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 150px); z-index: 50; pointer-events: none;
+    :host { position: fixed; left: 50%; bottom: calc(var(--sa-b) + 150px); z-index: 50; pointer-events: none;
       transform: translateX(-50%); max-width: calc(100% - var(--s5) * 2); }
     div { padding: var(--s2) var(--s4); border-radius: 999px; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
       opacity: 0; transform: translateY(8px); transition: opacity var(--t-sheet-out) var(--ease-in), transform var(--t-sheet-out) var(--ease-in); }

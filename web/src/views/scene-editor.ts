@@ -22,7 +22,7 @@ export class SceneEditor extends LitElement {
     h2 { margin: 0; font-size: 17px; font-weight: 500; }
     .cancel { justify-self: start; padding: 0 var(--s2); margin-left: calc(-1 * var(--s2)); font-size: 17px; }
     .save { justify-self: end; padding: 0 var(--s4); border-radius: 999px; background: var(--fg); color: var(--bg); font-weight: 500; }
-    .body { overflow-y: auto; overscroll-behavior: contain; padding: var(--s3) var(--s4) calc(env(safe-area-inset-bottom) + var(--s4)); }
+    .body { overflow-y: auto; overscroll-behavior: contain; padding: var(--s3) var(--s4) calc(var(--sa-b) + var(--s4)); }
     h3 { margin: var(--s4) 0 var(--s2); font-size: 15px; font-weight: 500; }
     .name { box-sizing: border-box; width: 100%; height: 44px; padding: 0 var(--s4); border: 0; border-radius: 12px;
       background: var(--track); color: var(--fg); font: inherit; font-size: 16px; -webkit-appearance: none; appearance: none; }
