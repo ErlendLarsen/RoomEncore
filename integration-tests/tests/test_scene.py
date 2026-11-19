@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 import pytest
@@ -60,6 +61,34 @@ async def test_scenes_follow_scenes_changed(hass: HomeAssistant, fake_server: Fa
     await changed(hass, fake_server, lambda: hass.states.get(JAZZ) is None)
     assert er.async_get(hass).async_get(JAZZ) is None
     assert hass.states.get(MORNING) is not None
+
+
+async def test_failed_fetch_warns_once_per_outage(hass: HomeAssistant, fake_server: FakeServer,
+                                                 scenes, caplog) -> None:
+    def fetches() -> int:
+        return sum(1 for r in fake_server.requests if (r.method, r.path) == (
+            "GET", "/api/v1/scenes"))
+
+    def warnings() -> list[logging.LogRecord]:
+        return [r for r in caplog.records
+                if r.name == "custom_components.roomencore.scene"
+                and r.levelno == logging.WARNING]
+
+    fake_server.reply("GET", "/api/v1/scenes", 500, {"detail": "boom"})
+    caplog.set_level(logging.DEBUG)
+    for _ in range(2):
+        before = fetches()
+        await changed(hass, fake_server, lambda b=before: fetches() > b)
+    assert len(warnings()) == 1
+    assert fake_server.token not in caplog.text
+
+    fake_server.on("GET", "/api/v1/scenes", lambda request, body: (200, scenes))
+    before = fetches()
+    await changed(hass, fake_server, lambda: fetches() > before)
+    fake_server.reply("GET", "/api/v1/scenes", 500, {"detail": "boom"})
+    before = fetches()
+    await changed(hass, fake_server, lambda: fetches() > before)
+    assert len(warnings()) == 2  # a new outage warns again
 
 
 async def test_activate_plays_the_scene(hass: HomeAssistant, fake_server: FakeServer,

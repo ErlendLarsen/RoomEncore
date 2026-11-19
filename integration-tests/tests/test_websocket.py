@@ -143,6 +143,7 @@ async def test_two_entries_need_entry_id(hass, ws, fake_server: FakeServer) -> N
     MockConfigEntry(domain=DOMAIN, state=ConfigEntryState.LOADED).add_to_hass(hass)
     reply = await request(ws, method="GET", path="/api/v1/state")
     assert reply["error"]["code"] == "not_found"
+    assert reply["error"]["message"] == "several RoomEncore servers; pass entry_id"
 
 
 async def test_bad_method_rejected(hass, ws, fake_server: FakeServer) -> None:

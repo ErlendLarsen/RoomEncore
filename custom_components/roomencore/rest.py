@@ -27,6 +27,9 @@ async def call(client: RoomEncoreClient, method: str, path: str, body: Any = Non
     detail = error = None
     if isinstance(reply, dict):
         detail, error = reply.get("detail"), reply.get("error")
+    if isinstance(detail, list):  # FastAPI 422: one dict per invalid field
+        detail = "; ".join(str(d.get("msg", d)) if isinstance(d, dict) else str(d)
+                           for d in detail)
     message = str(detail or error or f"RoomEncore server refused ({status})")
     if 400 <= status < 500:
         raise ServiceValidationError(message)

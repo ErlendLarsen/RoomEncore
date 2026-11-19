@@ -31,14 +31,19 @@ async def async_setup_entry(hass: HomeAssistant, entry: RoomEncoreConfigEntry,
     data = entry.runtime_data
     shown: dict[str, RoomEncoreScene] = {}
     lock = asyncio.Lock()  # one refetch at a time, so a scene is never added twice
+    failing = False  # warn once per outage, not on every refetch
 
     async def refresh() -> None:
+        nonlocal failing
         async with lock:
             try:
                 listed = await call(data.client, "GET", "/scenes")
-            except HomeAssistantError as exc:
-                _LOGGER.debug("RoomEncore scenes fetch failed: %s", exc)
+            except HomeAssistantError as exc:  # message is the server's detail, never the token
+                _LOGGER.log(logging.DEBUG if failing else logging.WARNING,
+                            "RoomEncore scenes fetch failed: %s", exc)
+                failing = True
                 return
+            failing = False
             scenes = {s["id"]: s for s in (listed if isinstance(listed, list) else [])
                       if isinstance(s, dict) and isinstance(s.get("id"), str)}
             registry = er.async_get(hass)

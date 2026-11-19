@@ -15,7 +15,7 @@ from homeassistant.exceptions import ServiceValidationError
 
 from .client import CannotConnect
 from .policy import allowed
-from .services import _entry
+from .services import _entry, _loaded
 
 if TYPE_CHECKING:
     from . import RoomEncoreConfigEntry
@@ -37,7 +37,10 @@ def _find(hass: HomeAssistant, connection: websocket_api.ActiveConnection,
     try:
         return _entry(hass, {"config_entry_id": msg.get("entry_id")})
     except ServiceValidationError as err:
-        connection.send_error(msg["id"], websocket_api.ERR_NOT_FOUND, str(err))
+        message = str(err)
+        if not msg.get("entry_id") and len(_loaded(hass)) > 1:
+            message = "several RoomEncore servers; pass entry_id"  # the card's option name
+        connection.send_error(msg["id"], websocket_api.ERR_NOT_FOUND, message)
         return None
 
 

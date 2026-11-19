@@ -5,8 +5,9 @@ Reference for building automations and dashboard cards on top of the `roomencore
 The integration talks to one RoomEncore server per config entry: REST with the server token, plus one live WebSocket. It forwards; the server decides. The token never reaches the browser.
 
 - Install and discovery: see the README. With the add-on, HA shows the discovered server and you confirm it. Otherwise enter the server URL and token.
-- `entry_id` / `config_entry_id` is optional everywhere when exactly one server is configured.
-- Advertised host: the add-on announces `127.0.0.1` by default (`ROOMENCORE_ADVERTISE_HOST` overrides). To be confirmed at release.
+- `entry_id` / `config_entry_id` is optional everywhere when exactly one server is configured, and required when more than one RoomEncore server is configured. The card (`custom:roomencore-panel`) then needs `entry_id: <config entry id>` in its config; without it the websocket commands fail with `not_found` ("several RoomEncore servers; pass entry_id") and the card stays offline.
+- Advertised host: the add-on announces `127.0.0.1` by default (`ROOMENCORE_ADVERTISE_HOST` overrides). When the add-on has `certfile`/`keyfile` it serves only HTTPS, announces `"ssl": true`, and the integration connects with `https://` without verifying the certificate (it names the public host, not the announced address). URLs you enter yourself are always verified.
+- Discovery payload (Supervisor, service `roomencore`): `{"host": "127.0.0.1", "port": 8584, "token": "<api token>", "ssl": false}`. A newer token or a changed `ssl` for a known host:port updates that entry and reloads it.
 
 ## Entities
 
@@ -117,7 +118,7 @@ Forward one API request.
 
 - `method`: `GET`, `POST`, `PUT` or `DELETE`. `path`: starts with `/api/v1/`, with an optional query string, URL-encoded as the server expects. `body` is optional. `entry_id` is optional with one server.
 - Result: `{"status": 204, "body": null}`. A server 4xx or 5xx is a result, not an HA error: `{"status": 422, "body": {"detail": "bad query"}}`. `body` is the parsed JSON, or `null`.
-- Errors (`success: false`): `forbidden` (not allowed by the policy, or an admin-only route for a non-admin; nothing is sent to the server), `unavailable` (server unreachable), `not_found` (unknown `entry_id`, or several servers and no `entry_id`).
+- Errors (`success: false`): `forbidden` (not allowed by the policy, or an admin-only route for a non-admin; nothing is sent to the server), `unavailable` (server unreachable), `not_found` (unknown `entry_id`, or several servers and no `entry_id`: message `several RoomEncore servers; pass entry_id`).
 - The path is checked as sent and forwarded unchanged. Paths with `..`, encoded dots, slashes or control characters are denied, and `/api/v1/ws` is never forwarded.
 
 ### `roomencore/subscribe`

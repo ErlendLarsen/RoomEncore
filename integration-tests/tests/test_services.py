@@ -135,6 +135,16 @@ async def test_server_4xx_becomes_validation_error(hass: HomeAssistant,
         await act(hass, "play_scene", scene_id="nope")
 
 
+async def test_validation_detail_list_joins_messages(hass: HomeAssistant,
+                                                     fake_server: FakeServer, loaded) -> None:
+    fake_server.reply("POST", "/api/v1/scenes/{s}/play", 422, {"detail": [
+        {"loc": ["body", "a"], "msg": "field required", "type": "missing"},
+        {"loc": ["body", "b"], "msg": "not a number", "type": "int_parsing"}]})
+    with pytest.raises(ServiceValidationError) as err:
+        await act(hass, "play_scene", scene_id="nope")
+    assert str(err.value) == "field required; not a number"
+
+
 async def test_item_or_uri_required(hass: HomeAssistant, loaded) -> None:
     with pytest.raises(vol.Invalid):
         await act(hass, "play", entity_id=LIVING)
