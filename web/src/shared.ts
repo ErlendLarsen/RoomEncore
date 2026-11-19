@@ -27,6 +27,9 @@ export const parts = css`
   .art { position: relative; overflow: hidden; flex: none; background: rgb(var(--art)); border-radius: var(--r-art-sm);
     display: grid; place-items: center; color: rgb(255 255 255 / .7); }
   .art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  /* Covers appear whole: a half-downloaded image never paints, it fades in once loaded. */
+  .art img[data-fade]:not([data-ready]) { opacity: 0; }
+  .art img[data-ready] { opacity: 1; transition: opacity var(--t-state) var(--ease-out); }
   .art::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
     box-shadow: inset 0 0 0 .5px rgb(255 255 255 / .14); }
   .play { position: relative; border-radius: 50%; background: var(--fg); color: var(--bg); }
