@@ -32,6 +32,11 @@ class RoomEncoreData:
 type RoomEncoreConfigEntry = ConfigEntry[RoomEncoreData]
 
 
+def too_old_issue_id(entry: ConfigEntry) -> str:
+    """One repair issue per server, so a healthy server never clears another's."""
+    return f"{ISSUE_SERVER_TOO_OLD}_{entry.entry_id}"
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: RoomEncoreConfigEntry) -> bool:
     client = RoomEncoreClient(async_get_clientsession(hass), entry.data[CONF_URL],
                               entry.data[CONF_TOKEN])
@@ -40,7 +45,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: RoomEncoreConfigEntry) -
         if is_older(version, MIN_SERVER):
             # NotReady, not False: HA keeps retrying, so updating the add-on fixes it unaided.
             ir.async_create_issue(
-                hass, DOMAIN, ISSUE_SERVER_TOO_OLD, is_fixable=False,
+                hass, DOMAIN, too_old_issue_id(entry), is_fixable=False,
                 severity=ir.IssueSeverity.ERROR, translation_key=ISSUE_SERVER_TOO_OLD,
                 translation_placeholders={"version": version, "minimum": MIN_SERVER})
             raise ConfigEntryNotReady(f"RoomEncore server {version} is older than {MIN_SERVER}")
@@ -49,7 +54,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: RoomEncoreConfigEntry) -
         raise ConfigEntryError("RoomEncore server refused the token") from exc
     except CannotConnect as exc:
         raise ConfigEntryNotReady("RoomEncore server is unreachable") from exc
-    ir.async_delete_issue(hass, DOMAIN, ISSUE_SERVER_TOO_OLD)
+    ir.async_delete_issue(hass, DOMAIN, too_old_issue_id(entry))
 
     data = RoomEncoreData(client, state)
     entry.runtime_data = data
@@ -73,3 +78,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: RoomEncoreConfigEntry) -
 
 async def async_unload_entry(hass: HomeAssistant, entry: RoomEncoreConfigEntry) -> bool:
     return True
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: RoomEncoreConfigEntry) -> None:
+    ir.async_delete_issue(hass, DOMAIN, too_old_issue_id(entry))

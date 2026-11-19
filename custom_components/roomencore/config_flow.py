@@ -76,10 +76,13 @@ class RoomEncoreConfigFlow(ConfigFlow, domain=DOMAIN):
         config = discovery_info.config
         url = URL.build(scheme="http", host=str(config["host"]), port=int(config["port"]))
         token = str(config["token"])
-        await self.async_set_unique_id(host_port(url))
-        # A known server with a new token: take the new token and reload the entry.
-        self._abort_if_unique_id_configured(
-            updates={CONF_URL: str(url), CONF_TOKEN: token})
+        if entry := await self.async_set_unique_id(host_port(url)):
+            # A known server with a new token: store it and reload, whatever state the
+            # entry is in (a refused token leaves it in SETUP_ERROR, which
+            # _abort_if_unique_id_configured would not reload). Unchanged: no reload.
+            return self.async_update_reload_and_abort(
+                entry, data_updates={CONF_URL: str(url), CONF_TOKEN: token},
+                reason="already_configured", reload_even_if_entry_is_unchanged=False)
         self._discovered = {CONF_URL: str(url), CONF_TOKEN: token}
         return await self.async_step_hassio_confirm()
 

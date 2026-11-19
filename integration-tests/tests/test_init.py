@@ -1,8 +1,10 @@
 from __future__ import annotations
 
-from homeassistant.config_entries import ConfigEntryState
+from homeassistant.config_entries import SOURCE_HASSIO, ConfigEntryState
 from homeassistant.core import HomeAssistant
+from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers.service_info.hassio import HassioServiceInfo
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.roomencore.const import DOMAIN
@@ -41,20 +43,61 @@ async def test_old_server_raises_repair(hass: HomeAssistant, fake_server: FakeSe
     entry = make_entry(hass, fake_server)
     assert not await hass.config_entries.async_setup(entry.entry_id)
     assert entry.state is ConfigEntryState.SETUP_RETRY
-    issue = ir.async_get(hass).async_get_issue(DOMAIN, "server_too_old")
+    issue_id = f"server_too_old_{entry.entry_id}"
+    issue = ir.async_get(hass).async_get_issue(DOMAIN, issue_id)
     assert issue is not None
+    assert issue.translation_key == "server_too_old"
     assert issue.translation_placeholders == {"version": "0.3.0", "minimum": "0.4.0"}
 
     fake_server.version = "0.4.0"
     await hass.config_entries.async_reload(entry.entry_id)
     assert entry.state is ConfigEntryState.LOADED
-    assert ir.async_get(hass).async_get_issue(DOMAIN, "server_too_old") is None
+    assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id) is None
+
+
+async def test_repair_issue_is_per_entry(hass: HomeAssistant, fake_server: FakeServer) -> None:
+    fake_server.version = "0.3.0"
+    old = make_entry(hass, fake_server)
+    assert not await hass.config_entries.async_setup(old.entry_id)
+    issue_id = f"server_too_old_{old.entry_id}"
+
+    healthy_server = FakeServer()
+    await healthy_server.start()
+    try:
+        healthy = make_entry(hass, healthy_server)
+        assert await hass.config_entries.async_setup(healthy.entry_id)
+        assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id) is not None
+        assert await hass.config_entries.async_unload(healthy.entry_id)
+    finally:
+        await healthy_server.close()
+
+    assert await hass.config_entries.async_remove(old.entry_id)
+    assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id) is None
 
 
 async def test_bad_token_fails_setup(hass: HomeAssistant, fake_server: FakeServer) -> None:
     entry = make_entry(hass, fake_server, token="wrong")
     assert not await hass.config_entries.async_setup(entry.entry_id)
     assert entry.state is ConfigEntryState.SETUP_ERROR
+
+
+async def test_discovery_with_new_token_heals_failed_entry(
+        hass: HomeAssistant, fake_server: FakeServer) -> None:
+    entry = make_entry(hass, fake_server, token="wrong")
+    assert not await hass.config_entries.async_setup(entry.entry_id)
+    assert entry.state is ConfigEntryState.SETUP_ERROR
+
+    info = HassioServiceInfo(
+        config={"host": "127.0.0.1", "port": fake_server.port, "token": fake_server.token},
+        name="RoomEncore", slug="roomencore", uuid="1234")
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_HASSIO}, data=info)
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "already_configured"
+    await hass.async_block_till_done()
+    assert entry.data["token"] == fake_server.token
+    assert entry.state is ConfigEntryState.LOADED
+    assert await hass.config_entries.async_unload(entry.entry_id)
 
 
 async def test_failing_listener_does_not_stop_others(

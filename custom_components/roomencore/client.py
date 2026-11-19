@@ -52,7 +52,7 @@ class RoomEncoreClient:
                 except ValueError:
                     payload = text
                 return resp.status, payload
-        except (aiohttp.ClientError, TimeoutError) as exc:
+        except (aiohttp.ClientError, TimeoutError, UnicodeDecodeError) as exc:
             raise CannotConnect(type(exc).__name__) from None
 
     async def health(self) -> dict:

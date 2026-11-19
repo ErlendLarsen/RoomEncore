@@ -51,6 +51,13 @@ async def test_request_returns_status_and_body(fake_server: FakeServer, session)
     assert await client.request("POST", "/api/v1/nope") == (404, {"error": "not_found"})
 
 
+async def test_undecodable_body_is_cannot_connect(fake_server: FakeServer, session) -> None:
+    fake_server.reply("GET", "/api/v1/state", 200, b"\xff\xfe\xfa")
+    client = RoomEncoreClient(session, fake_server.url, fake_server.token)
+    with pytest.raises(CannotConnect):
+        await client.get_state()
+
+
 async def test_art_returns_bytes_or_none(fake_server: FakeServer, session) -> None:
     seen = {}
 
