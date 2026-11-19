@@ -10,7 +10,7 @@ import { shared } from "../shared";
 export class ScenesShelf extends LitElement {
   static styles = [shared, css`
     :host { display: block; }
-    h2 { margin: var(--s4) 0 var(--s3); font-size: 20px; font-weight: 600; letter-spacing: -.01em; }
+    h2 { margin: var(--section-top, var(--s4)) 0 var(--s3); font-size: var(--section-title, 20px); font-weight: 600; letter-spacing: -.01em; }
     .row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(152px, 1fr); gap: var(--s2);
       overflow-x: auto; scroll-snap-type: x proximity; overscroll-behavior-x: contain; scrollbar-width: none;
       margin: 0 calc(-1 * var(--s4)); padding: 0 var(--s4) var(--s1); scroll-padding: 0 var(--s4); }

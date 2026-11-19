@@ -17,7 +17,7 @@ import "./scenes-shelf";
 @customElement("re-house-home")
 export class HouseHome extends LitElement {
   static styles = [shared, parts, css`
-    :host { display: block; container-type: inline-size; }
+    :host { display: block; container-type: inline-size; --section-title: 17px; --section-top: 0px; }
     .grid { display: grid; gap: var(--s5); }
     @container (min-width: 720px) {
       .grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 32px; align-items: start; }
@@ -39,9 +39,11 @@ export class HouseHome extends LitElement {
     .ctl { display: flex; gap: var(--s4); align-items: center; margin-top: var(--s4); }
     .round { width: 58px; height: 58px; border-radius: 50%; background: rgb(255 255 255 / .1); }
     .play { box-shadow: none !important; --icon: 30px; }
+    .next { all: unset; box-sizing: border-box; cursor: pointer; display: block; width: 100%; }
+    .next:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
     .panel { padding: var(--s4) 18px; border-radius: 18px; background: rgb(255 255 255 / .07); box-shadow: none; }
     h3 { display: flex; align-items: baseline; justify-content: space-between; margin: 0 0 var(--s3);
-      font: 700 17px/1.2 var(--font); }
+      font: 600 17px/1.2 var(--font); letter-spacing: -.01em; }
     h3 span { font-size: 13px; font-weight: 600; color: var(--fg-2); }
     .spk { position: relative; height: 58px; border-radius: 14px; background: rgb(255 255 255 / .06); margin-bottom: var(--s2);
       overflow: hidden; display: flex; align-items: center; gap: 10px; padding: 0 var(--s3) 0 var(--s2); }
@@ -64,9 +66,8 @@ export class HouseHome extends LitElement {
     .spk .who small { font-size: 13px; color: var(--fg-2); white-space: nowrap; }
     .spk .v { position: relative; z-index: 1; pointer-events: none; margin-left: auto; font: 200 24px/1 var(--font-display); }
     .all { display: flex; align-items: center; gap: var(--s3); font-size: 13px; color: var(--fg-2); margin-top: var(--s1); }
-    .next { all: unset; cursor: pointer; display: block; width: 100%; }
     .row { display: flex; gap: var(--s3); align-items: center; min-height: 48px; }
-    .row .at { font: 200 24px/1 var(--font-display); width: 64px; flex: none; }
+    .row .at { font: 300 20px/1 var(--font-display); width: 52px; flex: none; white-space: nowrap; font-variant-numeric: tabular-nums; }
     .row .art { width: 36px; height: 36px; --icon: 16px; }
     .row .t { min-width: 0; }
     .row b { display: block; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -122,7 +123,7 @@ export class HouseHome extends LitElement {
     const times = startTimes(items, cur, pos, Date.now());
     const next = items.slice(1);
     if (!next.length) return nothing;
-    const fmt = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" });
+    const fmt = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
     const left = q.total != null ? q.total - cur - 1 : null;
     return html`<button class="next panel glass" aria-label="Open queue" @click=${() => this.emit("queue")}>
       <h3>Up next ${left ? html`<span>${left} ${left === 1 ? "song" : "songs"}</span>` : nothing}</h3>
