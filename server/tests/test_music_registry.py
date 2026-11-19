@@ -1,80 +1,76 @@
-import time
-
 import pytest
 
-from roomencore.errors import NeedsLink, NotFound, error_code
-from roomencore.model import MediaItem
-from roomencore.music.fake import FakeProvider
-from roomencore.music.registry import Music
+from roomencore.errors import NotSupported, ProviderNotConnected
+from roomencore.music.model import Capability
+from roomencore.music.providers.base import ProviderBase
+from roomencore.music.providers.fake import FakeProvider
+from roomencore.music.ref_registry import Registry
 
 
-def item(id, title, kind="track", service="x", subtitle=None):
-    return MediaItem(id=id, title=title, subtitle=subtitle, art_url=None, kind=kind,
-                     service=service, uri=f"uri:{id}", metadata=None)
+def test_providers_ordered_apple_spotify_sonos_then_others():
+    reg = Registry()
+    for pid in ["fake", "sonos", "spotify", "apple"]:
+        reg.add(FakeProvider(id=pid, name=pid))
+    assert [p.id for p in reg.providers()] == ["apple", "spotify", "sonos", "fake"]
 
 
-async def test_search_groups_results_by_provider_in_order():
-    a = FakeProvider("Apple Music", [item("1", "Hello", service="Apple Music"),
-                                     item("2", "Hello LP", kind="album")])
-    s = FakeProvider("Spotify", [item("3", "hello again", service="Spotify")])
-    out = await Music([a, s]).search("HELLO", ["track"], 10)
-    assert [x["service"] for x in out] == ["Apple Music", "Spotify"]
-    assert [i.id for i in out[0]["items"]] == ["1"]
-    assert [i.id for i in out[1]["items"]] == ["3"]
+def test_get_missing_provider_raises_not_connected():
+    with pytest.raises(ProviderNotConnected):
+        Registry().get("x")
 
 
-async def test_failing_provider_returns_error_section_and_others_still_answer():
-    bad = FakeProvider("Apple Music", [])
-    bad.fail_with(RuntimeError("boom"))
-    good = FakeProvider("Spotify", [item("3", "Hello")])
-    out = await Music([bad, good]).search("hello", ["track"], 10)
-    assert out[0] == {"service": "Apple Music", "items": [], "error": "unavailable"}
-    assert len(out[1]["items"]) == 1 and "error" not in out[1]
+def test_require_missing_capability_raises_not_supported():
+    reg = Registry()
+    reg.add(FakeProvider(caps={Capability.SEARCH}))
+    assert reg.require("fake:track:1", Capability.SEARCH).id == "fake"
+    with pytest.raises(NotSupported):
+        reg.require("fake:track:1", Capability.STATIONS)
+    with pytest.raises(NotSupported):
+        reg.require("fake", Capability.STATIONS)
 
 
-async def test_slow_provider_times_out():
-    slow = FakeProvider("Apple Music", [item("1", "Hello")])
-    slow.delay_s = 1
-    t0 = time.monotonic()
-    out = await Music([slow], timeout_s=0.05).search("hello", ["track"], 10)
-    assert out[0]["error"] == "timeout"
-    assert time.monotonic() - t0 < 0.5
+def test_set_slot_replaces_and_remove_drops():
+    reg = Registry()
+    first = FakeProvider()
+    second = FakeProvider()
+    reg.add(first)
+    reg.set_slot("fake", second)
+    assert reg.get("fake") is second
+    assert len(reg.providers()) == 1
+    reg.remove("fake")
+    with pytest.raises(ProviderNotConnected):
+        reg.for_ref("fake:track:t1")
 
 
-async def test_needs_link_maps_to_relink():
-    p = FakeProvider("Spotify", [])
-    p.fail_with(NeedsLink())
-    out = await Music([p]).search("x", ["track"], 10)
-    assert out[0]["error"] == "relink"
-    assert error_code(NeedsLink()) == (409, "needs_link")
+def test_ref_for_uri_asks_providers():
+    reg = Registry()
+    reg.add(FakeProvider())
+    assert reg.ref_for_uri("x-fake:t1") == "fake:track:t1"
+    assert reg.ref_for_uri("x-other:1") is None
 
 
-async def test_unknown_provider_album_is_not_found():
-    music = Music([FakeProvider("Apple Music", [])])
-    with pytest.raises(NotFound):
-        music.provider("Nope")
+async def test_provider_base_raises_not_supported():
+    base = ProviderBase()
+    assert base.status() == "connected"
+    with pytest.raises(NotSupported):
+        await base.search("q", ["track"], 10)
+    with pytest.raises(NotSupported):
+        await base.reorder_playlist("x:playlist:1", [])
 
 
-async def test_add_remove_and_album():
-    alb = item("al", "Album", kind="album")
-    p = FakeProvider("Apple Music", [alb], {"al": [item("t1", "One")]})
-    music = Music([])
-    music.add(p)
-    head, tracks = await music.provider("Apple Music").album("al")
-    assert head == alb and [t.id for t in tracks] == ["t1"]
-    music.remove("Apple Music")
-    with pytest.raises(NotFound):
-        music.provider("Apple Music")
+async def test_fake_playlist_children_carry_entry_ids_and_counts_calls():
+    fake = FakeProvider()
+    page = await fake.children("fake:playlist:p1")
+    assert [i.entry_id for i in page.items] == ["e1", "e2", "e3", "e4"]
+    assert fake.calls["children"] == 1
+    target = await fake.sonos_target("fake:track:t1")
+    assert target.uri == "x-fake:t1"
+    assert (await fake.sonos_target("fake:station:s1")).how == "set_uri"
 
 
-async def test_provider_busy_maps_to_busy_code():
-    from roomencore.music.provider import ProviderBusy
-    p = FakeProvider("Apple Music", [])
-    p.fail_with(ProviderBusy())
-    out = await Music([p]).search("x", ["track"], 5)
-    assert out == [{"service": "Apple Music", "items": [], "error": "busy"}]
-
-
-def test_each_service_gets_eight_seconds_inside_the_integration_limit():
-    # The Home Assistant integration gives a whole request 10 s; a service gets most of it.
-    assert Music([])._timeout_s == 8.0
+async def test_fake_status_and_failure():
+    fake = FakeProvider(fail=RuntimeError("boom"))
+    fake.set_status("needs_reconnect")
+    assert fake.status() == "needs_reconnect"
+    with pytest.raises(RuntimeError):
+        await fake.search("q", ["track"], 10)
