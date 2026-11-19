@@ -29,7 +29,23 @@ async def test_posts_discovery():
         "http://supervisor/discovery",
         {"Authorization": "Bearer sup"},
         {"service": "roomencore",
-         "config": {"host": "127.0.0.1", "port": 9000, "token": TOKEN}})]
+         "config": {"host": "127.0.0.1", "port": 9000, "token": TOKEN, "ssl": False}})]
+
+
+async def test_ssl_true_when_tls_configured(tmp_path):
+    cert, key = tmp_path / "cert.pem", tmp_path / "key.pem"
+    cert.write_text("c")
+    key.write_text("k")
+    post = Recorder()
+    await announce(Settings(supervisor_token="sup", certfile=cert, keyfile=key), TOKEN, post)
+    assert post.calls[0][2]["config"]["ssl"] is True
+
+
+async def test_ssl_false_when_cert_missing(tmp_path):
+    post = Recorder()
+    await announce(Settings(supervisor_token="sup", certfile=tmp_path / "no.pem",
+                            keyfile=tmp_path / "no.key"), TOKEN, post)
+    assert post.calls[0][2]["config"]["ssl"] is False
 
 
 async def test_advertise_host_wins():

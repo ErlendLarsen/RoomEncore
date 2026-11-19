@@ -18,7 +18,7 @@ from homeassistant.helpers.typing import ConfigType
 
 from .art_view import ArtView
 from .client import CannotConnect, InvalidAuth, RoomEncoreClient
-from .const import CONF_TOKEN, CONF_URL, DOMAIN, ISSUE_SERVER_TOO_OLD, MIN_SERVER
+from .const import CONF_TOKEN, CONF_URL, CONF_VERIFY_SSL, DOMAIN, ISSUE_SERVER_TOO_OLD, MIN_SERVER
 from .frontend import async_setup_frontend
 from .services import async_setup_services
 from .version import is_older
@@ -83,8 +83,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: RoomEncoreConfigEntry) -> bool:
-    client = RoomEncoreClient(async_get_clientsession(hass), entry.data[CONF_URL],
-                              entry.data[CONF_TOKEN])
+    session = async_get_clientsession(hass, verify_ssl=entry.data.get(CONF_VERIFY_SSL, True))
+    client = RoomEncoreClient(session, entry.data[CONF_URL], entry.data[CONF_TOKEN])
     try:
         raise_if_too_old(hass, entry, str((await client.health()).get("version", "0")))
         state = await client.get_state()

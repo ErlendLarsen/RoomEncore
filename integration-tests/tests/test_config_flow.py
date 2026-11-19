@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from homeassistant.config_entries import SOURCE_HASSIO, SOURCE_USER
@@ -73,10 +73,12 @@ async def test_user_flow_duplicate_aborts(hass: HomeAssistant, fake_server: Fake
     assert result["reason"] == "already_configured"
 
 
-def discovery(server: FakeServer, token: str | None = None) -> HassioServiceInfo:
-    return HassioServiceInfo(
-        config={"host": "127.0.0.1", "port": server.port, "token": token or server.token},
-        name="RoomEncore", slug="roomencore", uuid="1234")
+def discovery(server: FakeServer, token: str | None = None,
+              ssl: bool | None = None) -> HassioServiceInfo:
+    config = {"host": "127.0.0.1", "port": server.port, "token": token or server.token}
+    if ssl is not None:
+        config["ssl"] = ssl
+    return HassioServiceInfo(config=config, name="RoomEncore", slug="roomencore", uuid="1234")
 
 
 async def test_hassio_discovery_confirm(hass: HomeAssistant, fake_server: FakeServer) -> None:
@@ -101,3 +103,47 @@ async def test_hassio_discovery_updates_known_entry(
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "already_configured"
     assert entry.data == {"url": fake_server.url, "token": "new"}
+
+
+async def test_hassio_discovery_ssl_uses_https_without_verification(
+        hass: HomeAssistant, fake_server: FakeServer) -> None:
+    session = MagicMock(name="session")
+    with patch("custom_components.roomencore.config_flow.async_get_clientsession",
+               return_value=session) as get_session, \
+            patch("custom_components.roomencore.config_flow.RoomEncoreClient") as client:
+        client.return_value.get_state = AsyncMock(return_value={})
+        result = await hass.config_entries.flow.async_init(
+            DOMAIN, context={"source": SOURCE_HASSIO}, data=discovery(fake_server, ssl=True))
+        result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    https = f"https://127.0.0.1:{fake_server.port}"
+    assert result["data"] == {"url": https, "token": fake_server.token, "verify_ssl": False}
+    get_session.assert_called_once_with(hass, verify_ssl=False)
+    assert client.call_args.args == (session, https, fake_server.token)
+
+
+async def test_hassio_discovery_ssl_false_stays_http(
+        hass: HomeAssistant, fake_server: FakeServer) -> None:
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_HASSIO}, data=discovery(fake_server, ssl=False))
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    assert result["data"] == {"url": fake_server.url, "token": fake_server.token}
+
+
+async def test_hassio_discovery_ssl_change_updates_known_entry(
+        hass: HomeAssistant, fake_server: FakeServer) -> None:
+    entry = MockConfigEntry(domain=DOMAIN, unique_id=f"127.0.0.1:{fake_server.port}",
+                            data={"url": fake_server.url, "token": fake_server.token})
+    entry.add_to_hass(hass)
+    https = f"https://127.0.0.1:{fake_server.port}"
+    with patch("custom_components.roomencore.async_unload_entry", return_value=True):
+        result = await hass.config_entries.flow.async_init(
+            DOMAIN, context={"source": SOURCE_HASSIO}, data=discovery(fake_server, ssl=True))
+        await hass.async_block_till_done()
+        assert result["reason"] == "already_configured"
+        assert entry.data == {"url": https, "token": fake_server.token, "verify_ssl": False}
+        result = await hass.config_entries.flow.async_init(
+            DOMAIN, context={"source": SOURCE_HASSIO}, data=discovery(fake_server, ssl=False))
+        await hass.async_block_till_done()
+        assert result["reason"] == "already_configured"
+        assert entry.data == {"url": fake_server.url, "token": fake_server.token}

@@ -7,7 +7,7 @@ from collections.abc import Awaitable, Callable
 
 import aiohttp
 
-from roomencore.config import Settings
+from roomencore.config import Settings, tls_files
 
 log = logging.getLogger(__name__)
 
@@ -30,7 +30,8 @@ async def announce(settings: Settings, token: str, post: Poster = aiohttp_post) 
         return
     body = {"service": "roomencore",
             "config": {"host": settings.advertise_host or LOCAL_HOST,
-                       "port": settings.port, "token": token}}
+                       "port": settings.port, "token": token,
+                       "ssl": tls_files(settings) is not None}}  # main serves TLS only then
     headers = {"Authorization": f"Bearer {settings.supervisor_token}"}
     try:
         await post(DISCOVERY_URL, headers, body)

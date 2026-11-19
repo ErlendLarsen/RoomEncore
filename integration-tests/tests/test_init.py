@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+from unittest.mock import patch
+
 from homeassistant.config_entries import SOURCE_HASSIO, ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.service_info.hassio import HassioServiceInfo
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
@@ -124,3 +127,26 @@ async def test_unreachable_retries(hass: HomeAssistant, fake_server: FakeServer)
     await fake_server.close()
     assert not await hass.config_entries.async_setup(entry.entry_id)
     assert entry.state is ConfigEntryState.SETUP_RETRY
+
+
+async def test_client_session_verifies_ssl_by_default(
+        hass: HomeAssistant, fake_server: FakeServer) -> None:
+    entry = make_entry(hass, fake_server)
+    with patch("custom_components.roomencore.async_get_clientsession",
+               wraps=async_get_clientsession) as get_session:
+        assert await hass.config_entries.async_setup(entry.entry_id)
+    get_session.assert_called_once_with(hass, verify_ssl=True)
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_client_session_skips_verification_for_discovered_https(
+        hass: HomeAssistant, fake_server: FakeServer) -> None:
+    entry = MockConfigEntry(domain=DOMAIN, unique_id=f"127.0.0.1:{fake_server.port}",
+                            data={"url": fake_server.url, "token": fake_server.token,
+                                  "verify_ssl": False})
+    entry.add_to_hass(hass)
+    with patch("custom_components.roomencore.async_get_clientsession",
+               wraps=async_get_clientsession) as get_session:
+        assert await hass.config_entries.async_setup(entry.entry_id)
+    get_session.assert_called_once_with(hass, verify_ssl=False)
+    assert await hass.config_entries.async_unload(entry.entry_id)
