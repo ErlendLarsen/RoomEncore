@@ -89,8 +89,8 @@ export class AppRoot extends LitElement {
       background: rgb(0 0 0 / .35); box-shadow: none; }
     @media (min-width: 700px) {
       :host([house]) header { padding: 22px 124px 0 32px; }
-      :host([house]) main { padding: 24px 124px calc(120px + env(safe-area-inset-bottom)) 48px; }
-      :host([house]) .dock { left: 48px; right: 124px; bottom: calc(env(safe-area-inset-bottom) + var(--s2)); padding: 0; background: none; }
+      :host([house]) main { padding: 24px 124px calc(170px + env(safe-area-inset-bottom)) 48px; }
+      :host([house]) .dock { left: 48px; right: 124px; bottom: calc(env(safe-area-inset-bottom) + 16px); padding: 0; background: none; }
       :host([house]) nav { position: fixed; right: 30px; top: 87px; flex-direction: column; gap: 16px; padding: 0; }
       :host([house]) nav button { font-size: 13px; }
       :host([house]) nav button i { width: 62px; height: 62px; --icon: 26px; }
@@ -353,8 +353,8 @@ export class AppRoot extends LitElement {
         : html`<re-album .api=${this.api} .item=${this.pushed.item} .group=${group} .actions=${this.actions}
           @back=${() => { this.pushed = null; }} @toast=${(e: CustomEvent<string>) => this.say(e.detail)}></re-album>`}</div>` : nothing}
       <div class="dock" ?data-back=${this.sheet !== "none"} ?inert=${this.sheet !== "none"}>
-        ${this.tab !== "home" ? html`<re-mini-player .group=${group} .actions=${this.actions}
-          @expand=${() => { this.sheet = "player"; }}></re-mini-player>` : nothing}
+        ${this.tab !== "home" ? html`<re-mini-player .group=${group} .actions=${this.actions} ?house=${this.house}
+          @queue=${openQueue} @expand=${() => { this.sheet = "player"; }}></re-mini-player>` : nothing}
         <nav class="glass" aria-label="Main">
           ${TABS.map(([t, label]) => html`<button aria-current=${this.tab === t ? "page" : "false"} @click=${() => { this.tab = t; this.pushed = null; }}>${this.house ? html`<i>${icon(t)}</i>${HOUSE_LABELS[t] ?? label}` : html`${icon(t)}${label}`}</button>`)}
         </nav>
