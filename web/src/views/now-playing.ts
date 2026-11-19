@@ -30,6 +30,9 @@ export class NowPlaying extends LitElement {
     .amb { position: absolute; inset: -80px; filter: blur(50px) saturate(1.3); opacity: .9;
       background: radial-gradient(60% 45% at 50% 30%, rgb(var(--art)) 0%, rgb(var(--art) / .3) 60%, transparent 100%); }
     .amb img { width: 100%; height: 100%; object-fit: cover; opacity: .55; }
+    /* House (iPad 6): the same glow without blurring a full-size image every frame. */
+    :host([house]) .amb { inset: 0; filter: none; background: radial-gradient(60% 45% at 50% 30%, rgb(var(--art) / .55) 0%, rgb(var(--art) / .15) 60%, transparent 100%); }
+    :host([house]) .amb img { display: none; }
     .top { display: flex; justify-content: space-between; align-items: center; font-size: 13px; }
     .acts { display: flex; }
     .big { width: min(100%, 52vh); aspect-ratio: 1; margin: var(--s4) auto var(--s5); border-radius: var(--r-art);
@@ -71,7 +74,7 @@ export class NowPlaying extends LitElement {
   @state() private pending: { track: Track; from: string | null | undefined } | null = null;
   private art: { x: number; y: number; t: number; w: number } | null = null;
   private timers: number[] = [];
-  constructor() { super(); new Ticker(this); }
+  constructor() { super(); new Ticker(this, () => this.open && this.group?.playback === "playing"); }
 
   private close = () => this.dispatchEvent(new CustomEvent("close", { bubbles: true, composed: true }));
 

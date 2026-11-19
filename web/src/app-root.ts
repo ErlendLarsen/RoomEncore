@@ -71,6 +71,8 @@ export class AppRoot extends LitElement {
     .note { margin: 0; padding: var(--s5) var(--s4); color: var(--fg-2); }
     /* House mode (the Home Assistant card in the House dashboard's style): an unblurred glow instead of the blurred art,
        round rail buttons, and only opacity/transform transitions (iPad 6). */
+    /* No live blur anywhere in House mode: sheets and panels get a near-opaque fill (inherits into every view). */
+    :host([house]) { --blur: none; --glass: rgb(22 28 38 / .97); }
     :host([house]) .ambient { inset: 0; filter: none; transition: none;
       background: radial-gradient(60% 55% at 22% 18%, rgb(var(--art) / .5) 0%, rgb(var(--art) / .14) 55%, transparent 100%); }
     :host([house]) .ambient img { display: none; }
