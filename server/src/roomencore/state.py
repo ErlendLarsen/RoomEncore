@@ -29,7 +29,12 @@ class EnqueueFailed:
     detail: str
 
 
-Event = StateChanged | QueueChanged | EnqueueFailed
+@dataclass(frozen=True)
+class ScenesChanged:
+    pass
+
+
+Event = StateChanged | QueueChanged | EnqueueFailed | ScenesChanged
 
 
 class Subscription:
@@ -86,6 +91,9 @@ class StateStore:
 
     def enqueue_failed(self, group_id: str, error: str, detail: str) -> None:
         self._emit(EnqueueFailed(group_id, error, detail))
+
+    def scenes_changed(self) -> None:
+        self._emit(ScenesChanged())
 
     @asynccontextmanager
     async def subscribe(self) -> AsyncIterator[Subscription]:

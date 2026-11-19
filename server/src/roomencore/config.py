@@ -25,6 +25,8 @@ class Settings:
     keyfile: Path | None = None
     country: str = "us"
     smapi_services: tuple[str, ...] = ("Spotify",)
+    supervisor_token: str | None = None
+    advertise_host: str | None = None
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] = os.environ,
@@ -45,6 +47,8 @@ class Settings:
             web_dir=Path(web) if web else None,
             certfile=Path(cert) if cert else None,
             keyfile=Path(key) if key else None,
+            supervisor_token=env.get("SUPERVISOR_TOKEN") or None,
+            advertise_host=env.get("ROOMENCORE_ADVERTISE_HOST") or None,
             smapi_services=_services(env.get("ROOMENCORE_SMAPI_SERVICES")),
             country=(env.get("ROOMENCORE_COUNTRY") or options.get("country") or "us").lower(),
         )

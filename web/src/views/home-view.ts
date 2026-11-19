@@ -1,6 +1,6 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
-import type { Group, HouseholdState, Room } from "@roomencore/client";
+import type { Group, HouseholdState, Room, Scene } from "@roomencore/client";
 import type { Actions } from "../actions";
 import { icon } from "../icons";
 import { progressAt } from "../progress";
@@ -8,6 +8,7 @@ import { type QueueModel, startTimes } from "../queue-model";
 import { parts, shared } from "../shared";
 import { Ticker } from "../ticker";
 import { cover, pct, playButton } from "./bits";
+import "./scenes-shelf";
 
 /** The dashboard: what's playing, then every room with its volume, on one screen. */
 @customElement("re-home")
@@ -46,6 +47,8 @@ export class HomeView extends LitElement {
   @property({ attribute: false }) actions: Actions | null = null;
   @property({ attribute: false }) queue: QueueModel | null = null;
   @property({ type: Number }) rev = 0;
+  @property({ attribute: false }) scenes: Scene[] = [];
+  @property({ type: Boolean }) canEdit = true;
   constructor() { super(); new Ticker(this); }
 
   private emit(type: string, detail?: string) {
@@ -109,6 +112,7 @@ export class HomeView extends LitElement {
         </div>
         ${g.track ? playButton(g, () => this.actions?.togglePlay(g.id), 44) : nothing}
       </button>` : nothing}
+      <re-scenes .scenes=${this.scenes} .canEdit=${this.canEdit}></re-scenes>
       <h2>Rooms</h2>
       <div class="rooms">${rooms.map((r) => this.tile(r))}</div>
       ${this.upNext(g, pos)}`;

@@ -9,7 +9,7 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
 from roomencore.auth import check_ws_token
 from roomencore.model import to_jsonable
-from roomencore.state import EnqueueFailed, QueueChanged, StateChanged, StateStore
+from roomencore.state import EnqueueFailed, QueueChanged, ScenesChanged, StateChanged, StateStore
 
 router = APIRouter()
 STATE_INTERVAL_S = 0.05  # at most one state message per 50 ms
@@ -36,6 +36,8 @@ async def _send_events(websocket: WebSocket, store: StateStore) -> None:
             elif isinstance(event, EnqueueFailed):
                 await websocket.send_json({"type": "error", "group_id": event.group_id,
                                            "error": event.error, "detail": event.detail})
+            elif isinstance(event, ScenesChanged):
+                await websocket.send_json({"type": "scenes_changed"})
 
 
 async def _receive(websocket: WebSocket) -> None:

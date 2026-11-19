@@ -8,7 +8,8 @@
     "dev": "vite",
     "test": "vitest run",
     "typecheck": "tsc --noEmit -p .",
-    "build": "vite build"
+    "build": "vite build && npm run build:card",
+    "build:card": "vite build -c vite.card.config.ts"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.0",

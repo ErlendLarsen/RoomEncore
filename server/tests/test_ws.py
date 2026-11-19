@@ -65,3 +65,14 @@ def test_ping_pong(client):
         ws.receive_json()
         ws.send_json({"type": "ping"})
         assert ws.receive_json() == {"type": "pong"}
+
+
+def test_scene_changes_pushed(client):
+    scene = {"name": "S", "rooms": [{"room_id": "RINCON_A", "volume": 10}],
+             "coordinator_room_id": "RINCON_A"}
+    with client.websocket_connect(WS) as ws:
+        ws.receive_json()
+        client.post("/api/v1/scenes", json=scene)
+        assert ws.receive_json() == {"type": "scenes_changed"}
+        client.delete("/api/v1/scenes/s")
+        assert ws.receive_json() == {"type": "scenes_changed"}

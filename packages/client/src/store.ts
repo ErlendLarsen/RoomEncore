@@ -6,7 +6,8 @@ export type StoreEvent =
   | { type: "change" }
   | { type: "error"; error: unknown }
   | { type: "auth_required" }
-  | { type: "queue_changed"; group_id: string; queue_version: number };
+  | { type: "queue_changed"; group_id: string; queue_version: number }
+  | { type: "scenes_changed" };
 
 export interface SocketHandle { start(): void; stop(): void }
 export type SocketFactory = (
@@ -117,7 +118,7 @@ export class HouseholdStore {
 
   private onMessage(m: ServerMessage): void {
     if (m.type === "state") this.setServer(m.state);
-    else if (m.type === "queue_changed") this.emit(m);
+    else if (m.type === "queue_changed" || m.type === "scenes_changed") this.emit(m);
     else if (m.type === "error") this.emit({ type: "error", error: m });
   }
 

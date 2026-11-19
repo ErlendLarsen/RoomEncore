@@ -9,7 +9,7 @@ A fast, local controller for Sonos speakers. RoomEncore runs on your own server 
 - **Search** covers the Apple Music catalogue (iTunes Search API, no account needed; results are cached for 10 minutes because Apple allows about 20 requests a minute per IP) and any linked music services (Spotify by default).
 - **Linking Spotify:** Library → Music services → Link → log in on the Sonos page that opens → back in the app, tap "Done – I've logged in". The token is stored in `<data_dir>/music-tokens.json` (file mode 600) and is never logged.
 - **Library** shows Sonos favourites and Sonos playlists. Add a track to a playlist from the ⋯ menu (search, library, album, queue rows, now playing), or make one with "New playlist". Playlists are add-only.
-- **Settings:** `ROOMENCORE_COUNTRY` (add-on option `country`, default `us`) picks the catalogue storefront. `ROOMENCORE_SMAPI_SERVICES` is a comma list of linked services to search (default `Spotify`).
+- **Settings:** `ROOMENCORE_COUNTRY` (add-on option `country`, default `us`) picks the catalogue storefront. `ROOMENCORE_SMAPI_SERVICES` is a comma list of linked services to search (default `Spotify`). `ROOMENCORE_ADVERTISE_HOST` is the host Home Assistant is told to use when the add-on announces itself through Supervisor discovery (default `127.0.0.1`, which works because the add-on uses host networking). The announcement also says whether the add-on serves HTTPS (`certfile`/`keyfile` set), so HA connects with the right scheme.
 
 ## Licence
 
@@ -32,3 +32,13 @@ The API token is printed in the log on first start (`docker compose logs`).
 `https://github.com/ErlendLarsen/RoomEncore`, then install **RoomEncore**. The token is in the app's Log tab.
 For a local install, copy `addon/roomencore` into the host's `local_apps` folder (Samba or SSH app),
 then App store → ⋮ → Check for updates → **Local apps** → RoomEncore.
+
+## Home Assistant integration
+
+The integration gives Home Assistant one `media_player` per room, `scene` entities for RoomEncore scenes, actions for automations (search, queue, play, enqueue, add to playlist, play scene), and the full-page `custom:roomencore-panel` card, which is the web app running through Home Assistant (no server URL or token in the browser). Details and examples: [docs/integration.md](docs/integration.md).
+
+**Install via HACS:** HACS → ⋮ → Custom repositories, add `https://github.com/ErlendLarsen/RoomEncore` with type **Integration**, then download **RoomEncore** and restart Home Assistant.
+
+**Add the server:** if RoomEncore runs as the Home Assistant add-on, HA shows the discovered server under Settings → Devices & services; confirm it. Otherwise add the RoomEncore integration and enter the server URL and token.
+
+**Next to the core Sonos integration:** both can run at the same time. RoomEncore's entities have their own ids (`media_player.roomencore_<room>`) and do not touch the core integration's.
