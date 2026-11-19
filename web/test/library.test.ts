@@ -1,0 +1,197 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError, type Group, type MediaItem, type MusicService } from "@roomencore/client";
+import "../src/views/library-view";
+import "../src/views/playlist-view";
+import "../src/views/services-sheet";
+import type { LibraryView } from "../src/views/library-view";
+import type { PlaylistView } from "../src/views/playlist-view";
+import type { ServicesSheet } from "../src/views/services-sheet";
+import type { MediaRow } from "../src/views/media-row";
+import "../src/app-root";
+import type { AppRoot } from "../src/app-root";
+
+const item = (over: Partial<MediaItem> = {}): MediaItem =>
+  ({ id: "i1", title: "Item", subtitle: null, art_url: null, kind: "favorite", service: "Sonos", uri: "u:1", metadata: "<DIDL/>", queueable: true, ...over });
+const group = { id: "g1", name: "Kitchen" } as Group;
+const flush = async (el: { updateComplete: Promise<boolean> }) => { await new Promise((r) => setTimeout(r, 0)); await el.updateComplete; };
+
+let observers: Array<() => void> = [];
+beforeEach(() => {
+  observers = [];
+  vi.stubGlobal("IntersectionObserver", class {
+    constructor(cb: (e: Array<{ isIntersecting: boolean }>) => void) { observers.push(() => cb([{ isIntersecting: true }])); }
+    observe() {} disconnect() {} unobserve() {}
+  });
+  localStorage.clear();
+});
+afterEach(() => { document.body.innerHTML = ""; vi.unstubAllGlobals(); });
+
+async function library(api: Record<string, unknown>) {
+  const playItem = vi.fn(() => "toast text");
+  const el = document.createElement("re-library") as LibraryView;
+  el.api = api as never; el.actions = { playItem } as never; el.group = group;
+  const events: Array<[string, unknown]> = [];
+  for (const n of ["toast", "open", "services"]) el.addEventListener(n, (e) => events.push([n, (e as CustomEvent).detail]));
+  document.body.append(el);
+  await flush(el);
+  return { el, playItem, events };
+}
+const rows = (el: LibraryView) => [...el.shadowRoot!.querySelectorAll<MediaRow>("re-media-row")];
+
+describe("<re-library>", () => {
+  const station = item({ id: "s1", title: "Radio", kind: "station", queueable: false });
+  const fav = item({ id: "f1", title: "Fave" });
+  const pl = item({ id: "p1", title: "Mix", kind: "playlist", service: "Spotify", uri: "pl:1" });
+
+  it("lists favourites; a station row has no swipe actions; tap plays now", async () => {
+    const api = { favorites: vi.fn(async () => [fav, station]), playlists: vi.fn(async () => [pl]) };
+    const { el, playItem, events } = await library(api);
+    expect(rows(el)).toHaveLength(2);
+    const r = rows(el)[1]!;
+    const row = r.shadowRoot!.querySelector<HTMLElement>(".row")!;
+    row.dispatchEvent(new PointerEvent("pointerdown", { clientX: 0, clientY: 0, button: 0 }));
+    row.dispatchEvent(new PointerEvent("pointermove", { clientX: 120, clientY: 0 }));
+    expect(r.shadowRoot!.querySelector<HTMLElement>(".under")!.dataset.dir).toBeUndefined();
+    rows(el)[0]!.dispatchEvent(new CustomEvent("play", { detail: fav, bubbles: true, composed: true }));
+    expect(playItem).toHaveBeenCalledWith("g1", fav, "play_now", expect.any(Function));
+    expect(events).toContainEqual(["toast", "toast text"]);
+    expect(api.playlists).not.toHaveBeenCalled();
+  });
+
+  it("Playlists segment loads playlists, remembers the choice, and the chevron opens the playlist", async () => {
+    const api = { favorites: vi.fn(async () => [fav]), playlists: vi.fn(async () => [pl]) };
+    const { el, events } = await library(api);
+    const seg = [...el.shadowRoot!.querySelectorAll<HTMLButtonElement>(".seg button")];
+    seg[1]!.click(); await flush(el);
+    expect(localStorage.getItem("roomencore.library.seg")).toBe("playlists");
+    expect(rows(el).map((r) => r.item.title)).toEqual(["Mix"]);
+    el.shadowRoot!.querySelector<HTMLButtonElement>(".chev")!.click();
+    expect(events).toContainEqual(["open", pl]);
+    document.body.innerHTML = "";
+    const again = await library(api);
+    expect(again.el.shadowRoot!.querySelector(".seg [aria-pressed=true]")!.textContent).toContain("Playlists");
+  });
+
+  it("the Music services row asks the owner to open the sheet", async () => {
+    const { el, events } = await library({ favorites: async () => [], playlists: async () => [] });
+    el.shadowRoot!.querySelector<HTMLButtonElement>(".services")!.click();
+    expect(events.map((e) => e[0])).toContain("services");
+  });
+});
+
+describe("<re-playlist>", () => {
+  const page = (from: number, n: number) => Array.from({ length: n }, (_, i) => item({ id: `t${from + i}`, title: `T${from + i}`, kind: "track" }));
+  it("pages the next 100 when the end scrolls into view, and stops at the total", async () => {
+    const playlistItems = vi.fn(async (_id: string, offset = 0) => ({ items: page(offset, offset ? 20 : 100), total: 120 }));
+    const el = document.createElement("re-playlist") as PlaylistView;
+    el.api = { playlistItems } as never; el.actions = { playItem: vi.fn() } as never; el.group = group;
+    el.item = item({ id: "p1", title: "Mix", kind: "playlist" });
+    document.body.append(el);
+    await flush(el);
+    expect(playlistItems).toHaveBeenCalledWith("p1", 0, 100);
+    expect(el.shadowRoot!.querySelectorAll("re-media-row")).toHaveLength(100);
+    observers.forEach((f) => f()); await flush(el);
+    expect(playlistItems).toHaveBeenLastCalledWith("p1", 100, 100);
+    expect(el.shadowRoot!.querySelectorAll("re-media-row")).toHaveLength(120);
+    observers.forEach((f) => f()); await flush(el);
+    expect(playlistItems).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("<re-services>", () => {
+  const svcs = (linked: boolean): MusicService[] => [
+    { name: "Apple Music", kind: "catalogue", linked: true }, { name: "Spotify", kind: "smapi", linked }];
+  async function sheet(api: Record<string, unknown>) {
+    const el = document.createElement("re-services") as ServicesSheet;
+    el.api = api as never; document.body.append(el);
+    el.open = true; await flush(el);
+    return el;
+  }
+  const btn = (el: ServicesSheet, text: string) =>
+    [...el.shadowRoot!.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent!.includes(text))!;
+  const tab = { location: { href: "" }, close: vi.fn(), opener: {} };
+  beforeEach(() => { tab.location.href = ""; tab.close.mockClear(); vi.stubGlobal("open", vi.fn(() => tab)); localStorage.clear(); });
+
+  it("a pending link survives a reload, so Done is still there when the person comes back", async () => {
+    // The login can replace the app's page (or iOS can reload the PWA) before Done is tapped.
+    let linked = false;
+    const api = { musicServices: async () => svcs(linked), beginLink: async () => "https://x",
+      completeLink: vi.fn(async () => { linked = true; }) };
+    const first = await sheet(api);
+    btn(first, "Link").click(); await flush(first);
+    first.remove();
+    const again = await sheet(api);
+    btn(again, "Done – I've logged in").click(); await flush(again); await flush(again);
+    expect(api.completeLink).toHaveBeenCalledWith("Spotify");
+    again.remove();
+    const after = await sheet(api);
+    expect(btn(after, "Done")).toBeUndefined();
+  });
+
+  it("Link opens the tab synchronously, sets its URL after beginLink, then Done calls completeLink and refreshes", async () => {
+    let linked = false;
+    const api = { musicServices: vi.fn(async () => svcs(linked)), beginLink: vi.fn(async () => "https://login.example/x"),
+      completeLink: vi.fn(async () => { linked = true; }) };
+    const el = await sheet(api);
+    btn(el, "Link").click();
+    expect(window.open).toHaveBeenCalledTimes(1); // before beginLink resolves
+    await flush(el);
+    expect(api.beginLink).toHaveBeenCalledWith("Spotify");
+    expect(tab.location.href).toBe("https://login.example/x");
+    expect(api.completeLink).not.toHaveBeenCalled();
+    btn(el, "Done – I've logged in").click(); await flush(el); await flush(el);
+    expect(api.completeLink).toHaveBeenCalledWith("Spotify");
+    expect(api.musicServices).toHaveBeenCalledTimes(2);
+    expect(el.shadowRoot!.textContent).toContain("Linked");
+    expect(btn(el, "Done")).toBeUndefined();
+  });
+
+  it("invalid_request shows the not-linked-yet line and keeps Done", async () => {
+    const api = { musicServices: async () => svcs(false), beginLink: async () => "https://x",
+      completeLink: vi.fn(async () => { throw new ApiError(400, "invalid_request"); }) };
+    const el = await sheet(api);
+    btn(el, "Link").click(); await flush(el);
+    btn(el, "Done – I've logged in").click(); await flush(el);
+    expect(el.shadowRoot!.textContent).toContain("Not linked yet. Finish logging in, then try again.");
+    expect(btn(el, "Done – I've logged in")).toBeDefined();
+  });
+
+  it("closes the pre-opened tab when beginLink fails", async () => {
+    const api = { musicServices: async () => svcs(false), beginLink: async () => { throw new Error("x"); }, completeLink: vi.fn() };
+    const el = await sheet(api);
+    btn(el, "Link").click(); await flush(el);
+    expect(tab.close).toHaveBeenCalled();
+    expect(el.shadowRoot!.textContent).toContain("Couldn't start linking. Try again.");
+  });
+});
+
+describe("<re-app> library wiring", () => {
+  async function app() {
+    const el = document.createElement("re-app") as AppRoot;
+    document.body.append(el);
+    const store = { status: "open", state: null, selectedGroupId: null, subscribe: () => () => {}, stop() {}, start: async () => {}, select() {} };
+    const api = { favorites: async () => [], playlists: async () => [], musicServices: async () => [], playlistItems: async () => ({ items: [], total: 0 }),
+      album: async () => ({ album: item(), tracks: [] }) };
+    el.attach(store as never, null, api as never);
+    await el.updateComplete;
+    return el;
+  }
+  const open = (el: AppRoot, name: string, detail: unknown) =>
+    el.shadowRoot!.querySelector("main")!.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }));
+
+  it("link-service opens the services sheet", async () => {
+    const el = await app();
+    open(el, "link-service", { service: "Spotify" }); await el.updateComplete;
+    expect(el.shadowRoot!.querySelector("re-services")!.hasAttribute("open")).toBe(true);
+  });
+
+  it("open branches on kind: playlist opens re-playlist, album opens re-album", async () => {
+    const el = await app();
+    open(el, "open", item({ kind: "playlist" })); await el.updateComplete;
+    expect(el.shadowRoot!.querySelector("re-playlist")).not.toBeNull();
+    expect(el.shadowRoot!.querySelector("re-album")).toBeNull();
+    el.shadowRoot!.querySelector("re-playlist")!.dispatchEvent(new CustomEvent("back")); await el.updateComplete;
+    open(el, "open", item({ kind: "album" })); await el.updateComplete;
+    expect(el.shadowRoot!.querySelector("re-album")).not.toBeNull();
+  });
+});

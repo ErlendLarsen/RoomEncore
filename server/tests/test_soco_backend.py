@@ -5,7 +5,7 @@ import pytest
 from soco.exceptions import SoCoException
 
 from roomencore.config import Settings
-from roomencore.errors import SpeakerError
+from roomencore.errors import InvalidRequest, SpeakerError
 from roomencore.sonos.soco_backend import SocoBackend
 from roomencore.state import StateStore
 
@@ -338,5 +338,175 @@ async def test_queue_reads_the_private_queue_the_speaker_plays():
     try:
         items, total = await backend.get_queue("A", 0, 100)
         assert total == 18 and a.browsed[-1] == "Q:16"
+    finally:
+        await backend.stop()
+
+
+async def test_any_speaker_is_first_available_coordinator_or_none():
+    a = StubSpeaker("RINCON_A", "Living Room", "10.0.0.5")
+    backend, store = await start([a], poll=60)
+    try:
+        assert backend.any_speaker() is a
+        a.fail = True
+        with pytest.raises(SpeakerError):
+            await backend.play("RINCON_A")  # marks the room unavailable
+        assert backend.any_speaker() is None
+    finally:
+        await backend.stop()
+    assert SocoBackend(Settings()).any_speaker() is None
+
+
+# ---------- M3: library and station play ----------
+
+QUEUE_DIDL = ('<DIDL-Lite xmlns:dc="http://purl.org/dc/elements/1.1/" '
+              'xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/" '
+              'xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/">'
+              '<item id="Q:16/4" parentID="Q:16" restricted="true"><dc:title>Song</dc:title>'
+              '<upnp:class>object.item.audioItem.musicTrack</upnp:class>'
+              '<res protocolInfo="sonos.com-http:*:audio/mp4:*">x-sonos-http:t</res>'
+              '</item></DIDL-Lite>')
+
+
+class LibrarySpeaker(StubSpeaker):
+    """Records every speaker call so tests can assert none happened."""
+
+    def __init__(self, uid, name, ip):
+        super().__init__(uid, name, ip)
+        self.calls = []
+        self.avTransport = SimpleNamespace(GetMediaInfo=self._media_info,
+                                           AddURIToQueue=self._add)
+        self.queue_service = SimpleNamespace(
+            AddURI=self._queue_add,
+            RemoveAllTracks=lambda args: self.calls.append(("RemoveAllTracks", dict(args))))
+
+    def _queue_add(self, args, timeout=None):
+        self.calls.append(("AddURI", dict(args)))
+        return {"FirstTrackNumberEnqueued": "1"}
+
+    def _media_info(self, args):
+        self.calls.append("GetMediaInfo")
+        return {"CurrentURI": self.media_uri}
+
+    def _add(self, args, timeout=None):
+        self.calls.append("AddURIToQueue")
+        return {"FirstTrackNumberEnqueued": "1"}
+
+    def _browse(self, args):
+        args = dict(args)
+        self.browsed.append(args["ObjectID"])
+        if args["ObjectID"] != "Q:16":
+            return {"Result": "", "TotalMatches": "0"}
+        result = QUEUE_DIDL if args["StartingIndex"] < 5 else ""
+        return {"Result": result, "TotalMatches": "5"}
+
+    def play_uri(self, uri="", meta="", **kwargs):
+        self.calls.append(("play_uri", uri, meta))
+
+    def clear_queue(self):
+        self.calls.append("clear_queue")
+
+
+async def test_queue_item_didl_reads_the_active_private_queue():
+    a = LibrarySpeaker("A", "Bathroom", "10.0.0.5")
+    a.media_uri = "x-rincon-queue:RINCON_C#16"
+    backend, _ = await start([a], poll=60)
+    try:
+        uri, didl = await backend.queue_item_didl("A", 3)
+        assert a.browsed[-1] == "Q:16"
+        assert uri == "x-sonos-http:t" and "<dc:title>Song</dc:title>" in didl
+        with pytest.raises(InvalidRequest):
+            await backend.queue_item_didl("A", 7)
+        a.calls.clear()
+        a.browsed.clear()
+        with pytest.raises(InvalidRequest):
+            await backend.queue_item_didl("A", -1)
+        assert a.calls == [] and a.browsed == []
+    finally:
+        await backend.stop()
+
+
+async def test_station_next_is_invalid_without_speaker_calls():
+    a = LibrarySpeaker("A", "Bathroom", "10.0.0.5")
+    backend, _ = await start([a], poll=60)
+    a.calls.clear()
+    a.browsed.clear()
+    try:
+        for mode in ("next", "end", "replace"):
+            with pytest.raises(InvalidRequest):
+                await backend.enqueue("A", "x-sonosapi-stream:s1?sid=254", "<m/>", mode)
+        assert a.calls == [] and a.browsed == []
+    finally:
+        await backend.stop()
+
+
+async def test_station_play_now_uses_play_uri():
+    a = LibrarySpeaker("A", "Bathroom", "10.0.0.5")
+    a.media_uri = "x-rincon-queue:A#16"
+    backend, _ = await start([a], poll=60)
+    a.calls.clear()
+    try:
+        await backend.enqueue("A", "x-sonosapi-stream:s1?sid=254", "<m/>", "play_now")
+        await backend.enqueue("A", "x-rincon-mp3radio:http://x", None, "play_now")
+        plays = [c for c in a.calls if isinstance(c, tuple)]
+        assert plays == [("play_uri", "x-sonosapi-stream:s1?sid=254", "<m/>"),
+                         ("play_uri", "x-rincon-mp3radio:http://x", "")]
+        assert "AddURIToQueue" not in a.calls and "clear_queue" not in a.calls
+    finally:
+        await backend.stop()
+
+
+async def test_enqueue_writes_into_the_playing_private_queue():
+    # Another app's queue (Q:16) is attached: AddURIToQueue / clear_queue only touch
+    # the unattached Q:0, so the track would never play.
+    a = LibrarySpeaker("A", "Bathroom", "10.0.0.5")
+    a.media_uri = "x-rincon-queue:RINCON_C#16"
+    backend, _ = await start([a], poll=60)
+    a.calls.clear()
+    try:
+        await backend.enqueue("A", "x-sonos-http:t", "<m/>", "end")
+        await backend.enqueue("A", "https://open.spotify.com/track/6rqhFgbbKwnb9MLmUQDhG6",
+                              None, "replace")
+        writes = [c for c in a.calls if isinstance(c, tuple)]
+        assert writes[0] == ("AddURI", {"QueueID": 16, "UpdateID": 0,
+                                        "EnqueuedURI": "x-sonos-http:t",
+                                        "EnqueuedURIMetaData": "<m/>",
+                                        "DesiredFirstTrackNumberEnqueued": 0,
+                                        "EnqueueAsNext": 0})
+        assert writes[1] == ("RemoveAllTracks", {"QueueID": 16, "UpdateID": 0})
+        share = writes[2][1]
+        assert share["QueueID"] == 16
+        assert share["EnqueuedURI"] == "spotify%3atrack%3a6rqhFgbbKwnb9MLmUQDhG6"
+        assert "<DIDL-Lite" in share["EnqueuedURIMetaData"]
+        assert "AddURIToQueue" not in a.calls and "clear_queue" not in a.calls
+    finally:
+        await backend.stop()
+
+
+async def test_library_calls_need_a_speaker():
+    backend = SocoBackend(Settings(poll_interval_s=60), discover=lambda: set(),
+                          subscribe=failing_subscribe)
+    await backend.start(StateStore())
+    try:
+        for call in (backend.get_favorites, backend.get_playlists,
+                     lambda: backend.create_playlist("x"),
+                     lambda: backend.get_playlist_items("SQ:1", 0, 10),
+                     lambda: backend.add_to_playlist("SQ:1", "x-sonos-http:t", None)):
+            with pytest.raises(SpeakerError):
+                await call()
+    finally:
+        await backend.stop()
+
+
+async def test_library_speaker_errors_map_to_speaker_error():
+    a = LibrarySpeaker("A", "Bathroom", "10.0.0.5")
+
+    def boom(**kw):
+        raise SoCoException("unreachable")
+
+    a.get_sonos_playlists = boom
+    backend, _ = await start([a], poll=60)
+    try:
+        with pytest.raises(SpeakerError):
+            await backend.get_playlists()
     finally:
         await backend.stop()

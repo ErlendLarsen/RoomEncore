@@ -2,7 +2,9 @@ from types import SimpleNamespace
 
 from roomencore.sonos.queues import (
     active_queue_id,
+    add_to_active_queue,
     browse_queue,
+    clear_active_queue,
     play_from_active_queue,
     remove_from_active_queue,
     reorder_active_queue,
@@ -31,6 +33,11 @@ class Spk:
             RemoveTrackFromQueue=lambda args: self.calls.append(dict(args)),
             SetAVTransportURI=rec("set"), Seek=rec("seek"), Play=rec("play"),
             ReorderTracksInQueue=rec("reorder"))
+        added = lambda args, timeout=None: (  # noqa: E731
+            self.calls.append(("add", dict(args), timeout)) or {"FirstTrackNumberEnqueued": "7"})
+        self.queue_service = SimpleNamespace(
+            AddURI=added, RemoveAllTracks=rec("remove_all"), RemoveTrackRange=rec("remove"),
+            ReorderTracks=rec("reorder"))
         self.contentDirectory = SimpleNamespace(Browse=self.browse)
 
     def browse(self, args):
@@ -59,7 +66,26 @@ def test_browse_queue_reads_that_queue_with_full_art_urls():
 def test_remove_targets_the_active_queue_one_based():
     spk = Spk("x-rincon-queue:RINCON_X#16")
     remove_from_active_queue(spk, 4)
-    assert spk.calls[-1]["ObjectID"] == "Q:16/5"
+    assert spk.calls[-1] == ("remove", {"QueueID": 16, "UpdateID": 0, "StartingIndex": 5,
+                                        "NumberOfTracks": 1})
+
+
+def test_add_writes_into_the_attached_private_queue():
+    # AVTransport's AddURIToQueue only ever writes Q:0, even while Q:16 plays.
+    spk = Spk("x-rincon-queue:RINCON_X#16")
+    assert add_to_active_queue(spk, "x-sonos-http:t", "<m/>", 3, timeout=9) == 7
+    assert spk.calls[-1] == ("add", {"QueueID": 16, "UpdateID": 0, "EnqueuedURI": "x-sonos-http:t",
+                                     "EnqueuedURIMetaData": "<m/>",
+                                     "DesiredFirstTrackNumberEnqueued": 3,
+                                     "EnqueueAsNext": 0}, 9)
+
+
+def test_add_and_clear_use_the_main_queue_when_none_is_attached():
+    spk = Spk("x-sonos-htastream:RINCON_X:spdif")
+    add_to_active_queue(spk, "x-sonos-http:t", "", 0)
+    clear_active_queue(spk)
+    assert spk.calls[0][1]["QueueID"] == 0
+    assert spk.calls[1] == ("remove_all", {"QueueID": 0, "UpdateID": 0})
 
 
 def test_play_stays_on_the_attached_private_queue():
@@ -79,7 +105,7 @@ def test_play_switches_to_the_main_queue_when_not_on_a_queue():
 def test_reorder_is_one_based_and_skips_no_ops():
     spk = Spk("x-rincon-queue:RINCON_X#16")
     reorder_active_queue(spk, 5, 2)
-    assert spk.calls[-1][1] | {} == {"InstanceID": 0, "StartingIndex": 6, "NumberOfTracks": 1,
-                                     "InsertBefore": 3, "UpdateID": 0}
+    assert spk.calls[-1] == ("reorder", {"QueueID": 16, "StartingIndex": 6, "NumberOfTracks": 1,
+                                         "InsertBefore": 3, "UpdateID": 0})
     reorder_active_queue(spk, 5, 6)  # inserting right after itself changes nothing
     assert len(spk.calls) == 1

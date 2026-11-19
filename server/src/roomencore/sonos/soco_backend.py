@@ -17,12 +17,15 @@ from typing import Any
 
 import requests
 import soco
+from soco.data_structures import to_didl_string
 from soco.exceptions import SoCoException, SoCoUPnPException
 from soco.plugins.sharelink import ShareLinkPlugin
 
 from roomencore.config import Settings
 from roomencore.errors import InvalidRequest, NotFound, SpeakerError
-from roomencore.model import Group, QueueItem, Repeat, Room, Track, group_name
+from roomencore.model import Group, MediaItem, QueueItem, Repeat, Room, Track, group_name
+from roomencore.music.streams import is_stream
+from roomencore.sonos import library
 from roomencore.sonos.backend import EnqueueMode
 from roomencore.sonos.mapping import (
     map_play_mode,
@@ -34,7 +37,9 @@ from roomencore.sonos.mapping import (
 )
 from roomencore.sonos.queues import (
     active_queue_id,
+    add_to_active_queue,
     browse_queue,
+    clear_active_queue,
     play_from_active_queue,
     queue_total,
     remove_from_active_queue,
@@ -272,6 +277,17 @@ class SocoBackend:
 
     # ---------- helpers ----------
 
+    def any_speaker(self) -> Speaker | None:
+        """First available coordinator speaker, for service calls that need a device."""
+        if not self._store:
+            return None
+        state = self._store.snapshot()
+        for gid in state.groups:
+            room = state.rooms.get(gid)
+            if room and room.available and gid in self._speakers:
+                return self._speakers[gid]
+        return None
+
     def _group_of(self, room_id: str) -> str | None:
         room = self._store.snapshot().rooms.get(room_id) if self._store else None
         return room.group_id if room else None
@@ -393,32 +409,49 @@ class SocoBackend:
     async def enqueue(self, group_id: str, uri: str, metadata: str | None,
                       mode: EnqueueMode) -> None:
         coord = self._coordinator(group_id)
+        if is_stream(uri):
+            await self._play_station(group_id, coord, uri, metadata, mode)
+            return
         current = self._store.snapshot().groups[group_id].queue_position if self._store else None
         # SoCo/UPnP positions are 1-based; 0 means "append at the end".
         position = 0 if mode in ("end", "replace") else (current + 2 if current is not None
                                                          else 1)
 
         def apply() -> None:
+            # Writes go to the queue that is playing, even another app's private one.
             if mode == "replace":
-                coord.clear_queue()
-            plugin = ShareLinkPlugin(coord)
-            if plugin.is_share_link(uri):
-                first = plugin.add_share_link_to_queue(uri, position=position,
-                                                       timeout=ENQUEUE_TIMEOUT_S)
-            else:
-                response = coord.avTransport.AddURIToQueue(
-                    [("InstanceID", 0), ("EnqueuedURI", uri),
-                     ("EnqueuedURIMetaData", metadata or ""),
-                     ("DesiredFirstTrackNumberEnqueued", position), ("EnqueueAsNext", 0)],
-                    timeout=ENQUEUE_TIMEOUT_S)
-                first = int(response["FirstTrackNumberEnqueued"])
+                clear_active_queue(coord)
+            item_uri, item_meta = uri, metadata or ""
+            if ShareLinkPlugin(coord).is_share_link(uri):
+                item_uri, item_meta = library.share_link_didl(coord, uri)
+            first = add_to_active_queue(coord, item_uri, item_meta, position,
+                                        timeout=ENQUEUE_TIMEOUT_S)
             if mode == "play_now":
-                play_from_active_queue(coord, int(first) - 1)
+                play_from_active_queue(coord, first - 1)
 
         await self._run(group_id, apply)
         if self._store:
             self._store.queue_changed(group_id)
         await self._refresh()
+
+    async def _play_station(self, group_id: str, coord: Speaker, uri: str,
+                            metadata: str | None, mode: EnqueueMode) -> None:
+        """A stream replaces the transport source; the queue (even a private one) is
+        left alone. Streams cannot be queued."""
+        if mode != "play_now":
+            raise InvalidRequest("a radio station can only be played now, not queued")
+        await self._run(group_id, coord.play_uri, uri, metadata or "")
+        await self._refresh()
+
+    async def queue_item_didl(self, group_id: str, position: int) -> tuple[str, str]:
+        coord = self._coordinator(group_id)
+        if position < 0:
+            raise InvalidRequest(f"position {position} out of range")
+        items, total = await self._run(
+            group_id, lambda: browse_queue(coord, active_queue_id(coord), position, 1))
+        if not items:
+            raise InvalidRequest(f"position {position} out of range (queue has {total})")
+        return items[0].get_uri(), to_didl_string(items[0])
 
     async def _checked_queue_cmd(self, group_id: str, positions: list[int],
                                  fn: Callable[[Speaker], Any]) -> None:
@@ -442,11 +475,35 @@ class SocoBackend:
                                       lambda c: reorder_active_queue(c, from_position, before))
 
     async def queue_clear(self, group_id: str) -> None:
-        await self._checked_queue_cmd(group_id, [], lambda c: c.clear_queue())
+        await self._checked_queue_cmd(group_id, [], clear_active_queue)
 
     async def queue_play(self, group_id: str, position: int) -> None:
         await self._checked_queue_cmd(group_id, [position],
                                       lambda c: play_from_active_queue(c, position))
+
+    # ---------- Sonos library (household-wide, any speaker answers) ----------
+
+    async def _library(self, fn: Callable[..., Any], *args: Any) -> Any:
+        speaker = self.any_speaker()
+        if speaker is None:
+            raise SpeakerError("no speaker available")
+        return await self._run(speaker.uid, fn, speaker, *args)
+
+    async def get_favorites(self) -> list[MediaItem]:
+        return await self._library(library.favorites)
+
+    async def get_playlists(self) -> list[MediaItem]:
+        return await self._library(library.playlists)
+
+    async def get_playlist_items(self, playlist_id: str, offset: int,
+                                 limit: int) -> tuple[list[MediaItem], int]:
+        return await self._library(library.playlist_items, playlist_id, offset, limit)
+
+    async def create_playlist(self, title: str) -> str:
+        return await self._library(library.create_playlist, title)
+
+    async def add_to_playlist(self, playlist_id: str, uri: str, metadata: str | None) -> None:
+        await self._library(library.add_to_playlist, playlist_id, uri, metadata)
 
 
 def _queue_track(item: Any) -> Track:

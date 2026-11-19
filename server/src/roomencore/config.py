@@ -23,6 +23,8 @@ class Settings:
     web_dir: Path | None = None
     certfile: Path | None = None
     keyfile: Path | None = None
+    country: str = "us"
+    smapi_services: tuple[str, ...] = ("Spotify",)
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] = os.environ,
@@ -43,7 +45,16 @@ class Settings:
             web_dir=Path(web) if web else None,
             certfile=Path(cert) if cert else None,
             keyfile=Path(key) if key else None,
+            smapi_services=_services(env.get("ROOMENCORE_SMAPI_SERVICES")),
+            country=(env.get("ROOMENCORE_COUNTRY") or options.get("country") or "us").lower(),
         )
+
+
+def _services(raw: str | None) -> tuple[str, ...]:
+    if raw is None:
+        return ("Spotify",)
+    names = (n.strip() for n in raw.split(","))
+    return tuple(n for n in names if n and n != "Apple Music")  # its SMAPI fails (M0)
 
 
 def tls_files(settings: Settings) -> tuple[Path, Path] | None:

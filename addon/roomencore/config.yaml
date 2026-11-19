@@ -13,6 +13,8 @@ map:
 options:
   certfile: ""
   keyfile: ""
+  country: "us"
 schema:
   certfile: str?
   keyfile: str?
+  country: str

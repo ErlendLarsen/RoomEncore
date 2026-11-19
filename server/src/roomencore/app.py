@@ -9,15 +9,18 @@ from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 
 from roomencore import __version__
-from roomencore.api import art, queue, rest, ws
+from roomencore.api import art, library, queue, rest, ws
+from roomencore.api import music as music_api
 from roomencore.auth import Unauthorized, load_or_create_token, require_token
 from roomencore.config import Settings
 from roomencore.errors import RoomEncoreError, error_code
+from roomencore.music.registry import Music
 from roomencore.sonos.backend import SonosBackend
 from roomencore.state import StateStore
 
 
-def create_app(settings: Settings, backend: SonosBackend | None = None) -> FastAPI:
+def create_app(settings: Settings, backend: SonosBackend | None = None,
+               music: Music | None = None) -> FastAPI:
     store = StateStore()
 
     @asynccontextmanager
@@ -35,6 +38,7 @@ def create_app(settings: Settings, backend: SonosBackend | None = None) -> FastA
     app.state.token = load_or_create_token(settings)
     app.state.store = store
     app.state.backend = backend
+    app.state.music = music if music is not None else Music([])
 
     @app.exception_handler(Unauthorized)
     async def unauthorized(_: Request, __: Unauthorized) -> JSONResponse:
@@ -54,6 +58,8 @@ def create_app(settings: Settings, backend: SonosBackend | None = None) -> FastA
     protected = APIRouter(prefix="/api/v1", dependencies=[Depends(require_token)])
     protected.include_router(rest.router)
     protected.include_router(queue.router)
+    protected.include_router(music_api.router)
+    protected.include_router(library.router)
 
     public.include_router(art.router)
     app.include_router(public)

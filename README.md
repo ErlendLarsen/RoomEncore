@@ -2,11 +2,14 @@
 
 A fast, local controller for Sonos speakers. RoomEncore runs on your own server (Docker or as a Home Assistant add-on), gives you a Spotify-style web app, and exposes everything — playback, grouping, queue, search, scenes — through an API that Home Assistant and other clients can use. The speakers always play music directly from the service, so control stays instant and in sync with the Sonos app and other controllers.
 
-**Status:** early development (milestone 1: server core).
+**Status:** early development (server core, web app and music search/library through milestone 3).
 
-## Install
+## Music
 
-Coming with the first release: Docker Compose and a Home Assistant add-on.
+- **Search** covers the Apple Music catalogue (iTunes Search API, no account needed; results are cached for 10 minutes because Apple allows about 20 requests a minute per IP) and any linked music services (Spotify by default).
+- **Linking Spotify:** Library → Music services → Link → log in on the Sonos page that opens → back in the app, tap "Done – I've logged in". The token is stored in `<data_dir>/music-tokens.json` (file mode 600) and is never logged.
+- **Library** shows Sonos favourites and Sonos playlists. Add a track to a playlist from the ⋯ menu (search, library, album, queue rows, now playing), or make one with "New playlist". Playlists are add-only.
+- **Settings:** `ROOMENCORE_COUNTRY` (add-on option `country`, default `us`) picks the catalogue storefront. `ROOMENCORE_SMAPI_SERVICES` is a comma list of linked services to search (default `Spotify`).
 
 ## Licence
 

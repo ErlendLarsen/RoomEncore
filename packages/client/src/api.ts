@@ -1,4 +1,6 @@
-import type { EnqueueMode, HouseholdState, QueuePage, Repeat } from "./types";
+import type {
+  EnqueueMode, HouseholdState, MediaItem, MusicService, QueuePage, Repeat, SearchSection,
+} from "./types";
 
 export class ApiError extends Error {
   constructor(public status: number, public code: string, message?: string) {
@@ -14,14 +16,19 @@ export class ApiClient {
   constructor(private baseUrl: string, private token: string,
               private fetchFn: typeof fetch = (...a) => fetch(...a)) {}
 
-  private async req<T>(method: string, path: string, body?: unknown): Promise<T> {
+  private async req<T>(method: string, path: string, body?: unknown,
+                         signal?: AbortSignal): Promise<T> {
     const headers: Record<string, string> = { authorization: `Bearer ${this.token}` };
     if (body !== undefined) headers["content-type"] = "application/json";
     const res = await this.fetchFn(`${this.baseUrl}/api/v1${path}`, {
-      method, headers, body: body === undefined ? undefined : JSON.stringify(body),
+      method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal,
     });
     const text = await res.text();
-    const data = text ? JSON.parse(text) : undefined;
+    let data: any;
+    try { data = text ? JSON.parse(text) : undefined; } catch {
+      if (!res.ok) throw new ApiError(res.status, "http_error"); // e.g. a plain-text 500
+      throw new ApiError(res.status, "bad_response");
+    }
     if (!res.ok) throw new ApiError(res.status, data?.error ?? "http_error", data?.detail);
     return data as T;
   }
@@ -69,5 +76,41 @@ export class ApiClient {
   }
   playFromQueue(g: string, position: number) {
     return this.req<void>("POST", `/groups/${enc(g)}/queue/${position}/play`);
+  }
+
+  // Music and library: envelopes ({sections}, {items}, {id}, {url}) are unwrapped here.
+  async search(q: string, kinds?: string[], limit = 20, signal?: AbortSignal): Promise<SearchSection[]> {
+    const k = kinds?.length ? `&kinds=${enc(kinds.join(","))}` : "";
+    const r = await this.req<{ sections: SearchSection[] }>(
+      "GET", `/music/search?q=${enc(q)}${k}&limit=${limit}`, undefined, signal);
+    return r.sections;
+  }
+  album(service: string, id: string) {
+    return this.req<{ album: MediaItem; tracks: MediaItem[] }>(
+      "GET", `/music/albums/${enc(service)}/${enc(id)}`);
+  }
+  musicServices() { return this.req<MusicService[]>("GET", "/music/services"); }
+  async beginLink(name: string): Promise<string> {
+    return (await this.req<{ url: string }>("POST", `/music/services/${enc(name)}/link`)).url;
+  }
+  async completeLink(name: string): Promise<void> {
+    await this.req<{ linked: boolean }>("POST", `/music/services/${enc(name)}/link/complete`);
+  }
+  async favorites(): Promise<MediaItem[]> {
+    return (await this.req<{ items: MediaItem[] }>("GET", "/library/favorites")).items;
+  }
+  async playlists(): Promise<MediaItem[]> {
+    return (await this.req<{ items: MediaItem[] }>("GET", "/library/playlists")).items;
+  }
+  playlistItems(id: string, offset = 0, limit = 100) {
+    return this.req<{ items: MediaItem[]; total: number }>(
+      "GET", `/library/playlists/${enc(id)}/items?offset=${offset}&limit=${limit}`);
+  }
+  async createPlaylist(title: string): Promise<string> {
+    return (await this.req<{ id: string }>("POST", "/library/playlists", { title })).id;
+  }
+  addToPlaylist(id: string, what: { uri: string; metadata?: string }
+                | { group_id: string; queue_position: number }) {
+    return this.req<void>("POST", `/library/playlists/${enc(id)}/items`, what);
   }
 }

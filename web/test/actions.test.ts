@@ -62,3 +62,27 @@ describe("Actions", () => {
     expect(sent).toEqual([5, 5]);
   });
 });
+
+describe("Actions.playItem", () => {
+  const item = { id: "1", title: "T", subtitle: null, art_url: null, kind: "track" as const, service: "S", uri: "u:1", metadata: "<m/>", queueable: true };
+
+  it("enqueues with metadata and returns the toast text at once", async () => {
+    const store = await storeWith(household());
+    const { api, calls } = hangingApi();
+    const a = new Actions(store, api as never);
+    expect(a.playItem("LR", item, "next")).toBe("Playing next");
+    expect(calls).toEqual([["enqueue", ["LR", "u:1", "next", "<m/>"]]]);
+    expect(a.playItem("LR", { ...item, metadata: null }, "end")).toBe("Added to queue");
+    expect(calls[1]![1]).toEqual(["LR", "u:1", "end", undefined]);
+    expect(a.playItem("LR", item, "play_now")).toBe("Playing on Living Room + Kitchen");
+  });
+
+  it("tells the caller when the request is rejected", async () => {
+    const store = await storeWith(household());
+    const api = { enqueue: () => Promise.reject(new Error("401")) };
+    const onError = vi.fn();
+    expect(new Actions(store, api as never).playItem("LR", item, "end", onError)).toBe("Added to queue");
+    await Promise.resolve(); await Promise.resolve();
+    expect(onError).toHaveBeenCalledOnce();
+  });
+});

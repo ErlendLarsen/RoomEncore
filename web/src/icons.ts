@@ -3,6 +3,7 @@ import home from "@tabler/icons/outline/home.svg?raw";
 import search from "@tabler/icons/outline/search.svg?raw";
 import books from "@tabler/icons/outline/books.svg?raw";
 import speaker from "@tabler/icons/outline/speakerphone.svg?raw";
+import chevronLeft from "@tabler/icons/outline/chevron-left.svg?raw";
 import chevronDown from "@tabler/icons/outline/chevron-down.svg?raw";
 import wifiOff from "@tabler/icons/outline/wifi-off.svg?raw";
 import play from "@tabler/icons/filled/player-play.svg?raw";
@@ -20,10 +21,12 @@ import queue from "@tabler/icons/outline/playlist.svg?raw";
 import more from "@tabler/icons/outline/dots.svg?raw";
 import playNext from "@tabler/icons/outline/player-track-next.svg?raw";
 import remove from "@tabler/icons/outline/trash.svg?raw";
+import album from "@tabler/icons/outline/disc.svg?raw";
+import plus from "@tabler/icons/outline/plus.svg?raw";
 import toTop from "@tabler/icons/outline/arrow-bar-to-up.svg?raw";
 
-const svgs = { home, search, books, speaker, chevronDown, wifiOff, play, pause, prev, next, shuffle, repeat,
-  repeatOne, volume, volumeOff, link, music, queue, more, playNext, remove, toTop };
+const svgs = { home, search, books, speaker, chevronDown, chevronLeft, wifiOff, play, pause, prev, next, shuffle, repeat,
+  repeatOne, volume, volumeOff, link, music, queue, more, playNext, remove, toTop, album, plus };
 export type IconName = keyof typeof svgs;
 
 /** Decorative Tabler icon; the control around it carries the accessible name. */

@@ -16,5 +16,5 @@ def test_token_in_access_lines_is_redacted():
 
 def test_addon_https_is_opt_in():
     cfg = yaml.safe_load((Path(__file__).parents[2] / "addon/roomencore/config.yaml").read_text())
-    assert cfg["options"] == {"certfile": "", "keyfile": ""}
-    assert cfg["schema"] == {"certfile": "str?", "keyfile": "str?"}
+    assert cfg["options"] == {"certfile": "", "keyfile": "", "country": "us"}
+    assert cfg["schema"] == {"certfile": "str?", "keyfile": "str?", "country": "str"}

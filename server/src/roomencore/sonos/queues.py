@@ -2,12 +2,15 @@
 
 Sonos apps can attach a private queue (Q:16 and so on) instead of the main Q:0,
 and SoCo's queue helpers only read Q:0. These follow the transport's CurrentURI.
+Writes go through Sonos's Queue service, which takes a queue id: AVTransport's
+queue actions only write Q:0 and fail (800) on a private queue.
 """
 
 import re
 from typing import Any
 
 from soco.data_structures_entry import from_didl_string
+from soco.services import Queue
 
 _ATTACHED = re.compile(r"^x-rincon-queue:[^#]+#(\d+)$")
 
@@ -34,10 +37,30 @@ def queue_total(spk: Any, queue_id: int) -> int:
     return browse_queue(spk, queue_id, 0, 1)[1]
 
 
+def _queue(spk: Any) -> Any:
+    if not hasattr(spk, "queue_service"):
+        spk.queue_service = Queue(spk)
+    return spk.queue_service
+
+
+def add_to_active_queue(spk: Any, uri: str, metadata: str, position: int,
+                        timeout: float | None = None) -> int:
+    """Insert at 1-based `position` (0 appends). Returns the first new track's number."""
+    response = _queue(spk).AddURI([
+        ("QueueID", active_queue_id(spk)), ("UpdateID", 0), ("EnqueuedURI", uri),
+        ("EnqueuedURIMetaData", metadata), ("DesiredFirstTrackNumberEnqueued", position),
+        ("EnqueueAsNext", 0)], timeout=timeout)
+    return int(response["FirstTrackNumberEnqueued"])
+
+
+def clear_active_queue(spk: Any) -> None:
+    _queue(spk).RemoveAllTracks([("QueueID", active_queue_id(spk)), ("UpdateID", 0)])
+
+
 def remove_from_active_queue(spk: Any, position: int) -> None:
-    spk.avTransport.RemoveTrackFromQueue([
-        ("InstanceID", 0), ("ObjectID", f"Q:{active_queue_id(spk)}/{position + 1}"),
-        ("UpdateID", "0")])
+    _queue(spk).RemoveTrackRange([
+        ("QueueID", active_queue_id(spk)), ("UpdateID", 0), ("StartingIndex", position + 1),
+        ("NumberOfTracks", 1)])
 
 
 def play_from_active_queue(spk: Any, position: int) -> None:
@@ -57,6 +80,6 @@ def reorder_active_queue(spk: Any, start: int, insert_before: int) -> None:
     SoCo's reorder_queue checks Q:0's length instead, which is 0 under a private queue."""
     if insert_before in (start, start + 1):
         return
-    spk.avTransport.ReorderTracksInQueue([
-        ("InstanceID", 0), ("StartingIndex", start + 1), ("NumberOfTracks", 1),
+    _queue(spk).ReorderTracks([
+        ("QueueID", active_queue_id(spk)), ("StartingIndex", start + 1), ("NumberOfTracks", 1),
         ("InsertBefore", insert_before + 1), ("UpdateID", 0)])

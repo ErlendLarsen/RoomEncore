@@ -5,7 +5,17 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from roomencore.errors import InvalidRequest, NotFound
-from roomencore.model import Group, Playback, QueueItem, Repeat, Room, Track, group_name
+from roomencore.model import (
+    Group,
+    MediaItem,
+    Playback,
+    QueueItem,
+    Repeat,
+    Room,
+    Track,
+    group_name,
+)
+from roomencore.music.streams import is_stream
 from roomencore.sonos.backend import EnqueueMode
 from roomencore.state import StateStore
 
@@ -41,6 +51,8 @@ class FakeBackend:
         self._groups = {uid: _Group([uid]) for uid, _ in rooms}
         self._fail: Exception | None = None
         self._store: StateStore | None = None
+        self.favorites: list[MediaItem] = []
+        self.playlists: dict[str, tuple[str, list[MediaItem]]] = {}
 
     # --- test hooks ---
     def fail_next(self, exc: Exception) -> None:
@@ -144,6 +156,8 @@ class FakeBackend:
     async def enqueue(self, group_id: str, uri: str, metadata: str | None,
                       mode: EnqueueMode) -> None:
         g = self._cmd(group_id)
+        if is_stream(uri) and mode != "play_now":
+            raise InvalidRequest("a radio station can only be played now, not queued")
         track = _track(uri)
         if mode == "replace":
             g.queue = [track]
@@ -186,7 +200,47 @@ class FakeBackend:
         g.queue_position, g.playback = position, "playing"
         self._publish()
 
+    # --- library ---
+    async def get_favorites(self) -> list[MediaItem]:
+        self._check_fail()
+        return list(self.favorites)
+
+    async def get_playlists(self) -> list[MediaItem]:
+        self._check_fail()
+        return [MediaItem(id=pid, title=title, subtitle=None, art_url=None, kind="playlist",
+                          service="Sonos", uri=pid, metadata=None)
+                for pid, (title, _) in self.playlists.items()]
+
+    async def get_playlist_items(self, playlist_id: str, offset: int,
+                                 limit: int) -> tuple[list[MediaItem], int]:
+        self._check_fail()
+        items = self._playlist(playlist_id)[1]
+        return items[offset:offset + limit], len(items)
+
+    async def create_playlist(self, title: str) -> str:
+        self._check_fail()
+        n = 1 + max((int(p.split(":")[1]) for p in self.playlists), default=0)
+        self.playlists[f"SQ:{n}"] = (title, [])
+        return f"SQ:{n}"
+
+    async def add_to_playlist(self, playlist_id: str, uri: str, metadata: str | None) -> None:
+        self._check_fail()
+        items = self._playlist(playlist_id)[1]
+        items.append(MediaItem(id=uri, title=uri, subtitle=None, art_url=None, kind="track",
+                               service="Sonos", uri=uri, metadata=metadata))
+
+    async def queue_item_didl(self, group_id: str, position: int) -> tuple[str, str]:
+        g = self._cmd(group_id)
+        self._check_pos(g, position)
+        uri = g.queue[position].uri
+        return uri, f"<didl:{uri}>"
+
     # --- internals ---
+    def _playlist(self, playlist_id: str) -> tuple[str, list[MediaItem]]:
+        if playlist_id not in self.playlists:
+            raise NotFound(f"playlist {playlist_id} not found")
+        return self.playlists[playlist_id]
+
     def _check_fail(self) -> None:
         if self._fail is not None:
             exc, self._fail = self._fail, None
