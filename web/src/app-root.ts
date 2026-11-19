@@ -74,21 +74,26 @@ export class AppRoot extends LitElement {
     :host([house]) .ambient { inset: 0; filter: none; transition: none;
       background: radial-gradient(60% 55% at 22% 18%, rgb(var(--art) / .5) 0%, rgb(var(--art) / .14) 55%, transparent 100%); }
     :host([house]) .ambient img { display: none; }
-    :host([house]) main { padding-top: var(--s2); }
+    :host([house]) main { padding-top: var(--s3); }
     :host([house]) header { position: static; }
     :host([house]) .dock { left: 0; right: 0; bottom: 0; padding: var(--s5) var(--s2) calc(env(safe-area-inset-bottom) + var(--s2));
-      background: linear-gradient(rgb(14 17 24 / 0), var(--bg) 45%); }
+      background: linear-gradient(rgb(14 17 24 / 0), var(--bg) 28px); }
     :host([house]) nav { background: none; box-shadow: none; gap: var(--s2); }
     :host([house]) nav button { gap: 6px; font-size: 11px; font-weight: 600; min-width: 62px; }
     :host([house]) nav button i { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%;
       background: rgb(255 255 255 / .1); --icon: 22px; }
     :host([house]) nav button[aria-current="page"] i { background: var(--fg); color: var(--bg); }
+    /* The House dashboard's own metrics: pills 38px high in 15px semibold on a dark wash, the rail 30px from the
+       right edge from 87px down (62px circles, 13px labels, 16px apart), text 48px from the left. */
+    :host([house]) .pill { min-height: 38px; gap: 8px; padding: 0 15px; font-size: 15px; font-weight: 600; --icon: 18px;
+      background: rgb(0 0 0 / .35); box-shadow: none; }
     @media (min-width: 700px) {
-      :host([house]) main { padding: var(--s2) 112px calc(120px + env(safe-area-inset-bottom)) 40px; }
-      :host([house]) header { padding-left: 40px; padding-right: 112px; }
-      :host([house]) .dock { left: 40px; right: 112px; bottom: calc(env(safe-area-inset-bottom) + var(--s2)); padding: 0; background: none; }
-      :host([house]) nav { position: fixed; right: 18px; top: 50%; transform: translateY(-50%); flex-direction: column; padding: 0; }
-      :host([house]) nav button i { width: 58px; height: 58px; }
+      :host([house]) header { padding: 22px 124px 0 32px; }
+      :host([house]) main { padding: 24px 124px calc(120px + env(safe-area-inset-bottom)) 48px; }
+      :host([house]) .dock { left: 48px; right: 124px; bottom: calc(env(safe-area-inset-bottom) + var(--s2)); padding: 0; background: none; }
+      :host([house]) nav { position: fixed; right: 30px; top: 87px; flex-direction: column; gap: 16px; padding: 0; }
+      :host([house]) nav button { font-size: 13px; }
+      :host([house]) nav button i { width: 62px; height: 62px; --icon: 26px; }
     }
   `];
 
