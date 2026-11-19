@@ -49,7 +49,7 @@ describe("<re-mini-player>", () => {
     q("[aria-label=Queue]").click();
     document.removeEventListener("queue", ev);
     expect(ev).toHaveBeenCalledOnce();
-    const e = ev.mock.calls[0][0] as Event;
+    const e = ev.mock.calls[0]![0] as Event;
     expect(e.bubbles && e.composed).toBe(true);
   });
 
