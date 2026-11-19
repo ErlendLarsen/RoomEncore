@@ -20,6 +20,7 @@ export class Volume extends LitElement {
   @property() label = "Volume";
   @property({ type: Boolean, reflect: true }) disabled = false;
   @state() private drag: number | null = null;
+  private activeId: number | null = null;
   private x0 = 0;
   private v0 = 0;
 
@@ -59,8 +60,9 @@ export class Volume extends LitElement {
   }
 
   private down = (e: Event) => {
-    if (this.disabled) return;
+    if (this.disabled || this.activeId !== null) return;
     const p = e as PointerEvent;
+    this.activeId = p.pointerId;
     this.x0 = p.clientX;
     this.v0 = this.value;
     this.drag = this.value;
@@ -68,7 +70,7 @@ export class Volume extends LitElement {
   };
 
   private move = (e: Event) => {
-    if (this.drag === null) return;
+    if (this.drag === null || (e as PointerEvent).pointerId !== this.activeId) return;
     const w = this.getBoundingClientRect().width || 1;
     const v = clamp(this.v0 + ((e as PointerEvent).clientX - this.x0) / w * 100);
     if (v === this.drag) return;
@@ -76,7 +78,11 @@ export class Volume extends LitElement {
     this.emit(v);
   };
 
-  private end = () => { this.drag = null; };
+  private end = (e: Event) => {
+    if ((e as PointerEvent).pointerId !== this.activeId) return;
+    this.activeId = null;
+    this.drag = null;
+  };
 
   private keys = (e: KeyboardEvent) => {
     if (this.disabled) return;

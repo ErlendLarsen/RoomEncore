@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it } from "vitest";
 import "../src/views/volume";
 import type { Volume } from "../src/views/volume";
 
-function ptr(type: string, x: number): Event {
-  const init = { clientX: x, pointerId: 1, bubbles: true, composed: true };
+function ptr(type: string, x: number, id = 1): Event {
+  const init = { clientX: x, pointerId: id, bubbles: true, composed: true };
   return typeof PointerEvent !== "undefined" ? new PointerEvent(type, init) : new MouseEvent(type, init);
 }
 
@@ -63,6 +63,19 @@ describe("<re-volume>", () => {
     el.value = 20;
     await el.updateComplete;
     expect(el.getAttribute("aria-valuenow")).toBe("20");
+  });
+
+  it("ignores a second pointer", async () => {
+    const { el, seen } = await mount(30);
+    el.dispatchEvent(ptr("pointerdown", 0, 1));
+    el.dispatchEvent(ptr("pointermove", 40, 1));
+    expect(seen.at(-1)).toBe(50);
+    el.dispatchEvent(ptr("pointerdown", 100, 2));
+    el.dispatchEvent(ptr("pointermove", 120, 2));
+    el.dispatchEvent(ptr("pointerup", 120, 2));
+    expect(seen).toEqual([50]);
+    el.dispatchEvent(ptr("pointermove", 60, 1));
+    expect(seen.at(-1)).toBe(60);
   });
 
   it("keys", async () => {
