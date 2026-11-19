@@ -103,9 +103,38 @@ describe("<re-scene-editor>", () => {
     expect(events).toEqual(["saved", "close"]);
   });
 
-  it("Save stays off until there is a name, a room and a source", async () => {
+  it("Save stays off until there is a name and a room", async () => {
     const { el } = await editor(null);
     expect(($(el, "[data-save]") as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("a new scene starts on Nothing, and saves with source null", async () => {
+    const { el, fn } = await editor(null);
+    expect($(el, "[data-src-none]").getAttribute("aria-pressed")).toBe("true");
+    expect($(el, "[data-src-none]").textContent).toContain("Nothing");
+    expect($$(el, "[data-empty]").length).toBe(0); // the library has items
+    const name = $(el, "input[name=name]") as HTMLInputElement;
+    name.value = "Quiet"; name.dispatchEvent(new Event("input"));
+    const box = $(el, "[data-room=LR] input[type=checkbox]") as HTMLInputElement;
+    box.checked = true; box.dispatchEvent(new Event("change"));
+    await el.updateComplete;
+    $(el, "[data-save]").click();
+    await tick();
+    expect(fn("createScene")).toHaveBeenCalledWith({
+      name: "Quiet", rooms: [{ room_id: "LR", volume: 38 }], coordinator_room_id: "LR",
+      source: null, shuffle: false, repeat: "off",
+    });
+  });
+
+  it("with an empty library, Plays still offers Nothing and says how to add music", async () => {
+    const el = document.createElement("re-scene-editor") as SceneEditor;
+    el.api = { favorites: vi.fn(async () => []), playlists: vi.fn(async () => []) } as never;
+    el.rooms = rooms;
+    document.body.append(el);
+    el.open = true;
+    await el.updateComplete; await tick(); await el.updateComplete;
+    expect($$(el, "[data-src-none]").length).toBe(1);
+    expect($(el, "[data-empty]").textContent).toContain("Save favourites or playlists in Sonos to play them from a scene.");
   });
 
   it("shows a scene room that no longer exists as Missing room, and drops it on save", async () => {

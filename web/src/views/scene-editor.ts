@@ -26,10 +26,12 @@ export class SceneEditor extends LitElement {
       background: var(--track); color: var(--fg); font: inherit; font-size: 16px; -webkit-appearance: none; appearance: none; }
     .name::placeholder { color: var(--fg-2); }
     ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s1); }
-    .room { border-radius: var(--r-tile); padding: 0 var(--s2); transition: background var(--t-state) var(--ease-out); }
-    .room[data-on] { background: rgb(var(--art) / .3); }
-    .room label { display: flex; align-items: center; gap: var(--s3); min-height: 48px; cursor: pointer; }
+    /* The group sheet's tick row: the whole row is the label, tinted when ticked. */
+    .room { border-radius: var(--r-tile); transition: background var(--t-state) var(--ease-out); }
+    .room:has(:checked) { background: rgb(var(--art) / .3); }
+    .room label { display: flex; align-items: center; gap: var(--s3); min-height: 48px; padding: 0 var(--s2); cursor: pointer; }
     .room input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--fg); margin: 0; flex: none; }
+    .room .vol { padding: 0 var(--s2) var(--s2); }
     .n { flex: 1; min-width: 0; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .s { font-size: 13px; }
     .vol { display: grid; grid-template-columns: 22px 1fr 28px; align-items: center; gap: var(--s3); padding-bottom: var(--s2);
@@ -70,6 +72,7 @@ export class SceneEditor extends LitElement {
   @state() private favs: MediaItem[] = [];
   @state() private lists: MediaItem[] = [];
   @state() private loadFailed = false;
+  @state() private loaded = false;
   @state() private confirming = false;
   @state() private busy = false;
   @state() private error = "";
@@ -93,10 +96,10 @@ export class SceneEditor extends LitElement {
   }
 
   private async load() {
-    this.loadFailed = false;
+    this.loadFailed = false; this.loaded = false;
     try {
       const [favs, lists] = await Promise.all([this.api!.favorites(), this.api!.playlists()]);
-      this.favs = favs ?? []; this.lists = lists ?? [];
+      this.favs = favs ?? []; this.lists = lists ?? []; this.loaded = true;
     } catch { this.loadFailed = true; }
   }
 
@@ -113,7 +116,7 @@ export class SceneEditor extends LitElement {
 
   private draft(): SceneDraft | null {
     const name = this.name.trim();
-    if (!name || !this.picks.length || !this.source) return null;
+    if (!name || !this.picks.length) return null;
     const coord = this.picks.some((p) => p.room_id === this.coord) ? this.coord : this.picks[0]!.room_id;
     return { name, rooms: this.picks, coordinator_room_id: coord, source: this.source, shuffle: this.shuffle, repeat: this.repeat };
   }
@@ -138,7 +141,7 @@ export class SceneEditor extends LitElement {
 
   private roomRow(r: Room) {
     const pick = this.picks.find((p) => p.room_id === r.id);
-    return html`<li class="room" data-room=${r.id} ?data-on=${!!pick}>
+    return html`<li class="room" data-room=${r.id}>
       <label><input type="checkbox" .checked=${!!pick} @change=${(e: Event) => this.toggle(r, (e.target as HTMLInputElement).checked)} />
         <span class="n">${r.name}</span>${r.available ? nothing : html`<span class="s muted">offline</span>`}</label>
       ${pick ? html`<div class="vol">${icon("volume")}
@@ -162,8 +165,13 @@ export class SceneEditor extends LitElement {
     const all = [...this.favs, ...this.lists];
     const saved = this.source && !all.some((m) => m.uri === this.source!.uri) ? [this.source] : [];
     return html`<h3>Plays</h3>
-      ${this.loadFailed ? html`<p class="note muted">Couldn't load your favourites and playlists.</p>` : nothing}
-      <ul>${[...saved, ...all].map((m) => this.sourceRow(m))}</ul>`;
+      <ul><li><button class="src" data-src-none aria-pressed=${this.source ? "false" : "true"} @click=${() => { this.source = null; }}>
+          <span class="t"><b>Nothing</b><span class="muted">Only rooms and volumes</span></span>
+          ${this.source ? nothing : html`<span class="tick">${icon("check")}</span>`}
+        </button></li>
+        ${[...saved, ...all].map((m) => this.sourceRow(m))}</ul>
+      ${this.loadFailed ? html`<p class="note muted">Couldn't load your favourites and playlists.</p>`
+        : this.loaded && !all.length ? html`<p class="note muted" data-empty>Save favourites or playlists in Sonos to play them from a scene.</p>` : nothing}`;
   }
 
   render() {
