@@ -1,0 +1,95 @@
+search:
+  fields:
+    query:
+      required: true
+      example: "Kind of Blue"
+      selector:
+        text:
+    kinds:
+      example: ["track", "album"]
+      selector:
+        select:
+          multiple: true
+          options: ["track", "album", "playlist", "favorite", "station"]
+    limit:
+      example: 20
+      selector:
+        number:
+          min: 1
+          max: 50
+          mode: box
+    config_entry_id: &entry
+      selector:
+        config_entry:
+          integration: roomencore
+
+get_queue:
+  fields:
+    entity_id: &room
+      required: true
+      selector:
+        entity:
+          integration: roomencore
+          domain: media_player
+
+get_playlists:
+  fields:
+    config_entry_id: *entry
+
+get_favorites:
+  fields:
+    config_entry_id: *entry
+
+play:
+  fields:
+    entity_id: *room
+    item: &item
+      example: '{"uri": "x-sonosapi-radio:...", "metadata": "<DIDL-Lite ...>"}'
+      selector:
+        object:
+    uri: &uri
+      example: "x-sonosapi-radio:..."
+      selector:
+        text:
+    metadata: &metadata
+      selector:
+        text:
+          multiline: true
+
+enqueue:
+  fields:
+    entity_id: *room
+    item: *item
+    uri: *uri
+    metadata: *metadata
+    mode:
+      required: true
+      default: add
+      selector:
+        select:
+          options: ["play", "next", "add", "replace"]
+
+add_to_playlist:
+  fields:
+    playlist_id:
+      required: true
+      example: "SQ:12"
+      selector:
+        text:
+    item: *item
+    uri: *uri
+    metadata: *metadata
+    config_entry_id: *entry
+
+play_scene:
+  fields:
+    scene_id:
+      example: "evening-jazz"
+      selector:
+        text:
+    entity_id:
+      selector:
+        entity:
+          integration: roomencore
+          domain: scene
+    config_entry_id: *entry

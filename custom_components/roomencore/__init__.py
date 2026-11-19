@@ -10,17 +10,21 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP, Platform
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryError, ConfigEntryNotReady
+from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.typing import ConfigType
 
 from .client import CannotConnect, InvalidAuth, RoomEncoreClient
 from .const import CONF_TOKEN, CONF_URL, DOMAIN, ISSUE_SERVER_TOO_OLD, MIN_SERVER
+from .services import async_setup_services
 from .version import is_older
 
 _LOGGER = logging.getLogger(__name__)
 
 Listener = Callable[[dict], None]
-PLATFORMS = [Platform.MEDIA_PLAYER]
+PLATFORMS = [Platform.MEDIA_PLAYER, Platform.SCENE]
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 
 @dataclass
@@ -47,6 +51,12 @@ def raise_if_too_old(hass: HomeAssistant, entry: ConfigEntry, version: str) -> N
             severity=ir.IssueSeverity.ERROR, translation_key=ISSUE_SERVER_TOO_OLD,
             translation_placeholders={"version": version, "minimum": MIN_SERVER})
         raise ConfigEntryNotReady(f"RoomEncore server {version} is older than {MIN_SERVER}")
+
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Actions are registered once per HA; each call picks its server."""
+    async_setup_services(hass)
+    return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: RoomEncoreConfigEntry) -> bool:

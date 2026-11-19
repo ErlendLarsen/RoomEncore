@@ -1,0 +1,177 @@
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+import voluptuous as vol
+from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ServiceValidationError
+from homeassistant.util.yaml import load_yaml
+
+from custom_components.roomencore import services
+from custom_components.roomencore.const import DOMAIN
+from tests.conftest import wait_for
+from tests.fake_server import FakeServer
+from tests.test_init import make_entry
+from tests.test_media_player import KITCHEN, LIVING, household
+
+ITEM = {"id": "fav1", "title": "Jazz FM", "subtitle": None, "art_url": None,
+        "kind": "favorite", "service": "sonos", "uri": "x-sonosapi-radio:jazz",
+        "metadata": "<DIDL-Lite/>", "queueable": True}
+SECTIONS = [{"kind": "track", "items": [ITEM]}]
+QUEUE = {"items": [{"position": 0, "track": {"title": "Song"}}], "total": 1,
+         "queue_version": 3}
+
+
+async def setup(hass: HomeAssistant, server: FakeServer):
+    entry = make_entry(hass, server)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    await wait_for(lambda: server.ws_connects >= 1)
+    return entry
+
+
+@pytest.fixture
+async def loaded(hass: HomeAssistant, fake_server: FakeServer):
+    fake_server.state = household()
+    fake_server.reply("GET", "/api/v1/scenes", 200, [])
+    fake_server.reply("GET", "/api/v1/music/search", 200, {"sections": SECTIONS})
+    fake_server.reply("GET", "/api/v1/library/playlists", 200, {"items": [ITEM]})
+    fake_server.reply("GET", "/api/v1/library/favorites", 200, {"items": [ITEM]})
+    fake_server.reply("GET", "/api/v1/groups/{g}/queue", 200, QUEUE)
+    fake_server.reply("POST", "/api/v1/groups/{g}/queue", 202, {"accepted": True})
+    fake_server.reply("POST", "/api/v1/library/playlists/{p}/items", 204)
+    fake_server.reply("POST", "/api/v1/scenes/{s}/play", 202, {"accepted": True})
+    entry = await setup(hass, fake_server)
+    yield entry
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def act(hass: HomeAssistant, service: str, response: bool = False, **data: Any):
+    return await hass.services.async_call(DOMAIN, service, data, blocking=True,
+                                          return_response=response)
+
+
+def sent(server: FakeServer) -> list[tuple[str, str, Any]]:
+    return [(r.method, r.path, r.body) for r in server.requests
+            if r.method in ("POST", "PUT", "DELETE")]
+
+
+def got(server: FakeServer, prefix: str) -> list[str]:
+    return [r.path for r in server.requests if r.method == "GET" and r.path.startswith(prefix)]
+
+
+async def test_search_returns_sections(hass: HomeAssistant, fake_server: FakeServer,
+                                       loaded) -> None:
+    result = await act(hass, "search", True, query="miles davis", kinds=["track", "album"],
+                       limit=5)
+    assert result == {"sections": SECTIONS}
+    assert got(fake_server, "/api/v1/music/search") == [
+        "/api/v1/music/search?q=miles+davis&kinds=track,album&limit=5"]
+
+
+async def test_search_defaults_to_server_kinds(hass: HomeAssistant, fake_server: FakeServer,
+                                               loaded) -> None:
+    await act(hass, "search", True, query="x")
+    assert got(fake_server, "/api/v1/music/search") == ["/api/v1/music/search?q=x"]
+
+
+async def test_library_lists(hass: HomeAssistant, loaded) -> None:
+    assert await act(hass, "get_playlists", True) == {"items": [ITEM]}
+    assert await act(hass, "get_favorites", True) == {"items": [ITEM]}
+
+
+async def test_get_queue_resolves_the_rooms_group(hass: HomeAssistant,
+                                                  fake_server: FakeServer, loaded) -> None:
+    # Kitchen (RINCON_B) is a member of RINCON_A's group.
+    assert await act(hass, "get_queue", True, entity_id=KITCHEN) == QUEUE
+    assert got(fake_server, "/api/v1/groups/") == ["/api/v1/groups/RINCON_A/queue"]
+
+
+async def test_play_and_enqueue(hass: HomeAssistant, fake_server: FakeServer, loaded) -> None:
+    await act(hass, "play", entity_id=KITCHEN, item=ITEM)
+    await act(hass, "enqueue", entity_id=LIVING, uri="x-file:a", metadata="<d/>", mode="next")
+    await act(hass, "enqueue", entity_id=LIVING, item=ITEM, mode="add")
+    await act(hass, "enqueue", entity_id=LIVING, uri="x-file:b", mode="replace")
+    path = "/api/v1/groups/RINCON_A/queue"
+    assert sent(fake_server) == [
+        ("POST", path, {"uri": ITEM["uri"], "metadata": ITEM["metadata"], "mode": "play_now"}),
+        ("POST", path, {"uri": "x-file:a", "metadata": "<d/>", "mode": "next"}),
+        ("POST", path, {"uri": ITEM["uri"], "metadata": ITEM["metadata"], "mode": "end"}),
+        ("POST", path, {"uri": "x-file:b", "metadata": None, "mode": "replace"}),
+    ]
+
+
+async def test_add_to_playlist(hass: HomeAssistant, fake_server: FakeServer, loaded) -> None:
+    await act(hass, "add_to_playlist", playlist_id="SQ:12", item=ITEM)
+    assert sent(fake_server) == [("POST", "/api/v1/library/playlists/SQ:12/items",
+                                  {"uri": ITEM["uri"], "metadata": ITEM["metadata"]})]
+
+
+async def test_play_scene_by_id(hass: HomeAssistant, fake_server: FakeServer, loaded) -> None:
+    await act(hass, "play_scene", scene_id="evening-jazz")
+    assert sent(fake_server) == [("POST", "/api/v1/scenes/evening-jazz/play", None)]
+
+
+async def test_play_scene_by_entity(hass: HomeAssistant, fake_server: FakeServer) -> None:
+    fake_server.state = household()
+    fake_server.reply("GET", "/api/v1/scenes", 200, [
+        {"id": "evening-jazz", "name": "Evening Jazz", "rooms": [], "source": None,
+         "coordinator_room_id": "RINCON_A", "shuffle": False, "repeat": "off"}])
+    fake_server.reply("POST", "/api/v1/scenes/{s}/play", 202, {"accepted": True})
+    entry = await setup(hass, fake_server)
+    await act(hass, "play_scene", entity_id="scene.roomencore_evening_jazz")
+    assert sent(fake_server) == [("POST", "/api/v1/scenes/evening-jazz/play", None)]
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_server_4xx_becomes_validation_error(hass: HomeAssistant,
+                                                   fake_server: FakeServer, loaded) -> None:
+    fake_server.reply("POST", "/api/v1/scenes/{s}/play", 404,
+                      {"error": "not_found", "detail": "no scene called nope"})
+    with pytest.raises(ServiceValidationError, match="no scene called nope"):
+        await act(hass, "play_scene", scene_id="nope")
+
+
+async def test_item_or_uri_required(hass: HomeAssistant, loaded) -> None:
+    with pytest.raises(vol.Invalid):
+        await act(hass, "play", entity_id=LIVING)
+    with pytest.raises(vol.Invalid):
+        await act(hass, "play", entity_id=LIVING, item=ITEM, uri="x-file:a")
+    with pytest.raises(vol.Invalid):
+        await act(hass, "enqueue", entity_id=LIVING, item=ITEM, mode="sideways")
+
+
+def test_services_yaml_matches_schemas() -> None:
+    described = load_yaml(str(Path(services.__file__).with_name("services.yaml")))
+    assert set(described) == set(services.SCHEMAS)
+    strings = json.loads(Path(services.__file__).with_name("strings.json").read_text())
+    for name, spec in described.items():
+        assert set(spec["fields"]) == set(strings["services"][name]["fields"]), name
+    assert described["enqueue"]["fields"]["mode"]["required"] is True
+
+
+async def test_entity_from_another_integration(hass: HomeAssistant, loaded) -> None:
+    with pytest.raises(ServiceValidationError):
+        await act(hass, "play", entity_id="media_player.someone_else", item=ITEM)
+
+
+async def test_entry_choice_with_two_servers(hass: HomeAssistant, fake_server: FakeServer,
+                                             loaded) -> None:
+    other = FakeServer(token="other")
+    await other.start()
+    try:
+        other.reply("GET", "/api/v1/scenes", 200, [])
+        other.reply("GET", "/api/v1/library/favorites", 200, {"items": []})
+        second = await setup(hass, other)
+        with pytest.raises(ServiceValidationError):
+            await act(hass, "get_favorites", True)
+        assert await act(hass, "get_favorites", True,
+                         config_entry_id=second.entry_id) == {"items": []}
+        # An entity picks its own server without config_entry_id.
+        assert await act(hass, "get_queue", True, entity_id=KITCHEN) == QUEUE
+        await hass.config_entries.async_unload(second.entry_id)
+    finally:
+        await other.close()

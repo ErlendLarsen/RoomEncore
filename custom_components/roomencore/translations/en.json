@@ -32,5 +32,151 @@
       "title": "RoomEncore server is too old",
       "description": "The RoomEncore server runs version {version}. Update the RoomEncore server or add-on to {minimum} or newer."
     }
+  },
+  "services": {
+    "search": {
+      "name": "Search",
+      "description": "Searches the linked music services. Returns sections as the server sends them.",
+      "fields": {
+        "query": {
+          "name": "Query",
+          "description": "What to search for."
+        },
+        "kinds": {
+          "name": "Kinds",
+          "description": "Kinds of result. Defaults to tracks, albums and playlists."
+        },
+        "limit": {
+          "name": "Limit",
+          "description": "Results per kind (1-50)."
+        },
+        "config_entry_id": {
+          "name": "Server",
+          "description": "The RoomEncore server to use. Needed only when more than one is set up."
+        }
+      }
+    },
+    "get_queue": {
+      "name": "Get queue",
+      "description": "Returns the queue of a room's group, with positions.",
+      "fields": {
+        "entity_id": {
+          "name": "Room",
+          "description": "A RoomEncore room. Its group is used."
+        }
+      }
+    },
+    "get_playlists": {
+      "name": "Get playlists",
+      "description": "Returns the Sonos playlists.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Server",
+          "description": "The RoomEncore server to use. Needed only when more than one is set up."
+        }
+      }
+    },
+    "get_favorites": {
+      "name": "Get favorites",
+      "description": "Returns the Sonos favorites.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Server",
+          "description": "The RoomEncore server to use. Needed only when more than one is set up."
+        }
+      }
+    },
+    "play": {
+      "name": "Play",
+      "description": "Plays an item now in a room's group.",
+      "fields": {
+        "entity_id": {
+          "name": "Room",
+          "description": "A RoomEncore room. Its group is used."
+        },
+        "item": {
+          "name": "Item",
+          "description": "A media item as returned by search, get_playlists or get_favorites (needs uri, optionally metadata). Give this or uri."
+        },
+        "uri": {
+          "name": "URI",
+          "description": "The item's URI. Give this or item."
+        },
+        "metadata": {
+          "name": "Metadata",
+          "description": "The item's DIDL-Lite metadata, used with uri."
+        }
+      }
+    },
+    "enqueue": {
+      "name": "Enqueue",
+      "description": "Adds an item to a room's group queue.",
+      "fields": {
+        "entity_id": {
+          "name": "Room",
+          "description": "A RoomEncore room. Its group is used."
+        },
+        "item": {
+          "name": "Item",
+          "description": "A media item as returned by search, get_playlists or get_favorites (needs uri, optionally metadata). Give this or uri."
+        },
+        "uri": {
+          "name": "URI",
+          "description": "The item's URI. Give this or item."
+        },
+        "metadata": {
+          "name": "Metadata",
+          "description": "The item's DIDL-Lite metadata, used with uri."
+        },
+        "mode": {
+          "name": "Mode",
+          "description": "play: play now; next: after the current track; add: at the end; replace: replace the queue."
+        }
+      }
+    },
+    "add_to_playlist": {
+      "name": "Add to playlist",
+      "description": "Adds an item to a Sonos playlist.",
+      "fields": {
+        "playlist_id": {
+          "name": "Playlist",
+          "description": "The playlist id, as get_playlists returns it."
+        },
+        "item": {
+          "name": "Item",
+          "description": "A media item as returned by search, get_playlists or get_favorites (needs uri, optionally metadata). Give this or uri."
+        },
+        "uri": {
+          "name": "URI",
+          "description": "The item's URI. Give this or item."
+        },
+        "metadata": {
+          "name": "Metadata",
+          "description": "The item's DIDL-Lite metadata, used with uri."
+        },
+        "config_entry_id": {
+          "name": "Server",
+          "description": "The RoomEncore server to use. Needed only when more than one is set up."
+        }
+      }
+    },
+    "play_scene": {
+      "name": "Play scene",
+      "description": "Plays a RoomEncore scene. Rooms outside it are not touched.",
+      "fields": {
+        "scene_id": {
+          "name": "Scene id",
+          "description": "The scene's id on the server. Give this or a scene entity."
+        },
+        "entity_id": {
+          "name": "Scene",
+          "description": "A RoomEncore scene entity. Give this or a scene id."
+        },
+        "config_entry_id": {
+          "name": "Server",
+          "description": "The RoomEncore server to use. Needed only when more than one is set up."
+        }
+      }
+    }
   }
 }
