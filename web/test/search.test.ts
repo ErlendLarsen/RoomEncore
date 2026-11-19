@@ -97,6 +97,16 @@ describe("<re-media-row>", () => {
     expect(fired).toEqual(["open"]);
   });
 
+  it("a service playlist opens on tap; a Sonos playlist still plays", async () => {
+    for (const [service, want] of [["Spotify", "open"], ["Sonos", "play"]] as const) {
+      const el = await row(item({ kind: "playlist", service }));
+      const fired: string[] = [];
+      for (const t of ["open", "play"]) el.addEventListener(t, () => fired.push(t));
+      el.shadowRoot!.querySelector<HTMLElement>(".main")!.click();
+      expect(fired).toEqual([want]);
+    }
+  });
+
   it("a track plays on tap", async () => {
     const el = await row(item());
     let played = false;

@@ -74,7 +74,7 @@ export class AlbumView extends LitElement {
         <button @click=${() => this.add(it, "end")}>${icon("queue")}Add to queue</button>
       </div>
       ${this.status === "failed"
-        ? html`<div class="fail"><p class="note muted">Couldn't load this album.</p><button class="retry" @click=${() => void this.load()}>Try again</button></div>`
+        ? html`<div class="fail"><p class="note muted">Couldn't load this ${it.kind === "playlist" ? "playlist" : "album"}.</p><button class="retry" @click=${() => void this.load()}>Try again</button></div>`
         : this.tracks.map((t) => html`<re-media-row .item=${t}
             @play=${(e: Event) => this.track(e, "play_now")} @next=${(e: Event) => this.track(e, "next")} @end=${(e: Event) => this.track(e, "end")}></re-media-row>`)}`;
   }

@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import asyncio
+import re
 import threading
 from collections.abc import Callable
 from typing import Any
+from urllib.parse import quote
+from xml.sax.saxutils import escape
 
 import soco.music_services
 from requests.exceptions import RequestException
@@ -17,6 +20,28 @@ from ..model import MediaItem, MediaKind
 from .tokens import TokenFile
 
 KIND_CATEGORY = {"track": "tracks", "album": "albums", "playlist": "playlists"}
+
+# A service playlist is queued the way Sonos share links queue one (SoCo ShareLinkPlugin):
+# SoCo's generic "0fffffff" container id makes the speaker answer UPnP 804.
+PLAYLIST_KEY = "1006206c"
+_PLAYLIST_DIDL = (
+    '<DIDL-Lite xmlns:dc="http://purl.org/dc/elements/1.1/" '
+    'xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/" '
+    'xmlns:r="urn:schemas-rinconnetworks-com:metadata-1-0/" '
+    'xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/">'
+    '<item id="{item_id}" parentID="-1" restricted="true"><dc:title>{title}</dc:title>'
+    "<upnp:class>object.container.playlistContainer</upnp:class>"
+    '<desc id="cdudn" nameSpace="urn:schemas-rinconnetworks-com:metadata-1-0/">'
+    "{desc}</desc></item></DIDL-Lite>"
+)
+
+
+def _playlist_ref(service_id: str, title: str, desc: str) -> tuple[str, str]:
+    """(uri, DIDL) for a service playlist; escapes lower-cased as share links send them."""
+    encoded = re.sub(r"%[0-9A-F]{2}", lambda m: m.group(0).lower(), quote(service_id, safe=""))
+    item_id = PLAYLIST_KEY + encoded
+    didl = _PLAYLIST_DIDL.format(item_id=item_id, title=escape(title), desc=escape(desc))
+    return "x-rincon-cpcontainer:" + item_id, didl
 
 
 def _is_auth_fault(exc: Exception) -> bool:
@@ -83,11 +108,14 @@ class SmapiService:
         info = getattr(meta.get("track_metadata"), "metadata", None) or meta
         album = info.get("album") if kind == "track" else None
         subtitle = " - ".join(p for p in (info.get("artist"), album) if p) or None
+        sid, title = meta.get("id") or raw.item_id, meta.get("title") or ""
+        uri, didl = raw.uri, None
+        if kind == "playlist" and meta.get("id"):
+            uri, didl = _playlist_ref(sid, title, raw.desc)
         return MediaItem(
             # the service's own id (what get_metadata wants), not the DIDL item_id
-            id=meta.get("id") or raw.item_id, title=meta.get("title") or "",
-            subtitle=subtitle, art_url=info.get("album_art_uri"), kind=kind,
-            service=self.name, uri=raw.uri, metadata=to_didl_string(raw))
+            id=sid, title=title, subtitle=subtitle, art_url=info.get("album_art_uri"),
+            kind=kind, service=self.name, uri=uri, metadata=didl or to_didl_string(raw))
 
     async def search(self, query: str, kinds: list[MediaKind], limit: int) -> list[MediaItem]:
         # All kinds at once: each is a round trip to the service, and "All" asks for three.

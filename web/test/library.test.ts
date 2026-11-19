@@ -194,4 +194,11 @@ describe("<re-app> library wiring", () => {
     open(el, "open", item({ kind: "album" })); await el.updateComplete;
     expect(el.shadowRoot!.querySelector("re-album")).not.toBeNull();
   });
+
+  it("a music-service playlist opens as a track list from the service, like an album", async () => {
+    const el = await app();
+    open(el, "open", item({ kind: "playlist", service: "Spotify" })); await el.updateComplete;
+    expect(el.shadowRoot!.querySelector("re-album")).not.toBeNull();
+    expect(el.shadowRoot!.querySelector("re-playlist")).toBeNull();
+  });
 });
