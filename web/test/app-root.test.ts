@@ -62,4 +62,18 @@ describe("<re-app>", () => {
     await el.updateComplete;
     expect(el.shadowRoot!.querySelector("[role=status]")).toBeNull();
   });
+
+  it("fires roomencore-sheet once when the queue opens and once when it closes", async () => {
+    const el = await mount();
+    localStorage.setItem(TOKEN_KEY, "t");
+    el.attach(fakeStore() as never);
+    await el.updateComplete;
+    const seen: boolean[] = [];
+    el.addEventListener("roomencore-sheet", (e) => seen.push((e as CustomEvent<{ open: boolean }>).detail.open));
+    (el as unknown as { sheet: string }).sheet = "queue";
+    await el.updateComplete;
+    (el as unknown as { sheet: string }).sheet = "none";
+    await el.updateComplete;
+    expect(seen).toEqual([true, false]);
+  });
 });

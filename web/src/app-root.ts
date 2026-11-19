@@ -296,6 +296,17 @@ export class AppRoot extends LitElement {
     this.offline = false;
   }
 
+  private get over() { return this.sheet !== "none" || this.menuOpen || this.addOpen || this.editorOpen; }
+  private wasOver = false;
+
+  /** Tell a host (the HA card) when a sheet or layer opens or closes, so it can stop its own scrolling. */
+  protected updated() {
+    const over = this.over;
+    if (over === this.wasOver) return;
+    this.wasOver = over;
+    this.dispatchEvent(new CustomEvent("roomencore-sheet", { detail: { open: over }, bubbles: true, composed: true }));
+  }
+
   render() {
     if (this.embedded && !this.store) {
       return html`<p class="note" role="status">${this.refused
@@ -312,7 +323,7 @@ export class AppRoot extends LitElement {
     const close = () => { this.sheet = "none"; };
     const queue = this.queueFor(id);
     const openQueue = () => { this.sheet = "queue"; };
-    const over = this.sheet !== "none" || this.menuOpen || this.addOpen || this.editorOpen;
+    const over = this.over;
     return html`
       <div class="ambient">${art ? html`<img src=${artSrc(art)} alt="" />` : nothing}</div>
       ${this.offline ? html`<div role="status" class="glass">${icon("wifiOff")} Reconnecting…</div>` : nothing}
