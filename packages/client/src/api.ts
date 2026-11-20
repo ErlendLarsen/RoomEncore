@@ -1,6 +1,9 @@
 import type {
   EnqueueMode, HouseholdState, MediaItem, MusicService, QueuePage, Repeat, Scene, SceneDraft, SearchSection,
 } from "./types";
+import type {
+  ConnectStep, MusicItem, MusicPage, MusicProvider, SearchGroup, Shelf,
+} from "./music";
 
 export class ApiError extends Error {
   constructor(public status: number, public code: string, message?: string) {
@@ -119,4 +122,69 @@ export class ApiClient {
   updateScene(id: string, d: SceneDraft) { return this.req<Scene>("PUT", `/scenes/${enc(id)}`, d); }
   deleteScene(id: string) { return this.req<void>("DELETE", `/scenes/${enc(id)}`); }
   playScene(id: string) { return this.req<{ accepted: boolean }>("POST", `/scenes/${enc(id)}/play`); }
+
+  // -- music providers (M3) --------------------------------------------------------------
+  providers() { return this.req<MusicProvider[]>("GET", "/music/providers"); }
+  async home(): Promise<Shelf[]> {
+    return (await this.req<{ shelves: Shelf[] }>("GET", "/music/home")).shelves;
+  }
+  async searchAll(q: string, opts: { kinds?: string[]; providers?: string[]; limit?: number } = {},
+                  signal?: AbortSignal): Promise<SearchGroup[]> {
+    let qs = `q=${enc(q)}`;
+    if (opts.kinds?.length) qs += `&kinds=${enc(opts.kinds.join(","))}`;
+    if (opts.providers?.length) qs += `&providers=${enc(opts.providers.join(","))}`;
+    if (opts.limit !== undefined) qs += `&limit=${opts.limit}`;
+    return (await this.req<{ groups: SearchGroup[] }>("GET", `/search?${qs}`, undefined, signal)).groups;
+  }
+  searchMore(provider: string, kind: string, q: string, cursor: string, limit?: number) {
+    const l = limit === undefined ? "" : `&limit=${limit}`;
+    return this.req<MusicPage>("GET",
+      `/search/more?provider=${enc(provider)}&kind=${enc(kind)}&q=${enc(q)}&cursor=${enc(cursor)}${l}`);
+  }
+  item(ref: string) { return this.req<MusicItem>("GET", `/music/items/${enc(ref)}`); }
+  children(ref: string, cursor?: string) {
+    const c = cursor ? `?cursor=${enc(cursor)}` : "";
+    return this.req<MusicPage>("GET", `/music/items/${enc(ref)}/children${c}`);
+  }
+  library(provider: string, kind: string, cursor?: string) {
+    const c = cursor ? `?cursor=${enc(cursor)}` : "";
+    return this.req<MusicPage>("GET", `/music/${enc(provider)}/library/${enc(kind)}${c}`);
+  }
+  playRef(groupId: string, ref: string, mode: EnqueueMode = "play_now", context?: string,
+          start?: number) {
+    const body: Record<string, unknown> = { ref, mode };
+    if (context !== undefined) body.context = context;
+    if (start !== undefined) body.start = start;
+    return this.req<{ accepted: boolean }>("POST", `/groups/${enc(groupId)}/queue/items`, body);
+  }
+  createMusicPlaylist(provider: string, name: string) {
+    return this.req<MusicItem>("POST", `/music/${enc(provider)}/playlists`, { name });
+  }
+  addToMusicPlaylist(ref: string, refs: string[], position?: number) {
+    const body: Record<string, unknown> = { refs };
+    if (position !== undefined) body.position = position;
+    return this.req<unknown>("POST", `/music/playlists/${enc(ref)}/items`, body);
+  }
+  removeFromPlaylist(ref: string, entries: string[]) {
+    return this.req<void>("DELETE", `/music/playlists/${enc(ref)}/items`, { entries });
+  }
+  reorderPlaylist(ref: string, entries: string[]) {
+    return this.req<void>("PUT", `/music/playlists/${enc(ref)}/order`, { entries });
+  }
+  renamePlaylist(ref: string, name: string) {
+    return this.req<void>("PATCH", `/music/playlists/${enc(ref)}`, { name });
+  }
+  deletePlaylist(ref: string) { return this.req<void>("DELETE", `/music/playlists/${enc(ref)}`); }
+  save(ref: string) { return this.req<void>("PUT", `/music/library/${enc(ref)}`); }
+  unsave(ref: string) { return this.req<void>("DELETE", `/music/library/${enc(ref)}`); }
+  connect(provider: string, body: Record<string, unknown> = {}) {
+    return this.req<ConnectStep>("POST", `/music/accounts/${enc(provider)}/connect`, body);
+  }
+  completeConnect(provider: string, body: Record<string, unknown>) {
+    return this.req<ConnectStep>("POST", `/music/accounts/${enc(provider)}/complete`, body);
+  }
+  disconnect(provider: string, which?: string) {
+    const w = which ? `?which=${enc(which)}` : "";
+    return this.req<void>("DELETE", `/music/accounts/${enc(provider)}${w}`);
+  }
 }
