@@ -77,6 +77,26 @@ describe("<re-library>", () => {
     el.shadowRoot!.querySelector<HTMLButtonElement>(".services")!.click();
     expect(events.map((e) => e[0])).toContain("services");
   });
+
+  it("lists a tab per connected library provider from providers(), loading its library_kinds", async () => {
+    const prov = (id: string, name: string, status: string, caps: string[], kinds: string[]) =>
+      ({ id, name, status, capabilities: caps, library_kinds: kinds });
+    const mItem = { ref: "spotify:playlist:p1", kind: "playlist", title: "Mine", playable: true, browsable: true, editable: true, provider: "spotify" };
+    const api = { favorites: vi.fn(async () => [fav]), playlists: vi.fn(async () => []),
+      providers: vi.fn(async () => [prov("spotify", "Spotify", "connected", ["search", "library"], ["playlists", "albums"]),
+        prov("apple", "Apple Music", "not_connected", ["library"], ["playlists"]),
+        prov("tunein", "TuneIn", "connected", ["search"], [])]),
+      library: vi.fn(async () => ({ items: [mItem], next: null })) };
+    const { el, events } = await library(api);
+    const tabs = [...el.shadowRoot!.querySelectorAll<HTMLButtonElement>(".tabs button")];
+    expect(tabs.map((b) => b.textContent!.trim())).toEqual(["Sonos", "Spotify"]);
+    tabs[1]!.click(); await flush(el);
+    const segs = [...el.shadowRoot!.querySelectorAll<HTMLButtonElement>(".seg button")].map((b) => b.textContent!.trim());
+    expect(segs).toEqual(["Playlists", "Albums"]);
+    expect(api.library).toHaveBeenCalledWith("spotify", "playlists");
+    rows(el)[0]!.dispatchEvent(new CustomEvent("open", { detail: mItem, bubbles: true, composed: true }));
+    expect(events).toContainEqual(["open", mItem]);
+  });
 });
 
 describe("<re-playlist>", () => {
@@ -200,5 +220,13 @@ describe("<re-app> library wiring", () => {
     open(el, "open", item({ kind: "playlist", service: "Spotify" })); await el.updateComplete;
     expect(el.shadowRoot!.querySelector("re-album")).not.toBeNull();
     expect(el.shadowRoot!.querySelector("re-playlist")).toBeNull();
+  });
+
+  it("an item with a ref opens the provider detail view", async () => {
+    const el = await app();
+    open(el, "open", { ref: "fake:playlist:p1", kind: "playlist", title: "Mix", playable: true, browsable: true, editable: false, provider: "fake" });
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector("re-music-detail")).not.toBeNull();
+    expect(el.shadowRoot!.querySelector("re-album")).toBeNull();
   });
 });

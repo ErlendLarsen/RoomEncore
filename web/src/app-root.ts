@@ -16,6 +16,7 @@ import "./views/queue-view";
 import "./views/search-view";
 import "./views/toast";
 import "./views/album-view";
+import "./views/music-detail-view";
 import "./views/library-view";
 import "./views/playlist-view";
 import "./views/services-sheet";
@@ -126,7 +127,7 @@ export class AppRoot extends LitElement {
   @state() private libraryRev = 0;
   @state() private toast = { text: "", seq: 0 };
   /** A detail view pushed over the current tab. The tab underneath stays mounted, so Back finds its scroll position. */
-  @state() private pushed: { kind: "album" | "playlist"; item: MediaItem } | null = null;
+  @state() private pushed: { kind: "album" | "playlist"; item: MediaItem } | { kind: "music"; item: MusicItem } | null = null;
   /** The ⋯ menu and the playlist sheet float above everything, pushed layers and other sheets included. Their content stays
    *  while they animate out, so only the `Open` flags flip on close. */
   @state() private menu: { heading: string; choices: MenuChoice[]; item?: MediaItem | MusicItem; source: PlaylistSource } | null = null;
@@ -363,7 +364,8 @@ export class AppRoot extends LitElement {
           <button class="pill glass" aria-label="Choose room: ${group?.name ?? "none"}" @click=${() => { this.sheet = "rooms"; }}>
             ${icon("speaker")}<span>${group?.name ?? "No rooms"}</span>${icon("chevronDown")}</button>
         </header>
-        <main @open=${(e: CustomEvent<MediaItem>) => { this.pushed = { kind: e.detail.kind === "playlist" && e.detail.service === "Sonos" ? "playlist" : "album", item: e.detail }; }}
+        <main @open=${(e: CustomEvent<MediaItem | MusicItem>) => { this.pushed = "ref" in e.detail ? { kind: "music", item: e.detail }
+          : { kind: e.detail.kind === "playlist" && e.detail.service === "Sonos" ? "playlist" : "album", item: e.detail }; }}
           @link-service=${() => { this.sheet = "services"; }} @services=${() => { this.sheet = "services"; }}>
           ${this.house && this.tab === "home" ? nothing : html`<h1>${TABS.find(([t]) => t === this.tab)![1]}</h1>`}
           ${this.tab === "home" && this.house
@@ -389,7 +391,10 @@ export class AppRoot extends LitElement {
                   @toast=${(e: CustomEvent<string>) => this.say(e.detail)}></re-library>`}
         </main>
       </div>
-      ${this.pushed ? html`<div class="push" ?inert=${over}>${this.pushed.kind === "playlist"
+      ${this.pushed ? html`<div class="push" ?inert=${over}>${this.pushed.kind === "music"
+        ? html`<re-music-detail .api=${this.api} .item=${this.pushed.item} .group=${group} .actions=${this.actions}
+          @back=${() => { this.pushed = null; }} @toast=${(e: CustomEvent<string>) => this.say(e.detail)}></re-music-detail>`
+        : this.pushed.kind === "playlist"
         ? html`<re-playlist .api=${this.api} .item=${this.pushed.item} .group=${group} .actions=${this.actions}
           @back=${() => { this.pushed = null; }} @toast=${(e: CustomEvent<string>) => this.say(e.detail)}></re-playlist>`
         : html`<re-album .api=${this.api} .item=${this.pushed.item} .group=${group} .actions=${this.actions}
