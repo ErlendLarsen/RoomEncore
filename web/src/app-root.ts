@@ -22,9 +22,9 @@ import "./views/services-sheet";
 import "./views/item-menu";
 import "./views/playlist-sheet";
 import "./views/scene-editor";
-import type { MenuChoice } from "./views/item-menu";
+import { musicChoices, type MenuChoice } from "./views/item-menu";
 import type { PlaylistSource } from "./views/playlist-sheet";
-import type { Group, MediaItem, Scene } from "@roomencore/client";
+import type { Group, MediaItem, MusicItem, MusicProvider, Scene } from "@roomencore/client";
 import { artSrc, setArtToken } from "./art";
 import { QueueModel } from "./queue-model";
 import { SearchModel } from "./search-model";
@@ -129,7 +129,7 @@ export class AppRoot extends LitElement {
   @state() private pushed: { kind: "album" | "playlist"; item: MediaItem } | null = null;
   /** The ⋯ menu and the playlist sheet float above everything, pushed layers and other sheets included. Their content stays
    *  while they animate out, so only the `Open` flags flip on close. */
-  @state() private menu: { heading: string; choices: MenuChoice[]; item?: MediaItem; source: PlaylistSource } | null = null;
+  @state() private menu: { heading: string; choices: MenuChoice[]; item?: MediaItem | MusicItem; source: PlaylistSource } | null = null;
   @state() private menuOpen = false;
   @state() private adding: PlaylistSource | null = null;
   @state() private addOpen = false;
@@ -263,12 +263,27 @@ export class AppRoot extends LitElement {
     return this.queue;
   }
 
+  private providersP: Promise<MusicProvider[]> | null = null;
+
   private onMore = (e: Event) => {
-    const item = (e as CustomEvent<MediaItem>).detail;
+    const it = (e as CustomEvent<MediaItem | MusicItem>).detail;
+    if ("ref" in it) return this.onMusicMore(it);
+    const item = it;
     const choices: MenuChoice[] = item.queueable ? ["play_now", "next", "end", "playlist"] : ["play_now"]; // a station can't be queued
     this.menu = { heading: item.title, choices, item, source: item.metadata ? { uri: item.uri, metadata: item.metadata } : { uri: item.uri } };
     this.menuOpen = true;
   };
+
+  /** Save shows only when the item's provider can save, which needs the provider list; fetch it once, lazily. */
+  private onMusicMore(item: MusicItem) {
+    this.menu = { heading: item.title, choices: musicChoices(item, []), item, source: { uri: item.ref } };
+    this.menuOpen = true;
+    if (!this.api) return;
+    (this.providersP ??= this.api.providers()).then((ps) => {
+      const caps = ps.find((p) => p.id === item.provider)?.capabilities ?? [];
+      if (this.menu?.item === item) this.menu = { ...this.menu, choices: musicChoices(item, caps) };
+    }, () => { this.providersP = null; });
+  }
 
   private onPlayingMore = (e: Event) => {
     const { title, ...source } = (e as CustomEvent<{ title: string } & PlaylistSource>).detail;
@@ -283,8 +298,14 @@ export class AppRoot extends LitElement {
     this.menuOpen = false;
     if (!m) return;
     if (c === "playlist") { this.adding = m.source; this.addOpen = true; return; }
-    if (!m.item || !group || !this.actions) return this.say("Choose a room first");
-    this.say(this.actions.playItem(group.id, m.item, c, () => this.say("Couldn't add that. Try again.")));
+    const item = m.item;
+    if (c === "save") {
+      if (item && "ref" in item && this.api) this.api.save(item.ref).then(() => this.say("Saved"), () => this.say("Couldn't save that. Try again."));
+      return;
+    }
+    if (!item || !group || !this.actions) return this.say("Choose a room first");
+    const fail = () => this.say("Couldn't add that. Try again.");
+    this.say("ref" in item ? this.actions.playRef(group.id, item, c, fail) : this.actions.playItem(group.id, item, c, fail));
   }
 
   private say(text: string) { this.toast = { text, seq: this.toast.seq + 1 }; }

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { MediaItem, SearchSection } from "@roomencore/client";
+import type { MediaItem, MusicItem, SearchGroup } from "@roomencore/client";
 import { SearchModel } from "../src/search-model";
+import { musicChoices } from "../src/views/item-menu";
 import "../src/views/media-row";
 import "../src/views/search-view";
 import type { MediaRow } from "../src/views/media-row";
@@ -11,39 +12,56 @@ afterEach(() => { vi.useRealTimers(); document.body.innerHTML = ""; });
 const item = (over: Partial<MediaItem> = {}): MediaItem =>
   ({ id: "1", title: "Dreams", subtitle: "Fleetwood Mac", art_url: null, kind: "track", service: "Apple Music",
     uri: "u:1", metadata: null, queueable: true, ...over });
-const section = (title: string): SearchSection => ({ service: "Apple Music", items: [item({ title })] });
+const music = (over: Partial<MusicItem> = {}): MusicItem =>
+  ({ ref: "fake:track:t1", kind: "track", title: "Dreams", subtitle: "Fleetwood Mac", playable: true, browsable: false,
+    editable: false, provider: "fake", ...over });
+const group = (over: Partial<SearchGroup> = {}): SearchGroup =>
+  ({ provider: "fake", name: "Fake Music", status: "ok", sections: { track: [music()] }, next: {}, ...over });
 
 function deferredApi() {
-  const calls: Array<{ q: string; kinds?: string[]; signal?: AbortSignal; resolve: (s: SearchSection[]) => void }> = [];
-  const api = { search: (q: string, kinds?: string[], _l?: number, signal?: AbortSignal) =>
-    new Promise<SearchSection[]>((resolve) => calls.push({ q, kinds, signal, resolve })) };
+  const calls: Array<{ q: string; kinds?: string[]; signal?: AbortSignal; resolve: (g: SearchGroup[]) => void }> = [];
+  const api = { searchAll: (q: string, opts: { kinds?: string[] } = {}, signal?: AbortSignal) =>
+    new Promise<SearchGroup[]>((resolve) => calls.push({ q, kinds: opts.kinds, signal, resolve })) };
   return { api, calls };
 }
 
 describe("SearchModel", () => {
-  it("only the newest answer renders", async () => {
+  it("ra, rad, radi typed fast: one request, and it renders", async () => {
     vi.useFakeTimers();
     const { api, calls } = deferredApi();
     const m = new SearchModel(api, () => {});
-    m.setQuery("dr"); vi.advanceTimersByTime(300);
-    m.setQuery("dre"); vi.advanceTimersByTime(300);
-    expect(calls.map((c) => c.q)).toEqual(["dr", "dre"]);
-    expect(calls[0]!.signal!.aborted).toBe(true);
-    calls[1]!.resolve([section("dre")]);
+    m.setQuery("ra"); vi.advanceTimersByTime(100);
+    m.setQuery("rad"); vi.advanceTimersByTime(100);
+    m.setQuery("radi"); vi.advanceTimersByTime(250);
+    expect(calls.map((c) => c.q)).toEqual(["radi"]);
+    calls[0]!.resolve([group({ sections: { track: [music({ title: "Radio" })] } })]);
     await vi.advanceTimersByTimeAsync(0);
-    calls[0]!.resolve([section("dr")]); // the stale answer arrives last
-    await vi.advanceTimersByTimeAsync(0);
-    expect(m.sections[0]!.items[0]!.title).toBe("dre");
+    expect(m.groups[0]!.sections.track![0]!.title).toBe("Radio");
     expect(m.loading).toBe(false);
   });
 
-  it("waits 300 ms and ignores 1 character", () => {
+  it("only the newest answer renders; the old request is aborted", async () => {
+    vi.useFakeTimers();
+    const { api, calls } = deferredApi();
+    const m = new SearchModel(api, () => {});
+    m.setQuery("dr"); vi.advanceTimersByTime(250);
+    m.setQuery("dre"); vi.advanceTimersByTime(250);
+    expect(calls.map((c) => c.q)).toEqual(["dr", "dre"]);
+    expect(calls[0]!.signal!.aborted).toBe(true);
+    calls[1]!.resolve([group({ name: "dre" })]);
+    await vi.advanceTimersByTimeAsync(0);
+    calls[0]!.resolve([group({ name: "dr" })]);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(m.groups[0]!.name).toBe("dre");
+  });
+
+  it("waits 250 ms and ignores 1 character", () => {
     vi.useFakeTimers();
     const { api, calls } = deferredApi();
     const m = new SearchModel(api, () => {});
     m.setQuery("d"); vi.advanceTimersByTime(1000);
     expect(calls).toHaveLength(0);
-    m.setQuery("dre"); vi.advanceTimersByTime(299);
+    m.setQuery("dre"); vi.advanceTimersByTime(249);
     expect(calls).toHaveLength(0);
     vi.advanceTimersByTime(1);
     expect(calls).toHaveLength(1);
@@ -53,13 +71,24 @@ describe("SearchModel", () => {
     vi.useFakeTimers();
     const { api, calls } = deferredApi();
     const m = new SearchModel(api, () => {});
-    m.setQuery("dre"); vi.advanceTimersByTime(300);
+    m.setQuery("dre"); vi.advanceTimersByTime(250);
     m.setKind("album");
     expect(calls.at(-1)!.kinds).toEqual(["album"]);
   });
 });
 
-async function row(it: MediaItem) {
+describe("musicChoices", () => {
+  it("offers Save only when the provider can save", () => {
+    expect(musicChoices(music(), ["search"])).not.toContain("save");
+    expect(musicChoices(music(), ["search", "save"])).toContain("save");
+  });
+
+  it("an item that can't play gets no play rows", () => {
+    expect(musicChoices(music({ kind: "artist", playable: false, browsable: true }), ["save"])).toEqual(["save"]);
+  });
+});
+
+async function row(it: MediaItem | MusicItem) {
   const el = document.createElement("re-media-row") as MediaRow;
   el.item = it;
   document.body.append(el);
@@ -107,6 +136,20 @@ describe("<re-media-row>", () => {
     }
   });
 
+  it("a browsable music item opens; a playable music track plays and swipes", async () => {
+    const album = await row(music({ kind: "album", browsable: true }));
+    const opened: string[] = [];
+    for (const t of ["open", "play"]) album.addEventListener(t, () => opened.push(t));
+    album.shadowRoot!.querySelector<HTMLElement>(".main")!.click();
+    expect(opened).toEqual(["open"]);
+    const track = await row(music());
+    const fired: string[] = [];
+    for (const t of ["play", "next"]) track.addEventListener(t, () => fired.push(t));
+    track.shadowRoot!.querySelector<HTMLElement>(".main")!.click();
+    swipe(track, 120);
+    expect(fired).toEqual(["play", "next"]);
+  });
+
   it("a track plays on tap", async () => {
     const el = await row(item());
     let played = false;
@@ -117,25 +160,37 @@ describe("<re-media-row>", () => {
 });
 
 describe("<re-search>", () => {
-  const view = async (sections: SearchSection[]) => {
+  const view = async (groups: SearchGroup[], actions: unknown = null) => {
     const el = document.createElement("re-search") as SearchView;
-    el.model = { sections, loading: false, failed: false, query: "dre", kind: "all" } as never;
+    el.model = { groups, loading: false, failed: false, query: "dre", kind: "all" } as never;
+    el.actions = actions as never;
+    el.group = { id: "g1", name: "Kitchen" } as never;
     document.body.append(el);
     await el.updateComplete;
     return el;
   };
 
-  it("relink becomes a Link Spotify row that asks for the services sheet", async () => {
-    const el = await view([{ service: "Spotify", items: [], error: "relink" }]);
+  it("a timed-out provider says so while another shows rows", async () => {
+    const el = await view([group({ name: "Slow", status: "timeout", sections: {} }), group()]);
+    const text = el.shadowRoot!.textContent!;
+    expect(text).toContain("Timed out");
+    expect(el.shadowRoot!.querySelectorAll("re-media-row")).toHaveLength(1);
+  });
+
+  it("needs_reconnect becomes a Link row that asks for the services sheet", async () => {
+    const el = await view([group({ name: "Spotify", status: "needs_reconnect", sections: {} })]);
     let detail: unknown;
     el.addEventListener("link-service", (e) => { detail = (e as CustomEvent).detail; });
     el.shadowRoot!.querySelector<HTMLElement>("[data-link]")!.click();
     expect(detail).toEqual({ service: "Spotify" });
   });
 
-  it("a timed-out service gets one quiet line", async () => {
-    const el = await view([{ service: "Apple Music", items: [], error: "timeout" }]);
-    expect(el.shadowRoot!.textContent).toContain("Apple Music didn't answer. Try again.");
+  it("Play next sends mode next through playRef", async () => {
+    const calls: unknown[][] = [];
+    const actions = { playRef: (...a: unknown[]) => { calls.push(a); return "Playing next"; } };
+    const el = await view([group()], actions);
+    el.shadowRoot!.querySelector("re-media-row")!.dispatchEvent(new CustomEvent("next", { detail: music(), bubbles: true }));
+    expect(calls[0]!.slice(0, 3)).toEqual(["g1", music(), "next"]);
   });
 });
 
@@ -154,10 +209,10 @@ describe("SearchModel chips", () => {
     const { api } = deferredApi();
     let changes = 0;
     const m = new SearchModel(api, () => { changes++; });
-    m.setQuery("dre"); vi.advanceTimersByTime(300);
+    m.setQuery("dre"); vi.advanceTimersByTime(250);
     const before = changes;
     m.setKind("album");
-    expect(changes).toBeGreaterThan(before + 0);
+    expect(changes).toBeGreaterThan(before);
     expect(m.loading).toBe(true);
   });
 });
