@@ -15,6 +15,14 @@ ACCOUNT = "spotify_web"
 MAX_WAIT_S = 5
 
 
+class SpotifyHTTPError(ServiceError):
+    """Spotify answered with an error status the client doesn't handle itself."""
+
+    def __init__(self, status: int, message: str) -> None:
+        super().__init__(message)
+        self.status = status
+
+
 class SpotifyClient:
     def __init__(self, accounts: AccountStore, client_id: str,
                  base_url: str = "https://api.spotify.com", token_url: str = TOKEN_URL,
@@ -55,7 +63,7 @@ class SpotifyClient:
         if status == 404:
             raise NotFound(f"Spotify has no {path}")
         if status >= 400:
-            raise ServiceError(f"Spotify returned {status} for {method} {path}")
+            raise SpotifyHTTPError(status, f"Spotify returned {status} for {method} {path}")
         return data
 
     async def _refresh(self) -> str:

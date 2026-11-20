@@ -43,6 +43,13 @@ class ProviderFactory:
             self._accounts.delete(pid)
         self._store.music_event(dict(CHANGED))
 
+    def fall_back(self, pid: str, fallback: Provider, code: str) -> None:
+        """Put a stand-in provider in pid's slot when the primary loses its sign-in."""
+        if fallback.status() == "not_connected":
+            return
+        self._registry.set_slot(pid, fallback)
+        self._store.music_event({"type": "notice", "code": code})
+
     def _slot(self, pid: str) -> Provider:
         if pid not in self._build:
             raise NotFound(f"unknown provider: {pid}")
