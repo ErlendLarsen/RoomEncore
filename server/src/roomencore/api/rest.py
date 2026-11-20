@@ -7,8 +7,10 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Response
 from pydantic import BaseModel, Field
 
-from roomencore.api.deps import get_backend, get_store
+from roomencore.api.deps import get_backend, get_registry, get_store
 from roomencore.model import Repeat, to_jsonable
+from roomencore.music.ref_registry import Registry
+from roomencore.music.refs import annotate_refs
 from roomencore.sonos.backend import SonosBackend
 from roomencore.state import StateStore
 
@@ -39,8 +41,9 @@ class Regroup(BaseModel):
 
 
 @router.get("/state")
-async def get_state(store: Annotated[StateStore, Depends(get_store)]) -> dict:
-    return to_jsonable(store.snapshot())
+async def get_state(store: Annotated[StateStore, Depends(get_store)],
+                    registry: Annotated[Registry, Depends(get_registry)]) -> dict:
+    return annotate_refs(to_jsonable(store.snapshot()), registry.ref_for_uri)
 
 
 @router.post("/groups/{group_id}/play", status_code=204)

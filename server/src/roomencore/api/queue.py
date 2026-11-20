@@ -13,6 +13,7 @@ from roomencore.errors import RoomEncoreError, error_code
 from roomencore.model import to_jsonable
 from roomencore.music.play import Run, play_ref
 from roomencore.music.ref_registry import Registry
+from roomencore.music.refs import annotate_refs
 from roomencore.sonos.backend import EnqueueMode, SonosBackend
 from roomencore.state import StateStore
 
@@ -42,12 +43,12 @@ class Move(BaseModel):
 
 
 @router.get("")
-async def get_queue(group_id: str, backend: Backend, store: Store,
+async def get_queue(group_id: str, backend: Backend, store: Store, reg: Reg,
                     offset: Annotated[int, Query(ge=0)] = 0,
                     limit: Annotated[int, Query(ge=1, le=500)] = 100) -> dict:
     items, total = await backend.get_queue(group_id, offset, limit)
     group = store.snapshot().groups.get(group_id)
-    return {"items": to_jsonable(items), "total": total,
+    return {"items": annotate_refs(to_jsonable(items), reg.ref_for_uri), "total": total,
             "queue_version": group.queue_version if group else 0}
 
 

@@ -9,6 +9,7 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
 from roomencore.auth import check_ws_token
 from roomencore.model import to_jsonable
+from roomencore.music.refs import annotate_refs
 from roomencore.state import (
     EnqueueFailed,
     MusicEvent,
@@ -22,20 +23,22 @@ router = APIRouter()
 STATE_INTERVAL_S = 0.05  # at most one state message per 50 ms
 
 
-def _state_message(store: StateStore) -> dict:
-    return {"type": "state", "state": to_jsonable(store.snapshot())}
+def _state_message(websocket: WebSocket, store: StateStore) -> dict:
+    state = to_jsonable(store.snapshot())
+    return {"type": "state",
+            "state": annotate_refs(state, websocket.app.state.registry.ref_for_uri)}
 
 
 async def _send_events(websocket: WebSocket, store: StateStore) -> None:
     async with store.subscribe() as events:
-        await websocket.send_json(_state_message(store))
+        await websocket.send_json(_state_message(websocket, store))
         last_state = time.monotonic()
         async for event in events:
             if isinstance(event, StateChanged):
                 wait = STATE_INTERVAL_S - (time.monotonic() - last_state)
                 if wait > 0:
                     await asyncio.sleep(wait)
-                await websocket.send_json(_state_message(store))  # latest, not the event's
+                await websocket.send_json(_state_message(websocket, store))  # latest state
                 last_state = time.monotonic()
             elif isinstance(event, QueueChanged):
                 await websocket.send_json({"type": "queue_changed", "group_id": event.group_id,
