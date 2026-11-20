@@ -163,7 +163,7 @@ export class ApiClient {
   addToMusicPlaylist(ref: string, refs: string[], position?: number) {
     const body: Record<string, unknown> = { refs };
     if (position !== undefined) body.position = position;
-    return this.req<unknown>("POST", `/music/playlists/${enc(ref)}/items`, body);
+    return this.req<{ duplicates: string[] }>("POST", `/music/playlists/${enc(ref)}/items`, body);
   }
   removeFromPlaylist(ref: string, entries: string[]) {
     return this.req<void>("DELETE", `/music/playlists/${enc(ref)}/items`, { entries });

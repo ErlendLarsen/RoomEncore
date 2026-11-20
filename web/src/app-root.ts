@@ -277,7 +277,7 @@ export class AppRoot extends LitElement {
 
   /** Save shows only when the item's provider can save, which needs the provider list; fetch it once, lazily. */
   private onMusicMore(item: MusicItem) {
-    this.menu = { heading: item.title, choices: musicChoices(item, []), item, source: { uri: item.ref } };
+    this.menu = { heading: item.title, choices: musicChoices(item, []), item, source: { ref: item.ref, provider: item.provider } };
     this.menuOpen = true;
     if (!this.api) return;
     (this.providersP ??= this.api.providers()).then((ps) => {
