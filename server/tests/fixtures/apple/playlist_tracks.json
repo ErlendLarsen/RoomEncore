@@ -1,0 +1,5 @@
+{"data": [
+  {"id": "i.A", "type": "library-songs", "attributes": {"name": "One", "artistName": "X", "durationInMillis": 60000, "playParams": {"id": "i.A", "kind": "song", "catalogId": "111"}}},
+  {"id": "i.B", "type": "library-songs", "attributes": {"name": "Two", "artistName": "X", "durationInMillis": 61000, "playParams": {"id": "i.B", "kind": "song", "catalogId": "222"}}},
+  {"id": "i.C", "type": "library-songs", "attributes": {"name": "Three", "artistName": "X", "durationInMillis": 62000}}
+]}

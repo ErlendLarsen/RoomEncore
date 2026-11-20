@@ -34,6 +34,9 @@ class AppleClient:
     async def put(self, path: str, body: Any = None, params: dict | None = None) -> dict:
         return await self._call("PUT", path, params=params, body=body)
 
+    async def patch(self, path: str, body: Any = None, params: dict | None = None) -> dict:
+        return await self._call("PATCH", path, params=params, body=body)
+
     async def delete(self, path: str, params: dict | None = None) -> dict:
         return await self._call("DELETE", path, params=params)
 

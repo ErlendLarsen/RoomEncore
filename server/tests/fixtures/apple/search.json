@@ -1,0 +1,12 @@
+{"results": {
+  "songs": {"href": "/v1/catalog/no/search?term=blue&types=songs", "next": "/v1/catalog/no/search?offset=2&term=blue&types=songs", "data": [
+    {"id": "1440857781", "type": "songs", "attributes": {"name": "Blue Song", "artistName": "Band", "albumName": "Blue", "durationInMillis": 215000, "artwork": {"url": "https://is1-ssl.mzstatic.com/image/thumb/a/{w}x{h}bb.jpg", "width": 3000, "height": 3000}}},
+    {"id": "1440857782", "type": "songs", "attributes": {"name": "Blue Two", "artistName": "Band", "durationInMillis": 180500}}
+  ]},
+  "albums": {"data": [
+    {"id": "1440857700", "type": "albums", "attributes": {"name": "Blue", "artistName": "Band", "artwork": {"url": "https://is1-ssl.mzstatic.com/image/thumb/b/{w}x{h}bb.jpg"}}}
+  ]},
+  "artists": {"data": [{"id": "55", "type": "artists", "attributes": {"name": "Band"}}]},
+  "playlists": {"data": [{"id": "pl.abc", "type": "playlists", "attributes": {"name": "Blue Hits", "curatorName": "Apple Music"}}]},
+  "stations": {"data": [{"id": "ra.1", "type": "stations", "attributes": {"name": "Blue Radio"}}]}
+}}

@@ -1,0 +1,4 @@
+{"results": {
+  "library-songs": {"data": [{"id": "i.Lib1", "type": "library-songs", "attributes": {"name": "Blue (Live)", "artistName": "Band", "durationInMillis": 200000}}]},
+  "library-playlists": {"data": [{"id": "p.Mine", "type": "library-playlists", "attributes": {"name": "Blue mix", "canEdit": true}}]}
+}}
