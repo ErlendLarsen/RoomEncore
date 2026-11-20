@@ -199,10 +199,10 @@ describe("<re-app> library wiring", () => {
   const open = (el: AppRoot, name: string, detail: unknown) =>
     el.shadowRoot!.querySelector("main")!.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }));
 
-  it("link-service opens the services sheet", async () => {
+  it("link-service opens the music accounts sheet", async () => {
     const el = await app();
     open(el, "link-service", { service: "Spotify" }); await el.updateComplete;
-    expect(el.shadowRoot!.querySelector("re-services")!.hasAttribute("open")).toBe(true);
+    expect(el.shadowRoot!.querySelector("re-accounts")!.hasAttribute("open")).toBe(true);
   });
 
   it("open branches on kind: playlist opens re-playlist, album opens re-album", async () => {

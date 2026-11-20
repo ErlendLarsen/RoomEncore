@@ -20,12 +20,13 @@ import "./views/music-detail-view";
 import "./views/library-view";
 import "./views/playlist-view";
 import "./views/services-sheet";
+import "./views/accounts-view";
 import "./views/item-menu";
 import "./views/playlist-sheet";
 import "./views/scene-editor";
 import { musicChoices, type MenuChoice } from "./views/item-menu";
 import type { PlaylistSource } from "./views/playlist-sheet";
-import type { Group, MediaItem, MusicItem, MusicProvider, Scene } from "@roomencore/client";
+import type { Group, MediaItem, MusicItem, MusicProvider, Scene, Shelf } from "@roomencore/client";
 import { artSrc, setArtToken } from "./art";
 import { QueueModel } from "./queue-model";
 import { SearchModel } from "./search-model";
@@ -121,7 +122,7 @@ export class AppRoot extends LitElement {
   @state() private offline = false;
   @state() private paired = false;
   @state() private refused = false;
-  @state() private sheet: "none" | "player" | "rooms" | "group" | "queue" | "services" = "none";
+  @state() private sheet: "none" | "player" | "rooms" | "group" | "queue" | "services" | "accounts" = "none";
   @state() private queueRev = 0;
   @state() private searchRev = 0;
   @state() private libraryRev = 0;
@@ -135,6 +136,7 @@ export class AppRoot extends LitElement {
   @state() private adding: PlaylistSource | null = null;
   @state() private addOpen = false;
   @state() private scenes: Scene[] = [];
+  @state() private shelves: Shelf[] = [];
   /** The scene being edited (null: a new one). Kept while the editor animates out. */
   @state() private editing: Scene | null = null;
   @state() private editorOpen = false;
@@ -195,11 +197,15 @@ export class AppRoot extends LitElement {
       }
       if (e.type === "queue_changed") this.queue?.onQueueChanged(e.group_id, e.queue_version);
       if (e.type === "scenes_changed") void this.loadScenes();
+      if (e.type === "notice" && e.code === "spotify_fallback") this.say("Spotify isn't reachable directly; playing through Sonos");
+      if (e.type === "music_accounts_changed") { this.libraryRev++; void this.loadShelves(); }
+      if (e.type === "playlist_changed") this.libraryRev++;
       this.requestUpdate();
     });
     this.onStatus();
     this.applyRoom();
     void this.loadScenes();
+    void this.loadShelves();
   }
 
   /** Show the group that holds the named room (any case), back on the first tab with nothing open over it. Works before
@@ -223,6 +229,11 @@ export class AppRoot extends LitElement {
   private async loadScenes() {
     if (!this.api) return;
     try { this.scenes = (await this.api.scenes()) ?? []; } catch { /* keep what we have */ }
+  }
+
+  private async loadShelves() {
+    if (!this.api) return;
+    try { this.shelves = (await this.api.home()) ?? []; } catch { /* no shelves: home shows rooms only */ }
   }
 
   private playScene(id: string) {
@@ -366,7 +377,7 @@ export class AppRoot extends LitElement {
         </header>
         <main @open=${(e: CustomEvent<MediaItem | MusicItem>) => { this.pushed = "ref" in e.detail ? { kind: "music", item: e.detail }
           : { kind: e.detail.kind === "playlist" && e.detail.service === "Sonos" ? "playlist" : "album", item: e.detail }; }}
-          @link-service=${() => { this.sheet = "services"; }} @services=${() => { this.sheet = "services"; }}>
+          @link-service=${() => { this.sheet = "accounts"; }} @services=${() => { this.sheet = "accounts"; }}>
           ${this.house && this.tab === "home" ? nothing : html`<h1>${TABS.find(([t]) => t === this.tab)![1]}</h1>`}
           ${this.tab === "home" && this.house
             ? html`<re-house-home .state=${s} .group=${group} .actions=${this.actions}
@@ -379,7 +390,8 @@ export class AppRoot extends LitElement {
             : this.tab === "home"
             ? html`<re-home .state=${s} .group=${group} .actions=${this.actions}
                 .queue=${queue} .rev=${this.queueRev} @queue=${openQueue}
-                .scenes=${this.scenes} .canEdit=${this.canEdit}
+                .scenes=${this.scenes} .canEdit=${this.canEdit} .shelves=${this.shelves}
+                @toast=${(e: CustomEvent<string>) => this.say(e.detail)}
                 @play-scene=${(e: CustomEvent<string>) => this.playScene(e.detail)}
                 @edit-scene=${(e: CustomEvent<string>) => this.editScene(this.scenes.find((x) => x.id === e.detail) ?? null)}
                 @new-scene=${() => this.editScene(null)}
@@ -417,6 +429,9 @@ export class AppRoot extends LitElement {
         @select=${(e: CustomEvent<string>) => { this.store?.select(e.detail); close(); }}></re-room-switcher>
       <re-services ?open=${this.sheet === "services"} .api=${this.api} .canEdit=${this.canEdit} @close=${close}
         @linked=${() => { this.libraryRev++; this.search?.refresh(); }}></re-services>
+      <re-accounts ?open=${this.sheet === "accounts"} .api=${this.api} .canEdit=${this.canEdit} @close=${close}
+        @changed=${() => { this.libraryRev++; this.search?.refresh(); void this.loadShelves(); }}
+        @services=${(e: Event) => { e.stopPropagation(); this.sheet = "services"; }}></re-accounts>
       <re-item-menu ?open=${this.menuOpen} .heading=${this.menu?.heading ?? ""} .choices=${this.menu?.choices ?? []}
         @choose=${(e: CustomEvent<MenuChoice>) => this.onChoose(e.detail, group)} @close=${() => { this.menuOpen = false; }}></re-item-menu>
       <re-playlist-sheet ?house=${this.house} ?open=${this.addOpen} .api=${this.api} .source=${this.adding}

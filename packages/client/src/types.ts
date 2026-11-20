@@ -87,5 +87,12 @@ export type ServerMessage =
   | { type: "state"; state: HouseholdState }
   | { type: "queue_changed"; group_id: string; queue_version: number }
   | { type: "scenes_changed" }
+  | MusicEvent
   | { type: "error"; group_id: string; error: string; detail: string }
   | { type: "pong" };
+
+/** Music events the server sends as-is: accounts changed, a playlist edited, or a notice (e.g. `spotify_fallback`). */
+export type MusicEvent =
+  | { type: "music_accounts_changed" }
+  | { type: "playlist_changed"; ref: string }
+  | { type: "notice"; code: string };

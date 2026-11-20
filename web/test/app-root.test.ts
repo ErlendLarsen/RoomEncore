@@ -24,6 +24,16 @@ async function mount(): Promise<AppRoot> {
 afterEach(() => { document.body.innerHTML = ""; localStorage.clear(); vi.useRealTimers(); });
 
 describe("<re-app>", () => {
+  it("toasts when Spotify falls back to playing through Sonos", async () => {
+    const el = await mount();
+    const store = fakeStore();
+    el.attach(store as never);
+    store.fire({ type: "notice", code: "spotify_fallback" });
+    await el.updateComplete;
+    const toast = el.shadowRoot!.querySelector("re-toast") as HTMLElement & { message: string };
+    expect(toast.message).toContain("through Sonos");
+  });
+
   it("shows pairing when there is no token", async () => {
     const el = await mount();
     expect(el.shadowRoot!.querySelector("re-pairing")).not.toBeNull();
