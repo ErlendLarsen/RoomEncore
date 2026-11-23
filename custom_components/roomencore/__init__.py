@@ -27,7 +27,7 @@ from .websocket import async_setup_websocket
 _LOGGER = logging.getLogger(__name__)
 
 Listener = Callable[[dict], None]
-PLATFORMS = [Platform.MEDIA_PLAYER, Platform.SCENE]
+PLATFORMS = [Platform.BUTTON, Platform.MEDIA_PLAYER, Platform.SCENE, Platform.SWITCH]
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 

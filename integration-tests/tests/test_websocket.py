@@ -49,7 +49,8 @@ async def request(ws, **msg: Any) -> dict:
 
 def forwarded(server: FakeServer) -> list[str]:
     return [f"{r.method} {r.path}" for r in server.requests
-            if r.path not in ("/api/v1/health", "/api/v1/state", "/api/v1/scenes")]
+            if r.path not in ("/api/v1/health", "/api/v1/state", "/api/v1/scenes",
+                                     "/api/v1/automations")]
 
 
 async def test_request_forwards_with_token(hass, ws, fake_server: FakeServer) -> None:
