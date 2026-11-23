@@ -28,9 +28,9 @@ describe("Actions", () => {
     const sent: number[] = [];
     const api = { setGroupVolume: (_g: string, v: number) => { sent.push(v); return Promise.resolve(); } };
     const a = new Actions(store, api as never);
-    for (let v = 1; v <= 20; v++) { a.setGroupVolume("LR", v); vi.advanceTimersByTime(20); } // 400 ms of dragging
+    for (let v = 1; v <= 20; v++) { a.setGroupVolume("LR", v); await vi.advanceTimersByTimeAsync(20); } // 400 ms of dragging
     expect(store.state!.groups.LR!.volume).toBe(20); // the UI follows the finger at once
-    vi.advanceTimersByTime(200);
+    await vi.advanceTimersByTimeAsync(200);
     expect(sent.length).toBeLessThanOrEqual(4);
     expect(sent.at(-1)).toBe(20);
   });

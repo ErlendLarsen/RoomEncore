@@ -86,7 +86,7 @@ export class QueueView extends LitElement {
   private pressTimer: ReturnType<typeof setTimeout> | null = null;
   private swallowClick = false;
   private settings = loadSwipeSettings();
-  private wasOpen = false;
+  private scrolledOnOpen = false;
 
   private sheetDrag: { id: number; y0: number; t0: number; dy: number } | null = null;
   @query(".panel") private panel!: HTMLElement;
@@ -133,12 +133,13 @@ export class QueueView extends LitElement {
 
   protected updated() {
     // Open at the current track, so "what's next" is in view.
-    if (this.open && !this.wasOpen && this.list && this.group) {
+    // Retried until rows exist: an empty list clamps the scroll to 0.
+    if (this.open && !this.scrolledOnOpen && this.list && this.group && (this.model?.total ?? 0) > 0) {
       this.list.scrollTop = Math.max(0, (this.group.queue_position ?? 0) - 1) * ROW;
       this.top = this.list.scrollTop;
+      this.scrolledOnOpen = true;
     }
-    if (!this.open) this.menu = null;
-    this.wasOpen = this.open;
+    if (!this.open) { this.menu = null; this.scrolledOnOpen = false; }
   }
 
   /** Run a queue action on `pos`: optimistic in the model, then the server, then a reload for the truth. */

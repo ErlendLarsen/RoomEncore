@@ -155,3 +155,33 @@ describe("queue sheet drag-to-close", () => {
   it("closes on a flick", async () => expect((await drag(50, 120)).closed).toBe(1));
   it("never follows upward", async () => expect((await drag(-80, 300)).during).toBe("translateY(0px)"));
 });
+
+describe("queue opens at current", () => {
+  it("scrolls once rows arrive after opening at total 0", async () => {
+    const api = fakeQueueApi(0);
+    const m = new QueueModel(api, "LR", () => el.requestUpdate());
+    const el = document.createElement("re-queue") as QueueView;
+    el.open = true;
+    el.group = group({ queue_position: 20 });
+    el.model = m;
+    document.body.append(el);
+    await el.updateComplete;
+    await flush();
+    await el.updateComplete;
+    const list = el.shadowRoot!.querySelector<HTMLElement>(".list")!;
+    expect(m.total).toBe(0);
+    list.scrollTop = 0; // a browser clamps the scroll while the list is empty
+    const real = fakeQueueApi(50);
+    (m as unknown as { api: typeof real }).api = real;
+    m.reload();
+    await flush();
+    await el.updateComplete;
+    expect(m.total).toBe(50);
+    expect(list.scrollTop).toBe(19 * 60);
+    list.scrollTop = 0;
+    m.reload();
+    await flush();
+    await el.updateComplete;
+    expect(list.scrollTop).toBe(0);
+  });
+});
