@@ -186,7 +186,7 @@ class SpotifyWebProvider(ProviderBase):
 
     async def remove_from_playlist(self, ref: str, entries: list[str]) -> None:
         pid = _pid(ref)
-        positions, snap = _parse_entries(entries)
+        positions, _ = _parse_entries(entries)
         uris = await self._track_uris(pid)
         if any(pos >= len(uris) for pos in positions):
             raise PlaylistChanged("That playlist changed; reload it")
@@ -194,7 +194,9 @@ class SpotifyWebProvider(ProviderBase):
         # Spotify removes every copy of a uri, so only whole sets of repeats can go
         if sum(u in gone for u in uris) != len(set(positions)):
             raise PlaylistChanged("Spotify can only remove every copy of a repeated song")
-        body = {"items": [{"uri": u} for u in sorted(gone)], "snapshot_id": snap}
+        # No snapshot_id: with one, Spotify answers 200 and silently removes nothing. The check
+        # against the current uris above stands in for it.
+        body = {"items": [{"uri": u} for u in sorted(gone)]}
         await self._edit("delete", f"/v1/playlists/{pid}/items", body)
 
     async def reorder_playlist(self, ref: str, entries: list[str]) -> None:

@@ -185,11 +185,11 @@ async def test_reorder_around_a_hidden_row_keeps_it_in_place(api, accounts):
     assert order == [2, 1, 0]
 
 
-async def test_remove_sends_uris_and_snapshot(api, accounts):
+async def test_remove_sends_uris_without_snapshot(api, accounts):
     await _prov(api, accounts).remove_from_playlist("spotify:playlist:" + PL, ["1@s1"])
     method, path, _, body = api.calls[-1]
     assert (method, path) == ("DELETE", "/v1/playlists/p1/items")
-    assert body == {"items": [{"uri": "spotify:track:bbb"}], "snapshot_id": "s1"}
+    assert body == {"items": [{"uri": "spotify:track:bbb"}]}
 
 
 async def test_remove_one_copy_of_a_repeated_track_is_refused(api, accounts):
