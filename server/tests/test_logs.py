@@ -51,3 +51,9 @@ def test_registered_secret_is_redacted_anywhere():
     rec = logging.LogRecord("x", logging.DEBUG, "", 0, "saw %s", ("x api-token-123 y",), None)
     assert redact.filter(rec)
     assert rec.getMessage() == "saw x *** y"
+
+
+def test_notify_access_log_quiet():
+    from roomencore.__main__ import configure_logging
+    configure_logging("info")
+    assert logging.getLogger("aiohttp.access").getEffectiveLevel() >= logging.WARNING

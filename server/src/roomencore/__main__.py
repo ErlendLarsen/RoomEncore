@@ -36,9 +36,15 @@ def _demo_providers() -> list[FakeProvider]:
     return [provider("Apple Music", False), provider("Spotify", True)]
 
 
+def configure_logging(level: str) -> None:
+    logging.basicConfig(level=level.upper())
+    # aiohttp logs every speaker NOTIFY at INFO; keep only problems.
+    logging.getLogger("aiohttp.access").setLevel(logging.WARNING)
+
+
 def main() -> None:
     settings = Settings.from_env()
-    logging.basicConfig(level=settings.log_level.upper())
+    configure_logging(settings.log_level)
     registry = Registry()
     build = None
     holder: dict = {}

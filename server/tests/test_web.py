@@ -54,3 +54,13 @@ def test_manifest_has_its_type_and_sw_is_not_cached(web_client):
     assert m.headers["content-type"].startswith("application/manifest+json")
     sw = web_client.get("/sw.js")
     assert sw.headers["cache-control"] == "no-cache"
+
+
+def test_web_head_root(web_client):
+    assert web_client.head("/").status_code == 200
+
+
+def test_unknown_api_404_shape(web_client):
+    r = web_client.get("/api/v1/nope", headers=AUTH)
+    assert r.status_code == 404
+    assert r.json() == {"error": "not_found", "detail": "/api/v1/nope"}

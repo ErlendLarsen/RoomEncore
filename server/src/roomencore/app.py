@@ -7,7 +7,9 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
+from fastapi.exception_handlers import http_exception_handler
 from fastapi.responses import FileResponse, JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from roomencore import __version__
 from roomencore.api import art, library, music_v2, queue, rest, scenes, ws
@@ -72,9 +74,16 @@ def create_app(settings: Settings, backend: SonosBackend | None = None,
         status, code = error_code(exc)
         return JSONResponse({"error": code, "detail": str(exc)}, status_code=status)
 
+    @app.exception_handler(StarletteHTTPException)
+    async def not_found(request: Request, exc: StarletteHTTPException):
+        if exc.status_code == 404 and request.url.path.startswith("/api/"):
+            return JSONResponse({"error": "not_found", "detail": request.url.path},
+                                status_code=404)
+        return await http_exception_handler(request, exc)
+
     public = APIRouter(prefix="/api/v1")
 
-    @public.get("/health")
+    @public.api_route("/health", methods=["GET", "HEAD"])
     async def health() -> dict:
         return {"status": "ok", "version": __version__}
 
@@ -99,7 +108,7 @@ def _serve_web(app: FastAPI, web_dir: Path) -> None:
     """Static files at /, with index.html for app routes; /api keeps its JSON 404s."""
     index = web_dir / "index.html"
 
-    @app.get("/{path:path}", include_in_schema=False)
+    @app.api_route("/{path:path}", methods=["GET", "HEAD"], include_in_schema=False)
     async def web(path: str) -> FileResponse:
         if path.startswith("api/"):
             raise HTTPException(status_code=404)
