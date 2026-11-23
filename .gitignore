@@ -14,6 +14,5 @@ dist/
 spike/.tokens/
 .superpowers/
 .DS_Store
-node_modules/
 web/dist/
 custom_components/roomencore/www/

@@ -1,4 +1,4 @@
-FROM node:22-slim AS web
+FROM --platform=$BUILDPLATFORM node:22-slim AS web
 WORKDIR /src
 COPY package.json package-lock.json tsconfig.base.json ./
 COPY packages/ packages/
