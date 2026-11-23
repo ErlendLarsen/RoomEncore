@@ -88,6 +88,10 @@ class SmapiService:
                 raise InvalidRequest("link not pending or not finished yet") from exc
         await asyncio.to_thread(run)
 
+    async def unlink(self) -> None:
+        """Forget this service's saved login; the Sonos app's own link is untouched."""
+        await asyncio.to_thread(lambda: self._tokens.drop_service(self._service().service_id))
+
     async def _call(self, fn: Callable[[Any], Any]) -> Any:
         def run() -> Any:
             svc = self._service()

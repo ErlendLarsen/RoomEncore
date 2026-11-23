@@ -69,3 +69,7 @@ class SmapiProvider(ProviderBase):
         await self.service.complete_link()
         self._expired = False
         return {"step": "done"}
+
+    async def disconnect(self, which: str | None = None) -> None:
+        await self.service.unlink()
+        self._expired = False

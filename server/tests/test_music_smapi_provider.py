@@ -38,6 +38,9 @@ class Svc:
     async def complete_link(self):
         self.link = True
 
+    async def unlink(self):
+        self.link = False
+
     async def search(self, q, kinds, limit):
         self.calls.append((q, list(kinds), limit))
         if self.fail:
@@ -165,3 +168,9 @@ def test_other_uris_are_none():
     assert spotify_ref_for_uri("x-sonos-http:song%3A1.mp4?sid=204&sn=3") is None
     assert spotify_ref_for_uri("x-sonos-spotify:spotify%3Atrack%3A1?sid=12&sn=1") is None
     assert spotify_ref_for_uri("x-file-cifs://x") is None
+
+
+async def test_disconnect_unlinks_so_status_is_not_connected(svc):
+    p = SmapiProvider(svc, Accs())
+    await p.disconnect()
+    assert p.status() == "not_connected"
