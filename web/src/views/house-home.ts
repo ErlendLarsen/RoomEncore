@@ -47,7 +47,7 @@ export class HouseHome extends LitElement {
     .ctl .mode[aria-pressed=true] { color: var(--fg); }
     .round { width: 58px; height: 58px; border-radius: 50%; background: rgb(255 255 255 / .1); }
     .play { box-shadow: none !important; --icon: 30px; }
-    .next { all: unset; box-sizing: border-box; cursor: pointer; display: block; width: 100%; }
+    .next { all: unset; box-sizing: border-box; cursor: pointer; display: block; width: 100%; text-align: left; }
     .next:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
     .panel { padding: var(--s4) 18px; border-radius: 18px; background: rgb(255 255 255 / .07); box-shadow: none; }
     h3 { display: flex; align-items: baseline; justify-content: space-between; margin: 0 0 var(--s3);
@@ -70,9 +70,9 @@ export class HouseHome extends LitElement {
     .all { display: flex; align-items: center; gap: var(--s3); font-size: 13px; color: var(--fg-2); margin-top: var(--s1); }
     .all re-volume { flex: 1; height: 28px; border-radius: 14px; background: var(--track); --fill: var(--fg-2); }
     .row { display: flex; gap: var(--s3); align-items: center; min-height: 48px; }
-    .row .at { font: 300 20px/1 var(--font-display); width: 52px; flex: none; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .row .at { order: 1; margin-left: auto; text-align: right; font: 300 20px/1 var(--font-display); flex: none; white-space: nowrap; font-variant-numeric: tabular-nums; }
     .row .art { width: 36px; height: 36px; --icon: 16px; }
-    .row .t { min-width: 0; }
+    .row .t { min-width: 0; flex: 1; }
     .row b { display: block; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .row small { font-size: 13px; color: var(--fg-2); }
     .side { display: grid; gap: var(--s4); min-width: 0; }
@@ -113,7 +113,7 @@ export class HouseHome extends LitElement {
         aria-label="${inShown ? "Remove" : "Add"} ${r.name} ${inShown ? "from" : "to"} ${g.name}"
         @click=${() => this.toggleIn(r)}><i>${icon("link")}</i></button>` : nothing}
       <span class="who"><b>${r.name}</b>${status ? html`<small>${status}</small>` : nothing}</span>
-      <span class="v mono" aria-hidden="true">${r.volume}</span>
+      <span class="v num" aria-hidden="true">${r.volume}</span>
     </div>`;
   }
 
@@ -184,7 +184,7 @@ export class HouseHome extends LitElement {
           ${g && g.member_ids.length > 1 ? html`<div class="all">All
             <re-volume .value=${g.volume} label="Volume for ${g.name}"
               @volume=${(e: CustomEvent<number>) => this.actions?.setGroupVolume(g.id, e.detail)}></re-volume>
-            <span class="mono">${g.volume}</span></div>` : nothing}
+            <span class="num">${g.volume}</span></div>` : nothing}
         </section>
         ${this.upNext(g, pos)}
         <re-scenes .scenes=${this.scenes} .canEdit=${this.canEdit}></re-scenes>

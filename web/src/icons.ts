@@ -26,8 +26,9 @@ import plus from "@tabler/icons/outline/plus.svg?raw";
 import toTop from "@tabler/icons/outline/arrow-bar-to-up.svg?raw";
 import edit from "@tabler/icons/outline/pencil.svg?raw";
 import check from "@tabler/icons/outline/check.svg?raw";
+import close from "@tabler/icons/outline/x.svg?raw";
 
-const svgs = { home, search, books, speaker, chevronDown, chevronLeft, wifiOff, play, pause, prev, next, shuffle, repeat,
+const svgs = { close, home, search, books, speaker, chevronDown, chevronLeft, wifiOff, play, pause, prev, next, shuffle, repeat,
   repeatOne, volume, volumeOff, link, music, queue, more, playNext, remove, toTop, album, plus, edit, check };
 export type IconName = keyof typeof svgs;
 

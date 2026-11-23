@@ -19,6 +19,7 @@ export const shared = css`
   .glass { background: var(--glass); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
     border-radius: var(--r-panel); box-shadow: var(--shadow-glass); }
   .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+  .num { font-family: var(--font); font-variant-numeric: tabular-nums; }
   .muted { color: var(--fg-2); }
 `;
 

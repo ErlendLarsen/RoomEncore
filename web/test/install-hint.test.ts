@@ -1,0 +1,38 @@
+import { afterEach, describe, expect, it } from "vitest";
+import "../src/views/install-hint";
+import type { InstallHint } from "../src/views/install-hint";
+
+function setStandalone(v: boolean | undefined) {
+  Object.defineProperty(navigator, "standalone", { value: v, configurable: true });
+}
+
+async function mount() {
+  const el = document.createElement("re-install-hint") as InstallHint;
+  document.body.append(el);
+  await el.updateComplete;
+  return el;
+}
+const shown = (el: InstallHint) => !!el.shadowRoot!.querySelector("[role=note]");
+
+afterEach(() => { document.body.innerHTML = ""; localStorage.clear(); setStandalone(undefined); });
+
+describe("<re-install-hint>", () => {
+  it("shows in iOS Safari when not installed, hides on dismiss, stays hidden", async () => {
+    setStandalone(false);
+    const el = await mount();
+    expect(shown(el)).toBe(true);
+    expect(el.shadowRoot!.textContent).toContain("Add to Home Screen");
+    el.shadowRoot!.querySelector<HTMLButtonElement>("button[aria-label=Dismiss]")!.click();
+    await el.updateComplete;
+    expect(shown(el)).toBe(false);
+    el.remove();
+    expect(shown(await mount())).toBe(false);
+  });
+
+  it("never shows when installed or outside iOS Safari", async () => {
+    setStandalone(true);
+    expect(shown(await mount())).toBe(false);
+    setStandalone(undefined);
+    expect(shown(await mount())).toBe(false);
+  });
+});

@@ -272,7 +272,7 @@ export class QueueView extends LitElement {
         @keydown=${(e: KeyboardEvent) => e.key === "Escape" && this.close()}>
         <div class="head" @pointerdown=${this.headDown} @pointermove=${this.headMove}
           @pointerup=${this.headUp} @pointercancel=${this.headUp}>
-          <h2>Queue <span class="count mono muted">${total}</span></h2>
+          <h2>Queue <span class="count num muted">${total}</span></h2>
           <button aria-label="Close queue" @click=${this.close}>${icon("chevronDown")}</button>
         </div>
         <div class="list" @scroll=${() => { this.top = this.list.scrollTop; }}>
