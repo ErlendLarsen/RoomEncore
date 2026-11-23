@@ -61,12 +61,13 @@ class PlaylistEditor:
     async def remove(self, pl_ref: str, entries: list[str]) -> None:
         provider = await self._editable(pl_ref)
         current = await self._read(pl_ref)
-        ids = {e for e, _ in current}
-        if not entries or any(e not in ids for e in entries):
+        ids = Counter(e for e, _ in current)
+        # An id on more than one row (Apple) can't say which copy goes: refuse, don't guess.
+        if not entries or any(ids[e] != 1 for e in entries):
             raise PlaylistChanged("playlist changed; reload and retry")
         await provider.remove_from_playlist(pl_ref, entries)
         gone = set(entries)
-        self._changed(pl_ref, [x for x in current if x[0] not in gone])
+        self._changed(pl_ref, self._trust(provider, [x for x in current if x[0] not in gone]))
 
     async def reorder(self, pl_ref: str, entries: list[str]) -> None:
         provider = await self._editable(pl_ref)
@@ -75,7 +76,12 @@ class PlaylistEditor:
             raise PlaylistChanged("playlist changed; reload and retry")
         await provider.reorder_playlist(pl_ref, entries)
         by_id = dict(current)
-        self._changed(pl_ref, [(e, by_id[e]) for e in entries])
+        self._changed(pl_ref, self._trust(provider, [(e, by_id[e]) for e in entries]))
+
+    @staticmethod
+    def _trust(provider: Provider, expected: list[Entry]) -> list[Entry] | None:
+        # Positional ids are renumbered by the write: the next edit must use fresh ones.
+        return None if getattr(provider, "positional_entries", False) else expected
 
     async def _editable(self, pl_ref: str) -> Provider:
         kind = parse_ref(pl_ref)[1]

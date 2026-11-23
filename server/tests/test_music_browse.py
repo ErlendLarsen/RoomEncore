@@ -96,3 +96,22 @@ async def test_home_skips_disconnected_and_unsupported():
     shelves = await build_home(reg(off, FakeProvider("spotify", caps=set())))
     assert shelves == []
     assert off.calls["home"] == 0
+
+
+class Unlinked(FakeProvider):
+    async def sonos_linked(self):
+        return False
+
+
+class Broken(FakeProvider):
+    async def sonos_linked(self):
+        raise RuntimeError("speaker offline")
+
+
+def test_providers_report_whether_sonos_can_play_from_the_account(tmp_path, fake, music):
+    r = reg(FakeProvider("fake"), Unlinked("apple"), Broken("spotify"))
+    app = create_app(Settings(data_dir=tmp_path, token=TOKEN), fake, music, registry=r)
+    with TestClient(app) as c:
+        c.headers.update(AUTH)
+        got = {p["id"]: p["sonos_account"] for p in c.get("/api/v1/music/providers").json()}
+    assert got == {"fake": None, "apple": False, "spotify": None}

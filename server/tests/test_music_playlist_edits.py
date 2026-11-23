@@ -85,12 +85,27 @@ async def test_remove_unknown_entry_is_refused(editor, prov):
     assert prov.calls["remove_from_playlist"] == 0
 
 
+async def test_remove_of_an_ambiguous_entry_id_is_refused(editor, prov):
+    prov.playlists["p1"]["entries"].append(("e2", "t2"))  # Apple: one id for both copies
+    with pytest.raises(PlaylistChanged):
+        await editor.remove(P1, ["e2"])
+    assert prov.calls["remove_from_playlist"] == 0
+
+
 async def test_remove_then_entries_trusts_the_write(editor, prov):
     await editor.remove(P1, ["e2"])
     assert order(prov) == ["e1", "e3", "e4"]
     reads = prov.calls["children"]
     assert await editor.entries(P1) == ["e1", "e3", "e4"]
     assert prov.calls["children"] == reads
+
+
+async def test_remove_then_reorder_with_fresh_positional_ids_works(editor, prov):
+    prov.positional_entries = True  # Spotify/Sonos: ids encode position + version
+    await editor.remove(P1, ["e2"])
+    prov.playlists["p1"]["entries"] = [("f1", "t1"), ("f3", "t3"), ("f4", "t4")]
+    await editor.reorder(P1, ["f4", "f1", "f3"])
+    assert order(prov) == ["f4", "f1", "f3"]
 
 
 async def test_add_survives_sync_lag_until_trust_expires(editor, prov, clock):

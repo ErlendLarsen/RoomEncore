@@ -35,6 +35,7 @@ export class AccountsView extends LitElement {
     .act { padding: 0 var(--s4); border-radius: 999px; font-size: 15px; font-weight: 500; background: var(--track); white-space: nowrap; }
     .act.primary { background: var(--fg); color: var(--bg); }
     .err { margin: 0; font-size: 13px; color: var(--danger); }
+    .hint { margin: 0; font-size: 13px; }
     .more { margin-top: var(--s3); width: 100%; min-height: 44px; font-size: 15px; color: var(--fg-2); }
   `];
 
@@ -153,6 +154,9 @@ export class AccountsView extends LitElement {
     return html`<li><div class="line"><span class="n">${p.name}</span>
         <span class="s muted">${STATUS[p.status]}</span></div>
       ${this.controls(p)}
+      ${p.status === "connected" && p.sonos_account === false
+        ? html`<p class="muted hint">Save one ${p.name} favourite in the Sonos app so speakers can play from your account; until then it plays via share links.</p>`
+        : nothing}
       ${disc !== nothing ? html`<div class="line">${disc}</div>` : nothing}
       ${err ? html`<p class="err" role="alert">${err}</p>` : nothing}</li>`;
   }

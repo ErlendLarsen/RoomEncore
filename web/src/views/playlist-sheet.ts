@@ -112,8 +112,10 @@ export class PlaylistSheet extends LitElement {
       title = target.title;
       const { duplicates } = await api.addToMusicPlaylist!(target.ref, [r.ref]);
       rememberPlaylist(target.ref);
-      if (duplicates.length) { this.dup = target; return; }
-      this.fire("toast", `Added to ${title}`);
+      // Apple gives every copy of a song the same id, so an undo could remove the wrong one.
+      const twice = duplicates.length && target.provider === "apple";
+      if (duplicates.length && !twice) { this.dup = target; return; }
+      this.fire("toast", twice ? `Added to ${title} — it's in there twice now` : `Added to ${title}`);
       this.fire("close");
     } catch {
       this.fire("close");

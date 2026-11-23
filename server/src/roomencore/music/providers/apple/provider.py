@@ -78,6 +78,9 @@ class AppleProvider(ProviderBase):
         self._clients = {}
         self._expired = False
 
+    async def sonos_linked(self) -> bool:
+        return await self._sonos.get(APPLE_SID) is not None
+
     def ref_for_uri(self, uri: str) -> str | None:
         return apple_ref_for_uri(uri)
 
@@ -196,6 +199,9 @@ class AppleProvider(ProviderBase):
 
     async def add_to_playlist(self, ref: str, refs: list[str],
                               position: int | None = None) -> list[str] | None:
+        if position is not None:
+            # Copies share one id, so a move after the append could shift the wrong copy.
+            raise NotSupported("Apple Music playlists can only be added to at the end")
         pid = self._pid(ref)
         data = []
         for r in refs:
@@ -204,12 +210,6 @@ class AppleProvider(ProviderBase):
                 raise NotSupported("only songs can be added to an Apple Music playlist")
             data.append({"id": id_, "type": "library-songs" if is_library(id_) else "songs"})
         await self._do("post", f"{ME}/playlists/{pid}/tracks", body={"data": data})
-        if position is not None:
-            entries = [i.entry_id for i in (await self.children(ref)).items]
-            n = len(data)
-            moved = entries[-n:]
-            rest = entries[:-n]
-            await self.reorder_playlist(ref, rest[:position] + moved + rest[position:])
         return None  # Apple assigns new library ids; the editor re-reads
 
     async def remove_from_playlist(self, ref: str, entries: list[str]) -> None:

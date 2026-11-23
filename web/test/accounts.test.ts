@@ -41,6 +41,16 @@ describe("<re-accounts>", () => {
     expect(text).toContain("Not connected");
   });
 
+  it("asks for one saved favourite when Sonos can't play from a connected account", async () => {
+    const { el } = await mount([
+      { ...prov("apple", "Apple Music", "connected"), sonos_account: false },
+      { ...prov("spotify", "Spotify", "connected"), sonos_account: true },
+      { ...prov("tunein", "TuneIn", "connected"), sonos_account: null }]);
+    const hints = [...el.shadowRoot!.querySelectorAll(".hint")].map((h) => h.textContent!);
+    expect(hints.filter((h) => h.includes("favourite in the Sonos app"))).toEqual([
+      expect.stringContaining("Apple Music")]);
+  });
+
   it("takes the Apple token in a password field, sends it, and forgets it", async () => {
     const setItem = vi.spyOn(localStorage, "setItem");
     const { api, q, button, settle } = await mount([prov("apple", "Apple Music", "not_connected")]);

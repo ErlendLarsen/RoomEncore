@@ -6,7 +6,7 @@ import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestServer
 
-from roomencore.errors import InvalidRequest, ProviderAuthExpired
+from roomencore.errors import InvalidRequest, NotSupported, ProviderAuthExpired
 from roomencore.music.accounts import AccountStore
 from roomencore.music.model import Capability
 from roomencore.music.providers.apple.client import AppleClient
@@ -159,6 +159,13 @@ async def test_add_posts_catalogue_songs_and_returns_none(prov, api):
                              {"id": "i.Z", "type": "library-songs"}]}
 
 
+async def test_add_at_a_position_is_refused_before_any_write(prov, api):
+    before = len(api.calls)
+    with pytest.raises(NotSupported):
+        await prov.add_to_playlist("apple:playlist:p.Mine", ["apple:track:9"], 0)
+    assert len(api.calls) == before
+
+
 async def test_remove_deletes_each_entry(prov, api):
     await prov.remove_from_playlist("apple:playlist:p.Mine", ["i.B"])
     method, path, query, _ = api.calls[-1]
@@ -212,3 +219,9 @@ async def test_sonos_target_without_link_is_share_link(prov):
 def test_ref_for_uri(prov):
     assert prov.ref_for_uri("x-sonos-http:song%3A1.mp4?sid=204&flags=8232&sn=3") == \
         "apple:track:1"
+
+
+async def test_sonos_linked_follows_the_sonos_account(prov):
+    assert await prov.sonos_linked() is False
+    prov._sonos = SonosAccs(ServiceAccount(204, 3, "SA_RINCON52231_X"))
+    assert await prov.sonos_linked() is True

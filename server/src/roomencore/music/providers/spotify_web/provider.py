@@ -31,6 +31,7 @@ _SAVED = {"track": "/v1/me/tracks", "album": "/v1/me/albums"}
 class SpotifyWebProvider(ProviderBase):
     id = "spotify"
     name = "Spotify"
+    positional_entries = True  # "{pos}@{snapshot_id}"
     library_kinds = list(_LIBRARY)
 
     def __init__(self, accounts: AccountStore, sonos_accounts: Any,
@@ -90,6 +91,9 @@ class SpotifyWebProvider(ProviderBase):
     async def disconnect(self, which: str | None = None) -> None:
         self._accounts.delete(ACCOUNT)
         self._expired, self._me = False, None
+
+    async def sonos_linked(self) -> bool:
+        return await self._sonos.get(SPOTIFY_SID) is not None
 
     # -- browsing --------------------------------------------------------------------------
     def ref_for_uri(self, uri: str) -> str | None:
@@ -196,10 +200,14 @@ class SpotifyWebProvider(ProviderBase):
     async def reorder_playlist(self, ref: str, entries: list[str]) -> None:
         pid = _pid(ref)
         wanted, snap = _parse_entries(entries)
-        if sorted(wanted) != list(range(len(wanted))):
+        slots = set(wanted)
+        if len(slots) != len(wanted) or min(wanted, default=0) < 0:
             raise InvalidRequest("reorder needs every entry of the playlist exactly once")
-        current = list(range(len(wanted)))
-        for i, want in enumerate(wanted):
+        # Rows children() hides (local or unavailable tracks) leave gaps: they keep their place.
+        moving = iter(wanted)
+        target = [next(moving) if s in slots else s for s in range(max(wanted, default=-1) + 1)]
+        current = list(range(len(target)))
+        for i, want in enumerate(target):
             j = current.index(want)
             if j == i:
                 continue

@@ -166,6 +166,17 @@ async def test_reorder_sends_snapshot(api, accounts):
     assert puts[0][3] == {"range_start": 1, "insert_before": 0, "snapshot_id": "s1"}
 
 
+async def test_reorder_around_a_hidden_row_keeps_it_in_place(api, accounts):
+    # row 1 is a local/unavailable track children() hides, so visible ids are 0 and 2
+    await _prov(api, accounts).reorder_playlist("spotify:playlist:" + PL, ["2@s1", "0@s1"])
+    puts = [c[3] for c in api.calls if c[0] == "PUT"]
+    order = [0, 1, 2]
+    for p in puts:
+        order.insert(p["insert_before"] - (p["insert_before"] > p["range_start"]),
+                     order.pop(p["range_start"]))
+    assert order == [2, 1, 0]
+
+
 async def test_remove_sends_positions_and_snapshot(api, accounts):
     await _prov(api, accounts).remove_from_playlist("spotify:playlist:" + PL, ["1@s1"])
     method, path, _, body = api.calls[-1]
@@ -248,3 +259,9 @@ async def test_connect_then_complete(api, tmp_path):
     assert done == {"step": "done"}
     assert acc.get(ACCOUNT)["refresh_token"] == "first-refresh"
     assert p.status() == "connected"
+
+
+async def test_sonos_linked_follows_the_sonos_account(api, accounts):
+    assert await _prov(api, accounts).sonos_linked() is False
+    linked = _prov(api, accounts, sonos=ServiceAccount(9, 2, "SA_X"))
+    assert await linked.sonos_linked() is True

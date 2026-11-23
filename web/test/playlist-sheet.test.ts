@@ -166,6 +166,16 @@ describe("<re-playlist-sheet> with a music ref", () => {
     expect(events).toEqual([["close", null]]);
   });
 
+  it("an Apple duplicate can't be undone safely, so it never asks and never removes", async () => {
+    const api = musicApi({ addToMusicPlaylist: vi.fn(async () => ({ duplicates: ["apple:track:1"] })) });
+    const { el, events } = await msheet(api, "apple:track:1", "apple");
+    $$(el, "[data-pl]").find((b) => b.textContent!.includes("Mine"))!.click();
+    await settle(el);
+    expect(el.shadowRoot!.textContent).not.toContain("Add anyway?");
+    expect(api.removeFromPlaylist).not.toHaveBeenCalled();
+    expect(events).toEqual([["toast", "Added to Mine — it's in there twice now"], ["close", null]]);
+  });
+
   it("a duplicate kept with Yes toasts and closes", async () => {
     const api = musicApi({ addToMusicPlaylist: vi.fn(async () => ({ duplicates: ["x"] })) });
     const { el, events } = await msheet(api, "sonos:raw:eA", "sonos");

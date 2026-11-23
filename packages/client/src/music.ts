@@ -36,6 +36,8 @@ export interface MusicProvider {
   status: ProviderState;
   capabilities: ProviderCapability[];
   library_kinds: string[];
+  /** Whether Sonos can play from this account; null when it doesn't apply or is unknown. */
+  sonos_account?: boolean | null;
 }
 
 export interface Shelf { title: string; provider: string; items: MusicItem[] }

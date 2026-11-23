@@ -66,7 +66,15 @@ def _page(page: Page) -> dict:
 async def providers(registry: Reg) -> list[dict]:
     return [{"id": p.id, "name": p.name, "status": p.status(),
              "capabilities": sorted(c.value for c in p.capabilities),
-             "library_kinds": list(p.library_kinds)} for p in registry.providers()]
+             "library_kinds": list(p.library_kinds),
+             "sonos_account": await _sonos_linked(p)} for p in registry.providers()]
+
+
+async def _sonos_linked(p) -> bool | None:
+    try:
+        return await p.sonos_linked() if hasattr(p, "sonos_linked") else None
+    except Exception:  # noqa: BLE001 - an offline speaker must not break the list
+        return None
 
 
 @router.get("/music/home")

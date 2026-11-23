@@ -49,9 +49,15 @@ class ProviderBase:
     name = ""
     capabilities: set[Capability] = set()
     library_kinds: list[str] = []
+    # True when entry ids encode position + version, so every write makes them stale.
+    positional_entries = False
 
     def status(self) -> ProviderStatus:
         return "connected"
+
+    async def sonos_linked(self) -> bool | None:
+        """Whether Sonos can play from this account; None when it doesn't apply."""
+        return None
 
     def ref_for_uri(self, uri: str) -> str | None:
         return None

@@ -21,6 +21,7 @@ PAGE = 100
 class SonosLocalProvider(ProviderBase):
     id = "sonos"
     name = "Sonos"
+    positional_entries = True  # "{pos}@{update_id}"
 
     def __init__(self, backend: SonosBackend, resolve: Resolve) -> None:
         self._backend = backend
