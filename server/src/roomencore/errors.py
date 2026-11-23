@@ -49,6 +49,10 @@ class ServiceError(RoomEncoreError):
     """The music service returned an error."""
 
 
+class Unavailable(RoomEncoreError):
+    """The feature needs something this server is not running (e.g. speakers)."""
+
+
 ERROR_CODES: dict[type[RoomEncoreError], tuple[int, str]] = {
     ProviderBusy: (503, "busy"),
     NotFound: (404, "not_found"),
@@ -61,6 +65,7 @@ ERROR_CODES: dict[type[RoomEncoreError], tuple[int, str]] = {
     NotEditable: (403, "not_editable"),
     PlaylistChanged: (409, "playlist_changed"),
     ServiceError: (502, "service_error"),
+    Unavailable: (503, "unavailable"),
 }
 
 

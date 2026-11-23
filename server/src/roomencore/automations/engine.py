@@ -200,6 +200,12 @@ class Engine:
         """Run now, ignoring enabled, cooldown and conditions (Test now, Shortcuts)."""
         return await self._execute(self.automations.get(id), trigger)
 
+    def launch(self, id: str, trigger: str = "manual") -> None:
+        """Start `run` in the background (the API answers 202 straight away)."""
+        task = asyncio.create_task(self.run(id, trigger))
+        self._runs.add(task)
+        task.add_done_callback(self._runs.discard)
+
     async def run_nested(self, ctx: ActionContext, id: str) -> None:
         if id in ctx.chain:
             raise InvalidRequest(f"automation {id} would run itself")
