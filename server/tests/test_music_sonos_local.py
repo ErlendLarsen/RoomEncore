@@ -11,19 +11,26 @@ from roomencore.sonos.fake import FakeBackend
 from roomencore.state import StateStore
 
 RADIO = "x-sonosapi-stream:s1234?sid=254&flags=8224&sn=0"
+ALBUM_CLS = "object.container.album.musicAlbum"
+PLIST = "x-rincon-cpcontainer:1006206cplaylist%3a1?sid=204&flags=8300&sn=3"
+PLIST_CLS = "object.container.playlistContainer"
 ALBUM = "x-rincon-cpcontainer:1004206calbum%3a1?sid=204&flags=8300&sn=3"
 
 
-def _media(id_, uri, kind="favorite", title=None):
+def _media(id_, uri, kind="favorite", title=None, cls=None):
+    meta = f"<didl:{id_}><upnp:class>{cls}</upnp:class>" if cls else f"<didl:{id_}>"
     return MediaItem(id=id_, title=title or id_, subtitle=None, art_url=None, kind=kind,
-                     service="Sonos", uri=uri, metadata=f"<didl:{id_}>")
+                     service="Sonos", uri=uri, metadata=meta)
 
 
 @pytest.fixture
 def backend():
     b = FakeBackend([("RINCON_A", "Kitchen")])
-    b.favorites = [_media("FV:2/1", ALBUM, title="Album fav"),
-                   _media("FV:2/2", RADIO, kind="station", title="Radio fav")]
+    b.favorites = [_media("FV:2/1", ALBUM, title="Album fav", cls=ALBUM_CLS),
+                   _media("FV:2/2", RADIO, kind="station", title="Radio fav"),
+                   _media("FV:2/3", PLIST, title="List fav", cls=PLIST_CLS),
+                   _media("FV:2/4", "x-sonos-http:t.mp3", title="Song fav",
+                          cls="object.item.audioItem.musicTrack")]
     b.playlists = {"SQ:1": ("Mix", [_media(f"t{i}", f"x-file:t{i}", kind="track")
                                     for i in range(4)])}
     return b
@@ -45,8 +52,10 @@ def test_identity(prov):
 async def test_library_favourites(prov):
     items = (await prov.library("favourites")).items
     assert [(i.ref, i.kind, i.title) for i in items] == [
-        ("sonos:track:fav:FV:2/1", "track", "Album fav"),
-        ("sonos:station:fav:FV:2/2", "station", "Radio fav")]
+        ("sonos:album:fav:FV:2/1", "album", "Album fav"),
+        ("sonos:station:fav:FV:2/2", "station", "Radio fav"),
+        ("sonos:playlist:fav:FV:2/3", "playlist", "List fav"),
+        ("sonos:track:fav:FV:2/4", "track", "Song fav")]
     assert all(i.playable and not i.browsable for i in items)
 
 
@@ -58,8 +67,18 @@ async def test_library_playlists(prov):
 
 
 async def test_favourite_target_is_stored_uri_and_metadata(prov):
-    t = await prov.sonos_target("sonos:track:fav:FV:2/1")
-    assert t == PlayTarget(uri=ALBUM, metadata="<didl:FV:2/1>", how="enqueue")
+    t = await prov.sonos_target("sonos:album:fav:FV:2/1")
+    assert t == PlayTarget(uri=ALBUM, metadata=f"<didl:FV:2/1><upnp:class>{ALBUM_CLS}</upnp:class>",
+                           how="enqueue")
+
+
+async def test_playlist_favourite_is_a_favourite_not_a_sonos_playlist(prov):
+    assert (await prov.item("sonos:playlist:fav:FV:2/3")).title == "List fav"
+    assert (await prov.sonos_target("sonos:playlist:fav:FV:2/3")).uri == PLIST
+
+
+async def test_old_track_refs_to_container_favourites_still_play(prov):
+    assert (await prov.sonos_target("sonos:track:fav:FV:2/1")).uri == ALBUM
 
 
 async def test_radio_favourite_is_set_uri(prov):

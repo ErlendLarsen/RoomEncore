@@ -10,7 +10,7 @@ from collections.abc import Awaitable, Callable
 from ...errors import NotFound, PlaylistChanged
 from ...model import MediaItem
 from ...sonos.backend import SonosBackend
-from ..model import Capability, Item, Page, PlayTarget, make_ref, parse_ref
+from ..model import Capability, Item, Kind, Page, PlayTarget, make_ref, parse_ref
 from ..streams import is_stream
 from .base import ProviderBase
 
@@ -38,10 +38,10 @@ class SonosLocalProvider(ProviderBase):
 
     async def item(self, ref: str) -> Item:
         _, kind, id_ = parse_ref(ref)
-        if kind == "playlist":
-            return self._pl_item(await self._playlist(id_))
         if id_.startswith("fav:"):
             return self._fav_item(await self._favourite(id_[4:]))
+        if kind == "playlist":
+            return self._pl_item(await self._playlist(id_))
         raise NotFound(f"{ref} not found")
 
     async def children(self, ref: str, cursor: str | None = None) -> Page:
@@ -55,10 +55,10 @@ class SonosLocalProvider(ProviderBase):
 
     async def sonos_target(self, ref: str) -> PlayTarget:
         _, kind, id_ = parse_ref(ref)
-        if kind == "playlist":
-            m = await self._playlist(id_)
-        elif id_.startswith("fav:"):
+        if id_.startswith("fav:"):
             m = await self._favourite(id_[4:])
+        elif kind == "playlist":
+            m = await self._playlist(id_)
         elif id_.startswith("pl:") and "#" in id_:
             pid, pos = id_[3:].rsplit("#", 1)
             items, _ = await self._backend.get_playlist_items(pid, int(pos), 1)
@@ -132,7 +132,7 @@ class SonosLocalProvider(ProviderBase):
         raise NotFound(f"playlist {pid} not found")
 
     def _fav_item(self, m: MediaItem) -> Item:
-        kind = "station" if is_stream(m.uri or "") else "track"
+        kind = "station" if is_stream(m.uri or "") else _fav_kind(m.metadata or "")
         return Item(ref=make_ref(self.id, kind, f"fav:{m.id}"), kind=kind, title=m.title,
                     subtitle=m.subtitle, art_url=m.art_url, duration_s=None,
                     provider=self.id)
@@ -146,3 +146,12 @@ class SonosLocalProvider(ProviderBase):
         return Item(ref=make_ref(self.id, "track", f"pl:{pid}#{pos}"), kind="track",
                     title=m.title, subtitle=m.subtitle, art_url=m.art_url, duration_s=None,
                     provider=self.id, entry_id=f"{pos}@{uid}")
+
+
+def _fav_kind(didl: str) -> Kind:
+    """A favourite may be a whole album or playlist; its DIDL class says which."""
+    if "object.container.album" in didl:
+        return "album"
+    if "object.container" in didl:
+        return "playlist"
+    return "track"
