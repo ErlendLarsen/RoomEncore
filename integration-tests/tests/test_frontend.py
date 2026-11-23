@@ -19,7 +19,7 @@ async def test_registers_built_card(hass: HomeAssistant, hass_client_no_auth,
     with (patch.object(frontend, "WWW", tmp_path),
           patch.object(frontend, "add_extra_js_url") as add):
         assert await async_setup_component(hass, DOMAIN, {})
-    add.assert_called_once_with(hass, "/roomencore_static/roomencore-panel.js?v=0.4.5")
+    add.assert_called_once_with(hass, "/roomencore_static/roomencore-panel.js?v=0.5.0")
     client = await hass_client_no_auth()
     resp = await client.get("/roomencore_static/roomencore-panel.js")
     assert resp.status == 200
