@@ -148,7 +148,7 @@ async def test_two_entries_need_entry_id(hass, ws, fake_server: FakeServer) -> N
 
 
 async def test_bad_method_rejected(hass, ws, fake_server: FakeServer) -> None:
-    reply = await request(ws, method="PATCH", path="/api/v1/groups")
+    reply = await request(ws, method="OPTIONS", path="/api/v1/groups")
     assert not reply["success"]
 
 

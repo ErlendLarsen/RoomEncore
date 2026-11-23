@@ -7,6 +7,9 @@ import pytest
 from custom_components.roomencore.policy import allowed
 
 G = "/api/v1/groups/RINCON_A%3A12"
+# refs as the card sends them (encodeURIComponent); Sonos favourite ids carry a slash
+SP = "spotify%3Aplaylist%3Aspotify%3Aplaylist%3Aabc"
+FAV = "sonos%3Afavorite%3Afav%3AFV%3A2%2F14"
 
 ANYONE = [
     ("GET", "/api/v1/state"),
@@ -33,6 +36,27 @@ ANYONE = [
     ("POST", "/api/v1/library/playlists/SQ%3A3/items"),
     ("GET", "/api/v1/scenes"),
     ("POST", "/api/v1/scenes/abc123/play"),
+    # music providers (0.5.x)
+    ("GET", "/api/v1/search?q=AC%2FDC&kinds=track%2Calbum&providers=spotify%2Capple&limit=10"),
+    ("GET", "/api/v1/search?q=x"),
+    ("GET", "/api/v1/search/more?provider=spotify&kind=track&q=x&cursor=abc&limit=50"),
+    ("GET", "/api/v1/search/more?provider=spotify&kind=track&q=x&cursor=abc"),
+    ("GET", "/api/v1/music/providers"),
+    ("GET", "/api/v1/music/home"),
+    ("GET", f"/api/v1/music/items/{SP}"),
+    ("GET", f"/api/v1/music/items/{FAV}"),
+    ("GET", f"/api/v1/music/items/{SP}/children"),
+    ("GET", f"/api/v1/music/items/{SP}/children?cursor=abc"),
+    ("GET", "/api/v1/music/spotify/library/playlist"),
+    ("GET", "/api/v1/music/spotify/library/album?cursor=abc"),
+    ("POST", f"{G}/queue/items"),
+    ("POST", "/api/v1/music/spotify/playlists"),
+    ("POST", f"/api/v1/music/playlists/{SP}/items"),
+    ("DELETE", f"/api/v1/music/playlists/{SP}/items"),
+    ("PUT", f"/api/v1/music/playlists/{SP}/order"),
+    ("PATCH", f"/api/v1/music/playlists/{SP}"),
+    ("PUT", f"/api/v1/music/library/{SP}"),
+    ("DELETE", f"/api/v1/music/library/{SP}"),
 ]
 
 ADMIN = [
@@ -41,6 +65,11 @@ ADMIN = [
     ("POST", "/api/v1/scenes"),
     ("PUT", "/api/v1/scenes/abc123"),
     ("DELETE", "/api/v1/scenes/abc123"),
+    ("POST", "/api/v1/music/accounts/spotify/connect"),
+    ("POST", "/api/v1/music/accounts/apple/complete"),
+    ("DELETE", "/api/v1/music/accounts/spotify"),
+    ("DELETE", "/api/v1/music/accounts/spotify?which=web"),
+    ("DELETE", f"/api/v1/music/playlists/{SP}"),
 ]
 
 DENIED = [
@@ -94,6 +123,20 @@ DENIED = [
     ("POST", f"{G}/queue/x/play"),
     ("GET", "/api/v1/settings"),
     ("PATCH", "/api/v1/groups"),
+    # ref routes: an encoded slash is fine inside a ref, dot segments and other escapes are not
+    ("GET", "/api/v1/music/items/a%2F..%2F..%2Fstate"),
+    ("GET", "/api/v1/music/items/a%2f..%2fstate/children"),
+    ("GET", "/api/v1/music/items/a%2E%2E"),
+    ("GET", "/api/v1/music/items/a%5Cb"),
+    ("GET", "/api/v1/music/items/a%2Fb/children/x"),
+    ("GET", f"/api/v1/music/items/{SP}?x=1"),
+    ("GET", "/api/v1/music/spotify%2Fx/library/playlist"),
+    ("GET", "/api/v1/music/spotify/library/playlist?cursor=a&cursor=b"),
+    ("GET", "/api/v1/search?q=x&token=y"),
+    ("GET", "/api/v1/search/more?provider=spotify&kind=track&q=x&cursor=a&next=b"),
+    ("POST", f"{G}/queue/items?x=1"),
+    ("GET", f"/api/v1/music/playlists/{SP}"),
+    ("DELETE", "/api/v1/music/accounts/spotify?which=web&x=1"),
 ]
 
 

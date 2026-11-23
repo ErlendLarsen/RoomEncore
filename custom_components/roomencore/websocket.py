@@ -21,7 +21,7 @@ if TYPE_CHECKING:
     from . import RoomEncoreConfigEntry
 
 ENTRY = vol.Optional("entry_id")
-METHODS = ("GET", "POST", "PUT", "DELETE")
+METHODS = ("GET", "POST", "PUT", "PATCH", "DELETE")
 
 
 @callback
