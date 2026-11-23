@@ -1,0 +1,84 @@
+import pytest
+
+from roomencore.automations.actions import ActionContext
+from roomencore.errors import InvalidRequest
+
+from .automation_harness import Harness
+
+
+@pytest.fixture
+async def h(tmp_path):
+    return await Harness(tmp_path).start()
+
+
+def ctx(h):
+    async def sleep(s):
+        h.sleeps.append(s)
+    return ActionContext(h.fake, h.store, h.scenes, h.automations, h.engine, sleep=sleep)
+
+
+async def act(h, cfg, c=None):
+    c = c or ctx(h)
+    await h.automations.registry.actions[cfg["type"]].impl(c, cfg)
+    return c
+
+
+async def test_set_volume_absolute_and_delta_are_clamped(h):
+    await act(h, {"type": "set_volume", "rooms": ["RINCON_A"], "volume": 150})
+    assert h.volume("RINCON_A") == 100
+    await act(h, {"type": "set_volume", "rooms": ["RINCON_A", "RINCON_B"], "delta": -30})
+    assert (h.volume("RINCON_A"), h.volume("RINCON_B")) == (70, 0)
+
+
+async def test_set_volume_fade_steps_once_per_second(h):
+    await act(h, {"type": "set_volume", "rooms": ["RINCON_C"], "volume": 60, "fade_s": 4})
+    assert h.sleeps == [1, 1, 1]
+    assert h.volume("RINCON_C") == 60
+
+
+async def test_mute_and_unknown_room_is_skipped(h):
+    c = await act(h, {"type": "mute", "rooms": ["RINCON_C", "RINCON_X"], "muted": True})
+    assert h.store.snapshot().rooms["RINCON_C"].muted is True
+    assert c.skipped == ["RINCON_X"]
+
+
+async def test_pause_all_pauses_only_playing_groups(h):
+    await h.fake.play("RINCON_A")
+    await act(h, {"type": "pause"})
+    groups = h.store.snapshot().groups
+    assert groups["RINCON_A"].playback == "paused"
+    assert groups["RINCON_B"].playback == "stopped"
+
+
+async def test_group_then_ungroup(h):
+    await act(h, {"type": "group", "coordinator": "RINCON_A", "members": ["RINCON_B"]})
+    assert h.store.snapshot().rooms["RINCON_B"].group_id == "RINCON_A"
+    await act(h, {"type": "ungroup", "rooms": ["RINCON_B"]})
+    assert h.store.snapshot().rooms["RINCON_B"].group_id == "RINCON_B"
+
+
+async def test_group_without_coordinator_fails(h):
+    h.fake.set_unavailable("RINCON_A")
+    with pytest.raises(InvalidRequest):
+        await act(h, {"type": "group", "coordinator": "RINCON_A", "members": ["RINCON_B"]})
+
+
+async def test_play_source_enqueues_and_announces(h):
+    seen = []
+    h.store.source_started = lambda *a: seen.append(a)
+    await act(h, {"type": "play_source", "rooms": ["RINCON_C"],
+                  "source": {"id": "pl1", "uri": "x-file:song", "title": "Song"}})
+    g = h.store.snapshot().groups["RINCON_C"]
+    assert g.playback == "playing"
+    assert g.track.uri == "x-file:song"
+    assert seen == [("RINCON_C", "pl1", "x-file:song")]
+
+
+async def test_play_source_with_no_rooms_fails(h):
+    with pytest.raises(InvalidRequest):
+        await act(h, {"type": "play_source", "rooms": ["RINCON_X"], "source": {"uri": "x"}})
+
+
+async def test_wait_uses_context_sleep(h):
+    await act(h, {"type": "wait", "seconds": 5})
+    assert h.sleeps == [5]

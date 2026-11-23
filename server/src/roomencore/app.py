@@ -16,6 +16,9 @@ from roomencore.api import art, library, music_v2, queue, rest, scenes, ws
 from roomencore.api import music as music_api
 from roomencore.api import settings as settings_api
 from roomencore.auth import Unauthorized, load_or_create_token, require_token
+from roomencore.automations.build import build_registry as automation_registry
+from roomencore.automations.engine import Engine
+from roomencore.automations.store import AutomationStore
 from roomencore.config import Settings
 from roomencore.db import open_db
 from roomencore.errors import RoomEncoreError, error_code
@@ -43,6 +46,7 @@ def create_app(settings: Settings, backend: SonosBackend | None = None,
     async def lifespan(_: FastAPI):
         if backend is not None:
             await backend.start(store)
+            await engine.start()
         # Fire and forget: a slow or absent Supervisor must never delay startup.
         announcing = asyncio.create_task(announce(settings, app.state.token))
         locating = asyncio.create_task(_ha_location(settings, settings_store, store))
@@ -52,6 +56,7 @@ def create_app(settings: Settings, backend: SonosBackend | None = None,
             announcing.cancel()
             locating.cancel()
             if backend is not None:
+                await engine.stop()
                 await backend.stop()
             db.close()
 
@@ -63,6 +68,9 @@ def create_app(settings: Settings, backend: SonosBackend | None = None,
     app.state.music = music if music is not None else Music([])
     app.state.scenes = SceneStore(db)
     app.state.settings_store = settings_store
+    app.state.automations = AutomationStore(db, automation_registry())
+    engine = Engine(store, backend, app.state.scenes, app.state.automations, settings_store)
+    app.state.engine = engine if backend is not None else None
     app.state.registry = registry if registry is not None else Registry()
     app.state.accounts = AccountStore(settings.data_dir / "music-accounts.json")
     app.state.search_cache = SearchCache()

@@ -53,8 +53,22 @@ class MusicEvent:
     payload: dict
 
 
+@dataclass(frozen=True)
+class AutomationRan:
+    id: str
+    name: str
+    ok: bool
+    error: str | None
+    trigger: str
+
+
+@dataclass(frozen=True)
+class AutomationsChanged:
+    pass
+
+
 Event = (StateChanged | QueueChanged | EnqueueFailed | ScenesChanged | SettingsChanged
-         | SourceStarted | MusicEvent)
+         | SourceStarted | MusicEvent | AutomationRan | AutomationsChanged)
 
 
 class Subscription:
@@ -123,6 +137,13 @@ class StateStore:
 
     def source_started(self, group_id: str, item_id: str | None, uri: str) -> None:
         self._emit(SourceStarted(group_id, item_id, uri))
+
+    def automation_ran(self, id: str, name: str, ok: bool, error: str | None,
+                       trigger: str) -> None:
+        self._emit(AutomationRan(id, name, ok, error, trigger))
+
+    def automations_changed(self) -> None:
+        self._emit(AutomationsChanged())
 
     @asynccontextmanager
     async def subscribe(self) -> AsyncIterator[Subscription]:

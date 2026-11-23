@@ -11,6 +11,8 @@ from roomencore.auth import check_ws_token
 from roomencore.model import to_jsonable
 from roomencore.music.refs import annotate_refs
 from roomencore.state import (
+    AutomationRan,
+    AutomationsChanged,
     EnqueueFailed,
     MusicEvent,
     QueueChanged,
@@ -53,6 +55,12 @@ async def _send_events(websocket: WebSocket, store: StateStore) -> None:
                 await websocket.send_json({"type": "settings_changed"})
             elif isinstance(event, MusicEvent):
                 await websocket.send_json(event.payload)
+            elif isinstance(event, AutomationRan):
+                await websocket.send_json({"type": "automation_ran", "id": event.id,
+                                           "name": event.name, "ok": event.ok,
+                                           "error": event.error, "trigger": event.trigger})
+            elif isinstance(event, AutomationsChanged):
+                await websocket.send_json({"type": "automations_changed"})
 
 
 async def _receive(websocket: WebSocket) -> None:
