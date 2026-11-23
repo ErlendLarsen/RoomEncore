@@ -437,7 +437,7 @@ class SocoBackend:
                 item_uri, item_meta = library.share_link_didl(coord, uri)
             first = add_to_active_queue(coord, item_uri, item_meta, position,
                                         timeout=ENQUEUE_TIMEOUT_S)
-            if mode == "play_now":
+            if mode in ("play_now", "replace"):
                 play_from_active_queue(coord, first - 1)
 
         await self._run(group_id, apply)

@@ -403,8 +403,10 @@ class LibrarySpeaker(StubSpeaker):
     def __init__(self, uid, name, ip):
         super().__init__(uid, name, ip)
         self.calls = []
-        self.avTransport = SimpleNamespace(GetMediaInfo=self._media_info,
-                                           AddURIToQueue=self._add)
+        self.avTransport = SimpleNamespace(
+            GetMediaInfo=self._media_info, AddURIToQueue=self._add,
+            Seek=lambda args: self.calls.append(("Seek", dict(args))),
+            Play=lambda args: self.calls.append(("Play", dict(args))))
         self.queue_service = SimpleNamespace(
             AddURI=self._queue_add,
             RemoveAllTracks=lambda args: self.calls.append(("RemoveAllTracks", dict(args))))
@@ -508,6 +510,21 @@ async def test_enqueue_writes_into_the_playing_private_queue():
         assert share["EnqueuedURI"] == "spotify%3atrack%3a6rqhFgbbKwnb9MLmUQDhG6"
         assert "<DIDL-Lite" in share["EnqueuedURIMetaData"]
         assert "AddURIToQueue" not in a.calls and "clear_queue" not in a.calls
+    finally:
+        await backend.stop()
+
+
+async def test_soco_enqueue_replace_plays_first():
+    a = LibrarySpeaker("A", "Bathroom", "10.0.0.5")
+    a.media_uri = "x-rincon-queue:A#16"
+    backend, _ = await start([a], poll=60)
+    a.calls.clear()
+    try:
+        await backend.enqueue("A", "x-sonos-http:t", "<m/>", "replace")
+        writes = [c[0] for c in a.calls if isinstance(c, tuple)]
+        assert writes == ["RemoveAllTracks", "AddURI", "Seek", "Play"]
+        seek = next(c[1] for c in a.calls if isinstance(c, tuple) and c[0] == "Seek")
+        assert seek["Target"] == 1
     finally:
         await backend.stop()
 
