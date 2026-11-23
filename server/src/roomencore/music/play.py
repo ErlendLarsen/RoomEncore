@@ -32,6 +32,8 @@ async def play_ref(backend: SonosBackend, store: StateStore, registry: Registry,
 
     async def run() -> None:
         await backend.enqueue(group_id, target.uri, target.metadata, mode)
+        if mode in ("play_now", "replace"):
+            store.source_started(group_id, context if in_context else ref, target.uri)
         if not in_context or (mode == "play_now" and not start):
             return  # play_now already started the container's first track
         group = store.snapshot().groups.get(group_id)

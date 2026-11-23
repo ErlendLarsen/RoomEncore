@@ -28,8 +28,10 @@ async def play_scene(backend: SonosBackend, store: StateStore, scene: Scene) -> 
     if not source.queueable:
         # radio: shuffle/repeat mean nothing
         await backend.enqueue(group_id, source.uri, source.metadata, "play_now")
+        store.source_started(group_id, source.id, source.uri)
         return
     await backend.queue_clear(group_id)
     await backend.enqueue(group_id, source.uri, source.metadata, "play_now")
+    store.source_started(group_id, source.id, source.uri)
     # after the source starts: Sonos can reset play mode when the queue changes
     await backend.set_play_mode(group_id, scene.shuffle, scene.repeat)

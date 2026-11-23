@@ -40,13 +40,21 @@ class SettingsChanged:
 
 
 @dataclass(frozen=True)
+class SourceStarted:
+    """RoomEncore itself started something (a playlist, album, station) in a group."""
+    group_id: str
+    item_id: str | None
+    uri: str
+
+
+@dataclass(frozen=True)
 class MusicEvent:
     """A music push (playlist_changed, music_accounts_changed), sent to clients as-is."""
     payload: dict
 
 
 Event = (StateChanged | QueueChanged | EnqueueFailed | ScenesChanged | SettingsChanged
-         | MusicEvent)
+         | SourceStarted | MusicEvent)
 
 
 class Subscription:
@@ -112,6 +120,9 @@ class StateStore:
 
     def settings_changed(self) -> None:
         self._emit(SettingsChanged())
+
+    def source_started(self, group_id: str, item_id: str | None, uri: str) -> None:
+        self._emit(SourceStarted(group_id, item_id, uri))
 
     @asynccontextmanager
     async def subscribe(self) -> AsyncIterator[Subscription]:

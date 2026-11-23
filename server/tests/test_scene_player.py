@@ -139,3 +139,15 @@ async def test_no_source_only_groups_and_volumes(fake):
     assert state.rooms["RINCON_C"].volume == 40
     assert group.playback == "stopped"
     assert group.track is None
+
+
+async def test_scene_play_emits_source_started(fake):
+    from roomencore.state import SourceStarted
+    store = await started(fake)
+    src = MediaItem(id="p1", title="Mix", subtitle=None, art_url=None, kind="playlist",
+                    service="Sonos", uri="uri:mix", metadata=None, queueable=True)
+    async with store.subscribe() as sub:
+        await play_scene(fake, store, scene(rooms=(("RINCON_A", 10),), coordinator="RINCON_A",
+                                            source=src))
+        events = [e for e in sub._events if isinstance(e, SourceStarted)]
+    assert events == [SourceStarted("RINCON_A", "p1", "uri:mix")]
