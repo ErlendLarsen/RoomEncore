@@ -25,7 +25,6 @@ _SEARCHABLE = ("track", "album", "artist", "playlist")
 _LIBRARY = {"playlists": ("/v1/me/playlists", None, "playlist"),
             "albums": ("/v1/me/albums", "album", "album"),
             "tracks": ("/v1/me/tracks", "track", "track")}
-_SAVED = {"track": "/v1/me/tracks", "album": "/v1/me/albums"}
 
 
 class SpotifyWebProvider(ProviderBase):
@@ -139,10 +138,10 @@ class SpotifyWebProvider(ProviderBase):
         if kind == "playlist":
             snap = (await self._do("get", f"/v1/playlists/{sid}",
                                    params={"fields": "snapshot_id"})).get("snapshot_id")
-            data, offset = await self._page(f"/v1/playlists/{sid}/tracks", cursor)
-            items = [to_item("track", row["track"], entry_id=f"{offset + n}@{snap}")
+            data, offset = await self._page(f"/v1/playlists/{sid}/items", cursor)
+            items = [to_item("track", _row(row), entry_id=f"{offset + n}@{snap}")
                      for n, row in enumerate(data.get("items") or [])
-                     if row.get("track") and row["track"].get("uri")]
+                     if _row(row).get("uri")]
             return Page(items, _next(data, offset))
         if kind == "album":
             data, offset = await self._page(f"/v1/albums/{sid}/tracks", cursor)
@@ -166,36 +165,37 @@ class SpotifyWebProvider(ProviderBase):
 
     # -- playlists and saves ---------------------------------------------------------------
     async def create_playlist(self, name: str) -> Item:
-        obj = await self._do("post", f"/v1/users/{await self._me_id()}/playlists",
-                             body={"name": name, "public": False})
+        obj = await self._do("post", "/v1/me/playlists", body={"name": name, "public": False})
         return to_item("playlist", obj, editable=True)
 
     async def rename_playlist(self, ref: str, name: str) -> None:
         await self._do("put", f"/v1/playlists/{_pid(ref)}", body={"name": name})
 
     async def delete_playlist(self, ref: str) -> None:
-        await self._do("delete", f"/v1/playlists/{_pid(ref)}/followers")
+        # Spotify has no playlist delete: unfollowing the user's own playlist removes it
+        await self._do("delete", "/v1/me/library",
+                       params={"uris": "spotify:playlist:" + _pid(ref)})
 
     async def add_to_playlist(self, ref: str, refs: list[str],
                               position: int | None = None) -> list[str] | None:
         body: dict[str, Any] = {"uris": [parse_ref(r)[2] for r in refs]}
         if position is not None:
             body["position"] = position
-        await self._do("post", f"/v1/playlists/{_pid(ref)}/tracks", body=body)
+        await self._do("post", f"/v1/playlists/{_pid(ref)}/items", body=body)
         return None
 
     async def remove_from_playlist(self, ref: str, entries: list[str]) -> None:
         pid = _pid(ref)
         positions, snap = _parse_entries(entries)
         uris = await self._track_uris(pid)
-        tracks: dict[str, list[int]] = {}
-        for pos in positions:
-            if pos >= len(uris):
-                raise PlaylistChanged("That playlist changed; reload it")
-            tracks.setdefault(uris[pos], []).append(pos)
-        body = {"tracks": [{"uri": u, "positions": p} for u, p in tracks.items()],
-                "snapshot_id": snap}
-        await self._edit("delete", f"/v1/playlists/{pid}/tracks", body)
+        if any(pos >= len(uris) for pos in positions):
+            raise PlaylistChanged("That playlist changed; reload it")
+        gone = {uris[pos] for pos in positions}
+        # Spotify removes every copy of a uri, so only whole sets of repeats can go
+        if sum(u in gone for u in uris) != len(set(positions)):
+            raise PlaylistChanged("Spotify can only remove every copy of a repeated song")
+        body = {"items": [{"uri": u} for u in sorted(gone)], "snapshot_id": snap}
+        await self._edit("delete", f"/v1/playlists/{pid}/items", body)
 
     async def reorder_playlist(self, ref: str, entries: list[str]) -> None:
         pid = _pid(ref)
@@ -211,16 +211,16 @@ class SpotifyWebProvider(ProviderBase):
             j = current.index(want)
             if j == i:
                 continue
-            out = await self._edit("put", f"/v1/playlists/{pid}/tracks",
+            out = await self._edit("put", f"/v1/playlists/{pid}/items",
                                    {"range_start": j, "insert_before": i, "snapshot_id": snap})
             snap = out.get("snapshot_id") or snap
             current.insert(i, current.pop(j))
 
     async def save(self, ref: str) -> None:
-        await self._do("put", *_saved(ref))
+        await self._do("put", "/v1/me/library", params={"uris": _saved(ref)})
 
     async def unsave(self, ref: str) -> None:
-        await self._do("delete", *_saved(ref))
+        await self._do("delete", "/v1/me/library", params={"uris": _saved(ref)})
 
     # -- helpers ---------------------------------------------------------------------------
     async def _edit(self, method: str, path: str, body: dict) -> dict:
@@ -239,8 +239,8 @@ class SpotifyWebProvider(ProviderBase):
         uris: list[str] = []
         cursor: str | None = None
         while True:
-            data, offset = await self._page(f"/v1/playlists/{pid}/tracks", cursor)
-            uris += [(row.get("track") or {}).get("uri") or "" for row in data.get("items") or []]
+            data, offset = await self._page(f"/v1/playlists/{pid}/items", cursor)
+            uris += [_row(row).get("uri") or "" for row in data.get("items") or []]
             cursor = _next(data, offset)
             if cursor is None:
                 return uris
@@ -258,11 +258,16 @@ def _pid(ref: str) -> str:
     return spotify_id(id_)
 
 
-def _saved(ref: str) -> tuple[str]:
+def _row(row: dict) -> dict:
+    """A playlist row's track: "item" since Spotify's Feb 2026 API, "track" before."""
+    return row.get("item") or row.get("track") or {}
+
+
+def _saved(ref: str) -> str:
     _, kind, id_ = parse_ref(ref)
-    if kind not in _SAVED:
+    if kind not in ("track", "album"):
         raise NotSupported(f"Spotify can't save a {kind} here")
-    return (_SAVED[kind] + "?ids=" + spotify_id(id_),)
+    return f"spotify:{kind}:{spotify_id(id_)}"
 
 
 def _parse_entries(entries: list[str]) -> tuple[list[int], str]:

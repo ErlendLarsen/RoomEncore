@@ -59,6 +59,11 @@ class Api:
                                        "images": []}], "next": None}})
         if p == "/v1/me":
             return web.json_response({"id": "me"})
+        if p == "/v1/me/playlists" and m == "POST":
+            return web.json_response({"uri": "spotify:playlist:new", "name": body["name"],
+                                      "owner": {"id": "me"}, "images": []}, status=201)
+        if p == "/v1/me/library":
+            return web.Response(status=200)
         if p == "/v1/me/playlists":
             return web.json_response({"items": [
                 {"uri": PL, "name": "Mine", "owner": {"id": "me"}, "collaborative": False,
@@ -69,12 +74,14 @@ class Api:
                  "collaborative": True, "images": []}], "next": None})
         if p == "/v1/playlists/p1" and m == "GET":
             return web.json_response({"snapshot_id": self.snapshot})
-        if p == "/v1/playlists/p1/tracks":
+        if p == "/v1/playlists/p1/items":
             if m == "GET":
                 return web.json_response({"items": [
-                    {"track": {"uri": T1, "name": "A", "artists": [], "album": {}}},
-                    {"track": {"uri": "spotify:track:bbb", "name": "B", "artists": [],
-                               "album": {}}}], "next": None})
+                    {"item": {"uri": T1, "name": "A", "artists": [], "album": {}}},
+                    {"item": {"uri": "spotify:track:bbb", "name": "B", "artists": [],
+                              "album": {}}},
+                    {"item": {"uri": T1, "name": "A", "artists": [], "album": {}}}],
+                    "next": None})
             if body and "snapshot_id" in body and body["snapshot_id"] != self.snapshot:
                 return web.Response(status=400)
             self.snapshot = self.snapshot + "+"
@@ -155,14 +162,15 @@ async def test_library_editable_when_owned_or_collaborative(api, accounts):
 
 async def test_children_entry_ids_carry_position_and_snapshot(api, accounts):
     page = await _prov(api, accounts).children("spotify:playlist:" + PL)
-    assert [i.entry_id for i in page.items] == ["0@s1", "1@s1"]
+    assert [i.entry_id for i in page.items] == ["0@s1", "1@s1", "2@s1"]
     assert page.items[0].ref == "spotify:track:" + T1
 
 
 async def test_reorder_sends_snapshot(api, accounts):
-    await _prov(api, accounts).reorder_playlist("spotify:playlist:" + PL, ["1@s1", "0@s1"])
+    await _prov(api, accounts).reorder_playlist("spotify:playlist:" + PL,
+                                                ["1@s1", "0@s1", "2@s1"])
     puts = [c for c in api.calls if c[0] == "PUT"]
-    assert puts[0][1] == "/v1/playlists/p1/tracks"
+    assert puts[0][1] == "/v1/playlists/p1/items"
     assert puts[0][3] == {"range_start": 1, "insert_before": 0, "snapshot_id": "s1"}
 
 
@@ -177,12 +185,39 @@ async def test_reorder_around_a_hidden_row_keeps_it_in_place(api, accounts):
     assert order == [2, 1, 0]
 
 
-async def test_remove_sends_positions_and_snapshot(api, accounts):
+async def test_remove_sends_uris_and_snapshot(api, accounts):
     await _prov(api, accounts).remove_from_playlist("spotify:playlist:" + PL, ["1@s1"])
     method, path, _, body = api.calls[-1]
-    assert (method, path) == ("DELETE", "/v1/playlists/p1/tracks")
-    assert body == {"tracks": [{"uri": "spotify:track:bbb", "positions": [1]}],
-                    "snapshot_id": "s1"}
+    assert (method, path) == ("DELETE", "/v1/playlists/p1/items")
+    assert body == {"items": [{"uri": "spotify:track:bbb"}], "snapshot_id": "s1"}
+
+
+async def test_remove_one_copy_of_a_repeated_track_is_refused(api, accounts):
+    # Spotify drops every copy of a uri, so removing only row 0 of T1 (also row 2) can't be done
+    with pytest.raises(PlaylistChanged):
+        await _prov(api, accounts).remove_from_playlist("spotify:playlist:" + PL, ["0@s1"])
+    assert not [c for c in api.calls if c[0] == "DELETE"]
+
+
+async def test_create_posts_to_me_playlists(api, accounts):
+    item = await _prov(api, accounts).create_playlist("New")
+    method, path, _, body = api.calls[-1]
+    assert (method, path, body) == ("POST", "/v1/me/playlists", {"name": "New", "public": False})
+    assert item.editable
+
+
+async def test_delete_unfollows_through_library(api, accounts):
+    await _prov(api, accounts).delete_playlist("spotify:playlist:" + PL)
+    method, path, query, _ = api.calls[-1]
+    assert (method, path, query) == ("DELETE", "/v1/me/library", {"uris": PL})
+
+
+async def test_save_and_unsave_use_library(api, accounts):
+    await _prov(api, accounts).save("spotify:track:" + T1)
+    await _prov(api, accounts).unsave("spotify:album:spotify:album:al")
+    assert [(c[0], c[1], c[2]) for c in api.calls[-2:]] == [
+        ("PUT", "/v1/me/library", {"uris": T1}),
+        ("DELETE", "/v1/me/library", {"uris": "spotify:album:al"})]
 
 
 async def test_stale_snapshot_is_playlist_changed(api, accounts):
@@ -195,7 +230,7 @@ async def test_add_posts_uris(api, accounts):
     assert await _prov(api, accounts).add_to_playlist(
         "spotify:playlist:" + PL, ["spotify:track:" + T1]) is None
     method, path, _, body = api.calls[-1]
-    assert (method, path, body) == ("POST", "/v1/playlists/p1/tracks", {"uris": [T1]})
+    assert (method, path, body) == ("POST", "/v1/playlists/p1/items", {"uris": [T1]})
 
 
 class Events:
