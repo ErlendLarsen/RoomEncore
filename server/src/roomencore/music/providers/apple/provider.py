@@ -8,7 +8,13 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
-from ....errors import InvalidRequest, NotSupported, ProviderAuthExpired, ProviderNotConnected
+from ....errors import (
+    InvalidRequest,
+    NotFound,
+    NotSupported,
+    ProviderAuthExpired,
+    ProviderNotConnected,
+)
 from ...accounts import AccountStore
 from ...model import Capability, Item, Page, PlayTarget, ProviderStatus, Shelf, parse_ref
 from ..base import ProviderBase
@@ -136,8 +142,13 @@ class AppleProvider(ProviderBase):
         if rel is None:
             raise NotSupported(f"{kind} has no children")
         offset = int(cursor or 0)
-        data = await self._do("get", f"{self._path(kind, id_)}/{rel}",
-                              params={"limit": str(PAGE), "offset": str(offset)})
+        try:
+            data = await self._do("get", f"{self._path(kind, id_)}/{rel}",
+                                  params={"limit": str(PAGE), "offset": str(offset)})
+        except NotFound:
+            if kind != "playlist" or not id_.startswith("p."):
+                raise
+            data = {}  # Apple 404s the tracks of an empty library playlist
         items = to_items(data.get("data") or [])
         return Page(items, str(offset + PAGE) if data.get("next") else None)
 

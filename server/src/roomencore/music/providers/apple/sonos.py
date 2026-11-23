@@ -75,7 +75,8 @@ def _share_target(kind: str, id_: str, storefront: str) -> PlayTarget:
 
 
 _URI = re.compile(
-    r"^(?:x-sonos-http:(?P<song>song|librarytrack)%3A(?P<sid>[^?]+?)\.mp4"
+    r"^(?:x-sonos-http:(?:song|librarytrack)%3A(?P<sid>[^?]+?)\.mp4"
+    r"|x-sonosapi-hls-static:(?:song|librarytrack)%3A(?P<hid>[^?]+)"
     r"|x-rincon-cpcontainer:100[46]206c(?P<cont>album|libraryalbum|playlist|libraryplaylist)"
     r"%3A(?P<cid>[^?]+)"
     r"|x-sonosapi-radio:radio%3A(?P<rid>[^?]+))\?(?P<q>.*)$", re.IGNORECASE)
@@ -86,8 +87,8 @@ def apple_ref_for_uri(uri: str) -> str | None:
     m = _URI.match(uri)
     if not m or f"sid={APPLE_SID}" not in m["q"].split("&"):
         return None
-    if m["sid"]:
-        return make_ref("apple", "track", m["sid"])
+    if m["sid"] or m["hid"]:
+        return make_ref("apple", "track", m["sid"] or m["hid"])
     if m["cid"]:
         kind = "album" if "album" in m["cont"].lower() else "playlist"
         return make_ref("apple", kind, m["cid"])

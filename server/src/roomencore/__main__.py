@@ -61,6 +61,7 @@ def main() -> None:
     holder["app"] = app
     redact = RedactToken()
     redact.add_secrets(app.state.accounts.secrets)
+    redact.add_secrets(lambda: [app.state.token, settings.supervisor_token or ""])
     # uvicorn logs WS paths on its own loggers; everything else reaches the root handlers.
     for target in (logging.getLogger("uvicorn.error"), logging.getLogger("uvicorn.access"),
                    *logging.getLogger().handlers):

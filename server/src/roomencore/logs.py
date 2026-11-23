@@ -1,10 +1,11 @@
-"""Keep secrets out of logs: the API token (WebSocket query string) and stored account secrets."""
+"""Keep secrets out of logs: API token (query string, Bearer header), account secrets."""
 
 import logging
 import re
 from collections.abc import Callable
 
 _TOKEN = re.compile(r"(token=)[^&\s\"]+")
+_BEARER = re.compile(r"(Bearer )[^\s\"']+", re.IGNORECASE)
 MIN_SECRET = 8
 
 
@@ -32,6 +33,7 @@ class RedactToken(logging.Filter):
             return value
         if "token=" in value:
             value = _TOKEN.sub(r"\1***", value)
+        value = _BEARER.sub(r"\1***", value)
         for secret in secrets:
             if secret in value:
                 value = value.replace(secret, "***")

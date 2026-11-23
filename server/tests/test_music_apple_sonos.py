@@ -87,6 +87,12 @@ def test_library_song_uri_maps_to_track_ref():
         == "apple:track:i.Q1"
 
 
+def test_hls_song_uri_maps_to_track_ref():
+    # What a speaker reports while playing a catalogue song (seen live, no .mp4 suffix).
+    assert apple_ref_for_uri("x-sonosapi-hls-static:song%3a1097861836?sid=204&flags=8232&sn=3") \
+        == "apple:track:1097861836"
+
+
 def test_other_uris_are_none():
     assert apple_ref_for_uri("x-sonos-http:song%3A1.mp4?sid=9&sn=1") is None
     assert apple_ref_for_uri("x-file-cifs://x") is None

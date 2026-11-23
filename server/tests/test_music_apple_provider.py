@@ -6,7 +6,7 @@ import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestServer
 
-from roomencore.errors import InvalidRequest, NotSupported, ProviderAuthExpired
+from roomencore.errors import InvalidRequest, NotFound, NotSupported, ProviderAuthExpired
 from roomencore.music.accounts import AccountStore
 from roomencore.music.model import Capability
 from roomencore.music.providers.apple.client import AppleClient
@@ -61,6 +61,8 @@ class Api:
             if req.method == "GET":
                 return web.json_response(_fix("playlist_tracks.json"))
             return web.Response(status=204)
+        if p == "/v1/me/library/playlists/p.Empty/tracks" and req.method != "GET":
+            return web.Response(status=204)  # Apple 404s GET tracks of an empty playlist
         return web.Response(status=404)
 
 
@@ -139,6 +141,17 @@ async def test_playlist_children_carry_library_song_entry_ids(prov):
     # catalogue id when Apple gives one, so play uses the verified song uri
     assert [i.ref for i in page.items] == ["apple:track:111", "apple:track:222",
                                            "apple:track:i.C"]
+
+
+async def test_empty_library_playlist_has_no_children(prov):
+    # Live: a new playlist 404s on GET tracks until it has one, which blocked the first add.
+    page = await prov.children("apple:playlist:p.Empty")
+    assert (page.items, page.next) == ([], None)
+
+
+async def test_missing_catalogue_playlist_still_404s(prov):
+    with pytest.raises(NotFound):
+        await prov.children("apple:playlist:pl.Gone")
 
 
 async def test_reorder_puts_full_list_in_new_order(prov, api):
