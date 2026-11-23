@@ -32,6 +32,7 @@ export class HouseholdStore {
   private seq = 0;
   private authRequired = false;
   private selected: string | null = null;
+  private stateVersion = 0; // bumped on every server state, so a slow refetch can't overwrite a newer push
   status: SocketStatus = "connecting";
 
   constructor(private api: { getState(): Promise<HouseholdState> }, socketFactory: SocketFactory) {
@@ -86,12 +87,15 @@ export class HouseholdStore {
   private drop(key: string, id: number): void {
     if (this.overlays.get(key)?.id !== id) return;
     this.overlays.delete(key);
+    if (this.server) this.reselect(this.state!); // the dropped overlay may have held the selected group
     this.emit({ type: "change" });
   }
 
   private async load(): Promise<void> {
+    const version = this.stateVersion;
     try {
-      this.setServer(await this.api.getState());
+      const state = await this.api.getState();
+      if (this.stateVersion === version) this.setServer(state);
     } catch (error) {
       if (error instanceof ApiError && error.code === "unauthorized") this.requireAuth();
       else this.emit({ type: "error", error });
@@ -100,6 +104,7 @@ export class HouseholdStore {
 
   private setServer(state: HouseholdState): void {
     this.server = state;
+    this.stateVersion++;
     for (const [key, o] of this.overlays) if (o.settled) this.overlays.delete(key);
     this.reselect(state);
     this.emit({ type: "change" });
