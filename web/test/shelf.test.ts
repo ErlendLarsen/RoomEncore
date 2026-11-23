@@ -1,0 +1,53 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { MusicItem, Shelf } from "@roomencore/client";
+import "../src/views/shelf";
+import type { ShelfView } from "../src/views/shelf";
+
+const item = (id: string, playable = true): MusicItem => ({
+  ref: `apple:album:${id}`, kind: "album", title: `Album ${id}`, playable, browsable: true, editable: false, provider: "apple",
+});
+const shelf: Shelf = { title: "Recently played", provider: "apple", items: [item("1"), item("2", false)] };
+
+async function mount(groupId: string | null) {
+  const el = document.createElement("re-shelf") as ShelfView;
+  const actions = { playRef: vi.fn(() => "Playing on Kitchen") };
+  el.shelf = shelf; el.groupId = groupId; el.actions = actions as never;
+  document.body.append(el);
+  await el.updateComplete;
+  const toasts: string[] = [];
+  el.addEventListener("toast", (e) => toasts.push((e as CustomEvent<string>).detail));
+  return { el, actions, toasts, tiles: [...el.shadowRoot!.querySelectorAll<HTMLButtonElement>("button.tile")] };
+}
+
+afterEach(() => { document.body.innerHTML = ""; });
+
+describe("<re-shelf>", () => {
+  it("shows the title and every item", async () => {
+    const { el, tiles } = await mount("G1");
+    expect(el.shadowRoot!.querySelector("h2")!.textContent).toBe("Recently played");
+    expect(tiles.map((t) => t.textContent!.trim())).toEqual(["Album 1", "Album 2"]);
+  });
+
+  it("plays a playable item now in the current room with one tap", async () => {
+    const { actions, toasts, tiles } = await mount("G1");
+    tiles[0]!.click();
+    expect(actions.playRef).toHaveBeenCalledWith("G1", shelf.items[0], "play_now", expect.any(Function));
+    expect(toasts).toEqual(["Playing on Kitchen"]);
+  });
+
+  it("opens an item it can't play instead", async () => {
+    const { el, actions, tiles } = await mount("G1");
+    const opened: MusicItem[] = [];
+    el.addEventListener("open", (e) => opened.push((e as CustomEvent<MusicItem>).detail));
+    tiles[1]!.click();
+    expect(actions.playRef).not.toHaveBeenCalled();
+    expect(opened).toEqual([shelf.items[1]]);
+  });
+
+  it("asks for a room when none is chosen", async () => {
+    const { actions, toasts, tiles } = await mount(null);
+    tiles[0]!.click();
+    expect(actions.playRef).not.toHaveBeenCalled();
+    expect(toasts).toEqual(["Choose a room first"]);
+  });
+});

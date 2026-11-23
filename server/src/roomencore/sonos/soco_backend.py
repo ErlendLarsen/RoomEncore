@@ -516,6 +516,27 @@ class SocoBackend:
     async def add_to_playlist(self, playlist_id: str, uri: str, metadata: str | None) -> None:
         await self._library(library.add_to_playlist, playlist_id, uri, metadata)
 
+    async def get_recents(self) -> list[MediaItem]:
+        return []
+
+    async def get_playlist_update_id(self, playlist_id: str) -> int:
+        return await self._library(library.update_id, playlist_id)
+
+    async def remove_from_playlist(self, playlist_id: str, positions: list[int],
+                                   update_id: int) -> None:
+        await self._library(library.remove_from_playlist, playlist_id, positions, update_id)
+
+    async def reorder_playlist(self, playlist_id: str, from_positions: list[int],
+                               to_positions: list[int], update_id: int) -> None:
+        await self._library(library.reorder_playlist, playlist_id, from_positions,
+                            to_positions, update_id)
+
+    async def rename_playlist(self, playlist_id: str, title: str) -> None:
+        await self._library(library.rename_playlist, playlist_id, title)
+
+    async def delete_playlist(self, playlist_id: str) -> None:
+        await self._library(library.delete_playlist, playlist_id)
+
 
 def _queue_track(item: Any) -> Track:
     resources = getattr(item, "resources", None) or []

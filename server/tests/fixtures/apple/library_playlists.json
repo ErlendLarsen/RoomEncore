@@ -1,0 +1,4 @@
+{"data": [
+  {"id": "p.Mine", "type": "library-playlists", "attributes": {"name": "My mix", "canEdit": true, "artwork": {"url": "https://is1-ssl.mzstatic.com/image/thumb/c/{w}x{h}cc.jpg"}}},
+  {"id": "p.Shared", "type": "library-playlists", "attributes": {"name": "Followed list", "canEdit": false}}
+], "meta": {"total": 2}}

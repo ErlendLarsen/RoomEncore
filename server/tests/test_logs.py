@@ -33,5 +33,21 @@ def test_token_in_the_message_itself_is_redacted():
 
 def test_addon_https_is_opt_in():
     cfg = yaml.safe_load((Path(__file__).parents[2] / "addon/roomencore/config.yaml").read_text())
-    assert cfg["options"] == {"certfile": "", "keyfile": "", "country": "us"}
+    assert cfg["options"] == {"certfile": "", "keyfile": "", "country": "no"}
     assert cfg["schema"] == {"certfile": "str?", "keyfile": "str?", "country": "str"}
+
+
+def test_bearer_header_in_handshake_debug_is_redacted():
+    # websockets logs request headers at DEBUG on uvicorn.error, args shape ("%s %s", name, value).
+    rec = logging.LogRecord("uvicorn.error", logging.DEBUG, "", 0, "< %s: %s",
+                            ("authorization", "Bearer s3cretvalue"), None)
+    assert RedactToken().filter(rec)
+    assert rec.getMessage() == "< authorization: Bearer ***"
+
+
+def test_registered_secret_is_redacted_anywhere():
+    redact = RedactToken()
+    redact.add_secrets(lambda: ["api-token-123"])
+    rec = logging.LogRecord("x", logging.DEBUG, "", 0, "saw %s", ("x api-token-123 y",), None)
+    assert redact.filter(rec)
+    assert rec.getMessage() == "saw x *** y"

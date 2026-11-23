@@ -1,0 +1,53 @@
+"""Connected providers, looked up by id or by ref."""
+from __future__ import annotations
+
+from ..errors import NotSupported, ProviderNotConnected
+from .model import Capability, parse_ref
+from .providers.base import Provider
+
+ORDER = ("apple", "spotify", "sonos")
+
+
+class Registry:
+    def __init__(self) -> None:
+        self._providers: dict[str, Provider] = {}
+
+    def add(self, provider: Provider) -> None:
+        self._providers[provider.id] = provider
+
+    def set_slot(self, id_: str, provider: Provider) -> None:
+        self._providers[id_] = provider
+
+    def remove(self, id_: str) -> None:
+        self._providers.pop(id_, None)
+
+    def peek(self, id_: str) -> Provider | None:
+        """The provider in this slot, connected or not."""
+        return self._providers.get(id_)
+
+    def get(self, id_: str) -> Provider:
+        provider = self._providers.get(id_)
+        if provider is None or provider.status() == "not_connected":
+            raise ProviderNotConnected(f"{id_} is not connected")
+        return provider
+
+    def for_ref(self, ref: str) -> Provider:
+        return self.get(parse_ref(ref)[0])
+
+    def require(self, ref_or_id: str, cap: Capability) -> Provider:
+        provider = self.for_ref(ref_or_id) if ":" in ref_or_id else self.get(ref_or_id)
+        if cap not in provider.capabilities:
+            raise NotSupported(f"{provider.name} does not support {cap.value}")
+        return provider
+
+    def providers(self) -> list[Provider]:
+        known = [self._providers[i] for i in ORDER if i in self._providers]
+        others = [p for i, p in self._providers.items() if i not in ORDER]
+        return known + others
+
+    def ref_for_uri(self, uri: str) -> str | None:
+        for provider in self.providers():
+            ref = provider.ref_for_uri(uri)
+            if ref is not None:
+                return ref
+        return None

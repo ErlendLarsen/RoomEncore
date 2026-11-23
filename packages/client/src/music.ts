@@ -1,0 +1,68 @@
+/** Music provider types (server Item/Page/Search shapes) and a short-lived browse cache. */
+
+export interface MusicItem {
+  ref: string;
+  kind: string;
+  title: string;
+  subtitle?: string | null;
+  art_url?: string | null;
+  duration_s?: number | null;
+  playable: boolean;
+  browsable: boolean;
+  editable: boolean;
+  provider: string;
+  entry_id?: string | null;
+}
+
+export interface MusicPage { items: MusicItem[]; next: string | null }
+
+export type SearchStatus = "ok" | "needs_reconnect" | "timeout" | "error";
+
+export interface SearchGroup {
+  provider: string;
+  name: string;
+  status: SearchStatus;
+  sections: Record<string, MusicItem[]>;
+  next: Record<string, string | null>;
+}
+
+export type ProviderState = "connected" | "needs_reconnect" | "not_connected";
+export type ProviderCapability =
+  | "search" | "library" | "playlist_edit" | "save" | "stations" | "recommendations" | "recent";
+
+export interface MusicProvider {
+  id: string;
+  name: string;
+  status: ProviderState;
+  capabilities: ProviderCapability[];
+  library_kinds: string[];
+  /** Whether Sonos can play from this account; null when it doesn't apply or is unknown. */
+  sonos_account?: boolean | null;
+}
+
+export interface Shelf { title: string; provider: string; items: MusicItem[] }
+
+export interface ConnectStep { step: "done" | "open_url" | "paste_url"; url?: string; storefront?: string }
+
+export const CACHE_TTL_MS = 5 * 60_000;
+
+/** Caches browse results for five minutes; failed loads are not kept. */
+export class MusicCache {
+  private entries = new Map<string, { at: number; value: Promise<unknown> }>();
+
+  constructor(private now: () => number = Date.now) {}
+
+  get<T>(key: string, load: () => Promise<T>): Promise<T> {
+    const hit = this.entries.get(key);
+    if (hit && this.now() - hit.at <= CACHE_TTL_MS) return hit.value as Promise<T>;
+    const value = load();
+    this.entries.set(key, { at: this.now(), value });
+    value.catch(() => { if (this.entries.get(key)?.value === value) this.entries.delete(key); });
+    return value;
+  }
+
+  invalidate(prefix?: string): void {
+    if (prefix === undefined) { this.entries.clear(); return; }
+    for (const k of [...this.entries.keys()]) if (k.startsWith(prefix)) this.entries.delete(k);
+  }
+}

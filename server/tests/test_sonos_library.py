@@ -4,7 +4,7 @@ import pytest
 from soco.data_structures import DidlPlaylistContainer, DidlResource
 from soco.exceptions import DIDLMetadataError
 
-from roomencore.errors import InvalidRequest, NotFound
+from roomencore.errors import InvalidRequest, NotFound, PlaylistChanged
 from roomencore.sonos import library
 
 TRACK_DIDL = ('<DIDL-Lite xmlns:dc="http://purl.org/dc/elements/1.1/" '
@@ -56,6 +56,14 @@ class Spk:
             _music_lib_search=self._search)
         self.avTransport = SimpleNamespace(
             AddURIToSavedQueue=lambda args: self.calls.append(("add", dict(args))))
+        self.contentDirectory = SimpleNamespace(
+            UpdateObject=lambda args: self.calls.append(("update", dict(args))))
+
+    def reorder_sonos_playlist(self, playlist, tracks, new_pos, update_id):
+        self.calls.append(("reorder", playlist.item_id, tracks, new_pos, update_id))
+
+    def remove_sonos_playlist(self, playlist):
+        self.calls.append(("delete", playlist.item_id))
 
     def get_sonos_playlists(self, **kw):
         return self._playlists
@@ -152,7 +160,7 @@ def test_add_uri_to_playlist_uses_update_id_and_appends():
     spk = Spk(playlists=[pl(3, "Road trip")])
     library.add_to_playlist(spk, "SQ:3", "x-sonos-http:t", "<didl/>")
     assert ("search", "SQ:3", 0, 1) in spk.calls
-    assert spk.calls[-1] == ("add", {"InstanceID": 0, "UpdateID": "7", "ObjectID": "SQ:3",
+    assert spk.calls[-1] == ("add", {"InstanceID": 0, "UpdateID": 7, "ObjectID": "SQ:3",
                                      "EnqueuedURI": "x-sonos-http:t",
                                      "EnqueuedURIMetaData": "<didl/>",
                                      "AddAtIndex": 4294967295})
@@ -162,7 +170,7 @@ def test_add_share_link_to_playlist_uses_container_uri():
     spk = Spk(playlists=[pl(3, "Road trip")])
     library.add_to_playlist(spk, "SQ:3", "https://music.apple.com/us/album/x/975952384", None)
     args = spk.calls[-1][1]
-    assert args["UpdateID"] == "7"
+    assert args["UpdateID"] == 7
     assert args["EnqueuedURI"] == "x-rincon-cpcontainer:1004206calbum%3a975952384"
     assert "SA_RINCON52231_X_#Svc52231-0-Token" in args["EnqueuedURIMetaData"]
     assert 'id="00040000album%3a975952384"' in args["EnqueuedURIMetaData"]
@@ -178,3 +186,36 @@ def test_apple_song_share_link_matches_socos_queue_didl():
 def test_share_link_didl_rejects_unknown_links():
     with pytest.raises(InvalidRequest):
         library.share_link_didl(Spk(), "https://example.com/x")
+
+
+def test_remove_sends_highest_positions_first_with_update_id():
+    spk = Spk(playlists=[pl(3, "Road trip")])
+    library.remove_from_playlist(spk, "SQ:3", [1, 4, 2], 7)
+    assert spk.calls[-1] == ("reorder", "SQ:3", [4, 2, 1], [None, None, None], 7)
+
+
+def test_reorder_passes_moves_and_update_id():
+    spk = Spk(playlists=[pl(3, "Road trip")])
+    library.reorder_playlist(spk, "SQ:3", [3], [0], 7)
+    assert spk.calls[-1] == ("reorder", "SQ:3", [3], [0], 7)
+
+
+def test_edit_with_stale_update_id_is_refused():
+    spk = Spk(playlists=[pl(3, "Road trip")])
+    with pytest.raises(PlaylistChanged):
+        library.remove_from_playlist(spk, "SQ:3", [0], 6)
+    assert not [c for c in spk.calls if c[0] == "reorder"]
+
+
+def test_rename_escapes_titles():
+    spk = Spk(playlists=[pl(3, "A&B")])
+    library.rename_playlist(spk, "SQ:3", "<C>")
+    assert spk.calls[-1] == ("update", {"ObjectID": "SQ:3",
+                                        "CurrentTagValue": "<dc:title>A&amp;B</dc:title>",
+                                        "NewTagValue": "<dc:title>&lt;C&gt;</dc:title>"})
+
+
+def test_delete_removes_the_playlist():
+    spk = Spk(playlists=[pl(3, "Road trip")])
+    library.delete_playlist(spk, "SQ:3")
+    assert spk.calls[-1] == ("delete", "SQ:3")

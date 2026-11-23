@@ -1,9 +1,17 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
+import type { MusicItem } from "@roomencore/client";
 import { icon } from "../icons";
 import { parts, shared } from "../shared";
 
-export type MenuChoice = "play_now" | "next" | "end" | "playlist";
+export type MenuChoice = "play_now" | "next" | "end" | "playlist" | "save";
+
+/** Menu rows for a provider item: play rows when it plays, Save when its provider can save. */
+export function musicChoices(item: MusicItem, caps: string[]): MenuChoice[] {
+  const out: MenuChoice[] = item.playable ? ["play_now", "next", "end", "playlist"] : [];
+  if (caps.includes("save")) out.push("save");
+  return out;
+}
 
 /** The ⋯ action sheet for one item. Which rows show is the owner's call (`choices`), so a station gets Play now alone.
  *  Fires `choose` (detail: MenuChoice) and `close`. */
@@ -43,6 +51,7 @@ export class ItemMenu extends LitElement {
         <div role="menu">
           ${this.row("play_now", "play", "Play now")}${this.row("next", "playNext", "Play next")}
           ${this.row("end", "queue", "Add to queue")}${this.row("playlist", "plus", "Add to playlist")}
+          ${this.row("save", "check", "Save to library")}
         </div>
       </div>
     </div>`;

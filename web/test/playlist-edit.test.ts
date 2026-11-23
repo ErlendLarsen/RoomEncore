@@ -1,0 +1,105 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { ApiError, type Group, type MusicItem } from "@roomencore/client";
+import { PlaylistEdit } from "../src/playlist-edit";
+import "../src/views/music-detail-view";
+import type { MusicDetailView } from "../src/views/music-detail-view";
+
+const track = (n: number, snap = "s1"): MusicItem => ({
+  ref: `fake:track:t${n}`, kind: "track", title: `T${n}`, playable: true, browsable: false, editable: false,
+  provider: "fake", entry_id: `${n}@${snap}`,
+});
+const playlist = (editable: boolean): MusicItem => ({
+  ref: "fake:playlist:p1", kind: "playlist", title: "Mix", playable: true, browsable: true, editable, provider: "fake",
+});
+const group = { id: "g1", name: "Kitchen" } as Group;
+const flush = async (el: { updateComplete: Promise<boolean> }) => {
+  for (let i = 0; i < 3; i++) { await new Promise((r) => setTimeout(r, 0)); await el.updateComplete; }
+};
+
+afterEach(() => { document.body.innerHTML = ""; });
+
+describe("PlaylistEdit", () => {
+  it("move reorders entries and result gives the new order", () => {
+    const e = new PlaylistEdit([track(0), track(1), track(2)]);
+    e.move(2, 0);
+    expect(e.entries.map((t) => t.title)).toEqual(["T2", "T0", "T1"]);
+    expect(e.result()).toEqual({ order: ["2@s1", "0@s1", "1@s1"], removed: [] });
+  });
+
+  it("remove drops an entry and lists it as removed", () => {
+    const e = new PlaylistEdit([track(0), track(1), track(2)]);
+    e.remove(1);
+    expect(e.entries.map((t) => t.title)).toEqual(["T0", "T2"]);
+    expect(e.result()).toEqual({ order: ["0@s1", "2@s1"], removed: ["1@s1"] });
+  });
+
+  it("ignores moves out of range", () => {
+    const e = new PlaylistEdit([track(0), track(1)]);
+    e.move(0, -1); e.move(1, 2);
+    expect(e.result().order).toEqual(["0@s1", "1@s1"]);
+  });
+});
+
+function api(over: Record<string, unknown> = {}, editable = true) {
+  return {
+    item: vi.fn(async () => playlist(editable)),
+    children: vi.fn(async () => ({ items: [track(0), track(1), track(2)], next: null })),
+    removeFromPlaylist: vi.fn(async () => undefined),
+    reorderPlaylist: vi.fn(async () => undefined),
+    ...over,
+  };
+}
+
+async function detail(a: ReturnType<typeof api>) {
+  const el = document.createElement("re-music-detail") as MusicDetailView;
+  el.api = a as never; el.actions = { playRef: vi.fn(() => "Playing") } as never; el.group = group;
+  el.item = playlist(true);
+  const toasts: unknown[] = [];
+  el.addEventListener("toast", (e) => toasts.push((e as CustomEvent).detail));
+  document.body.append(el);
+  await flush(el);
+  return { el, toasts };
+}
+const q = (el: MusicDetailView, s: string) => el.shadowRoot!.querySelector<HTMLButtonElement>(s);
+const qa = (el: MusicDetailView, s: string) => [...el.shadowRoot!.querySelectorAll<HTMLButtonElement>(s)];
+
+describe("<re-music-detail>", () => {
+  it("loads the item and its children by ref", async () => {
+    const a = api();
+    const { el } = await detail(a);
+    expect(a.item).toHaveBeenCalledWith("fake:playlist:p1");
+    expect(a.children).toHaveBeenCalledWith("fake:playlist:p1", undefined);
+    expect(qa(el, "re-media-row")).toHaveLength(3);
+  });
+
+  it("has no Edit button for a playlist that is not editable", async () => {
+    const { el } = await detail(api({}, false));
+    expect(q(el, ".edit")).toBeNull();
+  });
+
+  it("save sends remove, then reorder with the fresh entry ids", async () => {
+    const after = { items: [track(0, "s2"), track(2, "s2")].map((t, i) => ({ ...t, entry_id: `${i}@s2` })), next: null };
+    const a = api();
+    const { el } = await detail(a);
+    q(el, ".edit")!.click(); await flush(el);
+    qa(el, ".remove")[1]!.click(); await flush(el);
+    qa(el, ".up")[1]!.click(); await flush(el);
+    a.children.mockResolvedValueOnce(after);
+    q(el, ".done")!.click(); await flush(el);
+    expect(a.removeFromPlaylist).toHaveBeenCalledWith("fake:playlist:p1", ["1@s1"]);
+    expect(a.reorderPlaylist).toHaveBeenCalledWith("fake:playlist:p1", ["1@s2", "0@s2"]);
+    expect(a.removeFromPlaylist.mock.invocationCallOrder[0]).toBeLessThan(a.reorderPlaylist.mock.invocationCallOrder[0]!);
+  });
+
+  it("a 409 playlist_changed reloads the list and says so", async () => {
+    const a = api({ reorderPlaylist: vi.fn(async () => { throw new ApiError(409, "playlist_changed"); }) });
+    const { el, toasts } = await detail(a);
+    q(el, ".edit")!.click(); await flush(el);
+    qa(el, ".up")[1]!.click(); await flush(el);
+    const before = a.children.mock.calls.length;
+    q(el, ".done")!.click(); await flush(el);
+    expect(a.children.mock.calls.length).toBeGreaterThan(before);
+    expect(toasts).toContain("Playlist changed elsewhere — reloaded");
+    expect(q(el, ".done")).toBeNull();
+  });
+});

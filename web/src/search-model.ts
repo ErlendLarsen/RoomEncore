@@ -1,31 +1,30 @@
-import type { ApiClient, MediaKind, SearchSection } from "@roomencore/client";
+import type { ApiClient, SearchGroup } from "@roomencore/client";
 
-const DEBOUNCE_MS = 300;
 const MIN_CHARS = 2;
 
 /** Search as you type: debounced, one request in flight, and only the newest answer is kept. */
 export class SearchModel {
-  sections: SearchSection[] = [];
+  groups: SearchGroup[] = [];
   loading = false;
   failed = false;
   query = "";
-  kind: MediaKind | "all" = "all";
+  kind: string = "all";
   private timer: ReturnType<typeof setTimeout> | null = null;
   private abort: AbortController | null = null;
   private seq = 0;
 
-  constructor(private api: Pick<ApiClient, "search">, private onChange: () => void) {}
+  constructor(private api: Pick<ApiClient, "searchAll">, private onChange: () => void, private debounceMs = 250) {}
 
   setQuery(q: string) {
     this.query = q;
     this.clear();
     if (q.trim().length < MIN_CHARS) return this.reset();
     this.loading = true;
-    this.timer = setTimeout(() => void this.run(), DEBOUNCE_MS);
+    this.timer = setTimeout(() => void this.run(), this.debounceMs);
     this.onChange();
   }
 
-  setKind(kind: MediaKind | "all") {
+  setKind(kind: string) {
     this.kind = kind;
     this.onChange(); // the chip answers the tap before any request does
     if (this.query.trim().length < MIN_CHARS) return;
@@ -51,7 +50,7 @@ export class SearchModel {
   }
 
   private reset() {
-    this.sections = [];
+    this.groups = [];
     this.loading = false;
     this.failed = false;
     this.onChange();
@@ -66,12 +65,13 @@ export class SearchModel {
     this.failed = false;
     this.onChange();
     try {
-      const sections = await this.api.search(this.query.trim(), this.kind === "all" ? undefined : [this.kind], 20, abort.signal);
+      const groups = await this.api.searchAll(this.query.trim(),
+        { kinds: this.kind === "all" ? undefined : [this.kind], limit: 20 }, abort.signal);
       if (seq !== this.seq) return;
-      this.sections = sections;
+      this.groups = groups;
     } catch {
       if (seq !== this.seq) return;
-      this.sections = [];
+      this.groups = [];
       this.failed = true;
     }
     this.loading = false;

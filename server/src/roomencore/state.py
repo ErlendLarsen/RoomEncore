@@ -34,7 +34,13 @@ class ScenesChanged:
     pass
 
 
-Event = StateChanged | QueueChanged | EnqueueFailed | ScenesChanged
+@dataclass(frozen=True)
+class MusicEvent:
+    """A music push (playlist_changed, music_accounts_changed), sent to clients as-is."""
+    payload: dict
+
+
+Event = StateChanged | QueueChanged | EnqueueFailed | ScenesChanged | MusicEvent
 
 
 class Subscription:
@@ -91,6 +97,9 @@ class StateStore:
 
     def enqueue_failed(self, group_id: str, error: str, detail: str) -> None:
         self._emit(EnqueueFailed(group_id, error, detail))
+
+    def music_event(self, payload: dict) -> None:
+        self._emit(MusicEvent(payload))
 
     def scenes_changed(self) -> None:
         self._emit(ScenesChanged())

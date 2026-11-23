@@ -247,3 +247,12 @@ async def test_playlists_use_the_container_id_sonos_accepts(make):
     assert "object.container.playlistContainer" in item.metadata
     assert "Rock &amp; Roll" in item.metadata
     assert ">SA_RINCON2311_X_#Svc2311-0-Token</desc>" in item.metadata
+
+
+async def test_unlink_drops_token_so_service_shows_unlinked(make):
+    svc, tokens = make()
+    await svc.begin_link()
+    await svc.complete_link()
+    assert svc.linked()
+    await svc.unlink()
+    assert not svc.linked()

@@ -1,6 +1,6 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
-import type { Group, HouseholdState, Room, Scene } from "@roomencore/client";
+import type { Group, HouseholdState, Room, Scene, Shelf } from "@roomencore/client";
 import type { Actions } from "../actions";
 import { icon } from "../icons";
 import { progressAt } from "../progress";
@@ -9,6 +9,7 @@ import { parts, shared } from "../shared";
 import { Ticker } from "../ticker";
 import { cover, pct, playButton } from "./bits";
 import "./scenes-shelf";
+import "./shelf";
 
 /** The dashboard: what's playing, then every room with its volume, on one screen. */
 @customElement("re-home")
@@ -49,6 +50,8 @@ export class HomeView extends LitElement {
   @property({ type: Number }) rev = 0;
   @property({ attribute: false }) scenes: Scene[] = [];
   @property({ type: Boolean }) canEdit = true;
+  /** Music shelves from the connected accounts, shown under the room content. */
+  @property({ attribute: false }) shelves: Shelf[] = [];
   constructor() { super(); new Ticker(this, () => this.group?.playback === "playing" && this.isConnected); }
 
   private emit(type: string, detail?: string) {
@@ -115,6 +118,7 @@ export class HomeView extends LitElement {
       <re-scenes .scenes=${this.scenes} .canEdit=${this.canEdit}></re-scenes>
       <h2>Rooms</h2>
       <div class="rooms">${rooms.map((r) => this.tile(r))}</div>
-      ${this.upNext(g, pos)}`;
+      ${this.upNext(g, pos)}
+      ${this.shelves.map((sh) => html`<re-shelf .shelf=${sh} .groupId=${g?.id ?? null} .actions=${this.actions}></re-shelf>`)}`;
   }
 }

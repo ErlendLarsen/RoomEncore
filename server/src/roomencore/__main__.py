@@ -11,9 +11,12 @@ from roomencore.logs import RedactToken
 from roomencore.model import MediaItem
 from roomencore.music.apple import AppleCatalog
 from roomencore.music.fake import FakeProvider
+from roomencore.music.providers.fake import FakeProvider as FakeV2
+from roomencore.music.ref_registry import Registry
 from roomencore.music.registry import Music
 from roomencore.music.smapi import SmapiService
 from roomencore.music.tokens import TokenFile
+from roomencore.music.wiring import real_build
 from roomencore.sonos.fake import FakeBackend
 from roomencore.sonos.soco_backend import SocoBackend
 
@@ -36,22 +39,37 @@ def _demo_providers() -> list[FakeProvider]:
 def main() -> None:
     settings = Settings.from_env()
     logging.basicConfig(level=settings.log_level.upper())
+    registry = Registry()
+    build = None
+    holder: dict = {}
     if os.environ.get("ROOMENCORE_FAKE") == "1":
         backend = FakeBackend([("RINCON_DEMO_A", "Living Room"), ("RINCON_DEMO_B", "Kitchen"),
                                ("RINCON_DEMO_C", "Bathroom")])
         music = Music(_demo_providers())
+        registry.add(FakeV2())
     else:
         backend = SocoBackend(settings)
         tokens = TokenFile(settings.data_dir / "music-tokens.json")
-        music = Music([AppleCatalog(settings.country),
-                       *(SmapiService(n, device=backend.any_speaker, tokens=tokens)
-                         for n in settings.smapi_services)])
-    logging.getLogger("uvicorn.error").addFilter(RedactToken())  # uvicorn logs WS paths there
-    logging.getLogger("uvicorn.access").addFilter(RedactToken())
+        smapi = {n: SmapiService(n, device=backend.any_speaker, tokens=tokens)
+                 for n in settings.smapi_services}
+        spotify = smapi.get("Spotify") or SmapiService("Spotify", device=backend.any_speaker,
+                                                       tokens=tokens)
+        music = Music([AppleCatalog(settings.country), *smapi.values()])
+        build = real_build(backend, settings.data_dir, registry, spotify,
+                           lambda ev: holder["app"].state.store.music_event(ev))
+    app = create_app(settings, backend, music, registry=registry, build=build)
+    holder["app"] = app
+    redact = RedactToken()
+    redact.add_secrets(app.state.accounts.secrets)
+    redact.add_secrets(lambda: [app.state.token, settings.supervisor_token or ""])
+    # uvicorn logs WS paths on its own loggers; everything else reaches the root handlers.
+    for target in (logging.getLogger("uvicorn.error"), logging.getLogger("uvicorn.access"),
+                   *logging.getLogger().handlers):
+        target.addFilter(redact)
     tls = tls_files(settings)
     if not tls:
         logging.getLogger("roomencore").info("HTTPS off: certificate not found")
-    uvicorn.run(create_app(settings, backend, music), host=settings.host, port=settings.port,
+    uvicorn.run(app, host=settings.host, port=settings.port,
                 log_level=settings.log_level,
                 ssl_certfile=tls[0] if tls else None, ssl_keyfile=tls[1] if tls else None)
 

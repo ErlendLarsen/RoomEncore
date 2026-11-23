@@ -59,10 +59,13 @@ Audience: HA users, distributed open source through HACS (integration) plus a Do
 ## 5. Constraints
 
 - **Sonos connection**: local network only, through the speakers' UPnP/SOAP interface, using the SoCo Python library (MIT). The speakers' local WebSocket API (port 1443, used by aiosonos, Apache-2.0) may be used where it is clearly better. Both are unofficial, and Sonos firmware updates can break things.
-- **Music service search and browse** goes through Sonos's music-service interface (SMAPI) using the household's linked accounts. Each service needs a per-household token. How to obtain these tokens without the user re-linking accounts, especially Apple Music, is **unproven** and is the top technical risk (see milestone 0). If the risk fails, the fallback order is:
-  1. a user-run device-link/app-link flow from our web app;
-  2. Spotify's Web API for Spotify only, with the user's own app credentials as an opt-in advanced option;
-  3. Apple Music limited to Sonos favourites and playlists plus playback of Apple Music share links.
+- **Music services** go through RoomEncore's provider layer (§7, M3 design `docs/superpowers/specs/2026-11-19-m3-music-design.md`). M0 settled the old SMAPI risk: the Sonos link (SMAPI) works for Spotify search and browse but cannot edit playlists, and does not work for Apple Music.
+  - **Apple Music** no longer uses SMAPI, share links only or favourites. It uses the web-player provider: the music.apple.com web player's developer token (scraped, about 70 days) plus the user's `media-user-token` (about 180 days, pasted by the user), against `amp-api.music.apple.com` with an apple.com `Origin`. It is unofficial and can break at any time, so all of it stays inside the Apple provider.
+  - **Spotify** keeps provider id `spotify` under two implementations: the Sonos link (default, no developer app, read-only) and an opt-in own developer app (Web API with PKCE). Developer mode limits apply: the app owner needs Premium, at most 5 users, redirect URIs https or a loopback literal (`http://127.0.0.1:PORT/…`), at most 10 search results per type per call, playlist items only for owned or collaborative playlists, recommendations best effort.
+  - **Sonos playback** of a service item needs that household's account details (`sid`, `sn`, the DIDL `desc` token), discovered per household and service.
+  - **Library edits** reach the Apple Music apps after about 3 s; the UI never assumes it can read back its own write at once.
+  - **Secrets** (tokens, refresh tokens) live only in the data directory and are never sent to clients, logged or put in WebSocket events.
+  - Provider calls are async (aiohttp); no new heavy dependencies.
 - **Licence**: Apache-2.0 for all our code. Dependencies must be permissive (MIT/BSD/Apache).
 - **Runs on modest home servers** (Raspberry Pi 4/5, NUC). The server should idle at low CPU and memory.
 - **Networking**: the server needs UPnP event callbacks from the speakers, so Docker runs with `network_mode: host` (documented requirement, same as other Sonos tools).
@@ -85,7 +88,7 @@ Audience: HA users, distributed open source through HACS (integration) plus a Do
  │  roomencore server (Python, asyncio)                          │
  │   ├─ Sonos layer: discovery, UPnP event subscriptions,     │
  │   │   household state cache (SoCo)                         │
- │   ├─ Music layer: SMAPI search/browse per linked service   │
+ │   ├─ Music layer: providers (Apple, Spotify, SMAPI, Sonos) │
  │   ├─ Features: queue ops, playlists, scenes, history,      │
  │   │   suggestions, party queue                             │
  │   ├─ API: HTTP (REST, OpenAPI) + WebSocket state stream    │
@@ -97,6 +100,7 @@ Audience: HA users, distributed open source through HACS (integration) plus a Do
 ```
 
 - **Single source of truth**: the server keeps a live household model (rooms, groups, now playing, volumes, queue version), updated from Sonos UPnP events. All clients get state pushes over WebSocket. Clients never poll speakers.
+- **Music provider layer** (M3): each service is a provider with `id`, `name`, `status()` and declared capabilities (`search`, `library`, `playlist_edit`, `save`, `stations`, `recommendations`, `recent`), plus `sonos_target(ref)` that turns an item into a Sonos URI and DIDL. A registry fans out search and looks up capabilities; the API and UI never branch on provider names. Items carry an opaque `ref` (`provider:kind:id`). Endpoints live under `/api/v1/music/…`, `/search` and `POST /groups/{id}/queue/items`; WebSocket pushes `music_accounts_changed` and `playlist_changed`.
 - **Optimistic UI**: the PWA updates immediately on tap and reconciles with the pushed state.
 - **Our persistent data** (scenes, play history, settings, tokens) is stored in one local SQLite file in a mounted volume.
 - **Sonos-native objects stay in Sonos**: queue, Sonos playlists, Sonos favourites. Our scenes are ours.

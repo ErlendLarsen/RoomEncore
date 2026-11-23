@@ -16,15 +16,17 @@ import "./views/queue-view";
 import "./views/search-view";
 import "./views/toast";
 import "./views/album-view";
+import "./views/music-detail-view";
 import "./views/library-view";
 import "./views/playlist-view";
 import "./views/services-sheet";
+import "./views/accounts-view";
 import "./views/item-menu";
 import "./views/playlist-sheet";
 import "./views/scene-editor";
-import type { MenuChoice } from "./views/item-menu";
+import { musicChoices, type MenuChoice } from "./views/item-menu";
 import type { PlaylistSource } from "./views/playlist-sheet";
-import type { Group, MediaItem, Scene } from "@roomencore/client";
+import type { Group, MediaItem, MusicItem, MusicProvider, Scene, Shelf } from "@roomencore/client";
 import { artSrc, setArtToken } from "./art";
 import { QueueModel } from "./queue-model";
 import { SearchModel } from "./search-model";
@@ -120,20 +122,21 @@ export class AppRoot extends LitElement {
   @state() private offline = false;
   @state() private paired = false;
   @state() private refused = false;
-  @state() private sheet: "none" | "player" | "rooms" | "group" | "queue" | "services" = "none";
+  @state() private sheet: "none" | "player" | "rooms" | "group" | "queue" | "services" | "accounts" = "none";
   @state() private queueRev = 0;
   @state() private searchRev = 0;
   @state() private libraryRev = 0;
   @state() private toast = { text: "", seq: 0 };
   /** A detail view pushed over the current tab. The tab underneath stays mounted, so Back finds its scroll position. */
-  @state() private pushed: { kind: "album" | "playlist"; item: MediaItem } | null = null;
+  @state() private pushed: { kind: "album" | "playlist"; item: MediaItem } | { kind: "music"; item: MusicItem } | null = null;
   /** The ⋯ menu and the playlist sheet float above everything, pushed layers and other sheets included. Their content stays
    *  while they animate out, so only the `Open` flags flip on close. */
-  @state() private menu: { heading: string; choices: MenuChoice[]; item?: MediaItem; source: PlaylistSource } | null = null;
+  @state() private menu: { heading: string; choices: MenuChoice[]; item?: MediaItem | MusicItem; source: PlaylistSource } | null = null;
   @state() private menuOpen = false;
   @state() private adding: PlaylistSource | null = null;
   @state() private addOpen = false;
   @state() private scenes: Scene[] = [];
+  @state() private shelves: Shelf[] = [];
   /** The scene being edited (null: a new one). Kept while the editor animates out. */
   @state() private editing: Scene | null = null;
   @state() private editorOpen = false;
@@ -194,11 +197,15 @@ export class AppRoot extends LitElement {
       }
       if (e.type === "queue_changed") this.queue?.onQueueChanged(e.group_id, e.queue_version);
       if (e.type === "scenes_changed") void this.loadScenes();
+      if (e.type === "notice" && e.code === "spotify_fallback") this.say("Spotify isn't reachable directly; playing through Sonos");
+      if (e.type === "music_accounts_changed") { this.libraryRev++; void this.loadShelves(); }
+      if (e.type === "playlist_changed") this.libraryRev++;
       this.requestUpdate();
     });
     this.onStatus();
     this.applyRoom();
     void this.loadScenes();
+    void this.loadShelves();
   }
 
   /** Show the group that holds the named room (any case), back on the first tab with nothing open over it. Works before
@@ -222,6 +229,11 @@ export class AppRoot extends LitElement {
   private async loadScenes() {
     if (!this.api) return;
     try { this.scenes = (await this.api.scenes()) ?? []; } catch { /* keep what we have */ }
+  }
+
+  private async loadShelves() {
+    if (!this.api) return;
+    try { this.shelves = (await this.api.home()) ?? []; } catch { /* no shelves: home shows rooms only */ }
   }
 
   private playScene(id: string) {
@@ -263,12 +275,27 @@ export class AppRoot extends LitElement {
     return this.queue;
   }
 
+  private providersP: Promise<MusicProvider[]> | null = null;
+
   private onMore = (e: Event) => {
-    const item = (e as CustomEvent<MediaItem>).detail;
+    const it = (e as CustomEvent<MediaItem | MusicItem>).detail;
+    if ("ref" in it) return this.onMusicMore(it);
+    const item = it;
     const choices: MenuChoice[] = item.queueable ? ["play_now", "next", "end", "playlist"] : ["play_now"]; // a station can't be queued
     this.menu = { heading: item.title, choices, item, source: item.metadata ? { uri: item.uri, metadata: item.metadata } : { uri: item.uri } };
     this.menuOpen = true;
   };
+
+  /** Save shows only when the item's provider can save, which needs the provider list; fetch it once, lazily. */
+  private onMusicMore(item: MusicItem) {
+    this.menu = { heading: item.title, choices: musicChoices(item, []), item, source: { ref: item.ref, provider: item.provider } };
+    this.menuOpen = true;
+    if (!this.api) return;
+    (this.providersP ??= this.api.providers()).then((ps) => {
+      const caps = ps.find((p) => p.id === item.provider)?.capabilities ?? [];
+      if (this.menu?.item === item) this.menu = { ...this.menu, choices: musicChoices(item, caps) };
+    }, () => { this.providersP = null; });
+  }
 
   private onPlayingMore = (e: Event) => {
     const { title, ...source } = (e as CustomEvent<{ title: string } & PlaylistSource>).detail;
@@ -283,8 +310,14 @@ export class AppRoot extends LitElement {
     this.menuOpen = false;
     if (!m) return;
     if (c === "playlist") { this.adding = m.source; this.addOpen = true; return; }
-    if (!m.item || !group || !this.actions) return this.say("Choose a room first");
-    this.say(this.actions.playItem(group.id, m.item, c, () => this.say("Couldn't add that. Try again.")));
+    const item = m.item;
+    if (c === "save") {
+      if (item && "ref" in item && this.api) this.api.save(item.ref).then(() => this.say("Saved"), () => this.say("Couldn't save that. Try again."));
+      return;
+    }
+    if (!item || !group || !this.actions) return this.say("Choose a room first");
+    const fail = () => this.say("Couldn't add that. Try again.");
+    this.say("ref" in item ? this.actions.playRef(group.id, item, c, fail) : this.actions.playItem(group.id, item, c, fail));
   }
 
   private say(text: string) { this.toast = { text, seq: this.toast.seq + 1 }; }
@@ -342,8 +375,9 @@ export class AppRoot extends LitElement {
           <button class="pill glass" aria-label="Choose room: ${group?.name ?? "none"}" @click=${() => { this.sheet = "rooms"; }}>
             ${icon("speaker")}<span>${group?.name ?? "No rooms"}</span>${icon("chevronDown")}</button>
         </header>
-        <main @open=${(e: CustomEvent<MediaItem>) => { this.pushed = { kind: e.detail.kind === "playlist" && e.detail.service === "Sonos" ? "playlist" : "album", item: e.detail }; }}
-          @link-service=${() => { this.sheet = "services"; }} @services=${() => { this.sheet = "services"; }}>
+        <main @open=${(e: CustomEvent<MediaItem | MusicItem>) => { this.pushed = "ref" in e.detail ? { kind: "music", item: e.detail }
+          : { kind: e.detail.kind === "playlist" && e.detail.service === "Sonos" ? "playlist" : "album", item: e.detail }; }}
+          @link-service=${() => { this.sheet = "accounts"; }} @services=${() => { this.sheet = "accounts"; }}>
           ${this.house && this.tab === "home" ? nothing : html`<h1>${TABS.find(([t]) => t === this.tab)![1]}</h1>`}
           ${this.tab === "home" && this.house
             ? html`<re-house-home .state=${s} .group=${group} .actions=${this.actions}
@@ -356,7 +390,8 @@ export class AppRoot extends LitElement {
             : this.tab === "home"
             ? html`<re-home .state=${s} .group=${group} .actions=${this.actions}
                 .queue=${queue} .rev=${this.queueRev} @queue=${openQueue}
-                .scenes=${this.scenes} .canEdit=${this.canEdit}
+                .scenes=${this.scenes} .canEdit=${this.canEdit} .shelves=${this.shelves}
+                @toast=${(e: CustomEvent<string>) => this.say(e.detail)}
                 @play-scene=${(e: CustomEvent<string>) => this.playScene(e.detail)}
                 @edit-scene=${(e: CustomEvent<string>) => this.editScene(this.scenes.find((x) => x.id === e.detail) ?? null)}
                 @new-scene=${() => this.editScene(null)}
@@ -368,7 +403,10 @@ export class AppRoot extends LitElement {
                   @toast=${(e: CustomEvent<string>) => this.say(e.detail)}></re-library>`}
         </main>
       </div>
-      ${this.pushed ? html`<div class="push" ?inert=${over}>${this.pushed.kind === "playlist"
+      ${this.pushed ? html`<div class="push" ?inert=${over}>${this.pushed.kind === "music"
+        ? html`<re-music-detail .api=${this.api} .item=${this.pushed.item} .group=${group} .actions=${this.actions}
+          @back=${() => { this.pushed = null; }} @toast=${(e: CustomEvent<string>) => this.say(e.detail)}></re-music-detail>`
+        : this.pushed.kind === "playlist"
         ? html`<re-playlist .api=${this.api} .item=${this.pushed.item} .group=${group} .actions=${this.actions}
           @back=${() => { this.pushed = null; }} @toast=${(e: CustomEvent<string>) => this.say(e.detail)}></re-playlist>`
         : html`<re-album .api=${this.api} .item=${this.pushed.item} .group=${group} .actions=${this.actions}
@@ -391,6 +429,9 @@ export class AppRoot extends LitElement {
         @select=${(e: CustomEvent<string>) => { this.store?.select(e.detail); close(); }}></re-room-switcher>
       <re-services ?open=${this.sheet === "services"} .api=${this.api} .canEdit=${this.canEdit} @close=${close}
         @linked=${() => { this.libraryRev++; this.search?.refresh(); }}></re-services>
+      <re-accounts ?open=${this.sheet === "accounts"} .api=${this.api} .canEdit=${this.canEdit} @close=${close}
+        @changed=${() => { this.libraryRev++; this.search?.refresh(); void this.loadShelves(); }}
+        @services=${(e: Event) => { e.stopPropagation(); this.sheet = "services"; }}></re-accounts>
       <re-item-menu ?open=${this.menuOpen} .heading=${this.menu?.heading ?? ""} .choices=${this.menu?.choices ?? []}
         @choose=${(e: CustomEvent<MenuChoice>) => this.onChoose(e.detail, group)} @close=${() => { this.menuOpen = false; }}></re-item-menu>
       <re-playlist-sheet ?house=${this.house} ?open=${this.addOpen} .api=${this.api} .source=${this.adding}

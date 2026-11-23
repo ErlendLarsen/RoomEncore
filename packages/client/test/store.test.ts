@@ -129,4 +129,14 @@ describe("HouseholdStore", () => {
     push({ type: "scenes_changed" });
     expect(events).toContainEqual({ type: "scenes_changed" });
   });
+
+  it.each([
+    { type: "music_accounts_changed" },
+    { type: "playlist_changed", ref: "apple:playlist:p1" },
+    { type: "notice", code: "spotify_fallback" },
+  ])("forwards music event $type", async (m) => {
+    const { store, events, push } = setup(); await store.start();
+    push(m as never);
+    expect(events).toContainEqual(m);
+  });
 });

@@ -1,21 +1,16 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
-import type { EnqueueMode, Group, MediaItem, MediaKind, SearchSection } from "@roomencore/client";
+import type { EnqueueMode, Group, MusicItem, SearchGroup } from "@roomencore/client";
 import type { Actions } from "../actions";
 import { icon } from "../icons";
 import type { SearchModel } from "../search-model";
 import { shared } from "../shared";
 import "./media-row";
 
-const CHIPS: Array<[MediaKind | "all", string]> = [["all", "All"], ["track", "Songs"], ["album", "Albums"], ["playlist", "Playlists"]];
-const QUIET: Record<NonNullable<SearchSection["error"]>, (s: string) => string> = {
-  relink: (s) => `${s} needs linking.`,
-  busy: (s) => `${s} is busy. Try again.`,
-  timeout: (s) => `${s} didn't answer. Try again.`,
-  unavailable: (s) => `${s} didn't answer. Try again.`,
-};
+const CHIPS: Array<[string, string]> = [["all", "All"], ["track", "Songs"], ["album", "Albums"], ["playlist", "Playlists"]];
+const items = (g: SearchGroup) => Object.values(g.sections).flat();
 
-/** The Search tab: a field, kind chips, and one section per service. Fires `toast`, `open`, `more` and `link-service`. */
+/** The Search tab: a field, kind chips, and one section per music provider. Fires `toast`, `open`, `more` and `link-service`. */
 @customElement("re-search")
 export class SearchView extends LitElement {
   static styles = [shared, css`
@@ -49,27 +44,28 @@ export class SearchView extends LitElement {
   private add(e: Event, mode: EnqueueMode) {
     e.stopPropagation();
     if (!this.group || !this.actions) return this.toast("Choose a room first");
-    this.toast(this.actions.playItem(this.group.id, (e as CustomEvent<MediaItem>).detail, mode,
+    this.toast(this.actions.playRef(this.group.id, (e as CustomEvent<MusicItem>).detail, mode,
       () => this.toast("Couldn't add that. Try again.")));
   }
 
-  private section(s: SearchSection) {
-    const err = s.error;
-    if (!err && !s.items.length) return nothing;
-    return html`<section><h2>${s.service}</h2>
-      ${err === "relink"
-        ? html`<button class="link" data-link @click=${() => this.dispatchEvent(new CustomEvent("link-service", { detail: { service: s.service }, bubbles: true, composed: true }))}>
-            ${icon("link")}Link ${s.service}</button>`
-        : err ? html`<p class="note muted">${QUIET[err](s.service)}</p>`
-        : s.items.map((it) => html`<re-media-row .item=${it}
+  private section(g: SearchGroup) {
+    const list = items(g);
+    if (g.status === "ok" && !list.length) return nothing;
+    return html`<section><h2>${g.name}</h2>
+      ${g.status === "needs_reconnect"
+        ? html`<button class="link" data-link @click=${() => this.dispatchEvent(new CustomEvent("link-service", { detail: { service: g.name }, bubbles: true, composed: true }))}>
+            ${icon("link")}Link ${g.name}</button>`
+        : g.status === "timeout" ? html`<p class="note muted">Timed out. ${g.name} didn't answer in time.</p>`
+        : g.status === "error" ? html`<p class="note muted">${g.name} didn't answer. Try again.</p>`
+        : list.map((it) => html`<re-media-row .item=${it}
             @play=${(e: Event) => this.add(e, "play_now")} @next=${(e: Event) => this.add(e, "next")} @end=${(e: Event) => this.add(e, "end")}></re-media-row>`)}
     </section>`;
   }
 
   render() {
     const m = this.model;
-    const sections = m?.sections ?? [];
-    const empty = !!m && m.query.trim().length >= 2 && !m.loading && !m.failed && sections.every((s) => !s.error && !s.items.length);
+    const groups = m?.groups ?? [];
+    const empty = !!m && m.query.trim().length >= 2 && !m.loading && !m.failed && groups.every((g) => g.status === "ok" && !items(g).length);
     return html`<input type="search" placeholder="Songs, albums, playlists" aria-label="Search music" enterkeyhint="search"
         autocomplete="off" autocapitalize="off" spellcheck="false" .value=${m?.query ?? ""}
         @input=${(e: Event) => m?.setQuery((e.target as HTMLInputElement).value)} />
@@ -79,7 +75,7 @@ export class SearchView extends LitElement {
       <div aria-busy=${m?.loading ? "true" : "false"}>
         ${m?.failed ? html`<p class="note muted">Search didn't answer. Try again.</p>` : nothing}
         ${empty ? html`<p class="note muted">No results for “${m!.query.trim()}”.</p>` : nothing}
-        ${sections.map((s) => this.section(s))}
+        ${groups.map((g) => this.section(g))}
       </div>`;
   }
 }

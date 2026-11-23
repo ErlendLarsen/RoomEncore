@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { MediaItem, SearchSection } from "@roomencore/client";
+import type { MediaItem, MusicItem, SearchGroup } from "@roomencore/client";
 import { SearchModel } from "../src/search-model";
 import "../src/views/media-row";
 import "../src/views/search-view";
@@ -37,7 +37,10 @@ describe("media row", () => {
 describe("search", () => {
   it("an empty section with no error renders no bare header", async () => {
     const el = document.createElement("re-search") as SearchView;
-    el.model = { sections: [{ service: "Spotify", items: [] }, { service: "Apple Music", items: [item()] }],
+    const mi = { ref: "apple_music:track:1", kind: "track", title: "Dreams", subtitle: null, art_url: null,
+      duration_s: null, playable: true, browsable: false, editable: false, provider: "apple_music" } as unknown as MusicItem;
+    el.model = { groups: [{ provider: "spotify", name: "Spotify", status: "ok", sections: {} },
+      { provider: "apple_music", name: "Apple Music", status: "ok", sections: { track: [mi] } }],
       loading: false, failed: false, query: "dre", kind: "all" } as never;
     document.body.append(el);
     await el.updateComplete;
@@ -47,7 +50,7 @@ describe("search", () => {
   it("refresh re-runs the current query at once, and not when empty", () => {
     vi.useFakeTimers();
     const calls: string[] = [];
-    const api = { search: (q: string) => { calls.push(q); return new Promise<SearchSection[]>(() => {}); } };
+    const api = { searchAll: (q: string) => { calls.push(q); return new Promise<SearchGroup[]>(() => {}); } };
     const m = new SearchModel(api, () => {});
     m.setQuery("dre"); vi.advanceTimersByTime(300);
     m.refresh();

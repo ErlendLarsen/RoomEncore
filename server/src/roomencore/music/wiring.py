@@ -1,0 +1,108 @@
+"""The shipped server's providers: Apple Music, Spotify and Sonos (spec §7).
+
+Spotify is one slot backed by two providers: the user's own Spotify sign-in (web API, full
+library) when it works, otherwise the Spotify account linked in the Sonos app (search only).
+When the web sign-in is revoked the slot drops to the Sonos link and sends a notice.
+"""
+from __future__ import annotations
+
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+from .accounts import AccountStore
+from .connect import Build
+from .model import PlayTarget, ProviderStatus
+from .providers.apple.client import AppleClient
+from .providers.apple.devtoken import DevToken
+from .providers.apple.provider import AppleProvider
+from .providers.base import ProviderBase
+from .providers.smapi_provider import SmapiProvider
+from .providers.sonos_local import SonosLocalProvider
+from .providers.spotify_web.provider import SpotifyWebProvider
+from .ref_registry import Registry
+from .sonos_accounts import SonosAccounts
+
+Notify = Callable[[dict], None]
+FALLBACK = {"type": "notice", "code": "spotify_fallback"}
+
+_DELEGATED = ("search", "library", "item", "children", "home", "sonos_target",
+              "create_playlist", "rename_playlist", "delete_playlist", "add_to_playlist",
+              "remove_from_playlist", "reorder_playlist", "save", "unsave")
+
+
+class SpotifySlot(ProviderBase):
+    """Spotify: the web API when signed in, else the Sonos link."""
+
+    id = "spotify"
+    name = "Spotify"
+
+    def __init__(self, web: SpotifyWebProvider, smapi: SmapiProvider, notify: Notify) -> None:
+        self.web, self.smapi, self._notify = web, smapi, notify
+        web._on_expired = self._web_expired
+
+    def _active(self) -> ProviderBase:
+        if self.web.status() == "connected":
+            return self.web
+        if self.smapi.status() != "not_connected":
+            return self.smapi
+        return self.web
+
+    def _web_expired(self) -> None:
+        if self.smapi.status() == "connected":
+            self._notify(dict(FALLBACK))
+
+    def status(self) -> ProviderStatus:
+        return self._active().status()
+
+    @property
+    def capabilities(self):  # type: ignore[override]
+        return self._active().capabilities
+
+    @property
+    def library_kinds(self):  # type: ignore[override]
+        return self._active().library_kinds if self._active() is self.web else []
+
+    def ref_for_uri(self, uri: str) -> str | None:
+        return self.smapi.ref_for_uri(uri) or self.web.ref_for_uri(uri)
+
+    def __getattribute__(self, name: str) -> Any:
+        if name in _DELEGATED:
+            return getattr(object.__getattribute__(self, "_active")(), name)
+        return object.__getattribute__(self, name)
+
+    async def connect(self, body: dict[str, Any]) -> dict[str, Any]:
+        target = self.web if body.get("client_id") else self.smapi
+        return await target.connect(body)
+
+    async def complete(self, body: dict[str, Any]) -> dict[str, Any]:
+        web = body.get("redirect_url") or self.web._pending is not None
+        return await (self.web if web else self.smapi).complete(body)
+
+    async def disconnect(self, which: str | None = None) -> None:
+        await self.web.disconnect(which)
+        if self.smapi.status() != "not_connected":
+            try:
+                await self.smapi.disconnect(which)
+            except Exception:  # noqa: BLE001 - the Sonos link is unlinked in the Sonos app
+                pass
+
+
+def real_build(backend: Any, data_dir: Path, registry: Registry, smapi_service: Any,
+               notify: Notify) -> dict[str, Build]:
+    sonos_accts = SonosAccounts(backend, data_dir / "sonos-accounts.json")
+    devs: dict[int, DevToken] = {}
+
+    def apple(acc: AccountStore) -> AppleProvider:
+        dev = devs.setdefault(id(acc), DevToken(acc))
+        return AppleProvider(acc, sonos_accts, lambda tok: AppleClient(dev, tok))
+
+    async def resolve(ref: str) -> PlayTarget:
+        return await registry.for_ref(ref).sonos_target(ref)
+
+    def spotify(acc: AccountStore) -> SpotifySlot:
+        return SpotifySlot(SpotifyWebProvider(acc, sonos_accts),
+                           SmapiProvider(smapi_service, sonos_accts), notify)
+
+    return {"apple": apple, "spotify": spotify,
+            "sonos": lambda acc: SonosLocalProvider(backend, resolve)}

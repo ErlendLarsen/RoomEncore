@@ -1,6 +1,6 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
-import type { MediaItem } from "@roomencore/client";
+import type { MediaItem, MusicItem } from "@roomencore/client";
 import { artSrc } from "../art";
 import { icon } from "../icons";
 import { parts, shared } from "../shared";
@@ -9,8 +9,10 @@ import { classifySwipe } from "../swipe";
 const SLOP = 8;
 const ARM = 80;
 
-/** Albums and music-service playlists open their track list on tap; Sonos playlists have their own chevron. */
-export const opens = (it: MediaItem) => it.kind === "album" || (it.kind === "playlist" && it.service !== "Sonos");
+/** Albums and music-service playlists open their track list on tap; Sonos playlists have their own chevron.
+ *  A provider item (it has a ref) opens when it is browsable. */
+export const opens = (it: MediaItem | MusicItem) =>
+  "ref" in it ? it.browsable : it.kind === "album" || (it.kind === "playlist" && it.service !== "Sonos");
 
 /** One search result or library item. Tap plays (an album or service playlist opens); swipe right = play next, left = add to queue;
  *  ⋯ asks for the menu. Events: play, open, next, end, more. */
@@ -38,13 +40,13 @@ export class MediaRow extends LitElement {
     @media (prefers-reduced-motion: reduce) { .row { transition: none; } }
   `];
 
-  @property({ attribute: false }) item!: MediaItem;
+  @property({ attribute: false }) item!: MediaItem | MusicItem;
   /** False hides swipe and the queue actions, for contexts that can't add to a queue. */
   @property({ type: Boolean, attribute: "actions-allowed" }) actionsAllowed = true;
   private x0 = 0; private y0 = 0; private t0 = 0; private dx = 0;
   private down = false; private swiping = false; private swallow = false;
 
-  private get swipeable() { return this.actionsAllowed && this.item.queueable; }
+  private get swipeable() { return this.actionsAllowed && ("ref" in this.item ? this.item.playable : this.item.queueable); }
   private emit(name: string) { this.dispatchEvent(new CustomEvent(name, { detail: this.item, bubbles: true, composed: true })); }
 
   private onDown(e: PointerEvent) {

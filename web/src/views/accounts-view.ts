@@ -1,0 +1,178 @@
+import { LitElement, css, html, nothing } from "lit";
+import { customElement, property, state } from "lit/decorators.js";
+import type { ApiClient, ConnectStep, MusicProvider } from "@roomencore/client";
+import { parts, shared } from "../shared";
+
+type Api = Pick<ApiClient, "providers" | "connect" | "completeConnect" | "disconnect">;
+type Wait = "sonos" | "paste" | null;
+
+const STATUS: Record<MusicProvider["status"], string> = {
+  connected: "Connected", needs_reconnect: "Needs reconnecting", not_connected: "Not connected",
+};
+
+/** Music accounts: status per provider, and Connect / Reconnect / Disconnect for admins.
+ *  The Apple token is read from a password field, sent once and cleared; it is never kept or stored.
+ *  Fires `close`, `changed` (an account was connected or disconnected) and `services` (open the Sonos services sheet). */
+@customElement("re-accounts")
+export class AccountsView extends LitElement {
+  static styles = [shared, parts, css`
+    .panel { border-radius: var(--r-sheet) var(--r-sheet) 0 0; padding: var(--s2) var(--s4) calc(var(--sa-b) + var(--s4)); }
+    .grip { width: 36px; height: 4px; border-radius: 2px; background: var(--track); margin: 0 auto var(--s3); }
+    .head { display: flex; justify-content: space-between; align-items: center; }
+    h2 { margin: 0; font-size: 17px; font-weight: 500; }
+    .close { padding: 0 var(--s4); border-radius: 999px; background: var(--fg); color: var(--bg); font-weight: 500; }
+    .banner { margin: var(--s3) 0 0; padding: var(--s2) var(--s3); border-radius: var(--r-tile); background: var(--track); font-size: 15px; }
+    ul { list-style: none; margin: var(--s2) 0 0; padding: 0; }
+    li { padding: var(--s2); display: grid; gap: var(--s2); }
+    .line { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); min-height: 44px; }
+    .n { font-size: 17px; }
+    .s { font-size: 15px; }
+    .form { display: flex; gap: var(--s2); }
+    input { flex: 1; min-width: 0; min-height: 44px; padding: 0 var(--s3); border-radius: 12px; border: 0;
+      background: var(--track); color: var(--fg); font: inherit; font-size: 16px; }
+    details { font-size: 15px; } summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
+    details .form { margin-top: var(--s2); }
+    .act { padding: 0 var(--s4); border-radius: 999px; font-size: 15px; font-weight: 500; background: var(--track); white-space: nowrap; }
+    .act.primary { background: var(--fg); color: var(--bg); }
+    .err { margin: 0; font-size: 13px; color: var(--danger); }
+    .hint { margin: 0; font-size: 13px; }
+    .more { margin-top: var(--s3); width: 100%; min-height: 44px; font-size: 15px; color: var(--fg-2); }
+  `];
+
+  @property({ type: Boolean, reflect: true }) open = false;
+  /** False (non-admin Home Assistant users): status only. */
+  @property({ type: Boolean }) canEdit = true;
+  @property({ attribute: false }) api: Api | null = null;
+  @state() private list: MusicProvider[] = [];
+  @state() private busy = false;
+  @state() private error: { id: string; text: string } | null = null;
+  @state() private wait: Wait = null;
+
+  willUpdate(changed: Map<string, unknown>) {
+    if (changed.has("open") && this.open) { this.error = null; void this.refresh(); }
+  }
+
+  private async refresh() {
+    try { this.list = (await this.api?.providers()) ?? this.list; } catch { /* keep what we have */ }
+  }
+
+  private emit(type: string) { this.dispatchEvent(new CustomEvent(type, { bubbles: true, composed: true })); }
+  private close = () => this.emit("close");
+  private field(name: string) { return this.renderRoot.querySelector<HTMLInputElement>(`input[name=${name}]`); }
+
+  private async run(id: string, failText: string, fn: () => Promise<unknown>) {
+    this.busy = true; this.error = null;
+    try { await fn(); } catch { this.error = { id, text: failText }; } finally { this.busy = false; }
+  }
+
+  private async finished() {
+    this.wait = null;
+    await this.refresh();
+    this.emit("changed");
+  }
+
+  private connectApple() {
+    const f = this.field("apple-token");
+    const token = f?.value.trim() ?? "";
+    if (f) f.value = ""; // cleared before the request: the token lives only in this call
+    if (!token) return;
+    void this.run("apple", "Couldn't connect Apple Music. Check the token and try again.", async () => {
+      await this.api!.connect("apple", { user_token: token });
+      await this.finished();
+    });
+  }
+
+  /** Opens the tab inside the tap (iOS Safari blocks a window.open after an await), then points it at the login. */
+  private spotifyStart(body: Record<string, unknown>) {
+    const tab = window.open("", "_blank");
+    if (tab) tab.opener = null;
+    void this.run("spotify", "Couldn't start linking. Try again.", async () => {
+      let step: ConnectStep;
+      try { step = await this.api!.connect("spotify", body); } catch (e) { tab?.close(); throw e; }
+      if (step.step === "done") { tab?.close(); return this.finished(); }
+      if (step.url) { if (tab) tab.location.href = step.url; else window.open(step.url, "_blank"); }
+      else tab?.close();
+      this.wait = step.step === "paste_url" ? "paste" : "sonos";
+    });
+  }
+
+  private spotifyDev() {
+    const id = this.field("client-id")?.value.trim();
+    if (id) this.spotifyStart({ client_id: id });
+  }
+
+  private spotifyFinish(body: Record<string, unknown>) {
+    void this.run("spotify", this.wait === "paste" ? "That link didn't work. Copy the whole address and try again."
+      : "Not linked yet. Finish logging in, then try again.", async () => {
+      await this.api!.completeConnect("spotify", body);
+      await this.finished();
+    });
+  }
+
+  private spotifyPaste() {
+    const url = this.field("redirect-url")?.value.trim();
+    if (url) this.spotifyFinish({ redirect_url: url });
+  }
+
+  private disconnect(id: string) {
+    void this.run(id, "Couldn't disconnect. Try again.", async () => {
+      await this.api!.disconnect(id);
+      await this.finished();
+    });
+  }
+
+  private controls(p: MusicProvider) {
+    if (!this.canEdit) return nothing;
+    if (p.status === "connected") return nothing;
+    const label = p.status === "needs_reconnect" ? "Reconnect" : "Connect";
+    if (p.id === "apple") {
+      return html`<div class="form">
+        <input name="apple-token" type="password" autocomplete="off" spellcheck="false"
+          placeholder="Paste Music User Token" aria-label="Apple Music user token">
+        <button class="act primary" ?disabled=${this.busy} @click=${() => this.connectApple()}>${label}</button></div>`;
+    }
+    if (p.id !== "spotify") return nothing;
+    if (this.wait === "sonos") {
+      return html`<button class="act primary" ?disabled=${this.busy} @click=${() => this.spotifyFinish({})}>Done – I've logged in</button>`;
+    }
+    if (this.wait === "paste") {
+      return html`<div class="form">
+        <input name="redirect-url" type="url" autocomplete="off" placeholder="Paste the address you landed on" aria-label="Redirect address">
+        <button class="act primary" ?disabled=${this.busy} @click=${() => this.spotifyPaste()}>Finish</button></div>`;
+    }
+    return html`<div class="form"><button class="act primary" ?disabled=${this.busy}
+        @click=${() => this.spotifyStart({})}>Link via Sonos</button></div>
+      <details><summary class="muted">Advanced: own developer app</summary>
+        <div class="form"><input name="client-id" autocomplete="off" spellcheck="false" placeholder="Client ID" aria-label="Spotify client ID">
+          <button class="act" ?disabled=${this.busy} @click=${() => this.spotifyDev()}>Continue</button></div></details>`;
+  }
+
+  private row(p: MusicProvider) {
+    const err = this.error?.id === p.id ? this.error.text : null;
+    const disc = this.canEdit && p.status !== "not_connected"
+      ? html`<button class="act" ?disabled=${this.busy} @click=${() => this.disconnect(p.id)}>Disconnect</button>` : nothing;
+    return html`<li><div class="line"><span class="n">${p.name}</span>
+        <span class="s muted">${STATUS[p.status]}</span></div>
+      ${this.controls(p)}
+      ${p.status === "connected" && p.sonos_account === false
+        ? html`<p class="muted hint">Save one ${p.name} favourite in the Sonos app so speakers can play from your account; until then it plays via share links.</p>`
+        : nothing}
+      ${disc !== nothing ? html`<div class="line">${disc}</div>` : nothing}
+      ${err ? html`<p class="err" role="alert">${err}</p>` : nothing}</li>`;
+  }
+
+  render() {
+    const stale = this.list.filter((p) => p.status === "needs_reconnect");
+    return html`<div class="sheet" ?open=${this.open} ?inert=${!this.open}>
+      <div class="scrim" @click=${this.close}></div>
+      <div class="panel glass" role="dialog" aria-modal="true" aria-label="Music accounts"
+        @keydown=${(e: KeyboardEvent) => e.key === "Escape" && this.close()}>
+        <div class="grip"></div>
+        <div class="head"><h2>Music accounts</h2><button class="close" @click=${this.close}>Close</button></div>
+        ${stale.length ? html`<p class="banner" role="alert">${stale.map((p) => p.name).join(" and ")} needs reconnecting</p>` : nothing}
+        <ul>${this.list.map((p) => this.row(p))}</ul>
+        <button class="more" @click=${() => this.emit("services")}>Other services on Sonos</button>
+      </div>
+    </div>`;
+  }
+}

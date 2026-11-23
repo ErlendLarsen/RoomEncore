@@ -90,6 +90,127 @@ describe("<re-playlist-sheet>", () => {
   });
 });
 
+describe("<re-playlist-sheet> with a music ref", () => {
+  const mpl = (provider: string, id: string, title: string, editable = true) =>
+    ({ ref: `${provider}:playlist:${id}`, kind: "playlist", title, playable: true, browsable: true, editable, provider });
+  function musicApi(over: Record<string, unknown> = {}) {
+    return {
+      library: vi.fn(async (provider: string) => ({
+        items: provider === "sonos" ? [mpl("sonos", "s1", "Kitchen mix")]
+          : [mpl(provider, "a1", "Mine"), mpl(provider, "a2", "Theirs", false)],
+        next: null,
+      })),
+      addToMusicPlaylist: vi.fn(async () => ({ duplicates: [] as string[] })),
+      createMusicPlaylist: vi.fn(async (provider: string, name: string) => mpl(provider, "new", name)),
+      children: vi.fn(async () => ({ items: [{ entry_id: "0@u1" }, { entry_id: "1@u1" }], next: null })),
+      removeFromPlaylist: vi.fn(async () => undefined),
+      ...over,
+    };
+  }
+  const msheet = (api: ReturnType<typeof musicApi>, ref: string, provider: string) =>
+    sheet(api as never, { ref, provider });
+  const titles = (el: Element) => $$(el, "[data-pl]").map((b) => b.textContent!.trim());
+  const settle = async (el: PlaylistSheet) => { for (let i = 0; i < 3; i++) { await tick(); await el.updateComplete; } };
+  afterEach(() => localStorage.clear());
+
+  it("an Apple track lists its editable Apple playlists and the Sonos ones", async () => {
+    const api = musicApi();
+    const { el } = await msheet(api, "apple:track:1", "apple");
+    expect(api.library).toHaveBeenCalledWith("apple", "playlists", undefined);
+    expect(api.library).toHaveBeenCalledWith("sonos", "playlists", undefined);
+    expect(titles(el).sort()).toEqual(["Kitchen mix", "Mine"]);
+  });
+
+  it("a raw ref lists Sonos playlists only", async () => {
+    const api = musicApi();
+    const { el } = await msheet(api, "sonos:raw:eA", "sonos");
+    expect(api.library.mock.calls.map((c) => c[0])).toEqual(["sonos"]);
+    expect(titles(el)).toEqual(["Kitchen mix"]);
+  });
+
+  it("puts recently used playlists first", async () => {
+    localStorage.setItem("roomencore.recentPlaylists", JSON.stringify(["apple:playlist:a1"]));
+    const { el } = await msheet(musicApi(), "apple:track:1", "apple");
+    expect(titles(el)[0]).toBe("Mine");
+    expect(el.shadowRoot!.textContent).toContain("Recent");
+  });
+
+  it("adds by ref, then toasts, closes and remembers the playlist", async () => {
+    const api = musicApi();
+    const { el, events } = await msheet(api, "apple:track:1", "apple");
+    $$(el, "[data-pl]").find((b) => b.textContent!.includes("Mine"))!.click();
+    await settle(el);
+    expect(api.addToMusicPlaylist).toHaveBeenCalledWith("apple:playlist:a1", ["apple:track:1"]);
+    expect(events).toEqual([["toast", "Added to Mine"], ["close", null]]);
+    expect(JSON.parse(localStorage.getItem("roomencore.recentPlaylists")!)).toEqual(["apple:playlist:a1"]);
+  });
+
+  it("a failed add says so and closes", async () => {
+    const api = musicApi({ addToMusicPlaylist: vi.fn(async () => { throw new Error("x"); }) });
+    const { el, events } = await msheet(api, "apple:track:1", "apple");
+    $$(el, "[data-pl]").find((b) => b.textContent!.includes("Mine"))!.click();
+    await settle(el);
+    expect(events).toEqual([["close", null], ["toast", "Couldn't add to Mine"]]);
+  });
+
+  it("a duplicate asks first; No removes the entry just added", async () => {
+    const api = musicApi({ addToMusicPlaylist: vi.fn(async () => ({ duplicates: ["sonos:raw:eA"] })) });
+    const { el, events } = await msheet(api, "sonos:raw:eA", "sonos");
+    $$(el, "[data-pl]")[0]!.click();
+    await settle(el);
+    expect(el.shadowRoot!.textContent).toContain("Already in playlist. Add anyway?");
+    expect(events).toEqual([]);
+    $(el, "[data-no]").click();
+    await settle(el);
+    expect(api.removeFromPlaylist).toHaveBeenCalledWith("sonos:playlist:s1", ["1@u1"]);
+    expect(events).toEqual([["close", null]]);
+  });
+
+  it("an Apple duplicate can't be undone safely, so it never asks and never removes", async () => {
+    const api = musicApi({ addToMusicPlaylist: vi.fn(async () => ({ duplicates: ["apple:track:1"] })) });
+    const { el, events } = await msheet(api, "apple:track:1", "apple");
+    $$(el, "[data-pl]").find((b) => b.textContent!.includes("Mine"))!.click();
+    await settle(el);
+    expect(el.shadowRoot!.textContent).not.toContain("Add anyway?");
+    expect(api.removeFromPlaylist).not.toHaveBeenCalled();
+    expect(events).toEqual([["toast", "Added to Mine — it's in there twice now"], ["close", null]]);
+  });
+
+  it("a duplicate kept with Yes toasts and closes", async () => {
+    const api = musicApi({ addToMusicPlaylist: vi.fn(async () => ({ duplicates: ["x"] })) });
+    const { el, events } = await msheet(api, "sonos:raw:eA", "sonos");
+    $$(el, "[data-pl]")[0]!.click();
+    await settle(el);
+    $(el, "[data-yes]").click();
+    expect(api.removeFromPlaylist).not.toHaveBeenCalled();
+    expect(events).toEqual([["toast", "Added to Kitchen mix"], ["close", null]]);
+  });
+
+  it("New playlist creates in the item's provider, then adds", async () => {
+    const api = musicApi();
+    const { el } = await msheet(api, "apple:track:1", "apple");
+    $(el, "[data-new]").click(); await el.updateComplete;
+    const input = $(el, "input") as HTMLInputElement;
+    input.value = "Road"; input.dispatchEvent(new Event("input")); await el.updateComplete;
+    $(el, "form").dispatchEvent(new Event("submit", { cancelable: true }));
+    await settle(el);
+    expect(api.createMusicPlaylist).toHaveBeenCalledWith("apple", "Road");
+    expect(api.addToMusicPlaylist).toHaveBeenCalledWith("apple:playlist:new", ["apple:track:1"]);
+  });
+
+  it("New playlist goes to Sonos when the item's provider can't edit playlists (Spotify linked via Sonos)", async () => {
+    const api = musicApi({ providers: vi.fn(async () => [{ id: "spotify", capabilities: ["search"] }]) });
+    const { el } = await msheet(api, "spotify:track:spotify:track:x", "spotify");
+    await settle(el);
+    $(el, "[data-new]").click(); await el.updateComplete;
+    const input = $(el, "input") as HTMLInputElement;
+    input.value = "Road"; input.dispatchEvent(new Event("input")); await el.updateComplete;
+    $(el, "form").dispatchEvent(new Event("submit", { cancelable: true }));
+    await settle(el);
+    expect(api.createMusicPlaylist).toHaveBeenCalledWith("sonos", "Road");
+  });
+});
+
 async function app(api: unknown, playItem = vi.fn(() => "Added to queue")) {
   const el = document.createElement("re-app") as AppRoot;
   document.body.append(el);
