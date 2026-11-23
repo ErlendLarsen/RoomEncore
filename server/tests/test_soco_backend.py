@@ -160,6 +160,27 @@ async def test_regroup_state_is_fresh_immediately():
         await backend.stop()
 
 
+async def test_regroup_polls_topology_before_deciding():
+    # Another app grouped B under A; SoCo's cache and our store still say B is alone.
+    CachedTopologySpeaker.registry, CachedTopologySpeaker.topology = {}, {}
+    CachedTopologySpeaker.pending = {}
+    a = CachedTopologySpeaker("A", "Living Room", "10.0.0.5")
+    b = CachedTopologySpeaker("B", "Kitchen", "10.0.0.6")
+    backend, store = await start([a, b], poll=60)
+    calls = []
+    poll = a.zone_group_state.poll
+    a.zone_group_state.poll = lambda spk: (calls.append("poll"), poll(spk))
+    b.join = lambda master: calls.append("join")
+    b.unjoin = lambda: calls.append("unjoin")
+    try:
+        CachedTopologySpeaker.pending["B"] = "A"
+        await backend.regroup("A", ["B"])
+        assert calls[0] == "poll" and "join" not in calls and "unjoin" not in calls
+        assert store.snapshot().groups["A"].member_ids == ("A", "B")
+    finally:
+        await backend.stop()
+
+
 async def test_dropping_the_coordinator_hands_the_music_to_the_room_left():
     # Bathroom leads Bathroom + Kitchen; untick Bathroom -> Kitchen keeps playing, Bathroom leaves.
     CachedTopologySpeaker.registry, CachedTopologySpeaker.topology = {}, {}
