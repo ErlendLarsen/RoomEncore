@@ -1,0 +1,106 @@
+import { LitElement, css, html, nothing } from "lit";
+import { customElement, property, state } from "lit/decorators.js";
+import type { ApiClient, Automation, Room, Scene } from "@roomencore/client";
+import { summary } from "../automation-form";
+import { icon } from "../icons";
+import { parts, shared } from "../shared";
+
+type Api = Pick<ApiClient, "automations" | "setAutomationEnabled" | "runAutomation">;
+
+/** The automation list: on/off switch, one-line summary, last failure, run-now and edit.
+ *  Fires `edit` (detail: the automation, or null for a new one), `ran` and `close`. */
+@customElement("re-automations")
+export class AutomationsView extends LitElement {
+  static styles = [shared, parts, css`
+    .panel { max-height: 88dvh; display: flex; flex-direction: column; border-radius: var(--r-sheet) var(--r-sheet) 0 0; padding: var(--s2) 0 0; }
+    .grip { width: 36px; height: 4px; border-radius: 2px; background: var(--track); margin: 0 auto var(--s2); flex: none; }
+    .head { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 0 var(--s4); flex: none; }
+    h2 { margin: 0; font-size: 17px; font-weight: 500; }
+    .back { justify-self: start; padding: 0 var(--s2); margin-left: calc(-1 * var(--s2)); font-size: 17px; }
+    .new { justify-self: end; padding: 0 var(--s4); border-radius: 999px; background: var(--fg); color: var(--bg); font-weight: 500; }
+    .body { overflow-y: auto; overscroll-behavior: contain; padding: var(--s3) var(--s4) calc(var(--sa-b) + var(--s4)); }
+    .row { display: grid; grid-template-columns: auto 1fr auto; gap: var(--s3); align-items: center; padding: var(--s3);
+      border-radius: var(--r-tile); background: rgb(var(--art) / .12); margin-bottom: var(--s2); }
+    .switch { width: 22px; height: 22px; accent-color: var(--fg); margin: 0; }
+    .text { min-width: 0; text-align: left; display: grid; gap: 2px; padding: 0; min-height: 44px; align-content: center; }
+    .name { font-size: 17px; }
+    .sum { font-size: 13px; color: var(--fg-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .fail { font-size: 13px; color: var(--danger); }
+    .run { width: 44px; border-radius: 999px; --icon: 18px; }
+    .empty { margin: var(--s5) 0; text-align: center; }
+    .hint { margin: var(--s4) 0 0; font-size: 13px; }
+  `];
+
+  @property({ type: Boolean, reflect: true }) open = false;
+  @property({ type: Boolean }) canEdit = true;
+  @property({ attribute: false }) api: Api | null = null;
+  @property({ attribute: false }) rooms: Room[] = [];
+  @property({ attribute: false }) scenes: Scene[] = [];
+  @state() private list: Automation[] = [];
+
+  willUpdate(changed: Map<string, unknown>) {
+    if (changed.has("open") && this.open) void this.refresh();
+  }
+
+  /** Reload (also called by the app on `automations_changed`). */
+  async refresh() {
+    if (!this.api) return;
+    try { this.list = await this.api.automations(); } catch { /* keep what we have */ }
+  }
+
+  /** The current list, for pickers elsewhere. */
+  get automations() { return this.list; }
+
+  private fire(name: string, detail?: unknown) {
+    this.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }));
+  }
+  private close = () => this.fire("close");
+
+  private async toggle(a: Automation) {
+    try {
+      const next = await this.api!.setAutomationEnabled(a.id, !a.enabled);
+      this.list = this.list.map((x) => (x.id === a.id ? next : x));
+    } catch { this.requestUpdate(); }
+  }
+
+  private async run(a: Automation) {
+    try { await this.api!.runAutomation(a.id); this.fire("ran", a); } catch { /* the ran event over WS reports failures */ }
+  }
+
+  private row(a: Automation) {
+    const fail = a.last_run && !a.last_run.ok ? a.last_run.error ?? "Last run failed" : "";
+    return html`<div class="row" data-automation=${a.id}>
+      <input type="checkbox" class="switch" aria-label="Enabled" .checked=${a.enabled} ?disabled=${!this.canEdit}
+        @change=${() => this.toggle(a)} />
+      <button class="text" data-edit ?disabled=${!this.canEdit} @click=${() => this.fire("edit", a)}>
+        <span class="name">${a.name}</span>
+        <span class="sum">${summary(a, this.rooms, this.scenes)}</span>
+        ${fail ? html`<span class="fail">${fail}</span>` : nothing}
+      </button>
+      <button class="run" data-run aria-label="Run ${a.name} now" @click=${() => this.run(a)}>${icon("play")}</button>
+    </div>`;
+  }
+
+  render() {
+    return html`<div class="sheet" ?open=${this.open} ?inert=${!this.open}>
+      <div class="scrim" @click=${this.close}></div>
+      <div class="panel glass" role="dialog" aria-modal="true" aria-label="Automations"
+        @keydown=${(e: KeyboardEvent) => e.key === "Escape" && this.close()}>
+        <div class="grip"></div>
+        <div class="head">
+          <button class="back" @click=${this.close}>Done</button>
+          <h2>Automations</h2>
+          ${this.canEdit ? html`<button class="new" data-new @click=${() => this.fire("edit", null)}>New</button>` : html`<span></span>`}
+        </div>
+        <div class="body">
+          ${this.list.length ? this.list.map((a) => this.row(a))
+            : html`<p class="muted empty">No automations yet.</p>`}
+          <p class="muted hint">Each automation can also be run from iPhone Shortcuts:
+            POST /api/v1/automations/&lt;id&gt;/run with your token.</p>
+        </div>
+      </div>
+    </div>`;
+  }
+}
+
+declare global { interface HTMLElementTagNameMap { "re-automations": AutomationsView } }

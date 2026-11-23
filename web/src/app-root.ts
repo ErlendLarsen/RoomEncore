@@ -25,9 +25,14 @@ import "./views/accounts-view";
 import "./views/item-menu";
 import "./views/playlist-sheet";
 import "./views/scene-editor";
+import "./views/settings-panel";
+import "./views/automations-view";
+import "./views/automation-editor";
+import type { AutomationsView } from "./views/automations-view";
+import type { SettingsPanel } from "./views/settings-panel";
 import { musicChoices, type MenuChoice } from "./views/item-menu";
 import type { PlaylistSource } from "./views/playlist-sheet";
-import type { Group, MediaItem, MusicItem, MusicProvider, Scene, Shelf } from "@roomencore/client";
+import type { Automation, Group, MediaItem, MusicItem, MusicProvider, Scene, Shelf } from "@roomencore/client";
 import { artSrc, setArtToken } from "./art";
 import { QueueModel } from "./queue-model";
 import { SearchModel } from "./search-model";
@@ -49,6 +54,7 @@ export class AppRoot extends LitElement {
       transition: background var(--t-art) var(--ease-out); }
     header { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; justify-content: space-between;
       padding: calc(var(--sa-t) + var(--s2)) calc(var(--sa-r) + var(--s4)) var(--s2) calc(var(--sa-l) + var(--s4)); }
+    .gear { width: 36px; min-height: 36px; border-radius: 999px; --icon: 18px; }
     .pill { min-height: 36px; padding: 0 var(--s3); border-radius: 999px; font-size: 13px; --icon: 16px; }
     .stage { transform-origin: 50% 0; transition: transform var(--t-sheet-out) var(--ease-in), opacity var(--t-sheet-out) var(--ease-in); }
     .stage[data-back] { transform: scale(.94); opacity: .55; transition-duration: var(--t-sheet); transition-timing-function: var(--ease-out); }
@@ -123,7 +129,10 @@ export class AppRoot extends LitElement {
   @state() private offline = false;
   @state() private paired = false;
   @state() private refused = false;
-  @state() private sheet: "none" | "player" | "rooms" | "group" | "queue" | "services" | "accounts" = "none";
+  @state() private sheet: "none" | "player" | "rooms" | "group" | "queue" | "services" | "accounts" | "settings" | "automations" = "none";
+  /** The automation being edited (null: a new one). Kept while the editor animates out. */
+  @state() private automation: Automation | null = null;
+  @state() private automationOpen = false;
   @state() private queueRev = 0;
   @state() private searchRev = 0;
   @state() private libraryRev = 0;
@@ -198,6 +207,9 @@ export class AppRoot extends LitElement {
       }
       if (e.type === "queue_changed") this.queue?.onQueueChanged(e.group_id, e.queue_version);
       if (e.type === "scenes_changed") void this.loadScenes();
+      if (e.type === "automations_changed") void this.child<AutomationsView>("re-automations")?.refresh();
+      if (e.type === "settings_changed") void this.child<SettingsPanel>("re-settings")?.refresh();
+      if (e.type === "automation_ran" && !e.ok) this.say(`${e.name}: ${e.error ?? "failed"}`);
       if (e.type === "notice" && e.code === "spotify_fallback") this.say("Spotify isn't reachable directly; playing through Sonos");
       if (e.type === "music_accounts_changed") { this.libraryRev++; void this.loadShelves(); }
       if (e.type === "playlist_changed") this.libraryRev++;
@@ -321,6 +333,8 @@ export class AppRoot extends LitElement {
     this.say("ref" in item ? this.actions.playRef(group.id, item, c, fail) : this.actions.playItem(group.id, item, c, fail));
   }
 
+  private child<T extends Element>(tag: string) { return this.renderRoot.querySelector(tag) as T | null; }
+
   private say(text: string) { this.toast = { text, seq: this.toast.seq + 1 }; }
 
   private searchModel() {
@@ -340,7 +354,7 @@ export class AppRoot extends LitElement {
     this.offline = false;
   }
 
-  private get over() { return this.sheet !== "none" || this.menuOpen || this.addOpen || this.editorOpen; }
+  private get over() { return this.sheet !== "none" || this.menuOpen || this.addOpen || this.editorOpen || this.automationOpen; }
   private wasOver = false;
 
   /** Tell a host (the HA card) when a sheet or layer opens or closes, so it can stop its own scrolling. */
@@ -375,6 +389,7 @@ export class AppRoot extends LitElement {
         <header>
           <button class="pill glass" aria-label="Choose room: ${group?.name ?? "none"}" @click=${() => { this.sheet = "rooms"; }}>
             ${icon("speaker")}<span>${group?.name ?? "No rooms"}</span>${icon("chevronDown")}</button>
+          ${this.embedded ? nothing : html`<button class="gear glass" aria-label="Settings" @click=${() => { this.sheet = "settings"; }}>${icon("settings")}</button>`}
         </header>
         <main @open=${(e: CustomEvent<MediaItem | MusicItem>) => { this.pushed = "ref" in e.detail ? { kind: "music", item: e.detail }
           : { kind: e.detail.kind === "playlist" && e.detail.service === "Sonos" ? "playlist" : "album", item: e.detail }; }}
@@ -434,6 +449,17 @@ export class AppRoot extends LitElement {
       <re-accounts ?open=${this.sheet === "accounts"} .api=${this.api} .canEdit=${this.canEdit} @close=${close}
         @changed=${() => { this.libraryRev++; this.search?.refresh(); void this.loadShelves(); }}
         @services=${(e: Event) => { e.stopPropagation(); this.sheet = "services"; }}></re-accounts>
+      <re-settings ?open=${this.sheet === "settings"} .api=${this.api} .canEdit=${this.canEdit} @close=${close}
+        @automations=${(e: Event) => { e.stopPropagation(); this.sheet = "automations"; }}></re-settings>
+      <re-automations ?open=${this.sheet === "automations"} .api=${this.api} .canEdit=${this.canEdit}
+        .rooms=${s ? Object.values(s.rooms) : []} .scenes=${this.scenes} @close=${close}
+        @edit=${(e: CustomEvent<Automation | null>) => { e.stopPropagation(); this.automation = e.detail; this.automationOpen = true; }}
+        @ran=${(e: CustomEvent<Automation>) => this.say(`Ran ${e.detail.name}`)}></re-automations>
+      <re-automation-editor ?open=${this.automationOpen} .automation=${this.automation}
+        .automations=${this.child<AutomationsView>("re-automations")?.automations ?? []}
+        .rooms=${s ? Object.values(s.rooms) : []} .scenes=${this.scenes} .api=${this.api}
+        @saved=${() => void this.child<AutomationsView>("re-automations")?.refresh()}
+        @close=${(e: Event) => { e.stopPropagation(); this.automationOpen = false; }}></re-automation-editor>
       <re-item-menu ?open=${this.menuOpen} .heading=${this.menu?.heading ?? ""} .choices=${this.menu?.choices ?? []}
         @choose=${(e: CustomEvent<MenuChoice>) => this.onChoose(e.detail, group)} @close=${() => { this.menuOpen = false; }}></re-item-menu>
       <re-playlist-sheet ?house=${this.house} ?open=${this.addOpen} .api=${this.api} .source=${this.adding}
