@@ -10,7 +10,7 @@ export type PlaylistSource = { ref: string; provider: string } | { uri: string; 
   | { group_id: string; queue_position: number };
 type LegacySource = Exclude<PlaylistSource, { ref: string }>;
 type Api = Partial<Pick<ApiClient, "playlists" | "createPlaylist" | "addToPlaylist" | "library" | "children"
-  | "createMusicPlaylist" | "addToMusicPlaylist" | "removeFromPlaylist">>;
+  | "createMusicPlaylist" | "addToMusicPlaylist" | "removeFromPlaylist" | "providers">>;
 type Row = { key: string; title: string; add: () => void };
 
 /** Pick a playlist, or make one, and add one track to it. Fires `toast` (detail: text) and `close`.
@@ -56,6 +56,8 @@ export class PlaylistSheet extends LitElement {
   @state() private failed = false;
   @state() private creating = false;
   @state() private name = "";
+  /** Where "New playlist" goes for a ref source: its provider, or Sonos when that provider can't edit (Spotify via Sonos). */
+  private newIn = "sonos";
 
   protected willUpdate(changed: Map<string, unknown>) {
     if (changed.has("open") && this.open) { this.creating = false; this.name = ""; this.dup = null; void this.load(); }
@@ -74,6 +76,11 @@ export class PlaylistSheet extends LitElement {
     try {
       if (!r) { this.lists = (await this.api!.playlists!()) ?? []; return; }
       this.music = [];
+      this.newIn = r.provider === "sonos" ? "sonos" : r.provider;
+      void this.api!.providers?.().then((ps) => {
+        const p = ps.find((x) => x.id === r.provider);
+        if (p && !p.capabilities.includes("playlist_edit")) this.newIn = "sonos";
+      }).catch(() => {});
       const providers = r.provider === "sonos" || r.ref.startsWith("sonos:raw:") ? ["sonos"] : [r.provider, "sonos"];
       const all = (await Promise.all(providers.map((p) => this.allPlaylists(p)))).flat();
       this.music = all.filter((p) => p.editable).sort((a, b) => a.title.localeCompare(b.title));
@@ -151,7 +158,7 @@ export class PlaylistSheet extends LitElement {
     const title = this.name.trim();
     if (!title) return;
     const r = this.ref;
-    if (r) void this.addRef(() => this.api!.createMusicPlaylist!(r.provider === "sonos" ? "sonos" : r.provider, title));
+    if (r) void this.addRef(() => this.api!.createMusicPlaylist!(this.newIn, title));
     else this.finish(title, async (api, src) => api.addToPlaylist!(await api.createPlaylist!(title), src));
   }
 

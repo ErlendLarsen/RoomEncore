@@ -197,6 +197,18 @@ describe("<re-playlist-sheet> with a music ref", () => {
     expect(api.createMusicPlaylist).toHaveBeenCalledWith("apple", "Road");
     expect(api.addToMusicPlaylist).toHaveBeenCalledWith("apple:playlist:new", ["apple:track:1"]);
   });
+
+  it("New playlist goes to Sonos when the item's provider can't edit playlists (Spotify linked via Sonos)", async () => {
+    const api = musicApi({ providers: vi.fn(async () => [{ id: "spotify", capabilities: ["search"] }]) });
+    const { el } = await msheet(api, "spotify:track:spotify:track:x", "spotify");
+    await settle(el);
+    $(el, "[data-new]").click(); await el.updateComplete;
+    const input = $(el, "input") as HTMLInputElement;
+    input.value = "Road"; input.dispatchEvent(new Event("input")); await el.updateComplete;
+    $(el, "form").dispatchEvent(new Event("submit", { cancelable: true }));
+    await settle(el);
+    expect(api.createMusicPlaylist).toHaveBeenCalledWith("sonos", "Road");
+  });
 });
 
 async function app(api: unknown, playItem = vi.fn(() => "Added to queue")) {
