@@ -20,7 +20,7 @@ async def _shelves(p: Provider, timeout_s: float) -> list[Shelf]:
         return []
 
 
-async def build_home(registry: Registry, timeout_s: float = 2.5) -> list[Shelf]:
+async def build_home(registry: Registry, timeout_s: float = 5.0) -> list[Shelf]:
     chosen = [p for p in registry.providers()
               if p.status() == "connected" and HOME_CAPS & p.capabilities]
     results = await asyncio.gather(*(_shelves(p, timeout_s) for p in chosen))

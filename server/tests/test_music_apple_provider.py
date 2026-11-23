@@ -238,3 +238,34 @@ async def test_sonos_linked_follows_the_sonos_account(prov):
     assert await prov.sonos_linked() is False
     prov._sonos = SonosAccs(ServiceAccount(204, 3, "SA_RINCON52231_X"))
     assert await prov.sonos_linked() is True
+
+
+def _shelf_data(path):
+    song = {"id": "1", "type": "songs", "attributes": {"name": "S", "artistName": "A"}}
+    if path.endswith("/recommendations"):
+        return {"data": [{"attributes": {"title": {"stringForDisplay": "Made for you"}},
+                          "relationships": {"contents": {"data": [song]}}}]}
+    return {"data": [song]}
+
+
+async def test_home_fetches_shelves_in_parallel(prov, monkeypatch):
+    import asyncio
+    import time
+
+    async def slow(method, path, **_):
+        await asyncio.sleep(0.2)
+        return _shelf_data(path)
+    monkeypatch.setattr(prov, "_do", slow)
+    t0 = time.monotonic()
+    shelves = await prov.home()
+    assert time.monotonic() - t0 < 0.4
+    assert [s.title for s in shelves] == ["Your station", "Recently played", "Made for you"]
+
+
+async def test_home_one_shelf_failing_keeps_others(prov, monkeypatch):
+    async def flaky(method, path, **_):
+        if "recent" in path:
+            raise RuntimeError("boom")
+        return _shelf_data(path)
+    monkeypatch.setattr(prov, "_do", flaky)
+    assert [s.title for s in await prov.home()] == ["Your station", "Made for you"]
