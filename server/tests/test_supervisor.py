@@ -66,3 +66,19 @@ def test_settings_from_env(tmp_path):
     s = Settings.from_env({"SUPERVISOR_TOKEN": "t", "ROOMENCORE_ADVERTISE_HOST": "h"},
                           options_path=tmp_path / "none")
     assert (s.supervisor_token, s.advertise_host) == ("t", "h")
+
+
+async def test_core_country_reads_supervisor():
+    from roomencore.supervisor import core_country
+
+    def getter(body):
+        async def get(url, headers):
+            assert url == "http://supervisor/core/info"
+            assert headers == {"Authorization": "Bearer sup"}
+            if isinstance(body, Exception):
+                raise body
+            return body
+        return get
+    assert await core_country("sup", get=getter({"data": {"country": "NO"}})) == "no"
+    assert await core_country("sup", get=getter(RuntimeError("down"))) is None
+    assert await core_country("sup", get=getter({"data": {"country": None}})) is None

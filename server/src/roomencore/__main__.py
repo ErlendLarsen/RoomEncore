@@ -1,5 +1,6 @@
 """Run the server: python -m roomencore. ROOMENCORE_FAKE=1 uses three demo rooms."""
 
+import asyncio
 import logging
 import os
 
@@ -19,6 +20,7 @@ from roomencore.music.tokens import TokenFile
 from roomencore.music.wiring import real_build
 from roomencore.sonos.fake import FakeBackend
 from roomencore.sonos.soco_backend import SocoBackend
+from roomencore.supervisor import core_country
 
 
 def _demo_providers() -> list[FakeProvider]:
@@ -34,6 +36,14 @@ def _demo_providers() -> list[FakeProvider]:
                                       item(service, "demo-pl", "Demo Mix", "playlist", "Playlist")],
                             albums={"demo-album": tracks}, linkable=linkable)
     return [provider("Apple Music", False), provider("Spotify", True)]
+
+
+def _country(settings: Settings) -> str:
+    """The option or env wins; else Home Assistant's country; else "us"."""
+    if settings.country:
+        return settings.country
+    ha = asyncio.run(core_country(settings.supervisor_token)) if settings.supervisor_token else None
+    return ha or "us"
 
 
 def configure_logging(level: str) -> None:
@@ -60,7 +70,7 @@ def main() -> None:
                  for n in settings.smapi_services}
         spotify = smapi.get("Spotify") or SmapiService("Spotify", device=backend.any_speaker,
                                                        tokens=tokens)
-        music = Music([AppleCatalog(settings.country), *smapi.values()])
+        music = Music([AppleCatalog(_country(settings)), *smapi.values()])
         build = real_build(backend, settings.data_dir, registry, spotify,
                            lambda ev: holder["app"].state.store.music_event(ev))
     app = create_app(settings, backend, music, registry=registry, build=build)

@@ -23,7 +23,7 @@ class Settings:
     web_dir: Path | None = None
     certfile: Path | None = None
     keyfile: Path | None = None
-    country: str = "us"
+    country: str | None = None  # None: ask Home Assistant, then fall back to "us"
     smapi_services: tuple[str, ...] = ("Spotify",)
     supervisor_token: str | None = None
     advertise_host: str | None = None
@@ -50,7 +50,7 @@ class Settings:
             supervisor_token=env.get("SUPERVISOR_TOKEN") or None,
             advertise_host=env.get("ROOMENCORE_ADVERTISE_HOST") or None,
             smapi_services=_services(env.get("ROOMENCORE_SMAPI_SERVICES")),
-            country=(env.get("ROOMENCORE_COUNTRY") or options.get("country") or "us").lower(),
+            country=(env.get("ROOMENCORE_COUNTRY") or options.get("country") or "").lower() or None,
         )
 
 
