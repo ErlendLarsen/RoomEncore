@@ -45,7 +45,7 @@ export class NowPlaying extends LitElement {
     .ctl .mode[aria-pressed=true] { color: var(--fg); }
     .ctl .play { --icon: 28px; }
     /* Free space splits above the title and above the volume, like the system player. */
-    .deck { overflow: hidden; margin: 0 calc(-1 * var(--s5)) auto; padding: var(--s4) var(--s5) var(--s5); }
+    .deck { overflow-x: clip; overflow-y: visible; margin: 0 calc(-1 * var(--s5)) auto; padding: var(--s4) var(--s5) var(--s5); }
     .rail { position: relative; width: min(100%, 52vh); margin: 0 auto; touch-action: pan-y; --gap: ${GAP}px;
       transition: transform var(--t-sheet-out) var(--ease-out); }
     .rail[data-drag] { transition: none; }

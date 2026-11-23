@@ -39,7 +39,17 @@ def test_country_from_addon_options(tmp_path):
     options.write_text(json.dumps({"country": "GB"}))
     assert Settings.from_env({}, options_path=options).country == "gb"
     assert Settings.from_env({"ROOMENCORE_COUNTRY": "NO"}, options_path=options).country == "no"
-    assert Settings.from_env({}, options_path=tmp_path / "x").country == "us"
+    assert Settings.from_env({}, options_path=tmp_path / "x").country is None
+
+
+def test_country_unset_is_none(tmp_path):
+    assert Settings.from_env({}, options_path=tmp_path / "x").country is None
+
+
+def test_country_option_overrides(tmp_path):
+    options = tmp_path / "options.json"
+    options.write_text(json.dumps({"country": "SE"}))
+    assert Settings.from_env({}, options_path=options).country == "se"
 
 
 def test_smapi_services_default_and_env(tmp_path):

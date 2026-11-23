@@ -14,7 +14,10 @@ log = logging.getLogger(__name__)
 DISCOVERY_URL = "http://supervisor/discovery"
 LOCAL_HOST = "127.0.0.1"  # add-on uses host_network, so HA Core reaches it here
 
+SUPERVISOR_INFO_URL = "http://supervisor/supervisor/info"  # HA Core pushes its country here
+
 Poster = Callable[[str, dict[str, str], dict], Awaitable[None]]
+Getter = Callable[[str, dict[str, str]], Awaitable[dict]]
 
 
 async def aiohttp_post(url: str, headers: dict[str, str], body: dict) -> None:
@@ -22,6 +25,25 @@ async def aiohttp_post(url: str, headers: dict[str, str], body: dict) -> None:
     async with aiohttp.ClientSession(timeout=timeout) as session:
         async with session.post(url, headers=headers, json=body) as resp:
             resp.raise_for_status()
+
+
+async def aiohttp_get(url: str, headers: dict[str, str]) -> dict:
+    timeout = aiohttp.ClientTimeout(total=10)
+    async with aiohttp.ClientSession(timeout=timeout) as session:
+        async with session.get(url, headers=headers) as resp:
+            resp.raise_for_status()
+            return await resp.json()
+
+
+async def core_country(token: str, get: Getter = aiohttp_get) -> str | None:
+    """Home Assistant's configured country, lower-cased; None if unknown or unreachable."""
+    try:
+        body = await get(SUPERVISOR_INFO_URL, {"Authorization": f"Bearer {token}"})
+        country = (body.get("data") or {}).get("country")
+    except Exception as exc:  # noqa: BLE001 - a missing country only means the fallback
+        log.warning("Home Assistant country lookup failed (%s)", type(exc).__name__)
+        return None
+    return country.lower() if isinstance(country, str) and country else None
 
 
 async def announce(settings: Settings, token: str, post: Poster = aiohttp_post) -> None:

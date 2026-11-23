@@ -15,6 +15,9 @@ dev = [
 
 [tool.uv]
 package = false
+# Homeassistant 2026.10.4 pins pillow==12.3.0, which has open advisories fixed in 13.0.0.
+# The tests never touch images, so lift it here (test environment only).
+override-dependencies = ["pillow>=13.0.0"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

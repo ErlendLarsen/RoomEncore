@@ -11,10 +11,11 @@ import "./volume";
 export class VolumePanel extends LitElement {
   static styles = [shared, parts, css`
     :host { display: grid; gap: var(--s1); }
-    .row { display: grid; grid-template-columns: 44px 1fr 28px; align-items: center; gap: var(--s2); }
-    .name { grid-column: 2 / 4; font-size: 13px; margin-bottom: -10px; }
-    .n { font-size: 11px; text-align: right; }
-    re-volume { height: 28px; border-radius: 14px; background: var(--track); --fill: var(--fg); }
+    .row { display: grid; grid-template-columns: 44px 1fr 28px; align-items: center; column-gap: var(--s2); }
+    .row > :first-child { grid-row: 2; display: grid; place-items: center; }
+    .name { grid-column: 2 / 4; grid-row: 1; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .n { grid-row: 2; font-size: 13px; text-align: right; }
+    re-volume { grid-row: 2; height: 28px; border-radius: 14px; background: var(--track); --fill: var(--fg); }
     button { --icon: 20px; }
     button[aria-pressed=true] { color: var(--danger); }
   `];
@@ -28,18 +29,19 @@ export class VolumePanel extends LitElement {
     const many = this.rooms.length > 1;
     return html`
       ${many ? html`<div class="row">
-        <span style="display:grid;place-items:center">${icon("volume")}</span>
-        <re-volume .value=${g.volume} label="Volume for ${g.name}"
-          @volume=${(e: CustomEvent<number>) => this.actions?.setGroupVolume(g.id, e.detail)}></re-volume>
-        <span class="n mono">${g.volume}</span></div>` : ""}
+        <span>${icon("volume")}</span>
+        <span class="name">Group</span>
+        <re-volume .value=${g.volume} label="Group volume for ${g.name}"
+            @volume=${(e: CustomEvent<number>) => this.actions?.setGroupVolume(g.id, e.detail)}></re-volume>
+        <span class="n num">${g.volume}</span></div>` : ""}
       ${this.rooms.map((r) => html`
-        ${many ? html`<div class="row"><span class="name muted">${r.name}</span></div>` : ""}
         <div class="row">
           <button aria-label="Mute ${r.name}" aria-pressed=${r.muted ? "true" : "false"}
             @click=${() => this.actions?.toggleMute(r.id)}>${icon(r.muted ? "volumeOff" : "volume")}</button>
+          ${many ? html`<span class="name muted">${r.name}</span>` : ""}
           <re-volume .value=${r.volume} label="Volume for ${r.name}"
-            @volume=${(e: CustomEvent<number>) => this.actions?.setRoomVolume(r.id, e.detail)}></re-volume>
-          <span class="n mono">${r.volume}</span>
+              @volume=${(e: CustomEvent<number>) => this.actions?.setRoomVolume(r.id, e.detail)}></re-volume>
+          <span class="n num">${r.volume}</span>
         </div>`)}`;
   }
 }

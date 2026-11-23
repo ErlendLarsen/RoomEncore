@@ -34,6 +34,7 @@ export class HomeView extends LitElement {
       font-size: 17px; font-weight: 500; min-height: 44px; --icon: 16px; }
     .name:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; border-radius: 6px; }
     .state { font-size: 13px; font-weight: 400; }
+    .lk { display: flex; }
     .vol { display: grid; grid-template-columns: 1fr 26px; align-items: center; gap: var(--s2); }
     .vol .n { font-size: 13px; text-align: right; }
     .empty { padding: var(--s5); text-align: center; }
@@ -66,13 +67,13 @@ export class HomeView extends LitElement {
     return html`<div class="tile glass" ?data-here=${r.group_id === this.group?.id} ?data-off=${!r.available}>
       <button class="name" @click=${() => this.emit("select", r.group_id)} aria-label="Show ${r.name}">
         <span>${r.name}</span>
-        <span class="state muted" style="display:flex;gap:4px;align-items:center">${status}${grouped ? html`<span aria-label="Grouped">${icon("link")}</span>` : nothing}</span>
+        <span class="state muted" style="display:flex;gap:4px;align-items:center">${status}${grouped ? html`<span class="lk" aria-label="Grouped">${icon("link")}</span>` : nothing}</span>
       </button>
       <div class="vol">
         <input type="range" min="0" max="100" .value=${String(r.volume)} style=${pct(r.volume, 100)}
           aria-label="Volume for ${r.name}" ?disabled=${!r.available}
           @input=${(e: Event) => this.actions?.setRoomVolume(r.id, Number((e.target as HTMLInputElement).value))} />
-        <span class="n mono">${r.volume}</span>
+        <span class="n num">${r.volume}</span>
       </div>
     </div>`;
   }

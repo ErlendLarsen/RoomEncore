@@ -165,6 +165,7 @@ class FakeBackend:
         if mode == "replace":
             g.queue = [track]
             g.queue_position = 0
+            g.playback = "playing"
         elif mode == "end":
             g.queue.append(track)
         else:

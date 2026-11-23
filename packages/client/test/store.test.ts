@@ -105,6 +105,25 @@ describe("HouseholdStore", () => {
     expect(api.getState).toHaveBeenCalledTimes(2);
   });
 
+  it("rest refetch does not overwrite newer ws state", async () => {
+    const { store, api, push, status } = setup(); await store.start();
+    let resolve!: (s: HouseholdState) => void;
+    api.getState.mockImplementationOnce(() => new Promise((r) => { resolve = r; }));
+    status("closed"); status("open");
+    push({ type: "state", state: household([group("A", ["A"], { volume: 70 }), group("B", ["B"])], 3) });
+    resolve(household([group("A", ["A"], { volume: 10 }), group("B", ["B"])], 2)); await tick();
+    expect(vol(store.state)).toBe(70);
+  });
+
+  it("failed regroup falls back to an existing group", async () => {
+    const { store } = setup(); await store.start();
+    const addX = (s: HouseholdState) => ({ ...s, groups: { ...s.groups, X: group("X", ["X"]) } });
+    const done = store.act(addX, async () => { throw new ApiError(502, "speaker_error"); }, "group:X");
+    store.select("X");
+    await done;
+    expect(Object.keys(store.state!.groups)).toContain(store.selectedGroupId);
+  });
+
   it("emits auth_required once on an unauthorized socket", async () => {
     const { store, events, status } = setup(); await store.start();
     status("unauthorized"); status("unauthorized");

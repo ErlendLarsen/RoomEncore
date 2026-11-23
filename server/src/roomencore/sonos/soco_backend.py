@@ -368,6 +368,7 @@ class SocoBackend:
         coord = self._room(coordinator_id)
         wanted = [m for m in dict.fromkeys(member_ids) if m != coordinator_id]
         speakers = [self._room(m) for m in wanted]
+        await self._refresh_topology(coord)  # decide on live membership, not the cache
         snap = self._store.snapshot() if self._store else None
         room = snap.rooms.get(coordinator_id) if snap else None
         current = snap.groups.get(room.group_id) if snap and room else None
@@ -437,7 +438,7 @@ class SocoBackend:
                 item_uri, item_meta = library.share_link_didl(coord, uri)
             first = add_to_active_queue(coord, item_uri, item_meta, position,
                                         timeout=ENQUEUE_TIMEOUT_S)
-            if mode == "play_now":
+            if mode in ("play_now", "replace"):
                 play_from_active_queue(coord, first - 1)
 
         await self._run(group_id, apply)

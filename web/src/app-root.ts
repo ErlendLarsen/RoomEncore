@@ -15,6 +15,7 @@ import "./views/group-sheet";
 import "./views/queue-view";
 import "./views/search-view";
 import "./views/toast";
+import "./views/install-hint";
 import "./views/album-view";
 import "./views/music-detail-view";
 import "./views/library-view";
@@ -419,6 +420,7 @@ export class AppRoot extends LitElement {
         </nav>
       </div>
       <re-toast .message=${this.toast.text} .seq=${this.toast.seq}></re-toast>
+      <re-install-hint></re-install-hint>
       <re-now-playing ?house=${this.house} ?open=${this.sheet === "player"} .group=${group} .rooms=${rooms} .actions=${this.actions}
         .queue=${queue} .rev=${this.queueRev}
         @close=${close} @queue=${openQueue}></re-now-playing>

@@ -151,7 +151,7 @@ export class SceneEditor extends LitElement {
       ${pick ? html`<div class="vol">${icon("volume")}
         <input type="range" min="0" max="100" .value=${String(pick.volume)} style=${pct(pick.volume, 100)}
           aria-label="Starting volume for ${r.name}" @input=${(e: Event) => this.setVolume(r.id, Number((e.target as HTMLInputElement).value))} />
-        <span class="mono">${pick.volume}</span></div>` : nothing}
+        <span class="num">${pick.volume}</span></div>` : nothing}
     </li>`;
   }
 

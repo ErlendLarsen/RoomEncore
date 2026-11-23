@@ -5,6 +5,7 @@ web player's. Sonos plays the items through its own Apple account link (see sono
 """
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Callable
 from typing import Any
 
@@ -153,15 +154,22 @@ class AppleProvider(ProviderBase):
         return Page(items, str(offset + PAGE) if data.get("next") else None)
 
     async def home(self) -> list[Shelf]:
+        personal, recent, recs = await asyncio.gather(
+            self._do("get", f"/v1/catalog/{self._sf()}/stations",
+                     params={"filter[identity]": "personal"}),
+            self._do("get", "/v1/me/recent/played", params={"limit": "10"}),
+            self._do("get", "/v1/me/recommendations", params={"limit": "10"}),
+            return_exceptions=True)
+        results = (personal, recent, recs)
+        for r in results:
+            if isinstance(r, ProviderAuthExpired):
+                raise r  # a dead token is not a missing shelf
+        personal, recent, recs = (r if isinstance(r, dict) else {} for r in results)
         shelves: list[Shelf] = []
-        personal = await self._do("get", f"/v1/catalog/{self._sf()}/stations",
-                                  params={"filter[identity]": "personal"})
         if items := to_items(personal.get("data") or []):
             shelves.append(Shelf("Your station", self.id, items))
-        recent = await self._do("get", "/v1/me/recent/played", params={"limit": "10"})
         if items := to_items(recent.get("data") or []):
             shelves.append(Shelf("Recently played", self.id, items))
-        recs = await self._do("get", "/v1/me/recommendations", params={"limit": "10"})
         for rec in recs.get("data") or []:
             a = rec.get("attributes") or {}
             title = (a.get("title") or {}).get("stringForDisplay") or "For you"

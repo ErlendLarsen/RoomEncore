@@ -160,6 +160,27 @@ async def test_regroup_state_is_fresh_immediately():
         await backend.stop()
 
 
+async def test_regroup_polls_topology_before_deciding():
+    # Another app grouped B under A; SoCo's cache and our store still say B is alone.
+    CachedTopologySpeaker.registry, CachedTopologySpeaker.topology = {}, {}
+    CachedTopologySpeaker.pending = {}
+    a = CachedTopologySpeaker("A", "Living Room", "10.0.0.5")
+    b = CachedTopologySpeaker("B", "Kitchen", "10.0.0.6")
+    backend, store = await start([a, b], poll=60)
+    calls = []
+    poll = a.zone_group_state.poll
+    a.zone_group_state.poll = lambda spk: (calls.append("poll"), poll(spk))
+    b.join = lambda master: calls.append("join")
+    b.unjoin = lambda: calls.append("unjoin")
+    try:
+        CachedTopologySpeaker.pending["B"] = "A"
+        await backend.regroup("A", ["B"])
+        assert calls[0] == "poll" and "join" not in calls and "unjoin" not in calls
+        assert store.snapshot().groups["A"].member_ids == ("A", "B")
+    finally:
+        await backend.stop()
+
+
 async def test_dropping_the_coordinator_hands_the_music_to_the_room_left():
     # Bathroom leads Bathroom + Kitchen; untick Bathroom -> Kitchen keeps playing, Bathroom leaves.
     CachedTopologySpeaker.registry, CachedTopologySpeaker.topology = {}, {}
@@ -403,8 +424,10 @@ class LibrarySpeaker(StubSpeaker):
     def __init__(self, uid, name, ip):
         super().__init__(uid, name, ip)
         self.calls = []
-        self.avTransport = SimpleNamespace(GetMediaInfo=self._media_info,
-                                           AddURIToQueue=self._add)
+        self.avTransport = SimpleNamespace(
+            GetMediaInfo=self._media_info, AddURIToQueue=self._add,
+            Seek=lambda args: self.calls.append(("Seek", dict(args))),
+            Play=lambda args: self.calls.append(("Play", dict(args))))
         self.queue_service = SimpleNamespace(
             AddURI=self._queue_add,
             RemoveAllTracks=lambda args: self.calls.append(("RemoveAllTracks", dict(args))))
@@ -508,6 +531,21 @@ async def test_enqueue_writes_into_the_playing_private_queue():
         assert share["EnqueuedURI"] == "spotify%3atrack%3a6rqhFgbbKwnb9MLmUQDhG6"
         assert "<DIDL-Lite" in share["EnqueuedURIMetaData"]
         assert "AddURIToQueue" not in a.calls and "clear_queue" not in a.calls
+    finally:
+        await backend.stop()
+
+
+async def test_soco_enqueue_replace_plays_first():
+    a = LibrarySpeaker("A", "Bathroom", "10.0.0.5")
+    a.media_uri = "x-rincon-queue:A#16"
+    backend, _ = await start([a], poll=60)
+    a.calls.clear()
+    try:
+        await backend.enqueue("A", "x-sonos-http:t", "<m/>", "replace")
+        writes = [c[0] for c in a.calls if isinstance(c, tuple)]
+        assert writes == ["RemoveAllTracks", "AddURI", "Seek", "Play"]
+        seek = next(c[1] for c in a.calls if isinstance(c, tuple) and c[0] == "Seek")
+        assert seek["Target"] == 1
     finally:
         await backend.stop()
 

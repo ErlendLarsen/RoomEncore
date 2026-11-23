@@ -1,5 +1,5 @@
 name: RoomEncore
-version: "0.5.0"
+version: "0.5.1"
 slug: roomencore
 description: Local controller server for Sonos speakers, with API and web app.
 url: https://github.com/ErlendLarsen/RoomEncore
@@ -16,8 +16,7 @@ map:
 options:
   certfile: ""
   keyfile: ""
-  country: "no"
 schema:
   certfile: str?
   keyfile: str?
-  country: str
+  country: str?

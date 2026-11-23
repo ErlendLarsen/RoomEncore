@@ -67,3 +67,11 @@ def test_queue_version_in_response_matches_state(client, fake):
 
 def test_queue_limit_validation(client):
     assert client.get(Q, params={"limit": 501}).status_code == 422
+
+
+def test_enqueue_replace_plays(client, fake):
+    fake.external_queue_edit("RINCON_A", tracks(3))
+    assert client.post(Q, json={"uri": "r1", "mode": "replace"}).status_code == 202
+    group = client.app.state.store.snapshot().groups["RINCON_A"]
+    assert uris(client) == ["r1"]
+    assert group.playback == "playing" and group.queue_position == 0
