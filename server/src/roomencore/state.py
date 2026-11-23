@@ -35,12 +35,18 @@ class ScenesChanged:
 
 
 @dataclass(frozen=True)
+class SettingsChanged:
+    pass
+
+
+@dataclass(frozen=True)
 class MusicEvent:
     """A music push (playlist_changed, music_accounts_changed), sent to clients as-is."""
     payload: dict
 
 
-Event = StateChanged | QueueChanged | EnqueueFailed | ScenesChanged | MusicEvent
+Event = (StateChanged | QueueChanged | EnqueueFailed | ScenesChanged | SettingsChanged
+         | MusicEvent)
 
 
 class Subscription:
@@ -103,6 +109,9 @@ class StateStore:
 
     def scenes_changed(self) -> None:
         self._emit(ScenesChanged())
+
+    def settings_changed(self) -> None:
+        self._emit(SettingsChanged())
 
     @asynccontextmanager
     async def subscribe(self) -> AsyncIterator[Subscription]:

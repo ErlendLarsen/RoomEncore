@@ -15,6 +15,7 @@ from roomencore.state import (
     MusicEvent,
     QueueChanged,
     ScenesChanged,
+    SettingsChanged,
     StateChanged,
     StateStore,
 )
@@ -48,6 +49,8 @@ async def _send_events(websocket: WebSocket, store: StateStore) -> None:
                                            "error": event.error, "detail": event.detail})
             elif isinstance(event, ScenesChanged):
                 await websocket.send_json({"type": "scenes_changed"})
+            elif isinstance(event, SettingsChanged):
+                await websocket.send_json({"type": "settings_changed"})
             elif isinstance(event, MusicEvent):
                 await websocket.send_json(event.payload)
 

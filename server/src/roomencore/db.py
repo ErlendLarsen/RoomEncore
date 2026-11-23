@@ -5,6 +5,10 @@ from pathlib import Path
 
 MIGRATIONS: list[str] = [
     "CREATE TABLE scenes (id TEXT PRIMARY KEY, name TEXT NOT NULL, body TEXT NOT NULL)",
+    "CREATE TABLE automations (id TEXT PRIMARY KEY, name TEXT NOT NULL, body TEXT NOT NULL)",
+    "CREATE TABLE automation_runs (id INTEGER PRIMARY KEY, automation_id TEXT NOT NULL,"
+    " at REAL NOT NULL, trigger TEXT NOT NULL, ok INTEGER NOT NULL, error TEXT)",
+    "CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)",
 ]
 
 

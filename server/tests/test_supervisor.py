@@ -85,3 +85,24 @@ async def test_core_country_reads_supervisor():
     assert await core_country("sup", get=getter(info)) == "no"
     assert await core_country("sup", get=getter(RuntimeError("down"))) is None
     assert await core_country("sup", get=getter({"data": {"country": None}})) is None
+
+
+class FakeGet:
+    def __init__(self, body=None, exc=None):
+        self.body, self.exc, self.urls = body, exc, []
+
+    async def __call__(self, url, headers):
+        self.urls.append(url)
+        if self.exc:
+            raise self.exc
+        return self.body
+
+
+async def test_core_location_reads_core_config():
+    from roomencore.settings.store import Location
+    from roomencore.supervisor import core_location
+    get = FakeGet({"latitude": 59.9, "longitude": 10.7, "time_zone": "Europe/Oslo"})
+    assert await core_location("sup", get) == Location(59.9, 10.7, "Europe/Oslo", "ha")
+    assert get.urls == ["http://supervisor/core/api/config"]
+    assert await core_location("sup", FakeGet(exc=RuntimeError("x"))) is None
+    assert await core_location("sup", FakeGet({"latitude": None})) is None
