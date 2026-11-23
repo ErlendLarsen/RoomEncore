@@ -7,3 +7,7 @@ Small things found while using the app. Not scheduled; pick up in a polish pass.
 - Dev-app connect needs the user to paste back the address they land on (the redirect goes to `127.0.0.1`). It works, but it's the roughest step. A hint about what to copy would help, or a hosted redirect page if we ever have one.
 - Spotify's Feb 2026 API: playlist removes must not send `snapshot_id`, because with it Spotify answers 200 and removes nothing. Removing one copy of a duplicated track is no longer possible on Spotify, since a remove deletes every copy of that URI. The snapshot Spotify returns right after an edit can be stale.
 - Sonos-link (SMAPI) Spotify is search-only. Its tracks are edited through Sonos playlists, which the add sheet offers, and "New playlist" now goes to Sonos. Search through the Sonos link hasn't been live-tested; the live run searched through the dev app, which gives the same refs.
+
+## Not checked yet
+- Room switcher, queue and group sheets on a real iPhone after the 17pt body change (checked at 390×844 in a browser only).
+- Landscape safe-area insets.

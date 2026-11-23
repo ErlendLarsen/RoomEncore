@@ -73,12 +73,15 @@ async def test_core_country_reads_supervisor():
 
     def getter(body):
         async def get(url, headers):
-            assert url == "http://supervisor/core/info"
+            # HA pushes its country to the Supervisor; /core/info has no country field.
+            assert url == "http://supervisor/supervisor/info"
             assert headers == {"Authorization": "Bearer sup"}
             if isinstance(body, Exception):
                 raise body
             return body
         return get
-    assert await core_country("sup", get=getter({"data": {"country": "NO"}})) == "no"
+    info = {"result": "ok", "data": {"version": "2026.11.0", "channel": "stable",
+                                     "timezone": "Europe/Oslo", "country": "NO"}}
+    assert await core_country("sup", get=getter(info)) == "no"
     assert await core_country("sup", get=getter(RuntimeError("down"))) is None
     assert await core_country("sup", get=getter({"data": {"country": None}})) is None
