@@ -13,3 +13,6 @@ Small things found while using the app. Not scheduled; pick up in a polish pass.
 ## Not checked yet
 - Room switcher, queue and group sheets at iPhone size after the 17pt body change.
 - Landscape safe-area insets.
+
+## Settings automation
+- Apple Music country is set by hand (`country` option, add-on default `no`). Set it automatically instead: when an Apple account is connected, use its storefront. Otherwise use Home Assistant's configured country (Supervisor `core/info`), and keep the manual option only as an override.

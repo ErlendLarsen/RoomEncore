@@ -16,7 +16,7 @@ map:
 options:
   certfile: ""
   keyfile: ""
-  country: "us"
+  country: "no"
 schema:
   certfile: str?
   keyfile: str?
