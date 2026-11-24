@@ -23,6 +23,10 @@ export interface Room {
   volume: number;
   muted: boolean;
   group_id: string;
+  bass: number; // -10..10
+  treble: number; // -10..10
+  loudness: boolean;
+  eq_supported: boolean;
 }
 
 export interface Group {
@@ -40,6 +44,9 @@ export interface Group {
   queue_version: number;
   shuffle: boolean;
   repeat: Repeat;
+  crossfade: boolean;
+  sleep_timer_s: number | null; // seconds left when it was read
+  sleep_timer_at: number | null; // epoch seconds when sleep_timer_s was read
 }
 
 export interface HouseholdState {
@@ -73,7 +80,11 @@ export interface SearchSection {
 
 export interface MusicService { name: string; kind: "catalogue" | "smapi"; linked: boolean }
 
-export interface SceneRoom { room_id: string; volume: number }
+/** `bass`, `treble` and `loudness` are null (or absent) to leave the room's EQ as it is. */
+export interface SceneRoom {
+  room_id: string; volume: number;
+  bass?: number | null; treble?: number | null; loudness?: boolean | null;
+}
 export interface SceneDraft {
   name: string;
   rooms: SceneRoom[];
@@ -81,6 +92,10 @@ export interface SceneDraft {
   source: MediaItem | null;
   shuffle: boolean;
   repeat: Repeat;
+  /** null (or absent) leaves crossfade as it is. */
+  crossfade?: boolean | null;
+  /** 1-1439; null (or absent) leaves the sleep timer as it is. */
+  sleep_timer_min?: number | null;
 }
 export interface Scene extends SceneDraft { id: string }
 

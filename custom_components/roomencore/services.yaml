@@ -136,3 +136,48 @@ set_automation_enabled:
       selector:
         boolean:
     config_entry_id: *entry
+
+set_sleep_timer:
+  fields:
+    entity_id: *room
+    minutes:
+      required: true
+      example: 30
+      selector:
+        number:
+          min: 0
+          max: 1439
+          mode: box
+          unit_of_measurement: min
+    config_entry_id: *entry
+
+set_crossfade:
+  fields:
+    entity_id: *room
+    enabled:
+      required: true
+      selector:
+        boolean:
+    config_entry_id: *entry
+
+set_eq:
+  fields:
+    entity_id: *room
+    bass:
+      example: 2
+      selector:
+        number:
+          min: -10
+          max: 10
+          mode: slider
+    treble:
+      example: -1
+      selector:
+        number:
+          min: -10
+          max: 10
+          mode: slider
+    loudness:
+      selector:
+        boolean:
+    config_entry_id: *entry

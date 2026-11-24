@@ -46,6 +46,10 @@ class Room:
     volume: int
     muted: bool
     group_id: str
+    bass: int = 0
+    treble: int = 0
+    loudness: bool = True
+    eq_supported: bool = True
 
 
 @dataclass(frozen=True)
@@ -64,6 +68,9 @@ class Group:
     queue_version: int
     shuffle: bool
     repeat: Repeat
+    crossfade: bool = False
+    sleep_timer_s: int | None = None
+    sleep_timer_at: float | None = None  # epoch seconds, like position_at
 
 
 @dataclass(frozen=True)

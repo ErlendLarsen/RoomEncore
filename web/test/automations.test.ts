@@ -27,7 +27,7 @@ const catalog: Catalog = {
       { name: "volume", kind: "number", required: false, label: "Volume", min: 0, max: 100 }] },
   ],
 };
-const rooms: Room[] = [{ id: "K", name: "Kitchen", model: "One", ip: "", available: true, volume: 10, muted: false, group_id: "K" }];
+const rooms: Room[] = [{ id: "K", name: "Kitchen", model: "One", ip: "", available: true, volume: 10, muted: false, group_id: "K", bass: 0, treble: 0, loudness: true, eq_supported: true }];
 const wake: Automation = { id: "a1", name: "Wake", enabled: true, conditions: [],
   triggers: [{ type: "time", at: "07:00", weekdays: [] }], actions: [{ type: "pause" }],
   last_run: { at: 1, trigger: "time", ok: false, error: "boom" } };

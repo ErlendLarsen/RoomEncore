@@ -55,3 +55,75 @@ def test_room_mute_and_play_mode(client):
     assert data["rooms"]["RINCON_B"]["muted"] is True
     assert data["groups"]["RINCON_A"]["shuffle"] is True
     assert data["groups"]["RINCON_A"]["repeat"] == "all"
+
+
+def test_crossfade_route(client):
+    assert client.post("/api/v1/groups/RINCON_A/crossfade", json={"on": True}).status_code == 204
+    assert state(client)["groups"]["RINCON_A"]["crossfade"] is True
+    assert client.post("/api/v1/groups/RINCON_A/crossfade", json={"on": False}).status_code == 204
+    assert state(client)["groups"]["RINCON_A"]["crossfade"] is False
+
+
+def test_sleep_timer_route(client):
+    url = "/api/v1/groups/RINCON_A/sleep-timer"
+    assert client.post(url, json={"minutes": 30}).status_code == 204
+    assert state(client)["groups"]["RINCON_A"]["sleep_timer_s"] == 1800
+    assert client.post(url, json={"minutes": 0}).status_code == 204
+    assert state(client)["groups"]["RINCON_A"]["sleep_timer_s"] is None
+    client.post(url, json={"minutes": 5})
+    assert client.post(url, json={"minutes": None}).status_code == 204
+    assert state(client)["groups"]["RINCON_A"]["sleep_timer_s"] is None
+
+
+def test_sleep_timer_validation(client):
+    url = "/api/v1/groups/RINCON_A/sleep-timer"
+    assert client.post(url, json={"minutes": 1440}).status_code == 422
+    assert client.post(url, json={"minutes": -1}).status_code == 422
+    assert client.post(url, json={"minutes": 1439}).status_code == 204
+
+
+def test_sleep_timer_requires_minutes(client):
+    url = "/api/v1/groups/RINCON_A/sleep-timer"
+    client.post(url, json={"minutes": 5})
+    assert client.post(url, json={}).status_code == 422
+    assert client.post(url, json={"minute": 30}).status_code == 422
+    assert state(client)["groups"]["RINCON_A"]["sleep_timer_s"] == 300
+    assert client.post(url, json={"minutes": None}).status_code == 204
+    assert state(client)["groups"]["RINCON_A"]["sleep_timer_s"] is None
+
+
+def test_eq_route(client):
+    url = "/api/v1/rooms/RINCON_B/eq"
+    assert client.post(url, json={"bass": 4, "treble": -3, "loudness": False}).status_code == 204
+    room = state(client)["rooms"]["RINCON_B"]
+    assert (room["bass"], room["treble"], room["loudness"]) == (4, -3, False)
+    assert client.post(url, json={"bass": 2}).status_code == 204
+    room = state(client)["rooms"]["RINCON_B"]
+    assert (room["bass"], room["treble"], room["loudness"]) == (2, -3, False)
+
+
+def test_eq_validation(client, fake):
+    url = "/api/v1/rooms/RINCON_B/eq"
+    assert client.post(url, json={"bass": 11}).status_code == 422
+    assert client.post(url, json={"treble": -11}).status_code == 422
+    assert client.post(url, json={}).status_code == 400
+    assert client.post(url, json={"bass": None}).status_code == 400
+    fake.set_eq_supported("RINCON_B", False)
+    assert client.post(url, json={"bass": 1}).status_code == 400
+
+
+def test_extras_unknown_ids_404(client):
+    assert client.post("/api/v1/groups/NOPE/crossfade", json={"on": True}).status_code == 404
+    assert client.post("/api/v1/groups/NOPE/sleep-timer", json={"minutes": 5}).status_code == 404
+    assert client.post("/api/v1/rooms/NOPE/eq", json={"bass": 1}).status_code == 404
+
+
+def test_extras_require_token(tmp_path):
+    from fastapi.testclient import TestClient
+
+    from roomencore.app import create_app
+    from roomencore.config import Settings
+    c = TestClient(create_app(Settings(data_dir=tmp_path, token="secret")))
+    assert c.post("/api/v1/groups/RINCON_A/crossfade", json={"on": True}).status_code == 401
+    assert c.post("/api/v1/groups/RINCON_A/sleep-timer", json={"minutes": 5}).status_code == 401
+    assert c.post("/api/v1/rooms/RINCON_A/eq", json={"bass": 1}).status_code == 401

@@ -153,6 +153,15 @@ class RoomPlayer(MediaPlayerEntity):
                for rid in self._group.get("member_ids", []))
         return [entity_id for entity_id in ids if entity_id]
 
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        group, room = self._group, self._room
+        seconds, at = group.get("sleep_timer_s"), group.get("sleep_timer_at")
+        end = datetime.fromtimestamp(at + seconds, UTC).isoformat() if seconds and at else None
+        return {"sleep_timer_end": end, "crossfade": group.get("crossfade"),
+                "bass": room.get("bass"), "treble": room.get("treble"),
+                "loudness": room.get("loudness")}
+
     async def async_get_media_image(self) -> tuple[bytes | None, str | None]:
         url = self.media_image_url
         if url and url.startswith("http:"):  # a speaker: only the server can reach it

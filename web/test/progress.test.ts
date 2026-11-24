@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { progressAt } from "../src/progress";
+import { progressAt, sleepLeftMin } from "../src/progress";
 import { group } from "./fixtures";
 
 describe("progressAt", () => {
@@ -17,5 +17,17 @@ describe("progressAt", () => {
   });
   it("is null with no position", () => {
     expect(progressAt(group({ position_s: null }), 1_005_000)).toBeNull();
+  });
+});
+
+describe("sleepLeftMin", () => {
+  it("counts down from when it was read, rounding up", () => {
+    expect(sleepLeftMin(group({ sleep_timer_s: 1800, sleep_timer_at: 1000 }), 1000 + 7 * 60)).toBe(23);
+    expect(sleepLeftMin(group({ sleep_timer_s: 1800, sleep_timer_at: 1000 }), 1000 + 7 * 60 + 1)).toBe(23);
+  });
+  it("is null when off or run out", () => {
+    expect(sleepLeftMin(group(), 2000)).toBeNull();
+    expect(sleepLeftMin(group({ sleep_timer_s: 60, sleep_timer_at: null }), 2000)).toBeNull();
+    expect(sleepLeftMin(group({ sleep_timer_s: 60, sleep_timer_at: 1000 }), 1060)).toBeNull();
   });
 });

@@ -59,6 +59,23 @@ export class Actions {
     void this.store.act(withGroup(g, () => ({ repeat })), () => this.api.setPlayMode(g, { repeat }), `repeat:${g}`);
   }
 
+  setRoomEq(r: string, eq: { bass?: number; treble?: number; loudness?: boolean }) {
+    const key = Object.keys(eq).sort().join(",");
+    void this.store.act(withRoom(r, () => eq), () => this.api.setRoomEq(r, eq), `eq:${r}:${key}`);
+  }
+
+  setCrossfade(g: string, on: boolean) {
+    void this.store.act(withGroup(g, () => ({ crossfade: on })), () => this.api.setCrossfade(g, on), `crossfade:${g}`);
+  }
+
+  /** `null` turns the timer off. */
+  setSleepTimer(g: string, minutes: number | null) {
+    const now = Date.now() / 1000;
+    void this.store.act(
+      withGroup(g, () => minutes === null ? { sleep_timer_s: null, sleep_timer_at: null } : { sleep_timer_s: minutes * 60, sleep_timer_at: now }),
+      () => this.api.setSleepTimer(g, minutes), `sleep:${g}`);
+  }
+
   setGroupVolume(g: string, volume: number) {
     const send = this.slider(`g:${g}`, (v) => this.api.setGroupVolume(g, v));
     void this.store.act(withGroup(g, () => ({ volume })), () => send(volume), `gvol:${g}`);

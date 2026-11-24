@@ -23,7 +23,7 @@ const catalog: Catalog = {
 };
 
 const room = (id: string, name: string): Room =>
-  ({ id, name, model: "One", ip: "", available: true, volume: 10, muted: false, group_id: id });
+  ({ id, name, model: "One", ip: "", available: true, volume: 10, muted: false, group_id: id, bass: 0, treble: 0, loudness: true, eq_supported: true });
 const scene = { id: "s1", name: "Morning" } as Scene;
 
 describe("defaultConfig", () => {

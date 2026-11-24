@@ -61,6 +61,16 @@ export class ApiClient {
   setPlayMode(g: string, mode: { shuffle?: boolean; repeat?: Repeat }) {
     return this.req<void>("POST", `/groups/${enc(g)}/play-mode`, mode);
   }
+  setCrossfade(g: string, on: boolean) {
+    return this.req<void>("POST", `/groups/${enc(g)}/crossfade`, { on });
+  }
+  /** `null` (or 0) clears the timer. */
+  setSleepTimer(g: string, minutes: number | null) {
+    return this.req<void>("POST", `/groups/${enc(g)}/sleep-timer`, { minutes });
+  }
+  setRoomEq(r: string, eq: { bass?: number; treble?: number; loudness?: boolean }) {
+    return this.req<void>("POST", `/rooms/${enc(r)}/eq`, eq);
+  }
   setRoomVolume(r: string, volume: number) {
     return this.req<void>("POST", `/rooms/${enc(r)}/volume`, { volume });
   }

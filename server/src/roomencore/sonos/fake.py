@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from dataclasses import dataclass, field
 
 from roomencore.errors import InvalidRequest, NotFound, PlaylistChanged
@@ -17,6 +18,7 @@ from roomencore.model import (
 )
 from roomencore.music.streams import is_stream
 from roomencore.sonos.backend import EnqueueMode
+from roomencore.sonos.sound import check_eq, check_sleep
 from roomencore.state import StateStore
 
 
@@ -27,6 +29,10 @@ class _Room:
     volume: int = 20
     muted: bool = False
     available: bool = True
+    bass: int = 0
+    treble: int = 0
+    loudness: bool = True
+    eq_supported: bool = True
 
 
 @dataclass
@@ -38,6 +44,9 @@ class _Group:
     queue_position: int | None = None
     shuffle: bool = False
     repeat: Repeat = "off"
+    crossfade: bool = False
+    sleep_timer_s: int | None = None
+    sleep_timer_at: float | None = None
 
 
 def _track(uri: str) -> Track:
@@ -63,6 +72,10 @@ class FakeBackend:
 
     def set_unavailable(self, room_id: str) -> None:
         self._room(room_id).available = False
+        self._publish()
+
+    def set_eq_supported(self, room_id: str, supported: bool) -> None:
+        self._room(room_id).eq_supported = supported
         self._publish()
 
     def external_queue_edit(self, group_id: str, tracks: list[Track]) -> None:
@@ -126,6 +139,31 @@ class FakeBackend:
             g.shuffle = shuffle
         if repeat is not None:
             g.repeat = repeat
+        self._publish()
+
+    async def set_crossfade(self, group_id: str, on: bool) -> None:
+        self._cmd(group_id).crossfade = on
+        self._publish()
+
+    async def set_sleep_timer(self, group_id: str, seconds: int | None) -> None:
+        g = self._cmd(group_id)
+        g.sleep_timer_s = check_sleep(seconds)
+        g.sleep_timer_at = time.time() if g.sleep_timer_s is not None else None
+        self._publish()
+
+    async def set_room_eq(self, room_id: str, bass: int | None = None,
+                          treble: int | None = None, loudness: bool | None = None) -> None:
+        self._check_fail()
+        r = self._room(room_id)
+        check_eq(bass, treble)
+        if not r.eq_supported:
+            raise InvalidRequest(f"{r.name} does not support EQ")
+        if bass is not None:
+            r.bass = bass
+        if treble is not None:
+            r.treble = treble
+        if loudness is not None:
+            r.loudness = loudness
         self._publish()
 
     # --- grouping ---
@@ -340,7 +378,7 @@ class FakeBackend:
             for rid in g.members:
                 r = self._rooms[rid]
                 rooms[rid] = Room(rid, r.name, "Fake", "127.0.0.1", r.available, r.volume,
-                                  r.muted, gid)
+                                  r.muted, gid, r.bass, r.treble, r.loudness, r.eq_supported)
             current = g.queue[g.queue_position] if g.queue_position is not None and \
                 g.queue_position < len(g.queue) else None
             vols = [self._rooms[m].volume for m in g.members]
@@ -353,5 +391,6 @@ class FakeBackend:
                 track=current, position_s=g.position_s, position_at=None,
                 queue_position=g.queue_position,
                 queue_version=prev.queue_version if prev else 0,
-                shuffle=g.shuffle, repeat=g.repeat)
+                shuffle=g.shuffle, repeat=g.repeat, crossfade=g.crossfade,
+                sleep_timer_s=g.sleep_timer_s, sleep_timer_at=g.sleep_timer_at)
         self._store.replace(rooms, groups)

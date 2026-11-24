@@ -20,6 +20,9 @@ class StubSpeaker:
         self.fail = False
         self.group = SimpleNamespace(coordinator=self, members={self})
         self.media_uri = ""
+        self.bass, self.treble, self.loudness = 0, 0, True
+        self.cross_fade, self.sleep_left = False, None
+        self.sound_reads = []
         self.browsed = []
         self.avTransport = SimpleNamespace(GetMediaInfo=lambda a: {"CurrentURI": self.media_uri})
         self.contentDirectory = SimpleNamespace(Browse=self._browse)
@@ -47,6 +50,13 @@ class StubSpeaker:
 
     def play(self):
         self._check()
+
+    def get_sleep_timer(self):
+        self.sound_reads.append("get_sleep_timer")
+        return self.sleep_left
+
+    def set_sleep_timer(self, seconds):
+        self.sleep_left = seconds
 
 
 async def failing_subscribe(speaker, on_event, on_fail):
@@ -576,5 +586,192 @@ async def test_library_speaker_errors_map_to_speaker_error():
     try:
         with pytest.raises(SpeakerError):
             await backend.get_playlists()
+    finally:
+        await backend.stop()
+
+
+# ---------- sound settings: crossfade, sleep timer, EQ ----------
+
+class SoundSpeaker(StubSpeaker):
+    """Records sound reads; bass/treble/loudness/cross_fade are properties."""
+
+    def __init__(self, uid, name, ip):
+        self._vals = {"bass": 0, "treble": 0, "loudness": True, "cross_fade": False}
+        self.writes = []
+        self.read_error = None
+        super().__init__(uid, name, ip)
+        self.writes.clear()
+
+    def _get(self, key):
+        self.sound_reads.append(key)
+        if self.read_error and key == "bass":
+            raise self.read_error
+        return self._vals[key]
+
+    def _set(self, key, value):
+        self.writes.append((key, value))
+        self._vals[key] = value
+
+    bass = property(lambda s: s._get("bass"), lambda s, v: s._set("bass", v))
+    treble = property(lambda s: s._get("treble"), lambda s, v: s._set("treble", v))
+    loudness = property(lambda s: s._get("loudness"), lambda s, v: s._set("loudness", v))
+    cross_fade = property(lambda s: s._get("cross_fade"), lambda s, v: s._set("cross_fade", v))
+
+    def set_sleep_timer(self, seconds):
+        self.writes.append(("sleep", seconds))
+        self.sleep_left = seconds
+
+
+async def test_set_crossfade_calls_soco():
+    a = SoundSpeaker("A", "Living Room", "10.0.0.5")
+    backend, store = await start([a], poll=60)
+    try:
+        await backend.set_crossfade("A", True)
+        assert a.writes == [("cross_fade", True)]
+        assert store.snapshot().groups["A"].crossfade is True
+        with pytest.raises(NotFound):
+            await backend.set_crossfade("nope", True)
+    finally:
+        await backend.stop()
+
+
+async def test_set_sleep_timer_calls_soco():
+    a = SoundSpeaker("A", "Living Room", "10.0.0.5")
+    backend, store = await start([a], poll=60)
+    try:
+        await backend.set_sleep_timer("A", 1800)
+        assert a.writes == [("sleep", 1800)]
+        group = store.snapshot().groups["A"]
+        assert group.sleep_timer_s == 1800 and group.sleep_timer_at is not None
+        await backend.set_sleep_timer("A", 0)
+        assert a.writes[-1] == ("sleep", None)
+        assert store.snapshot().groups["A"].sleep_timer_s is None
+        with pytest.raises(InvalidRequest):
+            await backend.set_sleep_timer("A", 86341)
+    finally:
+        await backend.stop()
+
+
+async def test_set_room_eq_sets_only_given_values():
+    a = SoundSpeaker("A", "Living Room", "10.0.0.5")
+    backend, store = await start([a], poll=60)
+    try:
+        await backend.set_room_eq("A", bass=4)
+        assert a.writes == [("bass", 4)]
+        assert store.snapshot().rooms["A"].bass == 4
+        await backend.set_room_eq("A", treble=-2, loudness=False)
+        room = store.snapshot().rooms["A"]
+        assert (room.bass, room.treble, room.loudness) == (4, -2, False)
+        with pytest.raises(InvalidRequest):
+            await backend.set_room_eq("A", bass=11)
+        with pytest.raises(NotFound):
+            await backend.set_room_eq("nope", bass=1)
+    finally:
+        await backend.stop()
+
+
+async def test_sound_cache_merges_into_state():
+    a = SoundSpeaker("A", "Living Room", "10.0.0.5")
+    a._vals.update(bass=3, treble=-4, loudness=False, cross_fade=True)
+    a.sleep_left = 600
+    backend, store = await start([a], poll=60)
+    try:
+        await asyncio.to_thread(backend._read_sound)
+        await backend._refresh()
+        room, group = store.snapshot().rooms["A"], store.snapshot().groups["A"]
+        assert (room.bass, room.treble, room.loudness, room.eq_supported) == (3, -4, False, True)
+        assert group.crossfade is True and group.sleep_timer_s == 600
+        assert group.sleep_timer_at is not None
+    finally:
+        await backend.stop()
+
+
+async def test_event_refresh_reads_no_sound_settings():
+    a = SoundSpeaker("A", "Living Room", "10.0.0.5")
+    backend, store = await start([a], poll=60)
+    try:
+        a.sound_reads.clear()
+        await asyncio.to_thread(backend._read_household, False)
+        backend._on_event(SimpleNamespace(variables={}, service=None))
+        await asyncio.sleep(0.3)
+        assert a.sound_reads == []
+    finally:
+        await backend.stop()
+
+
+async def test_eq_unsupported_marks_room():
+    a = SoundSpeaker("A", "Living Room", "10.0.0.5")
+    a.read_error = SoCoUPnPException("bad", "401", "<xml/>")
+    backend, store = await start([a], poll=60)
+    try:
+        assert store.snapshot().rooms["A"].eq_supported is False
+        with pytest.raises(InvalidRequest):
+            await backend.set_room_eq("A", bass=1)
+        assert a.writes == []
+    finally:
+        await backend.stop()
+
+
+async def test_coordinator_change_reads_and_prunes_group_sound():
+    a = SoundSpeaker("A", "Living Room", "10.0.0.5")
+    b = SoundSpeaker("B", "Kitchen", "10.0.0.6")
+    a.group = SimpleNamespace(coordinator=a, members={a, b})
+    b.group = a.group
+    a._vals["cross_fade"] = True
+    b._vals["cross_fade"] = False
+    b.sleep_left = 900
+    backend, store = await start([a, b], poll=60)
+    try:
+        assert set(backend._group_sound) == {"A"}
+        a.group = SimpleNamespace(coordinator=a, members={a})
+        b.group = SimpleNamespace(coordinator=b, members={b})
+        await backend._refresh()
+        await asyncio.sleep(0.3)
+        groups = store.snapshot().groups
+        assert groups["B"].sleep_timer_s == 900 and groups["B"].crossfade is False
+        assert groups["A"].crossfade is True
+        # B takes over A's group: A is no longer a coordinator, its entry is pruned
+        b.group = SimpleNamespace(coordinator=b, members={a, b})
+        a.group = b.group
+        await backend._refresh()
+        await asyncio.sleep(0.3)
+        assert set(backend._group_sound) == {"B"}
+    finally:
+        await backend.stop()
+
+
+async def test_transient_upnp_error_does_not_mark_eq_unsupported():
+    a = SoundSpeaker("A", "Living Room", "10.0.0.5")
+    a.read_error = SoCoUPnPException("busy", "501", "<xml/>")
+    backend, store = await start([a], poll=60)
+    try:
+        assert store.snapshot().rooms["A"].eq_supported is True
+    finally:
+        await backend.stop()
+
+
+async def test_unsupported_room_is_retried_on_rediscovery():
+    a = SoundSpeaker("A", "Living Room", "10.0.0.5")
+    a.read_error = SoCoUPnPException("bad", "401", "<xml/>")
+    backend, store = await start([a], poll=60)
+    try:
+        assert store.snapshot().rooms["A"].eq_supported is False
+        a.read_error = None
+        a._vals["bass"] = 5
+        await backend._discover_speakers()
+        room = store.snapshot().rooms["A"]
+        assert room.eq_supported is True and room.bass == 5
+    finally:
+        await backend.stop()
+
+
+async def test_bad_sound_read_does_not_abort_discovery_or_other_rooms():
+    a = SoundSpeaker("A", "Living Room", "10.0.0.5")
+    b = SoundSpeaker("B", "Kitchen", "10.0.0.6")
+    a.read_error = ValueError("garbage")
+    b._vals["bass"] = 7
+    backend, store = await start([a, b], poll=60)
+    try:
+        assert store.snapshot().rooms["B"].bass == 7
     finally:
         await backend.stop()

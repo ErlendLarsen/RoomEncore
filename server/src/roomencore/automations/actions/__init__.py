@@ -36,7 +36,7 @@ class ActionContext:
 
 
 def register(reg: Registry) -> None:
-    from roomencore.automations.actions import flow, grouping, playback, volume
-    for mod in (playback, volume, grouping, flow):
+    from roomencore.automations.actions import flow, grouping, playback, sound, volume
+    for mod in (playback, volume, grouping, flow, sound):
         for spec, fn in mod.SPECS:
             reg.add("actions", replace(spec, impl=fn))

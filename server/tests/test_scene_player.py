@@ -19,10 +19,28 @@ def item(uri="uri:song", kind="playlist", queueable=True):
 
 
 def scene(rooms=(("RINCON_B", 30), ("RINCON_C", 40)), coordinator="RINCON_B",
-          source=None, shuffle=True, repeat="all"):
-    return Scene(id="s1", name="S", rooms=tuple(SceneRoom(r, v) for r, v in rooms),
+          source=None, shuffle=True, repeat="all", crossfade=None, sleep_timer_min=None,
+          eq=None):
+    eq = eq or {}
+    return Scene(id="s1", name="S",
+                 rooms=tuple(SceneRoom(r, v, **eq.get(r, {})) for r, v in rooms),
                  coordinator_room_id=coordinator, source=source, shuffle=shuffle,
-                 repeat=repeat)
+                 repeat=repeat, crossfade=crossfade, sleep_timer_min=sleep_timer_min)
+
+
+def record(fake):
+    """Wrap the backend methods play_scene uses and return the list of call names."""
+    calls: list[str] = []
+    for name in ("set_room_volume", "set_room_eq", "queue_clear", "enqueue",
+                 "set_play_mode", "set_crossfade", "set_sleep_timer"):
+        real = getattr(fake, name)
+
+        async def wrapper(*a, _real=real, _name=name, **kw):
+            calls.append(_name)
+            return await _real(*a, **kw)
+
+        setattr(fake, name, wrapper)
+    return calls
 
 
 async def test_groups_sets_volumes_modes_and_plays(fake):
@@ -151,3 +169,83 @@ async def test_scene_play_emits_source_started(fake):
                                             source=src))
         events = [e for e in sub._events if isinstance(e, SourceStarted)]
     assert events == [SourceStarted("RINCON_A", "p1", "uri:mix", "Mix", None)]
+
+
+NEW = ("set_room_eq", "set_crossfade", "set_sleep_timer")
+
+
+async def test_old_scene_calls_no_new_methods(fake):
+    store = await started(fake)
+    calls = record(fake)
+    await play_scene(fake, store, scene(source=item()))
+    assert not [c for c in calls if c in NEW]
+
+
+async def test_order_queue_source(fake):
+    store = await started(fake)
+    calls = record(fake)
+    await play_scene(fake, store, scene(source=item(), crossfade=True, sleep_timer_min=20))
+    assert calls[-4:] == ["enqueue", "set_play_mode", "set_crossfade", "set_sleep_timer"]
+    group = store.snapshot().groups["RINCON_B"]
+    assert group.crossfade is True and group.sleep_timer_s == 1200
+
+
+async def test_order_radio_source(fake):
+    store = await started(fake)
+    calls = record(fake)
+    await play_scene(fake, store, scene(source=item("x-sonosapi-stream:s1", "station", False),
+                                        crossfade=False, sleep_timer_min=5))
+    assert calls[-3:] == ["enqueue", "set_crossfade", "set_sleep_timer"]
+    assert "set_play_mode" not in calls
+    assert store.snapshot().groups["RINCON_B"].sleep_timer_s == 300
+
+
+async def test_order_no_source(fake):
+    store = await started(fake)
+    calls = record(fake)
+    await play_scene(fake, store, scene(source=None, crossfade=True, sleep_timer_min=1))
+    assert calls[-3:] == ["set_play_mode", "set_crossfade", "set_sleep_timer"]
+    assert store.snapshot().groups["RINCON_B"].sleep_timer_s == 60
+
+
+async def test_eq_applied_after_volume_per_room(fake):
+    store = await started(fake)
+    calls = record(fake)
+    await play_scene(fake, store, scene(
+        eq={"RINCON_B": {"bass": 4, "loudness": False}, "RINCON_C": {"treble": -2}}))
+    assert calls[:4] == ["set_room_volume", "set_room_eq", "set_room_volume", "set_room_eq"]
+    rooms = store.snapshot().rooms
+    assert (rooms["RINCON_B"].bass, rooms["RINCON_B"].loudness) == (4, False)
+    assert rooms["RINCON_C"].treble == -2
+
+
+async def test_eq_failure_does_not_stop_scene(fake, caplog):
+    store = await started(fake)
+    real = fake.set_room_eq
+
+    async def flaky(room_id, **kw):
+        if room_id == "RINCON_B":
+            raise RuntimeError("boom")
+        return await real(room_id, **kw)
+
+    fake.set_room_eq = flaky
+    await play_scene(fake, store, scene(
+        source=item(), sleep_timer_min=10,
+        eq={"RINCON_B": {"bass": 4}, "RINCON_C": {"bass": 2}}))
+    state = store.snapshot()
+    assert state.rooms["RINCON_C"].bass == 2
+    assert state.groups["RINCON_B"].playback == "playing"
+    assert state.groups["RINCON_B"].sleep_timer_s == 600
+    assert "boom" in caplog.text
+
+
+async def test_crossfade_and_sleep_failures_are_skipped(fake):
+    store = await started(fake)
+
+    async def boom(*a, **kw):
+        raise RuntimeError("boom")
+
+    fake.set_crossfade = boom
+    fake.set_sleep_timer = boom
+    await play_scene(fake, store, scene(source=item(), crossfade=True, sleep_timer_min=10))
+    assert store.snapshot().groups["RINCON_B"].playback == "playing"

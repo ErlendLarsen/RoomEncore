@@ -6,7 +6,7 @@ import { group, household } from "./fixtures";
 /** LR+K playing together; B (Bathroom) on its own, playing too. */
 function house(): HouseholdState {
   const s = household();
-  s.rooms.B = { id: "B", name: "Bathroom", model: "One", ip: "10.0.0.3", available: true, volume: 20, muted: false, group_id: "B" };
+  s.rooms.B = { id: "B", name: "Bathroom", model: "One", ip: "10.0.0.3", available: true, volume: 20, muted: false, group_id: "B", bass: 0, treble: 0, loudness: true, eq_supported: true };
   s.groups.B = group({ id: "B", coordinator_id: "B", member_ids: ["B"], name: "Bathroom", playback: "playing" });
   s.groups.LR = group();
   return s;

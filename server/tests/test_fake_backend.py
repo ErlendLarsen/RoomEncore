@@ -104,3 +104,66 @@ async def test_queue_item_didl_and_playlists():
     await backend.add_to_playlist(pid, "u", None)
     items, total = await backend.get_playlist_items(pid, 0, 10)
     assert total == 1 and items[0].uri == "u"
+
+
+async def test_set_crossfade_reflects_in_state():
+    backend, store = await started()
+    await backend.set_crossfade("A", True)
+    assert store.snapshot().groups["A"].crossfade is True
+    await backend.set_crossfade("A", False)
+    assert store.snapshot().groups["A"].crossfade is False
+
+
+async def test_set_sleep_timer_sets_and_clears():
+    backend, store = await started()
+    await backend.set_sleep_timer("A", 1800)
+    g = store.snapshot().groups["A"]
+    assert g.sleep_timer_s == 1800 and g.sleep_timer_at is not None
+    for clear in (None, 0):
+        await backend.set_sleep_timer("A", 1800)
+        await backend.set_sleep_timer("A", clear)
+        g = store.snapshot().groups["A"]
+        assert g.sleep_timer_s is None and g.sleep_timer_at is None
+
+
+async def test_sleep_timer_range_errors():
+    backend, _ = await started()
+    for bad in (-1, 86341):
+        with pytest.raises(InvalidRequest):
+            await backend.set_sleep_timer("A", bad)
+
+
+async def test_set_room_eq_partial():
+    backend, store = await started()
+    await backend.set_room_eq("A", bass=3)
+    r = store.snapshot().rooms["A"]
+    assert (r.bass, r.treble, r.loudness) == (3, 0, True)
+    await backend.set_room_eq("A", treble=-2, loudness=False)
+    r = store.snapshot().rooms["A"]
+    assert (r.bass, r.treble, r.loudness) == (3, -2, False)
+
+
+async def test_eq_range_errors():
+    backend, _ = await started()
+    with pytest.raises(InvalidRequest):
+        await backend.set_room_eq("A", bass=11)
+    with pytest.raises(InvalidRequest):
+        await backend.set_room_eq("A", treble=-11)
+
+
+async def test_unknown_ids_raise_not_found():
+    backend, _ = await started()
+    with pytest.raises(NotFound):
+        await backend.set_crossfade("NOPE", True)
+    with pytest.raises(NotFound):
+        await backend.set_sleep_timer("NOPE", 60)
+    with pytest.raises(NotFound):
+        await backend.set_room_eq("NOPE", bass=1)
+
+
+async def test_eq_unsupported_room_rejects():
+    backend, store = await started()
+    backend.set_eq_supported("A", False)
+    assert store.snapshot().rooms["A"].eq_supported is False
+    with pytest.raises(InvalidRequest):
+        await backend.set_room_eq("A", bass=1)

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from typing import Any
 
 import pytest
@@ -251,3 +252,19 @@ async def test_old_server_on_reconnect(hass: HomeAssistant, fake_server: FakeSer
     assert loaded.state is ConfigEntryState.SETUP_RETRY
     assert hass.states.get(LIVING).state == STATE_UNAVAILABLE
     assert hass.states.get(KITCHEN).state == STATE_UNAVAILABLE
+
+
+async def test_scene_extras_attributes(hass: HomeAssistant, fake_server: FakeServer,
+                                       loaded) -> None:
+    living = hass.states.get(LIVING).attributes
+    assert living["sleep_timer_end"] is None
+
+    state = household(crossfade=True, sleep_timer_s=600, sleep_timer_at=1_700_000_000.0)
+    state["rooms"]["RINCON_A"].update(bass=4, treble=-2, loudness=False)
+    state["rooms"]["RINCON_B"].update(bass=0, treble=0, loudness=True)
+    await push(hass, fake_server, state)
+    living = hass.states.get(LIVING).attributes
+    assert living["sleep_timer_end"] == datetime.fromtimestamp(1_700_000_600.0, UTC).isoformat()
+    assert (living["crossfade"], living["bass"], living["treble"], living["loudness"]) == (
+        True, 4, -2, False)
+    assert hass.states.get(KITCHEN).attributes["bass"] == 0

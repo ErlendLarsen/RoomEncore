@@ -9,6 +9,7 @@ import sqlite3
 from roomencore.errors import InvalidRequest, NotFound
 from roomencore.model import to_jsonable
 from roomencore.scenes.model import Scene, SceneDraft
+from roomencore.sonos.sound import check_eq
 
 SOURCE_KINDS = ("favorite", "playlist", "station")
 
@@ -24,6 +25,10 @@ def validate(draft: SceneDraft) -> None:
         raise InvalidRequest("scene needs at least one room")
     if any(not 0 <= r.volume <= 100 for r in draft.rooms):
         raise InvalidRequest("volume must be 0-100")
+    for r in draft.rooms:
+        check_eq(r.bass, r.treble)
+    if draft.sleep_timer_min is not None and not 1 <= draft.sleep_timer_min <= 1439:
+        raise InvalidRequest("sleep timer must be 1-1439 minutes")
     ids = [r.room_id for r in draft.rooms]
     if len(set(ids)) != len(ids):
         raise InvalidRequest("scene lists a room twice")
@@ -49,6 +54,8 @@ def _decode(id: str, name: str, body: str) -> Scene:
         source=d.source,
         shuffle=d.shuffle,
         repeat=d.repeat,
+        crossfade=d.crossfade,
+        sleep_timer_min=d.sleep_timer_min,
     )
 
 
