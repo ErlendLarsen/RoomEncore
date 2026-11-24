@@ -57,3 +57,16 @@ corrected later. Each entry says what I decided, why, and how to undo it.
     left out of "Recently played" on Home, so the first screen isn't the same tiles twice.
     The `/history/recent` API and the HA action still return the full list. To undo, drop
     the filter in `history/shelves.py`.
+
+## Release and follow-ups
+
+18. **Small review findings are deferred, not fixed now.** The final review of M5b left a few
+    minor items (listed in `docs/backlog.md` under "Play history"). None breaks playback or
+    loses data, so they wait for a polish pass instead of holding the release.
+19. **Released as 0.7.0, and the HA integration needs 0.7.0.** `MIN_SERVER` went up because
+    `get_recent` / `get_suggestions` call endpoints that only exist from 0.7.0. An older
+    server shows the usual "server too old" repair.
+20. **PRs merged by hand.** GitHub auto-merge is turned off for this repo, so I merged green
+    PRs myself with a merge commit, as before.
+21. **The version bump goes through its own small release PR** (#15), then the tag sits on
+    its merge commit, the same way 0.6.0 was tagged.
