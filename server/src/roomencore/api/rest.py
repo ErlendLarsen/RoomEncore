@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, Response
 from pydantic import BaseModel, Field
 
 from roomencore.api.deps import get_backend, get_registry, get_store
+from roomencore.errors import InvalidRequest
 from roomencore.model import Repeat, to_jsonable
 from roomencore.music.ref_registry import Registry
 from roomencore.music.refs import annotate_refs
@@ -33,6 +34,20 @@ class Seek(BaseModel):
 class PlayMode(BaseModel):
     shuffle: bool | None = None
     repeat: Repeat | None = None
+
+
+class Crossfade(BaseModel):
+    on: bool
+
+
+class SleepTimer(BaseModel):
+    minutes: int | None = Field(default=None, ge=0, le=1439)
+
+
+class Eq(BaseModel):
+    bass: int | None = Field(default=None, ge=-10, le=10)
+    treble: int | None = Field(default=None, ge=-10, le=10)
+    loudness: bool | None = None
 
 
 class Regroup(BaseModel):
@@ -85,6 +100,27 @@ async def group_volume(group_id: str, body: Volume, backend: Backend) -> Respons
 @router.post("/groups/{group_id}/play-mode", status_code=204)
 async def play_mode(group_id: str, body: PlayMode, backend: Backend) -> Response:
     await backend.set_play_mode(group_id, body.shuffle, body.repeat)
+    return Response(status_code=204)
+
+
+@router.post("/groups/{group_id}/crossfade", status_code=204)
+async def crossfade(group_id: str, body: Crossfade, backend: Backend) -> Response:
+    await backend.set_crossfade(group_id, body.on)
+    return Response(status_code=204)
+
+
+@router.post("/groups/{group_id}/sleep-timer", status_code=204)
+async def sleep_timer(group_id: str, body: SleepTimer, backend: Backend) -> Response:
+    seconds = body.minutes * 60 if body.minutes else None
+    await backend.set_sleep_timer(group_id, seconds)
+    return Response(status_code=204)
+
+
+@router.post("/rooms/{room_id}/eq", status_code=204)
+async def room_eq(room_id: str, body: Eq, backend: Backend) -> Response:
+    if body.bass is None and body.treble is None and body.loudness is None:
+        raise InvalidRequest("eq needs bass, treble or loudness")
+    await backend.set_room_eq(room_id, body.bass, body.treble, body.loudness)
     return Response(status_code=204)
 
 
