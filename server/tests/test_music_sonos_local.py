@@ -59,6 +59,19 @@ async def test_library_favourites(prov):
     assert all(i.playable and not i.browsable for i in items)
 
 
+async def test_favourite_ref(prov):
+    items = (await prov.library("favourites")).items
+    assert await prov.favourite_ref("FV:2/1") == items[0].ref
+    assert await prov.favourite_ref("FV:9/9") is None
+
+
+async def test_favourite_ref_none_when_lookup_fails(prov, backend):
+    async def boom():
+        raise RuntimeError("down")
+    backend.get_favorites = boom
+    assert await prov.favourite_ref("FV:2/1") is None
+
+
 async def test_library_playlists(prov):
     [pl] = (await prov.library("playlists")).items
     assert (pl.ref, pl.kind, pl.title, pl.editable, pl.browsable) == \

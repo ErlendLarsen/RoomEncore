@@ -41,6 +41,18 @@ async def test_update_room_emits_state_changed():
     assert event.state.rooms["RINCON_A"].volume == 40
 
 
+async def test_source_started_carries_title():
+    from roomencore.state import SourceStarted
+    store = StateStore()
+    async with store.subscribe() as events:
+        store.source_started("A", "i", "u", title="T", art_url="http://a")
+        store.source_started("A", "i", "u")
+        first = await asyncio.wait_for(anext(events), 1)
+        second = await asyncio.wait_for(anext(events), 1)
+    assert first == SourceStarted("A", "i", "u", "T", "http://a")
+    assert (second.title, second.art_url) == (None, None)
+
+
 async def test_queue_changed_bumps_queue_version_and_emits_event():
     store = StateStore()
     store.replace({"RINCON_A": room()}, {"RINCON_A": group()})

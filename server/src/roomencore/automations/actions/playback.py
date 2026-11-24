@@ -29,7 +29,7 @@ async def play_source(ctx, cfg: dict) -> None:
     if item.queueable:
         await ctx.backend.queue_clear(gid)
     await ctx.backend.enqueue(gid, item.uri, item.metadata, "play_now")
-    ctx.store.source_started(gid, item.id, item.uri)
+    ctx.store.source_started(gid, item.id, item.uri, item.title, item.art_url)
 
 
 async def pause(ctx, cfg: dict) -> None:

@@ -150,4 +150,4 @@ async def test_scene_play_emits_source_started(fake):
         await play_scene(fake, store, scene(rooms=(("RINCON_A", 10),), coordinator="RINCON_A",
                                             source=src))
         events = [e for e in sub._events if isinstance(e, SourceStarted)]
-    assert events == [SourceStarted("RINCON_A", "p1", "uri:mix")]
+    assert events == [SourceStarted("RINCON_A", "p1", "uri:mix", "Mix", None)]
