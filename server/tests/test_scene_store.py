@@ -119,3 +119,35 @@ def test_duplicate_room_ids_rejected(store):
     rooms = (SceneRoom("RINCON_A", 30), SceneRoom("RINCON_A", 40))
     with pytest.raises(InvalidRequest):
         store.create(draft(rooms=rooms))
+
+
+def test_extras_round_trip(store):
+    rooms = (SceneRoom("RINCON_A", 30, bass=3, treble=-2, loudness=False),
+             SceneRoom("RINCON_B", 40))
+    created = store.create(draft(rooms=rooms, crossfade=True, sleep_timer_min=45))
+    got = store.get(created.id)
+    assert got.rooms == rooms
+    assert got.crossfade is True and got.sleep_timer_min == 45
+
+
+def test_old_scene_json_loads_with_none_extras(store):
+    body = ('{"rooms": [{"room_id": "A", "volume": 5}], "coordinator_room_id": "A",'
+            ' "source": null, "shuffle": false, "repeat": "off"}')
+    store._conn.execute("INSERT INTO scenes (id, name, body) VALUES ('old', 'Old', ?)", (body,))
+    scene = store.get("old")
+    assert scene.crossfade is None and scene.sleep_timer_min is None
+    assert scene.rooms[0].bass is None and scene.rooms[0].treble is None
+    assert scene.rooms[0].loudness is None
+
+
+@pytest.mark.parametrize("minutes", [0, 1440, -1])
+def test_sleep_timer_range_rejected(store, minutes):
+    with pytest.raises(InvalidRequest):
+        store.create(draft(sleep_timer_min=minutes))
+
+
+@pytest.mark.parametrize("field", ["bass", "treble"])
+@pytest.mark.parametrize("value", [11, -11])
+def test_eq_range_rejected(store, field, value):
+    with pytest.raises(InvalidRequest):
+        store.create(draft(rooms=(SceneRoom("RINCON_A", 30, **{field: value}),)))

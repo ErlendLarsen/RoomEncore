@@ -37,6 +37,9 @@ Scenes = Annotated[SceneStore, Depends(get_scenes)]
 class SceneRoomIn(BaseModel):
     room_id: str
     volume: int
+    bass: int | None = None
+    treble: int | None = None
+    loudness: bool | None = None
 
 
 class SourceIn(BaseModel):
@@ -58,15 +61,20 @@ class SceneIn(BaseModel):
     source: SourceIn | None = None
     shuffle: bool = False
     repeat: Repeat = "off"
+    crossfade: bool | None = None
+    sleep_timer_min: int | None = None
 
     def to_draft(self) -> SceneDraft:
         return SceneDraft(
             name=self.name,
-            rooms=tuple(SceneRoom(r.room_id, r.volume) for r in self.rooms),
+            rooms=tuple(SceneRoom(r.room_id, r.volume, r.bass, r.treble, r.loudness)
+                         for r in self.rooms),
             coordinator_room_id=self.coordinator_room_id,
             source=MediaItem(**self.source.model_dump()) if self.source else None,
             shuffle=self.shuffle,
             repeat=self.repeat,
+            crossfade=self.crossfade,
+            sleep_timer_min=self.sleep_timer_min,
         )
 
 

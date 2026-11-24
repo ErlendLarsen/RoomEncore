@@ -2,10 +2,16 @@
 
 from __future__ import annotations
 
+import asyncio
+import logging
+from collections.abc import Awaitable
+
 from roomencore.errors import InvalidRequest
 from roomencore.scenes.model import Scene
 from roomencore.sonos.backend import SonosBackend
 from roomencore.state import StateStore
+
+log = logging.getLogger(__name__)
 
 
 async def play_scene(backend: SonosBackend, store: StateStore, scene: Scene) -> None:
@@ -20,18 +26,42 @@ async def play_scene(backend: SonosBackend, store: StateStore, scene: Scene) -> 
     group_id = await backend.regroup(coordinator, [i for i in ids if i != coordinator])
     for room in present:
         await backend.set_room_volume(room.room_id, room.volume)
+        if any(v is not None for v in (room.bass, room.treble, room.loudness)):
+            await _best_effort(
+                f"EQ for {room.room_id}",
+                backend.set_room_eq(
+                    room.room_id, bass=room.bass, treble=room.treble, loudness=room.loudness
+                ),
+            )
 
     source = scene.source
     if source is None:
         await backend.set_play_mode(group_id, scene.shuffle, scene.repeat)
-        return
-    if not source.queueable:
+    elif not source.queueable:
         # radio: shuffle/repeat mean nothing
         await backend.enqueue(group_id, source.uri, source.metadata, "play_now")
         store.source_started(group_id, source.id, source.uri, source.title, source.art_url)
-        return
-    await backend.queue_clear(group_id)
-    await backend.enqueue(group_id, source.uri, source.metadata, "play_now")
-    store.source_started(group_id, source.id, source.uri, source.title, source.art_url)
-    # after the source starts: Sonos can reset play mode when the queue changes
-    await backend.set_play_mode(group_id, scene.shuffle, scene.repeat)
+    else:
+        await backend.queue_clear(group_id)
+        await backend.enqueue(group_id, source.uri, source.metadata, "play_now")
+        store.source_started(group_id, source.id, source.uri, source.title, source.art_url)
+        # after the source starts: Sonos can reset play mode when the queue changes
+        await backend.set_play_mode(group_id, scene.shuffle, scene.repeat)
+
+    if scene.crossfade is not None:
+        await _best_effort("crossfade", backend.set_crossfade(group_id, scene.crossfade))
+    if scene.sleep_timer_min is not None:
+        # last: the countdown starts when it is set
+        await _best_effort(
+            "sleep timer", backend.set_sleep_timer(group_id, scene.sleep_timer_min * 60)
+        )
+
+
+async def _best_effort(what: str, call: Awaitable[None]) -> None:
+    """Extras must not stop the scene: log a failure and carry on."""
+    try:
+        await call
+    except asyncio.CancelledError:
+        raise
+    except Exception as exc:
+        log.warning("Scene extra skipped (%s): %s", what, exc)

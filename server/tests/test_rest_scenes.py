@@ -16,7 +16,9 @@ def test_crud_round_trip(client):
     created = client.post(URL, json=SCENE)
     assert created.status_code == 201
     scene = created.json()
-    assert scene["id"] == "dinner" and scene["rooms"][1] == {"room_id": "RINCON_B", "volume": 30}
+    assert scene["id"] == "dinner"
+    assert scene["rooms"][1] == {"room_id": "RINCON_B", "volume": 30, "bass": None,
+                                 "treble": None, "loudness": None}
     assert client.get(URL).json() == [scene]
     updated = client.put(f"{URL}/dinner", json={**SCENE, "name": "Supper", "source": None})
     assert updated.status_code == 200
@@ -64,3 +66,33 @@ def test_play_failure_pushed_as_error(client, fake):
         client.post(f"{URL}/dinner/play")
         message = ws.receive_json()
     assert message["type"] == "error" and message["group_id"] == "RINCON_A"
+
+
+EXTRAS = {
+    "rooms": [{"room_id": "RINCON_A", "volume": 20, "bass": 4, "treble": -3, "loudness": False},
+              {"room_id": "RINCON_B", "volume": 30}],
+    "crossfade": True,
+    "sleep_timer_min": 30,
+}
+
+
+def test_extras_round_trip(client):
+    created = client.post(URL, json={**SCENE, **EXTRAS})
+    assert created.status_code == 201
+    scene = created.json()
+    assert scene["crossfade"] is True and scene["sleep_timer_min"] == 30
+    assert scene["rooms"][0] == EXTRAS["rooms"][0]
+    assert scene["rooms"][1]["bass"] is None
+    assert client.get(URL).json() == [scene]
+
+
+def test_scene_without_extras_has_null_extras(client):
+    scene = client.post(URL, json=SCENE).json()
+    assert scene["crossfade"] is None and scene["sleep_timer_min"] is None
+
+
+def test_out_of_range_extras_are_400(client):
+    for minutes in (0, 1440):
+        assert client.post(URL, json={**SCENE, "sleep_timer_min": minutes}).status_code == 400
+    bad = [{"room_id": "RINCON_A", "volume": 20, "bass": 11}]
+    assert client.post(URL, json={**SCENE, "rooms": bad}).status_code == 400
