@@ -66,6 +66,11 @@ ROUTES: list[tuple[str, re.Pattern[str], bool, frozenset[str]]] = [
         ("GET", "/settings/timezones", False, frozenset()),
         ("PUT", "/settings/location", True, frozenset()),
         ("PUT", "/settings/country", True, frozenset()),
+        # api/history.py (M5b): reading is for anyone; clearing and the switch are admin
+        ("GET", "/history/recent", False, frozenset({"limit", "room_id"})),
+        ("GET", "/suggestions", False, frozenset({"limit", "room_id"})),
+        ("DELETE", "/history", True, frozenset()),
+        ("PUT", "/settings/history", True, frozenset()),
         # api/music_v2.py (music providers, 0.5)
         ("GET", "/search", False, frozenset({"q", "kinds", "providers", "limit"})),
         ("GET", "/search/more", False, frozenset({"provider", "kind", "q", "cursor", "limit"})),
