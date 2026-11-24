@@ -110,3 +110,10 @@ corrected later. Each entry says what I decided, why, and how to undo it.
 37. **Left for later (small, logged in review):** a timer that just ran out can show for up
     to 60 s; EQ values read on up to three paths at once; a quick set may briefly flicker
     back on the next read. None changes what you see for more than a moment.
+
+### Release
+
+38. **Released as 0.8.0, and the HA integration needs 0.8.0.** `MIN_SERVER` went up because the
+    new HA actions (`set_sleep_timer`, `set_crossfade`, `set_eq`) call routes that only exist from
+    0.8.0. As before, the bump went through its own release PR (#18) and the `v0.8.0` tag sits on
+    its merge commit.
