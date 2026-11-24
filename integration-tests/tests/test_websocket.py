@@ -84,7 +84,7 @@ async def test_request_returns_json_body(hass, ws, fake_server: FakeServer) -> N
 
 @pytest.mark.parametrize("path", [
     "/api/v1/../x", "/api/v1/%2e%2e/x", "/api/v1/ws", "/api/v1/state?/../ws",
-    "/api/v1/music/search?q=x&next=/api/v1/ws", "/api/v1/settings",
+    "/api/v1/music/search?q=x&next=/api/v1/ws", "/api/v1/settings/secret",
 ])
 async def test_denied_never_reaches_server(hass, ws, fake_server: FakeServer, path) -> None:
     before = len(fake_server.requests)
