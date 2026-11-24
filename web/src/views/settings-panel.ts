@@ -1,5 +1,6 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
+import { live } from "lit/directives/live.js";
 import type { ApiClient, AppSettings, Location } from "@roomencore/client";
 import { parts, shared } from "../shared";
 
@@ -107,10 +108,10 @@ export class SettingsPanel extends LitElement {
   }
 
   private history() {
-    const off = !this.canEdit || this.busy;
+    const off = !this.canEdit || this.busy || !this.data;
     return html`<h3>Play history</h3>
       <label class="row"><span>Remember what's played</span>
-        <input type="checkbox" class="switch" name="history" .checked=${this.data?.history_enabled ?? true}
+        <input type="checkbox" class="switch" name="history" .checked=${live(this.data?.history_enabled ?? true)}
           ?disabled=${off} @change=${(e: Event) => void this.toggleHistory((e.target as HTMLInputElement).checked)}></label>
       <div class="row"><button class="act" data-clear-history ?disabled=${off}
           @click=${() => void this.clearHistory()}>Clear play history</button></div>`;

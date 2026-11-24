@@ -91,4 +91,13 @@ describe("settings panel", () => {
     expect(($(el, "input[name=history]") as HTMLInputElement).disabled).toBe(true);
     expect(($(el, "[data-clear-history]") as HTMLButtonElement).disabled).toBe(true);
   });
+  it("puts the history switch back when the change fails", async () => {
+    const { el, api } = await panel();
+    api.setHistoryEnabled.mockRejectedValueOnce(new Error("boom"));
+    const sw = $(el, "input[name=history]") as HTMLInputElement;
+    sw.checked = false; sw.dispatchEvent(new Event("change"));
+    await tick(); await el.updateComplete; await tick(); await el.updateComplete;
+    expect(($(el, "input[name=history]") as HTMLInputElement).checked).toBe(true);
+    expect($(el, "[role=alert]").textContent).toContain("Couldn't change play history");
+  });
 });
