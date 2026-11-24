@@ -32,7 +32,7 @@ class Recorded:
 
 
 class FakeServer:
-    def __init__(self, token: str = "test-token", version: str = "0.4.0") -> None:
+    def __init__(self, token: str = "test-token", version: str = "0.6.0") -> None:
         self.token = token
         self.version = version
         self.state: dict[str, Any] = {"rooms": {}, "groups": {}, "version": 1}
