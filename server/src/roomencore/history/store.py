@@ -61,20 +61,16 @@ class HistoryStore:
             self.prune(now)
 
     def recent(self, limit: int, room_id: str | None = None) -> list[Play]:
-        """Distinct by ref, newest first; each ref is represented by its newest row."""
+        """Distinct by ref, newest first; each ref is its newest play (in `room_id` if given)."""
+        where, args = "", []
+        if room_id is not None:
+            where = ("WHERE EXISTS (SELECT 1 FROM json_each(plays.rooms) WHERE value = ?)")
+            args.append(room_id)
         rows = self._conn.execute(
-            f"SELECT {_COLS} FROM plays ORDER BY at DESC, id DESC").fetchall()
-        out: list[Play] = []
-        seen: set[str] = set()
-        for row in rows:
-            play = _decode(row)
-            if play.ref in seen or (room_id is not None and room_id not in play.rooms):
-                continue
-            seen.add(play.ref)
-            out.append(play)
-            if len(out) >= limit:
-                break
-        return out
+            f"SELECT {_COLS} FROM plays WHERE id IN"
+            f" (SELECT id FROM (SELECT id, ref, MAX(at) FROM plays {where} GROUP BY ref))"
+            " ORDER BY at DESC, id DESC LIMIT ?", (*args, limit))
+        return [_decode(r) for r in rows.fetchall()]
 
     def plays_since(self, ts: float) -> list[Play]:
         rows = self._conn.execute(

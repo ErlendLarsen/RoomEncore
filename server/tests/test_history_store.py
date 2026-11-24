@@ -102,3 +102,11 @@ def test_play_to_item():
     i = p.to_item()
     assert (i.ref, i.kind, i.title, i.subtitle, i.art_url, i.provider) == (
         "x:y", "album", "T", "S", "u", "prov")
+
+
+def test_recent_room_uses_newest_play_in_that_room(conn):
+    s = HistoryStore(conn, clock=lambda: 1000.0)
+    s.add(play(100, "x", rooms=("RINCON_A",)))
+    s.add(play(200, "x", rooms=("RINCON_B",)))
+    out = s.recent(10, room_id="RINCON_A")
+    assert [(p.ref, p.at) for p in out] == [("x", 100)]
