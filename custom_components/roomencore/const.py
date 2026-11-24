@@ -1,7 +1,7 @@
 """Constants for the RoomEncore integration."""
 
 DOMAIN = "roomencore"
-MIN_SERVER = "0.6.0"
+MIN_SERVER = "0.7.0"
 CONF_URL = "url"
 CONF_TOKEN = "token"
 CONF_VERIFY_SSL = "verify_ssl"  # False only for the add-on's own HTTPS (loopback)

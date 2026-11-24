@@ -8,7 +8,7 @@ def test_health_returns_ok_and_version(tmp_path):
     client = TestClient(create_app(Settings(data_dir=tmp_path)))
     response = client.get("/api/v1/health")
     assert response.status_code == 200
-    assert response.json() == {"status": "ok", "version": "0.6.0"}
+    assert response.json() == {"status": "ok", "version": "0.7.0"}
 
 
 def test_health_head(tmp_path):
