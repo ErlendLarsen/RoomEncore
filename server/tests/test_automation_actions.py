@@ -82,3 +82,48 @@ async def test_play_source_with_no_rooms_fails(h):
 async def test_wait_uses_context_sleep(h):
     await act(h, {"type": "wait", "seconds": 5})
     assert h.sleeps == [5]
+
+
+async def test_sleep_timer_sets_once_per_group(h):
+    await act(h, {"type": "group", "coordinator": "RINCON_A", "members": ["RINCON_B"]})
+    calls = []
+    real = h.fake.set_sleep_timer
+
+    async def spy(group_id, seconds):
+        calls.append((group_id, seconds))
+        await real(group_id, seconds)
+
+    h.fake.set_sleep_timer = spy
+    await act(h, {"type": "sleep_timer", "rooms": ["RINCON_A", "RINCON_B", "RINCON_C"],
+                  "minutes": 30})
+    assert calls == [("RINCON_A", 1800), ("RINCON_C", 1800)]
+    assert h.store.snapshot().groups["RINCON_A"].sleep_timer_s == 1800
+
+
+async def test_sleep_timer_zero_or_missing_minutes_clears(h):
+    calls = []
+
+    async def spy(group_id, seconds):
+        calls.append((group_id, seconds))
+
+    h.fake.set_sleep_timer = spy
+    await act(h, {"type": "sleep_timer", "rooms": ["RINCON_A"], "minutes": 0})
+    await act(h, {"type": "sleep_timer", "rooms": ["RINCON_B"], "minutes": None})
+    assert calls == [("RINCON_A", None), ("RINCON_B", None)]
+
+
+async def test_sleep_timer_with_no_rooms_present_does_nothing(h):
+    calls = []
+
+    async def spy(group_id, seconds):
+        calls.append(group_id)
+
+    h.fake.set_sleep_timer = spy
+    c = await act(h, {"type": "sleep_timer", "rooms": ["RINCON_X"], "minutes": 10})
+    assert calls == [] and c.skipped == ["RINCON_X"]
+
+
+def test_sleep_timer_is_registered(h):
+    spec = h.automations.registry.actions["sleep_timer"]
+    assert spec.label == "Sleep timer"
+    assert [f.name for f in spec.fields] == ["rooms", "minutes"]
