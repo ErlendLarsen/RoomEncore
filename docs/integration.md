@@ -46,6 +46,25 @@ Use HA's own `media_player.volume_set`, `media_player.join` and `media_player.un
 
 One per server scene, named after the scene id slug (`scene.roomencore_evening_jazz` for scene id `evening-jazz`, name "Evening Jazz"). Activating it plays the scene (`POST /scenes/{id}/play`). Scenes are created and edited in the web app, and entities appear or disappear when the server announces `scenes_changed`. Playing a scene does not stop rooms that are not in it. Scene entities are `unavailable` when the server is down.
 
+### `switch.roomencore_<automation>` and `button.roomencore_run_<automation>`
+
+One pair per server automation, named after the automation id slug. The switch turns the automation on or off (`PUT /automations/{id}/enabled`); the button runs it now (`POST /automations/{id}/run`, 202). They appear and disappear on `automations_changed`.
+
+### Location
+
+On setup, and each time the link to the server comes back, the integration sends HA's latitude, longitude and time zone to `PUT /api/v1/settings/location` with `source: "ha"`. Sunrise and sunset triggers use it. A location set by hand in the web app's Settings is kept (the server ignores an `ha` push over a `manual` one).
+
+### Bus events
+
+Server messages are fired on HA's event bus as `roomencore_<type>` with `config_entry_id` added, so HA automations can trigger on them:
+
+| Event | Data |
+|---|---|
+| `roomencore_automation_ran` | `id`, `name`, `trigger`, `ok`, `error` |
+| `roomencore_source_changed` | `group_id`, `room_ids`, `kind` (`tv`, `line_in`, `radio`, `service`), `prev` |
+| `roomencore_track_changed` | `group_id`, `room_ids`, `title`, `artist`, `album` |
+| `roomencore_playlist_changed` | `ref`: a playlist was edited (items added, moved or removed) |
+
 ## Actions
 
 All are `roomencore.<name>`. Fields with `config_entry_id` pick the server when more than one is configured (an entity does it by itself). A server 4xx comes back as a validation error carrying the server's `detail`, for example `no scene called nope`.
@@ -79,6 +98,8 @@ Call with `return_response`.
 | `roomencore.enqueue` | `entity_id`, `mode` (required: `play`, `next`, `add`, `replace`); `item` or `uri` (+ `metadata`) | enqueue with mode `play_now`, `next`, `end`, `replace` |
 | `roomencore.add_to_playlist` | `playlist_id` (required); `item` or `uri` (+ `metadata`); `config_entry_id` | add to a Sonos playlist |
 | `roomencore.play_scene` | `scene_id` or `entity_id` (a `scene.roomencore_*` entity); `config_entry_id` | play the scene |
+| `roomencore.run_automation` | `automation_id` or `entity_id` (its switch or run button); `config_entry_id` | `POST /automations/{id}/run` |
+| `roomencore.set_automation_enabled` | `automation_id` or `entity_id`; `enabled` (required); `config_entry_id` | `PUT /automations/{id}/enabled` |
 
 What the server receives (from `test_services.py`):
 
