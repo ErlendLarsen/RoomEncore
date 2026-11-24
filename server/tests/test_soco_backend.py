@@ -701,12 +701,77 @@ async def test_event_refresh_reads_no_sound_settings():
 
 async def test_eq_unsupported_marks_room():
     a = SoundSpeaker("A", "Living Room", "10.0.0.5")
-    a.read_error = SoCoUPnPException("bad", "402", "<xml/>")
+    a.read_error = SoCoUPnPException("bad", "401", "<xml/>")
     backend, store = await start([a], poll=60)
     try:
         assert store.snapshot().rooms["A"].eq_supported is False
         with pytest.raises(InvalidRequest):
             await backend.set_room_eq("A", bass=1)
         assert a.writes == []
+    finally:
+        await backend.stop()
+
+
+async def test_coordinator_change_reads_and_prunes_group_sound():
+    a = SoundSpeaker("A", "Living Room", "10.0.0.5")
+    b = SoundSpeaker("B", "Kitchen", "10.0.0.6")
+    a.group = SimpleNamespace(coordinator=a, members={a, b})
+    b.group = a.group
+    a._vals["cross_fade"] = True
+    b._vals["cross_fade"] = False
+    b.sleep_left = 900
+    backend, store = await start([a, b], poll=60)
+    try:
+        assert set(backend._group_sound) == {"A"}
+        a.group = SimpleNamespace(coordinator=a, members={a})
+        b.group = SimpleNamespace(coordinator=b, members={b})
+        await backend._refresh()
+        await asyncio.sleep(0.3)
+        groups = store.snapshot().groups
+        assert groups["B"].sleep_timer_s == 900 and groups["B"].crossfade is False
+        assert groups["A"].crossfade is True
+        # B takes over A's group: A is no longer a coordinator, its entry is pruned
+        b.group = SimpleNamespace(coordinator=b, members={a, b})
+        a.group = b.group
+        await backend._refresh()
+        await asyncio.sleep(0.3)
+        assert set(backend._group_sound) == {"B"}
+    finally:
+        await backend.stop()
+
+
+async def test_transient_upnp_error_does_not_mark_eq_unsupported():
+    a = SoundSpeaker("A", "Living Room", "10.0.0.5")
+    a.read_error = SoCoUPnPException("busy", "501", "<xml/>")
+    backend, store = await start([a], poll=60)
+    try:
+        assert store.snapshot().rooms["A"].eq_supported is True
+    finally:
+        await backend.stop()
+
+
+async def test_unsupported_room_is_retried_on_rediscovery():
+    a = SoundSpeaker("A", "Living Room", "10.0.0.5")
+    a.read_error = SoCoUPnPException("bad", "401", "<xml/>")
+    backend, store = await start([a], poll=60)
+    try:
+        assert store.snapshot().rooms["A"].eq_supported is False
+        a.read_error = None
+        a._vals["bass"] = 5
+        await backend._discover_speakers()
+        room = store.snapshot().rooms["A"]
+        assert room.eq_supported is True and room.bass == 5
+    finally:
+        await backend.stop()
+
+
+async def test_bad_sound_read_does_not_abort_discovery_or_other_rooms():
+    a = SoundSpeaker("A", "Living Room", "10.0.0.5")
+    b = SoundSpeaker("B", "Kitchen", "10.0.0.6")
+    a.read_error = ValueError("garbage")
+    b._vals["bass"] = 7
+    backend, store = await start([a, b], poll=60)
+    try:
+        assert store.snapshot().rooms["B"].bass == 7
     finally:
         await backend.stop()

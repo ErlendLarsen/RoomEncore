@@ -53,6 +53,7 @@ log = logging.getLogger(__name__)
 ENQUEUE_TIMEOUT_S = 120  # M0: a 2,166-track playlist took >20 s to enqueue
 REDISCOVER_S = 60
 SOUND_POLL_S = 60  # EQ, crossfade and sleep timer raise no usable events
+UPNP_UNSUPPORTED = {"401", "402"}  # invalid action / invalid args: no tone controls
 EVENT_GRACE_S = 5.0  # Sonos sends an initial NOTIFY right after SUBSCRIBE
 SPEAKER_ERRORS = (SoCoException, requests.RequestException, OSError)
 
@@ -95,6 +96,7 @@ class SocoBackend:
         self._heard_from: set[str] = set()
         # Sound settings are read off the event path; events only merge these cached values.
         self._room_eq: dict[str, tuple[int, int, bool, bool]] = {}  # bass, treble, loudness, ok
+        self._coordinators: frozenset[str] = frozenset()
         self._group_sound: dict[str, tuple[bool, int | None, float]] = {}  # xfade, sleep, at
 
     # ---------- lifecycle ----------
@@ -131,6 +133,8 @@ class SocoBackend:
                         await sub.unsubscribe()
                 self._speakers[speaker.uid] = speaker
                 await self._try_subscribe(speaker)
+        # a room wrongly marked as having no EQ gets another chance here
+        self._room_eq = {u: v for u, v in self._room_eq.items() if v[3]}
         await asyncio.to_thread(self._read_sound)
         await self._refresh(check_queues=True)  # also records queue-size baselines for polling
 
@@ -202,6 +206,13 @@ class SocoBackend:
             except Exception:  # noqa: BLE001 - keep polling after a bad pass
                 log.exception("Poll failed")
 
+    async def _refresh_sound(self) -> None:
+        try:
+            await asyncio.to_thread(self._read_sound)
+            await self._refresh()
+        except Exception:  # noqa: BLE001 - a failed read just keeps the cache
+            log.exception("Sound settings read failed")
+
     async def _sound_loop(self) -> None:
         while True:
             await asyncio.sleep(SOUND_POLL_S)
@@ -233,6 +244,13 @@ class SocoBackend:
         groups = {gid: replace(g, queue_version=previous[gid].queue_version)
                   if gid in previous else g for gid, g in groups.items()}
         self._store.replace(rooms, groups)
+        coordinators = frozenset(groups)
+        if coordinators != self._coordinators:  # regroup: read the new coordinators' sound
+            self._coordinators = coordinators
+            for gid in [g for g in self._group_sound if g not in coordinators]:
+                del self._group_sound[gid]
+            if coordinators - self._group_sound.keys():
+                self._spawn(self._refresh_sound())
         for gid, size in sizes.items():
             if gid in self._queue_sizes and self._queue_sizes[gid] != size:
                 self._store.queue_changed(gid)
@@ -296,11 +314,16 @@ class SocoBackend:
                 if old[3]:  # skip rooms already known not to have tone controls
                     self._room_eq[uid] = (int(spk.bass), int(spk.treble), bool(spk.loudness),
                                           True)
-            except SoCoUPnPException as exc:  # the speaker answered: no tone controls
-                log.info("No EQ on %s (%s)", uid, exc)
-                self._room_eq[uid] = (old[0], old[1], old[2], False)
+            except SoCoUPnPException as exc:
+                if str(exc.error_code) in UPNP_UNSUPPORTED:
+                    log.info("No EQ on %s (%s)", uid, exc)
+                    self._room_eq[uid] = (old[0], old[1], old[2], False)
+                else:  # transient fault: keep what we had
+                    log.debug("EQ read failed for %s: %s", uid, exc)
             except SPEAKER_ERRORS as exc:
                 log.debug("EQ read failed for %s: %s", uid, exc)
+            except Exception:  # noqa: BLE001 - one bad speaker must not stop the rest
+                log.warning("Unexpected EQ read error for %s", uid, exc_info=True)
         for gid, coord in coordinators.items():
             try:
                 sleep_s = coord.get_sleep_timer()
@@ -308,6 +331,8 @@ class SocoBackend:
                                           int(sleep_s) if sleep_s else None, time.time())
             except SPEAKER_ERRORS as exc:
                 log.debug("Sound read failed for %s: %s", gid, exc)
+            except Exception:  # noqa: BLE001
+                log.warning("Unexpected sound read error for %s", gid, exc_info=True)
 
     @staticmethod
     def _read_group(coord: Speaker, members: tuple[str, ...], rooms: dict[str, Room]) -> Group:
