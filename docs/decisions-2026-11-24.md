@@ -156,3 +156,16 @@ corrected later. Each entry says what I decided, why, and how to undo it.
 50. **Each card keeps its own queue/search state**, rebuilt when its room's group changes. Only
     the connection, store and actions are shared.
 51. **Several RoomEncore servers:** a card without `entry_id` uses the default one, like the panel.
+
+### Settled while planning (`docs/superpowers/plans/2026-11-24-small-cards.md`)
+
+52. **The 30 s retry after a refused connection has no timer.** The session notes when it was
+    refused, and the next `hass` update after 30 s restarts the store. HA sends `hass` updates
+    often, so this retries about as soon as a timer would, and nothing is left running.
+53. **The search card opens albums/artists in place** (`re-music-detail`) and Sonos playlists in
+    `re-playlist`; anything else, and "more", shows "Open RoomEncore to do that".
+54. **A failed entity lookup is cached too**, so a card doesn't ask HA again on every update; the
+    friendly-name fallback is used instead.
+55. **A configured playlist that can't be found shows "Playlist not found: X"** with no back
+    button. Without a configured playlist, the picker's back returns to the list.
+56. **Cards show a live preview in HA's card picker** (`preview: true`).
