@@ -1,6 +1,8 @@
 """M3 music routes (spec §7.7), mounted under /api/v1 behind the token."""
 from __future__ import annotations
 
+import logging
+import time
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request, Response
@@ -8,6 +10,7 @@ from pydantic import BaseModel, Field
 
 from roomencore.api.deps import get_editor, get_factory, get_registry
 from roomencore.errors import InvalidRequest, NotSupported
+from roomencore.history.shelves import local_shelves
 from roomencore.music.connect import ProviderFactory
 from roomencore.music.home import build_home
 from roomencore.music.model import KINDS, Capability, Page, parse_ref
@@ -15,6 +18,7 @@ from roomencore.music.playlist_edits import PlaylistEditor
 from roomencore.music.ref_registry import Registry
 from roomencore.music.search import search_all
 
+logger = logging.getLogger(__name__)
 router = APIRouter()
 Reg = Annotated[Registry, Depends(get_registry)]
 Q = Annotated[str, Query(min_length=1, max_length=200)]
@@ -78,10 +82,16 @@ async def _sonos_linked(p) -> bool | None:
 
 
 @router.get("/music/home")
-async def home(registry: Reg) -> dict:
+async def home(request: Request, registry: Reg) -> dict:
+    st = request.app.state
+    try:
+        local = local_shelves(st.history, st.settings_store, st.store, registry, time.time())
+    except Exception:  # noqa: BLE001 - history trouble must not sink Home
+        logger.exception("local history shelves failed")
+        local = []
     return {"shelves": [{"title": s.title, "provider": s.provider,
                          "items": [i.to_json() for i in s.items]}
-                        for s in await build_home(registry)]}
+                        for s in [*local, *await build_home(registry)]]}
 
 
 @router.get("/music/items/{ref:path}/children")

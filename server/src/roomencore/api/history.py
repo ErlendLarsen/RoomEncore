@@ -13,9 +13,8 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query, Request, Response
 
+from roomencore.history import shelves
 from roomencore.history.store import Play
-from roomencore.history.suggest import WINDOW_S, suggest
-from roomencore.settings import location
 
 router = APIRouter()
 Limit = Annotated[int, Query(ge=1, le=50)]
@@ -29,20 +28,6 @@ def _item(play: Play) -> dict:
     return play.to_item().to_json()
 
 
-def _now_playing_refs(request: Request, room_id: str | None) -> set[str]:
-    registry = request.app.state.registry
-    refs: set[str] = set()
-    for group in request.app.state.store.snapshot().groups.values():
-        if group.playback != "playing" or group.track is None or not group.track.uri:
-            continue
-        if room_id is not None and room_id not in group.member_ids:
-            continue
-        ref = registry.ref_for_uri(group.track.uri)
-        if ref is not None:
-            refs.add(ref)
-    return refs
-
-
 @router.get("/history/recent")
 async def recent(request: Request, limit: Limit = 20, room_id: str | None = None) -> dict:
     plays = request.app.state.history.recent(limit, room_id)
@@ -54,10 +39,9 @@ async def recent(request: Request, limit: Limit = 20, room_id: str | None = None
 async def suggestions(request: Request, limit: Limit = 10,
                       room_id: str | None = None) -> dict:
     now = time.time()
-    plays = request.app.state.history.plays_since(now - WINDOW_S)
-    tz = location.tz(request.app.state.settings_store)
-    found = suggest(plays, now, tz, limit, room_id,
-                    exclude_refs=_now_playing_refs(request, room_id))
+    st = request.app.state
+    found = shelves.suggestions(st.history, st.settings_store, st.store, st.registry,
+                                now, limit, room_id)
     return {"items": [{**_item(s.play), "score": round(s.score, 3)} for s in found]}
 
 
