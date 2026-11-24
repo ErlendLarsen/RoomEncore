@@ -23,6 +23,10 @@ export interface Room {
   volume: number;
   muted: boolean;
   group_id: string;
+  bass: number; // -10..10
+  treble: number; // -10..10
+  loudness: boolean;
+  eq_supported: boolean;
 }
 
 export interface Group {
@@ -40,6 +44,9 @@ export interface Group {
   queue_version: number;
   shuffle: boolean;
   repeat: Repeat;
+  crossfade: boolean;
+  sleep_timer_s: number | null; // seconds left when it was read
+  sleep_timer_at: number | null; // epoch seconds when sleep_timer_s was read
 }
 
 export interface HouseholdState {

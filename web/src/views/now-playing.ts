@@ -4,13 +4,14 @@ import type { Group, Room, Track } from "@roomencore/client";
 import type { Actions } from "../actions";
 import { artSrc } from "../art";
 import { icon } from "../icons";
-import { clock, progressAt } from "../progress";
+import { clock, progressAt, sleepLeftMin } from "../progress";
 import { isQueueUri } from "../queue-uri";
 import type { QueueModel } from "../queue-model";
 import { parts, shared } from "../shared";
 import { Ticker } from "../ticker";
 import { classifySwipe } from "../swipe";
 import { cover, pct, playButton } from "./bits";
+import "./sleep-sheet";
 import "./volume-panel";
 
 const GAP = 24;
@@ -44,6 +45,9 @@ export class NowPlaying extends LitElement {
     .ctl .mode { width: 44px; height: 44px; border-radius: 50%; --icon: 20px; color: var(--fg-2); }
     .ctl .mode[aria-pressed=true] { color: var(--fg); }
     .ctl .play { --icon: 28px; }
+    .extras { display: flex; justify-content: center; gap: var(--s2); margin: 0 0 var(--s4); }
+    .extras button { min-height: 36px; padding: 0 var(--s3); border-radius: 999px; font-size: 13px; color: var(--fg-2); }
+    .extras button[aria-pressed=true] { color: var(--fg); background: rgb(var(--art) / .3); }
     /* Free space splits above the title and above the volume, like the system player. */
     .deck { overflow-x: clip; overflow-y: visible; margin: 0 calc(-1 * var(--s5)) auto; padding: var(--s4) var(--s5) var(--s5); }
     .rail { position: relative; width: min(100%, 52vh); margin: 0 auto; touch-action: pan-y; --gap: ${GAP}px;
@@ -69,6 +73,7 @@ export class NowPlaying extends LitElement {
   @property({ attribute: false }) queue: QueueModel | null = null;
   @property({ type: Number }) rev = 0;
   @state() private artDx = 0;
+  @state() private sleepOpen = false;
   @state() private still = false; // no transition: while the finger drives, or when re-centring
   /** The cover we slid to, shown until the speaker reports the new track. */
   @state() private pending: { track: Track; from: string | null | undefined } | null = null;
@@ -131,6 +136,7 @@ export class NowPlaying extends LitElement {
     const cur = g?.queue_position;
     if (g && cur != null && this.queue?.groupId === g.id) this.queue.ensure(Math.max(0, cur - 1), cur + 2);
     const dur = t?.duration_s ?? 0;
+    const left = g ? sleepLeftMin(g, Date.now() / 1000) : null;
     const pos = this.dragging ?? (g ? progressAt(g, Date.now()) ?? 0 : 0);
     return html`<div class="sheet" ?open=${this.open} ?inert=${!this.open}>
       <div class="panel" role="dialog" aria-modal="true" aria-label="Now playing"
@@ -167,7 +173,14 @@ export class NowPlaying extends LitElement {
             <button class="mode" aria-label="Repeat: ${g.repeat}" aria-pressed=${g.repeat !== "off" ? "true" : "false"}
               @click=${() => this.actions?.cycleRepeat(g.id)}>${icon(g.repeat === "one" ? "repeatOne" : "repeat")}</button>
           </div>
+          <div class="extras">
+            <button data-sleep aria-pressed=${left !== null ? "true" : "false"} @click=${() => { this.sleepOpen = true; }}>${left !== null ? `${left} min` : "Sleep timer"}</button>
+            <button data-crossfade aria-pressed=${g.crossfade ? "true" : "false"}
+              @click=${() => this.actions?.setCrossfade(g.id, !g.crossfade)}>Crossfade</button>
+          </div>
           <re-volume-panel .group=${g} .rooms=${this.rooms} .actions=${this.actions}></re-volume-panel>
+          <re-sleep-sheet ?open=${this.sleepOpen} .group=${g} .actions=${this.actions}
+            @close=${(e: Event) => { e.stopPropagation(); this.sleepOpen = false; }}></re-sleep-sheet>
         ` : nothing}
       </div>
     </div>`;

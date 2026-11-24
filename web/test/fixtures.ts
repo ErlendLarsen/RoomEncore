@@ -5,6 +5,7 @@ export function group(over: Partial<Group> = {}): Group {
     id: "LR", coordinator_id: "LR", member_ids: ["LR", "K"], name: "Living Room + Kitchen",
     playback: "playing", volume: 30, muted: false, position_s: 10, position_at: 1000, queue_position: 0,
     queue_version: 1, shuffle: false, repeat: "off",
+    crossfade: false, sleep_timer_s: null, sleep_timer_at: null,
     track: { title: "Dreams", artist: "Fleetwood Mac", album: "Rumours", art_url: null, duration_s: 254, uri: "x", service: null },
     ...over,
   };
@@ -12,7 +13,7 @@ export function group(over: Partial<Group> = {}): Group {
 
 export function household(g: Group = group()): HouseholdState {
   const room = (id: string, name: string, volume: number) =>
-    ({ id, name, model: "One", ip: "10.0.0.1", available: true, volume, muted: false, group_id: g.id });
+    ({ id, name, model: "One", ip: "10.0.0.1", available: true, volume, muted: false, group_id: g.id, bass: 0, treble: 0, loudness: true, eq_supported: true });
   return { version: 1, rooms: { LR: room("LR", "Living Room", 38), K: room("K", "Kitchen", 24) }, groups: { [g.id]: g } };
 }
 

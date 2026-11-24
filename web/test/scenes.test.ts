@@ -20,7 +20,7 @@ const fav = media("f1", "Morning Jazz", "favorite");
 const radio = media("f2", "NRK P2", "station");
 const pl = media("p1", "Dinner", "playlist");
 const room = (id: string, name: string, volume: number): Room =>
-  ({ id, name, model: "One", ip: "10.0.0.1", available: true, volume, muted: false, group_id: id });
+  ({ id, name, model: "One", ip: "10.0.0.1", available: true, volume, muted: false, group_id: id, bass: 0, treble: 0, loudness: true, eq_supported: true });
 const rooms = [room("LR", "Living Room", 38), room("K", "Kitchen", 24)];
 const scene = (over: Partial<Scene> = {}): Scene => ({
   id: "s1", name: "Dinner", rooms: [{ room_id: "LR", volume: 20 }], coordinator_room_id: "LR",

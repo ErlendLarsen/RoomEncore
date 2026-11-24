@@ -8,14 +8,14 @@ function group(id: string, members: string[], extra: Partial<Group> = {}): Group
   return {
     id, coordinator_id: id, member_ids: members, name: id, playback: "stopped", volume: 20,
     muted: false, track: null, position_s: null, position_at: null, queue_position: null,
-    queue_version: 0, shuffle: false, repeat: "off", ...extra,
+    queue_version: 0, shuffle: false, repeat: "off", crossfade: false, sleep_timer_s: null, sleep_timer_at: null, ...extra,
   };
 }
 function household(groups: Group[], version = 1): HouseholdState {
   const rooms: HouseholdState["rooms"] = {};
   for (const g of groups) for (const m of g.member_ids) {
     rooms[m] = { id: m, name: m, model: "", ip: "", available: true, volume: 20, muted: false,
-                 group_id: g.id };
+                 group_id: g.id, bass: 0, treble: 0, loudness: true, eq_supported: true };
   }
   return { version, rooms, groups: Object.fromEntries(groups.map((g) => [g.id, g])) };
 }

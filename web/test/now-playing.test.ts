@@ -60,4 +60,48 @@ describe("now playing art swipe", () => {
     drag(art, 20);
     expect(calls).toEqual([]);
   });
+  describe("sleep timer and crossfade", () => {
+    const btn = (el: NowPlaying, sel: string) => el.shadowRoot!.querySelector<HTMLButtonElement>(sel)!;
+    const choice = (el: NowPlaying, label: string) =>
+      [...el.shadowRoot!.querySelector("re-sleep-sheet")!.shadowRoot!.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent!.trim() === label)!;
+    it("labels the button 'Sleep timer', or the minutes left while running", async () => {
+      const { el } = await mount();
+      expect(btn(el, "[data-sleep]").textContent!.trim()).toBe("Sleep timer");
+      el.group = group({ sleep_timer_s: 1800, sleep_timer_at: Date.now() / 1000 - 7 * 60 });
+      await el.updateComplete;
+      expect(btn(el, "[data-sleep]").textContent!.trim()).toBe("23 min");
+    });
+    it("picks a time from the sheet, and Off clears it", async () => {
+      const { el } = await mount();
+      const calls: unknown[][] = [];
+      el.actions = { setSleepTimer: (...a: unknown[]) => calls.push(a) } as never;
+      btn(el, "[data-sleep]").click();
+      await el.updateComplete;
+      const sheet = el.shadowRoot!.querySelector("re-sleep-sheet") as HTMLElement & { updateComplete: Promise<unknown> };
+      await sheet.updateComplete;
+      choice(el, "30 min").click();
+      choice(el, "Off").click();
+      expect(calls).toEqual([["LR", 30], ["LR", null]]);
+    });
+    it("marks the running choice", async () => {
+      const { el } = await mount();
+      el.group = group({ sleep_timer_s: 1800, sleep_timer_at: Date.now() / 1000 });
+      await el.updateComplete;
+      const sheet = el.shadowRoot!.querySelector("re-sleep-sheet") as HTMLElement & { updateComplete: Promise<unknown> };
+      await sheet.updateComplete;
+      expect(choice(el, "30 min").getAttribute("aria-pressed")).toBe("true");
+      expect(choice(el, "Off").getAttribute("aria-pressed")).toBe("false");
+    });
+    it("toggles crossfade", async () => {
+      const { el } = await mount();
+      const calls: unknown[][] = [];
+      el.actions = { setCrossfade: (...a: unknown[]) => calls.push(a) } as never;
+      expect(btn(el, "[data-crossfade]").getAttribute("aria-pressed")).toBe("false");
+      btn(el, "[data-crossfade]").click();
+      el.group = group({ crossfade: true });
+      await el.updateComplete;
+      btn(el, "[data-crossfade]").click();
+      expect(calls).toEqual([["LR", true], ["LR", false]]);
+    });
+  });
 });

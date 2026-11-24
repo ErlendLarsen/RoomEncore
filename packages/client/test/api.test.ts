@@ -12,6 +12,19 @@ describe("ApiClient", () => {
     expect(JSON.parse(String(f.calls[0]!.init.body))).toEqual({ volume: 30 });
   });
 
+  it("posts crossfade, sleep timer and room EQ", async () => {
+    const f = fakeFetch();
+    const api = new ApiClient("http://h", "t", f.fn);
+    await api.setCrossfade("G", true);
+    await api.setSleepTimer("G", null);
+    await api.setRoomEq("R", { bass: -2, loudness: false });
+    expect(f.calls.map((c) => [c.url, JSON.parse(String(c.init.body))])).toEqual([
+      ["http://h/api/v1/groups/G/crossfade", { on: true }],
+      ["http://h/api/v1/groups/G/sleep-timer", { minutes: null }],
+      ["http://h/api/v1/rooms/R/eq", { bass: -2, loudness: false }],
+    ]);
+  });
+
   it("moves a queue item", async () => {
     const f = fakeFetch();
     await new ApiClient("http://h", "t", f.fn).moveInQueue("G", 5, 0);
