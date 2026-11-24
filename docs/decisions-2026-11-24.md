@@ -50,3 +50,10 @@ corrected later. Each entry says what I decided, why, and how to undo it.
 15. **Time zone.** Uses the household location's zone, or the server's own zone when no
     location is set.
 16. **The on/off switch lives with the other settings** (`GET /settings` shows it).
+
+### Settled while building
+
+17. **No repeats between the two Home shelves.** An item already in "Usually played now" is
+    left out of "Recently played" on Home, so the first screen isn't the same tiles twice.
+    The `/history/recent` API and the HA action still return the full list. To undo, drop
+    the filter in `history/shelves.py`.
