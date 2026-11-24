@@ -5,6 +5,8 @@ import type { Actions } from "../actions";
 import { icon } from "../icons";
 import { parts, shared } from "../shared";
 import "./volume";
+import "./eq-controls";
+import type { EqChange } from "./eq-controls";
 
 /** Group volume, then each room in the group with mute and its own slider. */
 @customElement("re-volume-panel")
@@ -18,6 +20,10 @@ export class VolumePanel extends LitElement {
     re-volume { grid-row: 2; height: 28px; border-radius: 14px; background: var(--track); --fill: var(--fg); }
     button { --icon: 20px; }
     button[aria-pressed=true] { color: var(--danger); }
+    details { grid-column: 1 / 4; padding-left: 52px; }
+    summary { min-height: 32px; display: flex; align-items: center; font-size: 13px; cursor: pointer; color: var(--fg-2); }
+    .eq { display: grid; gap: var(--s2); padding: var(--s1) 0 var(--s2); }
+    .reset { justify-self: start; padding: 0 var(--s3); min-height: 32px; border-radius: 999px; background: var(--track); font-size: 13px; }
   `];
 
   @property({ attribute: false }) group!: Group;
@@ -42,6 +48,18 @@ export class VolumePanel extends LitElement {
           <re-volume .value=${r.volume} label="Volume for ${r.name}"
               @volume=${(e: CustomEvent<number>) => this.actions?.setRoomVolume(r.id, e.detail)}></re-volume>
           <span class="n num">${r.volume}</span>
+          ${r.eq_supported ? this.eq(r) : ""}
         </div>`)}`;
+  }
+
+  private eq(r: Room) {
+    return html`<details>
+      <summary data-eq-toggle>EQ</summary>
+      <div class="eq">
+        <re-eq-controls .bass=${r.bass} .treble=${r.treble} .loudness=${r.loudness} label=${r.name}
+          @eq=${(e: CustomEvent<EqChange>) => this.actions?.setRoomEq(r.id, e.detail)}></re-eq-controls>
+        <button class="reset" data-eq-reset
+          @click=${() => this.actions?.setRoomEq(r.id, { bass: 0, treble: 0, loudness: true })}>Reset</button>
+      </div></details>`;
   }
 }

@@ -21,6 +21,8 @@ const radio = media("f2", "NRK P2", "station");
 const pl = media("p1", "Dinner", "playlist");
 const room = (id: string, name: string, volume: number): Room =>
   ({ id, name, model: "One", ip: "10.0.0.1", available: true, volume, muted: false, group_id: id, bass: 0, treble: 0, loudness: true, eq_supported: true });
+const NO_EQ = { bass: null, treble: null, loudness: null };
+const NO_EXTRAS = { crossfade: null, sleep_timer_min: null };
 const rooms = [room("LR", "Living Room", 38), room("K", "Kitchen", 24)];
 const scene = (over: Partial<Scene> = {}): Scene => ({
   id: "s1", name: "Dinner", rooms: [{ room_id: "LR", volume: 20 }], coordinator_room_id: "LR",
@@ -77,6 +79,74 @@ describe("<re-scenes>", () => {
   });
 });
 
+describe("<re-scene-editor> extras", () => {
+  const save = async (el: SceneEditor) => { $(el, "[data-save]").click(); await tick(); };
+  const pick = async (el: SceneEditor, sel: string, value: string) => {
+    const s = $(el, sel) as HTMLSelectElement;
+    s.value = value; s.dispatchEvent(new Event("change"));
+    await el.updateComplete;
+  };
+
+  it("a scene with nothing set saves crossfade, sleep timer and EQ as null", async () => {
+    const { el, fn } = await editor(scene());
+    await save(el);
+    expect(fn("updateScene")).toHaveBeenCalledWith("s1", expect.objectContaining({
+      crossfade: null, sleep_timer_min: null,
+      rooms: [{ room_id: "LR", volume: 20, bass: null, treble: null, loudness: null }],
+    }));
+  });
+
+  it("round trips crossfade, a sleep timer outside the presets, and per-room EQ", async () => {
+    const s = scene({ crossfade: true, sleep_timer_min: 75,
+      rooms: [{ room_id: "LR", volume: 20, bass: 3, treble: -2, loudness: false }] });
+    const { el, fn } = await editor(s);
+    expect(($(el, "[data-crossfade]") as HTMLSelectElement).value).toBe("on");
+    const sleep = $(el, "[data-sleep]") as HTMLSelectElement;
+    expect(sleep.value).toBe("75");
+    expect([...sleep.options].map((o) => o.textContent!.trim())).toContain("75 min");
+    expect(($(el, "[data-room=LR] [data-eq-mode]") as HTMLSelectElement).value).toBe("set");
+    await save(el);
+    expect(fn("updateScene")).toHaveBeenCalledWith("s1", expect.objectContaining({
+      crossfade: true, sleep_timer_min: 75,
+      rooms: [{ room_id: "LR", volume: 20, bass: 3, treble: -2, loudness: false }],
+    }));
+  });
+
+  it("offers the presets, and saves a chosen crossfade and sleep timer", async () => {
+    const { el, fn } = await editor(scene());
+    const sleep = $(el, "[data-sleep]") as HTMLSelectElement;
+    expect([...sleep.options].map((o) => o.textContent!.trim())).toEqual(
+      ["Leave as is", "15 min", "30 min", "45 min", "60 min", "90 min", "120 min"]);
+    await pick(el, "[data-crossfade]", "off");
+    await pick(el, "[data-sleep]", "30");
+    await save(el);
+    expect(fn("updateScene")).toHaveBeenCalledWith("s1", expect.objectContaining({ crossfade: false, sleep_timer_min: 30 }));
+  });
+
+  it("switching a room's EQ to Set starts at 0, 0 and loudness on, then keeps changes", async () => {
+    const { el, fn } = await editor(scene());
+    expect($$(el, "[data-room=LR] re-eq-controls").length).toBe(0);
+    await pick(el, "[data-room=LR] [data-eq-mode]", "set");
+    const c = $(el, "[data-room=LR] re-eq-controls");
+    c.dispatchEvent(new CustomEvent("eq", { detail: { treble: 5 }, bubbles: true, composed: true }));
+    await el.updateComplete;
+    await save(el);
+    expect(fn("updateScene")).toHaveBeenCalledWith("s1", expect.objectContaining({
+      rooms: [{ room_id: "LR", volume: 20, bass: 0, treble: 5, loudness: true }],
+    }));
+  });
+
+  it("switching a room's EQ back to Leave as is saves null", async () => {
+    const s = scene({ rooms: [{ room_id: "LR", volume: 20, bass: 1, treble: 1, loudness: true }] });
+    const { el, fn } = await editor(s);
+    await pick(el, "[data-room=LR] [data-eq-mode]", "leave");
+    await save(el);
+    expect(fn("updateScene")).toHaveBeenCalledWith("s1", expect.objectContaining({
+      rooms: [{ room_id: "LR", volume: 20, bass: null, treble: null, loudness: null }],
+    }));
+  });
+});
+
 describe("<re-scene-editor>", () => {
   it("builds the exact draft and calls createScene, with no volume calls from the slider", async () => {
     const { el, events, calls, fn } = await editor(null);
@@ -97,8 +167,8 @@ describe("<re-scene-editor>", () => {
     $(el, "[data-save]").click();
     await tick();
     expect(fn("createScene")).toHaveBeenCalledWith({
-      name: "Evening", rooms: [{ room_id: "K", volume: 24 }, { room_id: "LR", volume: 30 }],
-      coordinator_room_id: "K", source: fav, shuffle: true, repeat: "off",
+      name: "Evening", rooms: [{ room_id: "K", volume: 24, ...NO_EQ }, { room_id: "LR", volume: 30, ...NO_EQ }],
+      coordinator_room_id: "K", source: fav, shuffle: true, repeat: "off", ...NO_EXTRAS,
     });
     expect(events).toEqual(["saved", "close"]);
   });
@@ -121,8 +191,8 @@ describe("<re-scene-editor>", () => {
     $(el, "[data-save]").click();
     await tick();
     expect(fn("createScene")).toHaveBeenCalledWith({
-      name: "Quiet", rooms: [{ room_id: "LR", volume: 38 }], coordinator_room_id: "LR",
-      source: null, shuffle: false, repeat: "off",
+      name: "Quiet", rooms: [{ room_id: "LR", volume: 38, ...NO_EQ }], coordinator_room_id: "LR",
+      source: null, shuffle: false, repeat: "off", ...NO_EXTRAS,
     });
   });
 
@@ -144,8 +214,8 @@ describe("<re-scene-editor>", () => {
     $(el, "[data-save]").click();
     await tick();
     expect(fn("updateScene")).toHaveBeenCalledWith("s1", {
-      name: "Dinner", rooms: [{ room_id: "LR", volume: 20 }], coordinator_room_id: "LR",
-      source: pl, shuffle: false, repeat: "off",
+      name: "Dinner", rooms: [{ room_id: "LR", volume: 20, ...NO_EQ }], coordinator_room_id: "LR",
+      source: pl, shuffle: false, repeat: "off", ...NO_EXTRAS,
     });
   });
 

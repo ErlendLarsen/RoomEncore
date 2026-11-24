@@ -4,8 +4,11 @@ import type { ApiClient, MediaItem, Repeat, Room, Scene, SceneDraft, SceneRoom, 
 import { icon } from "../icons";
 import { parts, shared } from "../shared";
 import { cover, pct } from "./bits";
+import "./eq-controls";
+import type { EqChange } from "./eq-controls";
 
 type Api = Pick<ApiClient, "favorites" | "playlists" | "createScene" | "updateScene" | "deleteScene">;
+const SLEEP_PRESETS = [15, 30, 45, 60, 90, 120];
 const NEXT_REPEAT: Record<Repeat, Repeat> = { off: "all", all: "one", one: "off" };
 
 /** Create or edit a scene: name, rooms with the volume each starts at, what plays, and play mode. Sliders only edit the
@@ -39,6 +42,11 @@ export class SceneEditor extends LitElement {
     .vol { display: grid; grid-template-columns: 22px 1fr 28px; align-items: center; gap: var(--s3); padding-bottom: var(--s2);
       --icon: 18px; color: var(--fg-2); }
     .vol .mono { font-size: 13px; text-align: right; color: var(--fg); }
+    .pick { box-sizing: border-box; width: 100%; height: 44px; padding: 0 var(--s3); border: 0; border-radius: 12px;
+      background: var(--track); color: var(--fg); font: inherit; font-size: 16px; }
+    .field { display: grid; gap: var(--s1); margin-bottom: var(--s2); font-size: 13px; }
+    .eqpart { padding: 0 var(--s2) var(--s2); display: grid; gap: var(--s2); }
+    .eqpart select { height: 36px; font-size: 15px; }
     .missing { display: flex; align-items: center; gap: var(--s3); min-height: 48px; padding: 0 var(--s2); }
     .missing .n { color: var(--fg-2); }
     .src { width: 100%; justify-content: flex-start; gap: var(--s3); min-height: 56px; padding: 0 var(--s2);
@@ -73,6 +81,8 @@ export class SceneEditor extends LitElement {
   @state() private source: MediaItem | null = null;
   @state() private shuffle = false;
   @state() private repeat: Repeat = "off";
+  @state() private crossfade: boolean | null = null;
+  @state() private sleepMin: number | null = null;
   @state() private favs: MediaItem[] = [];
   @state() private lists: MediaItem[] = [];
   @state() private loadFailed = false;
@@ -80,6 +90,12 @@ export class SceneEditor extends LitElement {
   @state() private confirming = false;
   @state() private busy = false;
   @state() private error = "";
+
+  /** The options are built from the stored value, so select it once they exist. */
+  updated() {
+    const sel = this.renderRoot.querySelector<HTMLSelectElement>("[data-sleep]");
+    if (sel) sel.value = this.sleepMin === null ? "" : String(this.sleepMin);
+  }
 
   willUpdate(changed: Map<string, unknown>) {
     if (changed.has("open") && this.open) this.reset();
@@ -95,6 +111,8 @@ export class SceneEditor extends LitElement {
     this.source = s?.source ?? null;
     this.shuffle = s?.shuffle ?? false;
     this.repeat = s?.repeat ?? "off";
+    this.crossfade = s?.crossfade ?? null;
+    this.sleepMin = s?.sleep_timer_min ?? null;
     this.confirming = false; this.busy = false; this.error = "";
     void this.load();
   }
@@ -118,11 +136,19 @@ export class SceneEditor extends LitElement {
     this.picks = this.picks.map((p) => (p.room_id === id ? { ...p, volume } : p));
   }
 
+  private setEq(id: string, eq: EqChange | null) {
+    this.picks = this.picks.map((p) => p.room_id !== id ? p
+      : eq === null ? { ...p, bass: null, treble: null, loudness: null }
+      : { ...p, bass: p.bass ?? 0, treble: p.treble ?? 0, loudness: p.loudness ?? true, ...eq });
+  }
+
   private draft(): SceneDraft | null {
     const name = this.name.trim();
     if (!name || !this.picks.length) return null;
     const coord = this.picks.some((p) => p.room_id === this.coord) ? this.coord : this.picks[0]!.room_id;
-    return { name, rooms: this.picks, coordinator_room_id: coord, source: this.source, shuffle: this.shuffle, repeat: this.repeat };
+    const rooms = this.picks.map((p) => ({ ...p, bass: p.bass ?? null, treble: p.treble ?? null, loudness: p.loudness ?? null }));
+    return { name, rooms, coordinator_room_id: coord, source: this.source, shuffle: this.shuffle, repeat: this.repeat,
+      crossfade: this.crossfade, sleep_timer_min: this.sleepMin };
   }
 
   private async run(call: (api: Api) => Promise<unknown>, failure: string) {
@@ -151,7 +177,14 @@ export class SceneEditor extends LitElement {
       ${pick ? html`<div class="vol">${icon("volume")}
         <input type="range" min="0" max="100" .value=${String(pick.volume)} style=${pct(pick.volume, 100)}
           aria-label="Starting volume for ${r.name}" @input=${(e: Event) => this.setVolume(r.id, Number((e.target as HTMLInputElement).value))} />
-        <span class="num">${pick.volume}</span></div>` : nothing}
+        <span class="num">${pick.volume}</span></div>
+        <div class="eqpart"><select class="pick" data-eq-mode aria-label="EQ for ${r.name}"
+            @change=${(e: Event) => this.setEq(r.id, (e.target as HTMLSelectElement).value === "set" ? {} : null)}>
+          <option value="leave" .selected=${pick.bass == null}>EQ: leave as is</option>
+          <option value="set" .selected=${pick.bass != null}>EQ: set</option></select>
+          ${pick.bass != null ? html`<re-eq-controls .bass=${pick.bass} .treble=${pick.treble ?? 0} .loudness=${pick.loudness ?? true}
+            label=${r.name} @eq=${(e: CustomEvent<EqChange>) => this.setEq(r.id, e.detail)}></re-eq-controls>` : nothing}
+        </div>` : nothing}
     </li>`;
   }
 
@@ -182,6 +215,8 @@ export class SceneEditor extends LitElement {
     const editing = !!this.scene;
     const rooms = [...this.rooms].sort((a, b) => a.name.localeCompare(b.name));
     const repeatLabel = this.repeat === "off" ? "Repeat off" : this.repeat === "all" ? "Repeat all" : "Repeat one";
+    const sleepChoices = this.sleepMin !== null && !SLEEP_PRESETS.includes(this.sleepMin)
+      ? [...SLEEP_PRESETS, this.sleepMin].sort((a, b) => a - b) : SLEEP_PRESETS;
     return html`<div class="sheet" ?open=${this.open} ?inert=${!this.open}>
       <div class="scrim" @click=${this.close}></div>
       <div class="panel glass" role="dialog" aria-modal="true" aria-label=${editing ? "Edit scene" : "New scene"}
@@ -200,6 +235,18 @@ export class SceneEditor extends LitElement {
             ${this.missing.map(() => html`<li class="missing" data-missing><span class="n">Missing room</span>
               <span class="s muted">Removed when you save</span></li>`)}</ul>
           ${this.sources()}
+          <h3>Extras</h3>
+          <label class="field">Crossfade
+            <select class="pick" data-crossfade @change=${(e: Event) => {
+              const v = (e.target as HTMLSelectElement).value; this.crossfade = v === "on" ? true : v === "off" ? false : null; }}>
+              <option value="leave" .selected=${this.crossfade === null}>Leave as is</option>
+              <option value="on" .selected=${this.crossfade === true}>On</option>
+              <option value="off" .selected=${this.crossfade === false}>Off</option></select></label>
+          <label class="field">Sleep timer
+            <select class="pick" data-sleep @change=${(e: Event) => {
+              const v = (e.target as HTMLSelectElement).value; this.sleepMin = v === "" ? null : Number(v); }}>
+              <option value="">Leave as is</option>
+              ${sleepChoices.map((m) => html`<option value=${m}>${m} min</option>`)}</select></label>
           <h3>Play mode</h3>
           <div class="mode">
             <button class="toggle" data-shuffle aria-pressed=${this.shuffle ? "true" : "false"}

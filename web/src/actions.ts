@@ -59,6 +59,10 @@ export class Actions {
     void this.store.act(withGroup(g, () => ({ repeat })), () => this.api.setPlayMode(g, { repeat }), `repeat:${g}`);
   }
 
+  setRoomEq(r: string, eq: { bass?: number; treble?: number; loudness?: boolean }) {
+    void this.store.act(withRoom(r, () => eq), () => this.api.setRoomEq(r, eq), `eq:${r}`);
+  }
+
   setCrossfade(g: string, on: boolean) {
     void this.store.act(withGroup(g, () => ({ crossfade: on })), () => this.api.setCrossfade(g, on), `crossfade:${g}`);
   }

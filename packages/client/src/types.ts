@@ -80,7 +80,11 @@ export interface SearchSection {
 
 export interface MusicService { name: string; kind: "catalogue" | "smapi"; linked: boolean }
 
-export interface SceneRoom { room_id: string; volume: number }
+/** `bass`, `treble` and `loudness` are null (or absent) to leave the room's EQ as it is. */
+export interface SceneRoom {
+  room_id: string; volume: number;
+  bass?: number | null; treble?: number | null; loudness?: boolean | null;
+}
 export interface SceneDraft {
   name: string;
   rooms: SceneRoom[];
@@ -88,6 +92,10 @@ export interface SceneDraft {
   source: MediaItem | null;
   shuffle: boolean;
   repeat: Repeat;
+  /** null (or absent) leaves crossfade as it is. */
+  crossfade?: boolean | null;
+  /** 1-1439; null (or absent) leaves the sleep timer as it is. */
+  sleep_timer_min?: number | null;
 }
 export interface Scene extends SceneDraft { id: string }
 
