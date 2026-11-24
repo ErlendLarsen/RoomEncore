@@ -47,6 +47,9 @@ async def loaded(hass: HomeAssistant, fake_server: FakeServer):
     fake_server.reply("POST", "/api/v1/groups/{g}/queue", 202, {"accepted": True})
     fake_server.reply("POST", "/api/v1/library/playlists/{p}/items", 204)
     fake_server.reply("POST", "/api/v1/scenes/{s}/play", 202, {"accepted": True})
+    fake_server.reply("POST", "/api/v1/groups/{g}/crossfade", 204)
+    fake_server.reply("POST", "/api/v1/groups/{g}/sleep-timer", 204)
+    fake_server.reply("POST", "/api/v1/rooms/{r}/eq", 204)
     entry = await setup(hass, fake_server)
     yield entry
     await hass.config_entries.async_unload(entry.entry_id)
@@ -168,6 +171,45 @@ async def test_item_or_uri_required(hass: HomeAssistant, loaded) -> None:
         await act(hass, "play", entity_id=LIVING, item=ITEM, uri="x-file:a")
     with pytest.raises(vol.Invalid):
         await act(hass, "enqueue", entity_id=LIVING, item=ITEM, mode="sideways")
+
+
+async def test_set_sleep_timer_targets_the_group(hass: HomeAssistant, fake_server: FakeServer,
+                                                 loaded) -> None:
+    await act(hass, "set_sleep_timer", entity_id=KITCHEN, minutes=45)
+    await act(hass, "set_sleep_timer", entity_id=LIVING, minutes=0)
+    path = "/api/v1/groups/RINCON_A/sleep-timer"
+    assert sent(fake_server) == [("POST", path, {"minutes": 45}), ("POST", path, {"minutes": 0})]
+    for minutes in (-1, 1440):
+        with pytest.raises(vol.Invalid):
+            await act(hass, "set_sleep_timer", entity_id=LIVING, minutes=minutes)
+
+
+async def test_set_crossfade_targets_the_group(hass: HomeAssistant, fake_server: FakeServer,
+                                               loaded) -> None:
+    await act(hass, "set_crossfade", entity_id=KITCHEN, enabled=True)
+    await act(hass, "set_crossfade", entity_id=LIVING, enabled=False)
+    path = "/api/v1/groups/RINCON_A/crossfade"
+    assert sent(fake_server) == [("POST", path, {"on": True}), ("POST", path, {"on": False})]
+
+
+async def test_set_eq_targets_the_room_with_only_given_keys(hass: HomeAssistant,
+                                                            fake_server: FakeServer,
+                                                            loaded) -> None:
+    await act(hass, "set_eq", entity_id=KITCHEN, bass=-3)
+    await act(hass, "set_eq", entity_id=LIVING, bass=2, treble=10, loudness=False)
+    assert sent(fake_server) == [
+        ("POST", "/api/v1/rooms/RINCON_B/eq", {"bass": -3}),
+        ("POST", "/api/v1/rooms/RINCON_A/eq", {"bass": 2, "treble": 10, "loudness": False}),
+    ]
+
+
+async def test_set_eq_needs_a_value_in_range(hass: HomeAssistant, loaded) -> None:
+    with pytest.raises(vol.Invalid):
+        await act(hass, "set_eq", entity_id=LIVING)
+    for field in ("bass", "treble"):
+        for value in (-11, 11):
+            with pytest.raises(vol.Invalid):
+                await act(hass, "set_eq", entity_id=LIVING, **{field: value})
 
 
 def test_services_yaml_matches_schemas() -> None:

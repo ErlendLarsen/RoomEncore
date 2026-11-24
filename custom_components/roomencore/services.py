@@ -53,6 +53,7 @@ def _one_automation(data: dict[str, Any]) -> dict[str, Any]:
     return data
 
 
+EQ_STEP = vol.All(vol.Coerce(int), vol.Range(-10, 10))
 BASE = {vol.Optional(ENTRY): cv.string}
 HISTORY = {**BASE, vol.Optional("entity_id"): ONE_ENTITY,
            vol.Optional("limit"): vol.All(vol.Coerce(int), vol.Range(1, 50))}
@@ -76,6 +77,15 @@ SCHEMAS: dict[str, vol.Schema] = {
                                            **SOURCE}), _one_source),
     "play_scene": vol.All(vol.Schema({**BASE, vol.Optional("scene_id"): cv.string,
                                       vol.Optional("entity_id"): ONE_ENTITY}), _one_scene),
+    "set_sleep_timer": vol.Schema({**BASE, vol.Required("entity_id"): ONE_ENTITY,
+                                   vol.Required("minutes"): vol.All(vol.Coerce(int),
+                                                                    vol.Range(0, 1439))}),
+    "set_crossfade": vol.Schema({**BASE, vol.Required("entity_id"): ONE_ENTITY,
+                                 vol.Required("enabled"): cv.boolean}),
+    "set_eq": vol.All(vol.Schema({**BASE, vol.Required("entity_id"): ONE_ENTITY,
+                                  vol.Optional("bass"): EQ_STEP, vol.Optional("treble"): EQ_STEP,
+                                  vol.Optional("loudness"): cv.boolean}),
+                      cv.has_at_least_one_key("bass", "treble", "loudness")),
     "run_automation": vol.All(vol.Schema(AUTOMATION), _one_automation),
     "set_automation_enabled": vol.All(vol.Schema({**AUTOMATION,
                                                   vol.Required("enabled"): cv.boolean}),
@@ -209,6 +219,24 @@ async def _set_automation_enabled(hass: HomeAssistant, data: dict[str, Any]) -> 
                {"enabled": data["enabled"]})
 
 
+async def _set_sleep_timer(hass: HomeAssistant, data: dict[str, Any]) -> None:
+    entry, group_id = _group_of(hass, data["entity_id"])
+    await call(entry.runtime_data.client, "POST", f"/groups/{seg(group_id)}/sleep-timer",
+               {"minutes": data["minutes"]})
+
+
+async def _set_crossfade(hass: HomeAssistant, data: dict[str, Any]) -> None:
+    entry, group_id = _group_of(hass, data["entity_id"])
+    await call(entry.runtime_data.client, "POST", f"/groups/{seg(group_id)}/crossfade",
+               {"on": data["enabled"]})
+
+
+async def _set_eq(hass: HomeAssistant, data: dict[str, Any]) -> None:
+    entry, room_id = _entity(hass, data["entity_id"], "media_player")
+    body = {key: data[key] for key in ("bass", "treble", "loudness") if key in data}
+    await call(entry.runtime_data.client, "POST", f"/rooms/{seg(room_id)}/eq", body)
+
+
 def async_setup_services(hass: HomeAssistant) -> None:
     async def handle(service: ServiceCall) -> ServiceResponse:
         data, name = dict(service.data), service.service
@@ -229,6 +257,12 @@ def async_setup_services(hass: HomeAssistant) -> None:
             await _add_to_playlist(hass, data)
         elif name == "play_scene":
             await _play_scene(hass, data)
+        elif name == "set_sleep_timer":
+            await _set_sleep_timer(hass, data)
+        elif name == "set_crossfade":
+            await _set_crossfade(hass, data)
+        elif name == "set_eq":
+            await _set_eq(hass, data)
         elif name == "run_automation":
             await _run_automation(hass, data)
         elif name == "set_automation_enabled":

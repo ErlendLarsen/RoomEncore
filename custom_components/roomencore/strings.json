@@ -253,6 +253,68 @@
           "description": "The RoomEncore server to use. Needed only when more than one is set up."
         }
       }
+    },
+    "set_sleep_timer": {
+      "name": "Set sleep timer",
+      "description": "Stops playback in a room's group after some minutes. 0 clears the timer.",
+      "fields": {
+        "entity_id": {
+          "name": "Room",
+          "description": "A RoomEncore room. Its group is used."
+        },
+        "minutes": {
+          "name": "Minutes",
+          "description": "Minutes until playback stops (0-1439). 0 turns the timer off."
+        },
+        "config_entry_id": {
+          "name": "Server",
+          "description": "The RoomEncore server to use. Needed only when more than one is set up."
+        }
+      }
+    },
+    "set_crossfade": {
+      "name": "Set crossfade",
+      "description": "Turns crossfade on or off for a room's group.",
+      "fields": {
+        "entity_id": {
+          "name": "Room",
+          "description": "A RoomEncore room. Its group is used."
+        },
+        "enabled": {
+          "name": "Enabled",
+          "description": "On or off."
+        },
+        "config_entry_id": {
+          "name": "Server",
+          "description": "The RoomEncore server to use. Needed only when more than one is set up."
+        }
+      }
+    },
+    "set_eq": {
+      "name": "Set EQ",
+      "description": "Sets bass, treble or loudness for a room. Give at least one.",
+      "fields": {
+        "entity_id": {
+          "name": "Room",
+          "description": "A RoomEncore room."
+        },
+        "bass": {
+          "name": "Bass",
+          "description": "Bass, from -10 to 10."
+        },
+        "treble": {
+          "name": "Treble",
+          "description": "Treble, from -10 to 10."
+        },
+        "loudness": {
+          "name": "Loudness",
+          "description": "Loudness on or off."
+        },
+        "config_entry_id": {
+          "name": "Server",
+          "description": "The RoomEncore server to use. Needed only when more than one is set up."
+        }
+      }
     }
   }
 }
