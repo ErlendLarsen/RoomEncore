@@ -22,7 +22,7 @@ export interface Automation extends AutomationDraft {
 }
 
 export interface Location { lat: number; lon: number; tz: string; source: "manual" | "device" | "ha" }
-export interface AppSettings { location: Location | null; country: string | null }
+export interface AppSettings { location: Location | null; country: string | null; history_enabled: boolean }
 
 export type AutomationMessage =
   | { type: "automations_changed" }

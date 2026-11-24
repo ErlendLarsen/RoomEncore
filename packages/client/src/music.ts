@@ -14,6 +14,10 @@ export interface MusicItem {
   entry_id?: string | null;
 }
 
+/** An item from play history (server Item plus when and where it played). */
+export type HistoryItem = MusicItem & { played_at: string; rooms: string[] };
+export type SuggestedItem = MusicItem & { score: number };
+
 export interface MusicPage { items: MusicItem[]; next: string | null }
 
 export type SearchStatus = "ok" | "needs_reconnect" | "timeout" | "error";
