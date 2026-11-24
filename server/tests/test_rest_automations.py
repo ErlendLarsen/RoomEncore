@@ -1,0 +1,87 @@
+import time
+
+URL = "/api/v1/automations"
+DRAFT = {
+    "name": "Evening",
+    "triggers": [{"type": "time", "at": "19:00", "weekdays": []}],
+    "conditions": [],
+    "actions": [{"type": "wait", "seconds": 0}],
+}
+
+
+def _wait_for_run(client, aid, tries=50):
+    for _ in range(tries):
+        runs = client.get(f"{URL}/{aid}/runs").json()
+        if runs:
+            return runs
+        time.sleep(0.02)
+    return []
+
+
+def test_crud_round_trip(client):
+    created = client.post(URL, json=DRAFT)
+    assert created.status_code == 201
+    aid = created.json()["id"]
+    assert client.get(f"{URL}/{aid}").json()["name"] == "Evening"
+    listed = client.get(URL).json()
+    assert [a["id"] for a in listed] == [aid] and listed[0]["last_run"] is None
+    updated = client.put(f"{URL}/{aid}", json={**DRAFT, "name": "Night", "cooldown_s": 5})
+    assert updated.status_code == 200 and updated.json()["cooldown_s"] == 5
+    assert client.delete(f"{URL}/{aid}").status_code == 204
+    assert client.get(f"{URL}/{aid}").status_code == 404
+
+
+def test_invalid_draft_is_400(client):
+    assert client.post(URL, json={**DRAFT, "actions": []}).status_code == 400
+    bad = {**DRAFT, "triggers": [{"type": "sun", "event": "noon"}]}
+    assert client.post(URL, json=bad).status_code == 400
+
+
+def test_run_is_202_and_logged(client):
+    aid = client.post(URL, json=DRAFT).json()["id"]
+    response = client.post(f"{URL}/{aid}/run")
+    assert response.status_code == 202
+    runs = _wait_for_run(client, aid)
+    assert runs and runs[0]["ok"] is True and runs[0]["trigger"] == "manual"
+    assert client.get(URL).json()[0]["last_run"]["ok"] is True
+
+
+def test_unknown_id_is_404(client):
+    for method, path in [("get", ""), ("delete", ""), ("post", "/run"), ("get", "/runs")]:
+        assert getattr(client, method)(f"{URL}/nope{path}").status_code == 404
+    assert client.put(f"{URL}/nope", json=DRAFT).status_code == 404
+    assert client.put(f"{URL}/nope/enabled", json={"enabled": False}).status_code == 404
+
+
+def test_set_enabled(client):
+    aid = client.post(URL, json=DRAFT).json()["id"]
+    response = client.put(f"{URL}/{aid}/enabled", json={"enabled": False})
+    assert response.status_code == 200 and response.json()["enabled"] is False
+    assert client.get(f"{URL}/{aid}").json()["enabled"] is False
+
+
+def test_catalog_lists_every_type(client):
+    cat = client.get(f"{URL}/catalog").json()
+    triggers = {t["type"]: t for t in cat["triggers"]}
+    assert set(triggers) == {"time", "sun", "playback", "volume_above", "source", "track",
+                             "playlist", "manual"}
+    assert triggers["sun"]["needs_location"] is True
+    assert triggers["time"]["needs_location"] is False
+    assert {c["type"] for c in cat["conditions"]} == {"time_window", "weekdays", "room_playing"}
+    actions = {a["type"]: a for a in cat["actions"]}
+    assert {"play_scene", "set_volume", "run_automation", "wait"} <= set(actions)
+    field = actions["set_volume"]["fields"][0]
+    assert field == {"name": "rooms", "kind": "rooms", "required": True, "label": "Rooms"}
+
+
+def test_run_without_backend_is_503(tmp_path):
+    from fastapi.testclient import TestClient
+
+    from roomencore.app import create_app
+    from roomencore.config import Settings
+
+    from .conftest import AUTH, TOKEN
+    app = create_app(Settings(data_dir=tmp_path, token=TOKEN))
+    with TestClient(app, headers=AUTH) as c:
+        aid = c.post(URL, json=DRAFT).json()["id"]
+        assert c.post(f"{URL}/{aid}/run").status_code == 503

@@ -35,12 +35,40 @@ class ScenesChanged:
 
 
 @dataclass(frozen=True)
+class SettingsChanged:
+    pass
+
+
+@dataclass(frozen=True)
+class SourceStarted:
+    """RoomEncore itself started something (a playlist, album, station) in a group."""
+    group_id: str
+    item_id: str | None
+    uri: str
+
+
+@dataclass(frozen=True)
 class MusicEvent:
     """A music push (playlist_changed, music_accounts_changed), sent to clients as-is."""
     payload: dict
 
 
-Event = StateChanged | QueueChanged | EnqueueFailed | ScenesChanged | MusicEvent
+@dataclass(frozen=True)
+class AutomationRan:
+    id: str
+    name: str
+    ok: bool
+    error: str | None
+    trigger: str
+
+
+@dataclass(frozen=True)
+class AutomationsChanged:
+    pass
+
+
+Event = (StateChanged | QueueChanged | EnqueueFailed | ScenesChanged | SettingsChanged
+         | SourceStarted | MusicEvent | AutomationRan | AutomationsChanged)
 
 
 class Subscription:
@@ -103,6 +131,19 @@ class StateStore:
 
     def scenes_changed(self) -> None:
         self._emit(ScenesChanged())
+
+    def settings_changed(self) -> None:
+        self._emit(SettingsChanged())
+
+    def source_started(self, group_id: str, item_id: str | None, uri: str) -> None:
+        self._emit(SourceStarted(group_id, item_id, uri))
+
+    def automation_ran(self, id: str, name: str, ok: bool, error: str | None,
+                       trigger: str) -> None:
+        self._emit(AutomationRan(id, name, ok, error, trigger))
+
+    def automations_changed(self) -> None:
+        self._emit(AutomationsChanged())
 
     @asynccontextmanager
     async def subscribe(self) -> AsyncIterator[Subscription]:

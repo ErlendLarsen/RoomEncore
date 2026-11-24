@@ -1,0 +1,65 @@
+URL = "/api/v1/settings"
+OSLO = {"lat": 59.9, "lon": 10.7, "tz": "Europe/Oslo", "source": "device"}
+
+
+def test_empty_settings(client):
+    assert client.get(URL).json() == {"location": None, "country": None}
+
+
+def test_set_location_round_trip(client):
+    response = client.put(f"{URL}/location", json=OSLO)
+    assert response.status_code == 200
+    assert client.get(URL).json()["location"] == OSLO
+
+
+def test_invalid_tz_is_400(client):
+    response = client.put(f"{URL}/location", json={**OSLO, "tz": "Mars/Base"})
+    assert response.status_code == 400
+
+
+def test_lat_out_of_range_rejected(client):
+    assert client.put(f"{URL}/location", json={**OSLO, "lat": 91}).status_code in (400, 422)
+
+
+def test_ha_push_does_not_override_device(client):
+    client.put(f"{URL}/location", json=OSLO)
+    response = client.put(f"{URL}/location", json={**OSLO, "lat": 1.0, "source": "ha"})
+    assert response.status_code == 200 and response.json() == {"accepted": False}
+    assert client.get(URL).json()["location"]["lat"] == 59.9
+
+
+def test_country(client):
+    assert client.put(f"{URL}/country", json={"country": "NO"}).status_code == 200
+    assert client.get(URL).json()["country"] == "no"
+    client.put(f"{URL}/country", json={"country": None})
+    assert client.get(URL).json()["country"] is None
+
+
+def test_timezones(client):
+    zones = client.get(f"{URL}/timezones").json()
+    assert "Europe/Oslo" in zones and zones == sorted(zones)
+
+
+def test_settings_needs_token(client):
+    assert client.get(URL, headers={"Authorization": ""}).status_code == 401
+
+
+async def test_startup_takes_ha_location_only_when_unset(tmp_path, monkeypatch):
+    from roomencore import app as app_module
+    from roomencore.config import Settings
+    from roomencore.db import open_db
+    from roomencore.settings.store import Location, SettingsStore
+    from roomencore.state import StateStore
+
+    ha = Location(1.0, 2.0, "UTC", "ha")
+
+    async def fake_core_location(token):
+        return ha
+    monkeypatch.setattr(app_module, "core_location", fake_core_location)
+    store = SettingsStore(open_db(tmp_path / "db.sqlite"))
+    settings = Settings(data_dir=tmp_path, token="t", supervisor_token="sup")
+    await app_module._ha_location(settings, store, StateStore())
+    assert store.location() == ha
+    store.set_location(Location(3.0, 4.0, "UTC", "device"))
+    await app_module._ha_location(settings, store, StateStore())
+    assert store.location().source == "device"

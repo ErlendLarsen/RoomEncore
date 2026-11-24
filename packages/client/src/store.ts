@@ -1,5 +1,6 @@
 import { ApiError } from "./api";
 import type { SocketStatus } from "./socket";
+import type { AutomationMessage } from "./automations";
 import type { HouseholdState, MusicEvent, ServerMessage } from "./types";
 
 export type StoreEvent =
@@ -8,7 +9,8 @@ export type StoreEvent =
   | { type: "auth_required" }
   | { type: "queue_changed"; group_id: string; queue_version: number }
   | { type: "scenes_changed" }
-  | MusicEvent;
+  | MusicEvent
+  | AutomationMessage;
 
 export interface SocketHandle { start(): void; stop(): void }
 export type SocketFactory = (
@@ -125,7 +127,8 @@ export class HouseholdStore {
   private onMessage(m: ServerMessage): void {
     if (m.type === "state") this.setServer(m.state);
     else if (m.type === "queue_changed" || m.type === "scenes_changed" || m.type === "music_accounts_changed"
-      || m.type === "playlist_changed" || m.type === "notice") this.emit(m);
+      || m.type === "playlist_changed" || m.type === "notice" || m.type === "automations_changed"
+      || m.type === "settings_changed" || m.type === "automation_ran") this.emit(m);
     else if (m.type === "error") this.emit({ type: "error", error: m });
   }
 

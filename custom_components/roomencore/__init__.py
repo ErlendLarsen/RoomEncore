@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP, Platform
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.exceptions import ConfigEntryError, ConfigEntryNotReady
+from homeassistant.exceptions import ConfigEntryError, ConfigEntryNotReady, HomeAssistantError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
@@ -20,6 +20,7 @@ from .art_view import ArtView
 from .client import CannotConnect, InvalidAuth, RoomEncoreClient
 from .const import CONF_TOKEN, CONF_URL, CONF_VERIFY_SSL, DOMAIN, ISSUE_SERVER_TOO_OLD, MIN_SERVER
 from .frontend import async_setup_frontend
+from .rest import call
 from .services import async_setup_services
 from .version import is_older
 from .websocket import async_setup_websocket
@@ -27,8 +28,16 @@ from .websocket import async_setup_websocket
 _LOGGER = logging.getLogger(__name__)
 
 Listener = Callable[[dict], None]
-PLATFORMS = [Platform.MEDIA_PLAYER, Platform.SCENE]
+PLATFORMS = [Platform.BUTTON, Platform.MEDIA_PLAYER, Platform.SCENE, Platform.SWITCH]
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+# Server messages re-fired on the HA bus as roomencore_<type>, for HA automations.
+BUS_EVENTS = ("automation_ran", "source_changed", "track_changed", "playlist_changed")
+
+
+def bus_event(message: dict) -> tuple[str, dict] | None:
+    if message.get("type") not in BUS_EVENTS:
+        return None
+    return f"roomencore_{message['type']}", {k: v for k, v in message.items() if k != "type"}
 
 
 @dataclass
@@ -108,10 +117,23 @@ async def async_setup_entry(hass: HomeAssistant, entry: RoomEncoreConfigEntry) -
         except ConfigEntryNotReady:
             hass.config_entries.async_schedule_reload(entry.entry_id)  # setup fails, retries
 
+    async def push_location() -> None:
+        """Offer HA's home location; the server keeps a manual or device one over it."""
+        if hass.config.latitude is None or hass.config.longitude is None:
+            return
+        try:
+            await call(client, "PUT", "/settings/location",
+                       {"lat": hass.config.latitude, "lon": hass.config.longitude,
+                        "tz": hass.config.time_zone, "source": "ha"})
+        except HomeAssistantError as exc:  # older server or refused: automations just lack it
+            _LOGGER.debug("RoomEncore location not sent: %s", exc)
+
     @callback
     def on_message(message: dict) -> None:
         if keep.owner is not data:  # unloaded: a late "closed" must not follow the new "open"
             return
+        if event := bus_event(message):
+            hass.bus.async_fire(event[0], {**event[1], "config_entry_id": entry.entry_id})
         if message.get("type") == "state" and isinstance(message.get("state"), dict):
             data.state = message["state"]
         elif message.get("type") == "status":
@@ -119,6 +141,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: RoomEncoreConfigEntry) -
             if data.connected:
                 entry.async_create_background_task(hass, check_version(),
                                                    "roomencore version check")
+                entry.async_create_background_task(hass, push_location(),
+                                                   "roomencore location")
         notify(data.listeners, message)
 
     stop = client.listen(on_message)
@@ -126,6 +150,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: RoomEncoreConfigEntry) -
     entry.async_on_unload(
         hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, lambda _event: stop()))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    entry.async_create_background_task(hass, push_location(), "roomencore location")
     return True
 
 

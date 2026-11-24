@@ -1,5 +1,5 @@
 name: RoomEncore
-version: "0.5.1"
+version: "0.6.0"
 slug: roomencore
 description: Local controller server for Sonos speakers, with API and web app.
 url: https://github.com/ErlendLarsen/RoomEncore
@@ -7,6 +7,7 @@ image: ghcr.io/erlendlarsen/roomencore
 arch: [amd64, aarch64]
 host_network: true
 hassio_api: true
+homeassistant_api: true
 discovery:
   - roomencore
 ports:

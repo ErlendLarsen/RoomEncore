@@ -11,8 +11,12 @@ from urllib.parse import parse_qsl
 
 API = "/api/v1"
 ID = r"[^/]+"
+# A music ref (`provider:kind:id`) as one encoded segment. Ids may hold an encoded slash
+# (Sonos favourites like `FV:2/14`), so routes that take one accept %2F; see `allowed`.
+REF = r"[^/]+"
 POS = r"\d+"
 PAGE = frozenset({"offset", "limit"})
+CURSOR = frozenset({"cursor"})
 
 # (method, path after /api/v1 as an anchored regex, admin only, allowed query keys)
 ROUTES: list[tuple[str, re.Pattern[str], bool, frozenset[str]]] = [
@@ -48,21 +52,62 @@ ROUTES: list[tuple[str, re.Pattern[str], bool, frozenset[str]]] = [
         ("PUT", rf"/scenes/{ID}", True, frozenset()),
         ("DELETE", rf"/scenes/{ID}", True, frozenset()),
         ("POST", rf"/scenes/{ID}/play", False, frozenset()),
+        # api/automations.py, api/settings.py (0.6): editing is admin, like scenes
+        ("GET", "/automations", False, frozenset()),
+        ("GET", "/automations/catalog", False, frozenset()),
+        ("POST", "/automations", True, frozenset()),
+        ("GET", rf"/automations/{ID}", False, frozenset()),
+        ("PUT", rf"/automations/{ID}", True, frozenset()),
+        ("DELETE", rf"/automations/{ID}", True, frozenset()),
+        ("PUT", rf"/automations/{ID}/enabled", False, frozenset()),
+        ("POST", rf"/automations/{ID}/run", False, frozenset()),
+        ("GET", rf"/automations/{ID}/runs", False, frozenset()),
+        ("GET", "/settings", False, frozenset()),
+        ("GET", "/settings/timezones", False, frozenset()),
+        ("PUT", "/settings/location", True, frozenset()),
+        ("PUT", "/settings/country", True, frozenset()),
+        # api/music_v2.py (music providers, 0.5)
+        ("GET", "/search", False, frozenset({"q", "kinds", "providers", "limit"})),
+        ("GET", "/search/more", False, frozenset({"provider", "kind", "q", "cursor", "limit"})),
+        ("GET", "/music/providers", False, frozenset()),
+        ("GET", "/music/home", False, frozenset()),
+        ("GET", rf"/music/items/{REF}", False, frozenset()),
+        ("GET", rf"/music/items/{REF}/children", False, CURSOR),
+        ("GET", rf"/music/{ID}/library/{ID}", False, CURSOR),
+        ("POST", rf"/groups/{ID}/queue/items", False, frozenset()),
+        ("POST", rf"/music/{ID}/playlists", False, frozenset()),
+        ("POST", rf"/music/playlists/{REF}/items", False, frozenset()),
+        ("DELETE", rf"/music/playlists/{REF}/items", False, frozenset()),
+        ("PUT", rf"/music/playlists/{REF}/order", False, frozenset()),
+        ("PATCH", rf"/music/playlists/{REF}", False, frozenset()),
+        ("DELETE", rf"/music/playlists/{REF}", True, frozenset()),
+        ("PUT", rf"/music/library/{REF}", False, frozenset()),
+        ("DELETE", rf"/music/library/{REF}", False, frozenset()),
+        ("POST", rf"/music/accounts/{ID}/(connect|complete)", True, frozenset()),
+        ("DELETE", rf"/music/accounts/{ID}", True, frozenset({"which"})),
     ]
 ]
+
+# Routes whose ref segment may carry an encoded slash.
+REF_ROUTES = re.compile(r"/music/(items|playlists|library)/.*")
 
 # One or more non-empty segments of unreserved/sub-delim characters or %XX escapes.
 SAFE_PATH = re.compile(r"(/([A-Za-z0-9._~!$&'()*+,;=:@-]|%[0-9A-Fa-f]{2})+)+")
 # Escapes that could change the route once decoded: dots, slashes, backslashes, controls.
 BAD_ESCAPE = re.compile(r"%(2e|2f|5c|[01][0-9a-f]|7f)", re.IGNORECASE)
+BAD_ESCAPE_IN_REF = re.compile(r"%(2e|5c|[01][0-9a-f]|7f)", re.IGNORECASE)
+ENCODED_SLASH = re.compile(r"/|%2f", re.IGNORECASE)
 SAFE_QUERY = re.compile(r"([A-Za-z0-9._~!'()*=&+-]|%[0-9A-Fa-f]{2})*")
 CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 
 
-def _safe_path(path: str) -> bool:
-    if not SAFE_PATH.fullmatch(path) or BAD_ESCAPE.search(path):
+def _safe_path(path: str, ref_route: bool) -> bool:
+    bad = BAD_ESCAPE_IN_REF if ref_route else BAD_ESCAPE
+    if not SAFE_PATH.fullmatch(path) or bad.search(path):
         return False
-    return all(segment not in (".", "..") for segment in path.split("/")) and ".." not in path
+    # Split on encoded slashes too, so a ref can't smuggle in a dot segment.
+    segments = ENCODED_SLASH.split(path)
+    return all(segment not in (".", "..") for segment in segments) and ".." not in path
 
 
 def _query_ok(query: str, keys: frozenset[str]) -> bool:
@@ -81,9 +126,11 @@ def allowed(method: str, path: str, is_admin: bool) -> bool:
     if CONTROL.search(path):
         return False
     route, has_query, query = path.partition("?")
-    if not route.startswith(API + "/") or not _safe_path(route):
+    if not route.startswith(API + "/"):
         return False
     rest = route[len(API):]
+    if not _safe_path(route, bool(REF_ROUTES.fullmatch(rest))):
+        return False
     for row_method, pattern, admin_only, keys in ROUTES:
         if row_method == method and pattern.fullmatch(rest):
             if has_query and not _query_ok(query, keys):

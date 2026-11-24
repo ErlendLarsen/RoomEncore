@@ -1,0 +1,55 @@
+"""Typed settings over the `settings` table (JSON values)."""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+from dataclasses import asdict, dataclass
+from typing import Literal
+
+Source = Literal["manual", "device", "ha"]
+EXPLICIT: frozenset[str] = frozenset({"manual", "device"})
+
+
+@dataclass(frozen=True)
+class Location:
+    lat: float
+    lon: float
+    tz: str
+    source: Source
+
+
+class SettingsStore:
+    def __init__(self, conn: sqlite3.Connection) -> None:
+        self._conn = conn
+
+    def location(self) -> Location | None:
+        value = self._get("location")
+        return Location(**value) if isinstance(value, dict) else None
+
+    def set_location(self, loc: Location) -> bool:
+        """Save `loc`. HA never overrides a location the user chose; returns False then."""
+        current = self.location()
+        if loc.source == "ha" and current is not None and current.source in EXPLICIT:
+            return False
+        self._put("location", asdict(loc))
+        return True
+
+    def country(self) -> str | None:
+        value = self._get("country")
+        return value if isinstance(value, str) else None
+
+    def set_country(self, country: str | None) -> None:
+        self._put("country", country.lower() if country else None)
+
+    def _get(self, key: str) -> object:
+        row = self._conn.execute("SELECT value FROM settings WHERE key = ?", (key,)).fetchone()
+        return json.loads(row[0]) if row else None
+
+    def _put(self, key: str, value: object) -> None:
+        with self._conn:
+            if value is None:
+                self._conn.execute("DELETE FROM settings WHERE key = ?", (key,))
+            else:
+                self._conn.execute("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)",
+                                   (key, json.dumps(value)))

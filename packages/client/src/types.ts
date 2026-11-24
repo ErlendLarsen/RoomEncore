@@ -1,3 +1,4 @@
+import type { AutomationMessage } from "./automations";
 // Mirrors server/src/roomencore/model.py as serialised by to_jsonable.
 export type Playback = "playing" | "paused" | "stopped" | "transitioning";
 export type Repeat = "off" | "all" | "one";
@@ -88,6 +89,7 @@ export type ServerMessage =
   | { type: "queue_changed"; group_id: string; queue_version: number }
   | { type: "scenes_changed" }
   | MusicEvent
+  | AutomationMessage
   | { type: "error"; group_id: string; error: string; detail: string }
   | { type: "pong" };
 

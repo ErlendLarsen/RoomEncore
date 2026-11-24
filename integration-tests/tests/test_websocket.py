@@ -49,7 +49,8 @@ async def request(ws, **msg: Any) -> dict:
 
 def forwarded(server: FakeServer) -> list[str]:
     return [f"{r.method} {r.path}" for r in server.requests
-            if r.path not in ("/api/v1/health", "/api/v1/state", "/api/v1/scenes")]
+            if r.path not in ("/api/v1/health", "/api/v1/state", "/api/v1/scenes",
+                                     "/api/v1/automations", "/api/v1/settings/location")]
 
 
 async def test_request_forwards_with_token(hass, ws, fake_server: FakeServer) -> None:
@@ -83,7 +84,7 @@ async def test_request_returns_json_body(hass, ws, fake_server: FakeServer) -> N
 
 @pytest.mark.parametrize("path", [
     "/api/v1/../x", "/api/v1/%2e%2e/x", "/api/v1/ws", "/api/v1/state?/../ws",
-    "/api/v1/music/search?q=x&next=/api/v1/ws", "/api/v1/settings",
+    "/api/v1/music/search?q=x&next=/api/v1/ws", "/api/v1/settings/secret",
 ])
 async def test_denied_never_reaches_server(hass, ws, fake_server: FakeServer, path) -> None:
     before = len(fake_server.requests)
@@ -147,7 +148,7 @@ async def test_two_entries_need_entry_id(hass, ws, fake_server: FakeServer) -> N
 
 
 async def test_bad_method_rejected(hass, ws, fake_server: FakeServer) -> None:
-    reply = await request(ws, method="PATCH", path="/api/v1/groups")
+    reply = await request(ws, method="OPTIONS", path="/api/v1/groups")
     assert not reply["success"]
 
 

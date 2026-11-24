@@ -56,7 +56,7 @@ async def act(hass: HomeAssistant, service: str, response: bool = False, **data:
 
 def sent(server: FakeServer) -> list[tuple[str, str, Any]]:
     return [(r.method, r.path, r.body) for r in server.requests
-            if r.method in ("POST", "PUT", "DELETE")]
+            if r.method in ("POST", "PUT", "DELETE") and r.path != "/api/v1/settings/location"]
 
 
 def got(server: FakeServer, prefix: str) -> list[str]:

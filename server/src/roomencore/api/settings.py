@@ -1,0 +1,71 @@
+"""Settings endpoints: location (for sun triggers and local time) and country.
+
+Async handlers so SettingsStore runs on the event loop (shared SQLite connection).
+"""
+
+from __future__ import annotations
+
+from typing import Annotated, Literal
+
+from fastapi import APIRouter, Depends, Request
+from pydantic import BaseModel, Field
+
+from roomencore.api.deps import get_store
+from roomencore.errors import InvalidRequest
+from roomencore.settings.location import timezones, valid_tz
+from roomencore.settings.store import Location, SettingsStore
+from roomencore.state import StateStore
+
+router = APIRouter(prefix="/settings")
+
+
+def get_settings_store(request: Request) -> SettingsStore:
+    return request.app.state.settings_store
+
+
+Settings = Annotated[SettingsStore, Depends(get_settings_store)]
+Store = Annotated[StateStore, Depends(get_store)]
+
+
+class LocationIn(BaseModel):
+    lat: float = Field(ge=-90, le=90)
+    lon: float = Field(ge=-180, le=180)
+    tz: str
+    source: Literal["manual", "device", "ha"] = "manual"
+
+
+class CountryIn(BaseModel):
+    country: str | None = Field(default=None, pattern=r"^[A-Za-z]{2}$")
+
+
+def _settings_json(settings: SettingsStore) -> dict:
+    loc = settings.location()
+    return {"location": None if loc is None else loc.__dict__.copy(),
+            "country": settings.country()}
+
+
+@router.get("")
+async def get_settings(settings: Settings) -> dict:
+    return _settings_json(settings)
+
+
+@router.put("/location")
+async def put_location(body: LocationIn, settings: Settings, store: Store) -> dict:
+    if not valid_tz(body.tz):
+        raise InvalidRequest(f"unknown time zone: {body.tz}")
+    accepted = settings.set_location(Location(body.lat, body.lon, body.tz, body.source))
+    if accepted:
+        store.settings_changed()
+    return {"accepted": accepted}
+
+
+@router.put("/country")
+async def put_country(body: CountryIn, settings: Settings, store: Store) -> dict:
+    settings.set_country(body.country)
+    store.settings_changed()
+    return _settings_json(settings)
+
+
+@router.get("/timezones")
+async def get_timezones() -> list[str]:
+    return timezones()

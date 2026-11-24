@@ -4,6 +4,7 @@ import type {
 import type {
   ConnectStep, MusicItem, MusicPage, MusicProvider, SearchGroup, Shelf,
 } from "./music";
+import type { AppSettings, Automation, AutomationDraft, Catalog, Location, Run } from "./automations";
 
 export class ApiError extends Error {
   constructor(public status: number, public code: string, message?: string) {
@@ -118,6 +119,21 @@ export class ApiClient {
   }
 
   scenes() { return this.req<Scene[]>("GET", "/scenes"); }
+  settings() { return this.req<AppSettings>("GET", "/settings"); }
+  setLocation(l: Location) { return this.req<{ accepted: boolean }>("PUT", "/settings/location", l); }
+  setCountry(country: string | null) { return this.req<AppSettings>("PUT", "/settings/country", { country }); }
+  timezones() { return this.req<string[]>("GET", "/settings/timezones"); }
+  automationCatalog() { return this.req<Catalog>("GET", "/automations/catalog"); }
+  automations() { return this.req<Automation[]>("GET", "/automations"); }
+  getAutomation(id: string) { return this.req<Automation>("GET", `/automations/${enc(id)}`); }
+  createAutomation(d: AutomationDraft) { return this.req<Automation>("POST", "/automations", d); }
+  updateAutomation(id: string, d: AutomationDraft) { return this.req<Automation>("PUT", `/automations/${enc(id)}`, d); }
+  deleteAutomation(id: string) { return this.req<void>("DELETE", `/automations/${enc(id)}`); }
+  setAutomationEnabled(id: string, enabled: boolean) {
+    return this.req<Automation>("PUT", `/automations/${enc(id)}/enabled`, { enabled });
+  }
+  runAutomation(id: string) { return this.req<{ accepted: boolean }>("POST", `/automations/${enc(id)}/run`); }
+  automationRuns(id: string) { return this.req<Run[]>("GET", `/automations/${enc(id)}/runs`); }
   createScene(d: SceneDraft) { return this.req<Scene>("POST", "/scenes", d); }
   updateScene(id: string, d: SceneDraft) { return this.req<Scene>("PUT", `/scenes/${enc(id)}`, d); }
   deleteScene(id: string) { return this.req<void>("DELETE", `/scenes/${enc(id)}`); }
