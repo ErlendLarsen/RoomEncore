@@ -15,6 +15,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from roomencore import __version__
 from roomencore.api import art, library, music_v2, queue, rest, scenes, ws
 from roomencore.api import automations as automations_api
+from roomencore.api import history as history_api
 from roomencore.api import music as music_api
 from roomencore.api import settings as settings_api
 from roomencore.auth import Unauthorized, load_or_create_token, require_token
@@ -124,6 +125,7 @@ def create_app(settings: Settings, backend: SonosBackend | None = None,
     protected.include_router(music_v2.router)
     protected.include_router(settings_api.router)
     protected.include_router(automations_api.router)
+    protected.include_router(history_api.router)
 
     public.include_router(art.router)
     app.include_router(public)
