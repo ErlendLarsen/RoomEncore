@@ -70,3 +70,32 @@ corrected later. Each entry says what I decided, why, and how to undo it.
     PRs myself with a merge commit, as before.
 21. **The version bump goes through its own small release PR** (#15), then the tag sits on
     its merge commit, the same way 0.6.0 was tagged.
+
+## Scene extras (0.8.0, `docs/superpowers/specs/2026-11-24-scene-extras-design.md`)
+
+22. **Next item: Scene extras** (roadmap 5): crossfade, sleep timer and per-room EQ (bass,
+    treble, loudness). Night mode, speech enhancement, sub/surround and balance are left out;
+    the Sonos app covers those home-theatre settings.
+23. **Every new scene field means "leave as is" when unset**, so existing scenes behave
+    exactly as before. Scenes are JSON, so there is no database migration.
+24. **The new values are read on a slow path.** They are read at start, on full refreshes,
+    every 60 s, and right after RoomEncore changes them, not on every speaker event, which
+    keeps event handling as fast as today. A change made in the Sonos app can take up to a
+    minute to show. To undo: read them in `_read_household` on every refresh.
+25. **The sleep timer is also usable on its own**: in Now playing (Off/15/30/45/60/90 min),
+    as an HA action, and as an automation action ("Sleep timer"). That covers the
+    "sleep timer as an action" part of roadmap item 8.
+26. **EQ lives in the volume panel**, per room, with a Reset button (bass 0, treble 0,
+    loudness on).
+27. **The new HA actions and API routes are open to any HA user**, like volume, not admin-only.
+28. **One room failing its EQ doesn't stop a scene.** It is logged and the scene plays on.
+
+### Settled after a builder read the spec
+
+29. **Crossfade and the sleep timer apply to every scene**, with or without a source, and
+    the sleep timer is set last. Failures are logged, not fatal.
+30. **A scene's sleep timer is 1–1439 min**; the API/HA action take 0–1439 with 0 = off.
+31. **HA shows `sleep_timer_end` (a time), not "seconds remaining"**, so the attribute
+    stays correct between updates. To undo: compute remaining seconds in `media_player.py`.
+32. **Speakers that can't do EQ** get `eq_supported: false` and no EQ controls.
+33. **HA `set_eq` must set at least one value.**
