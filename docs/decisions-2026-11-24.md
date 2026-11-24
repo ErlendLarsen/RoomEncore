@@ -99,3 +99,14 @@ corrected later. Each entry says what I decided, why, and how to undo it.
     stays correct between updates. To undo: compute remaining seconds in `media_player.py`.
 32. **Speakers that can't do EQ** get `eq_supported: false` and no EQ controls.
 33. **HA `set_eq` must set at least one value.**
+
+### Settled during build and review
+
+34. **Bass 11 is rejected as 422 by the API and 400 by scene validation.** Both fit "400 or
+    422"; changing it means one test.
+35. **`POST /sleep-timer` needs the `minutes` key** (null or 0 clears). An empty body or a
+    typo'd key now gives 422 instead of silently clearing the timer.
+36. **Escape in the sleep sheet closes just the sheet**, not the player.
+37. **Left for later (small, logged in review):** a timer that just ran out can show for up
+    to 60 s; EQ values read on up to three paths at once; a quick set may briefly flicker
+    back on the next read. None changes what you see for more than a moment.
