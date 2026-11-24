@@ -23,8 +23,8 @@ ROUTES: list[tuple[str, re.Pattern[str], bool, frozenset[str]]] = [
     (method, re.compile(path), admin, query)  # always used with fullmatch
     for method, path, admin, query in [
         ("GET", "/state", False, frozenset()),
-        ("POST", rf"/groups/{ID}/(play|pause|next|previous|seek|volume|play-mode|crossfade|sleep-timer)", False,
-         frozenset()),
+        ("POST", rf"/groups/{ID}/(play|pause|next|previous|seek|volume|play-mode"
+                 r"|crossfade|sleep-timer)", False, frozenset()),
         ("POST", rf"/rooms/{ID}/(volume|mute|ungroup|eq)", False, frozenset()),
         ("PUT", "/groups", False, frozenset()),
         # api/queue.py
