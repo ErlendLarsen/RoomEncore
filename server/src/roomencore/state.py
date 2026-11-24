@@ -45,6 +45,8 @@ class SourceStarted:
     group_id: str
     item_id: str | None
     uri: str
+    title: str | None = None
+    art_url: str | None = None
 
 
 @dataclass(frozen=True)
@@ -135,8 +137,9 @@ class StateStore:
     def settings_changed(self) -> None:
         self._emit(SettingsChanged())
 
-    def source_started(self, group_id: str, item_id: str | None, uri: str) -> None:
-        self._emit(SourceStarted(group_id, item_id, uri))
+    def source_started(self, group_id: str, item_id: str | None, uri: str,
+                       title: str | None = None, art_url: str | None = None) -> None:
+        self._emit(SourceStarted(group_id, item_id, uri, title, art_url))
 
     def automation_ran(self, id: str, name: str, ok: bool, error: str | None,
                        trigger: str) -> None:

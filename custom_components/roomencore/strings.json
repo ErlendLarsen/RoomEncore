@@ -66,6 +66,42 @@
         }
       }
     },
+    "get_recent": {
+      "name": "Get recently played",
+      "description": "Returns what was played recently, newest first. Needs history to be on.",
+      "fields": {
+        "entity_id": {
+          "name": "Room",
+          "description": "Only what played in this RoomEncore room."
+        },
+        "limit": {
+          "name": "Limit",
+          "description": "How many items (1-50). Defaults to 10."
+        },
+        "config_entry_id": {
+          "name": "Server",
+          "description": "The RoomEncore server to use. Needed only when more than one is set up."
+        }
+      }
+    },
+    "get_suggestions": {
+      "name": "Get suggestions",
+      "description": "Returns what is usually played around this time of day. Needs history to be on.",
+      "fields": {
+        "entity_id": {
+          "name": "Room",
+          "description": "Only suggestions for this RoomEncore room."
+        },
+        "limit": {
+          "name": "Limit",
+          "description": "How many items (1-50). Defaults to 10."
+        },
+        "config_entry_id": {
+          "name": "Server",
+          "description": "The RoomEncore server to use. Needed only when more than one is set up."
+        }
+      }
+    },
     "get_playlists": {
       "name": "Get playlists",
       "description": "Returns the Sonos playlists.",

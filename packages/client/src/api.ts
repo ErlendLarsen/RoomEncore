@@ -2,7 +2,7 @@ import type {
   EnqueueMode, HouseholdState, MediaItem, MusicService, QueuePage, Repeat, Scene, SceneDraft, SearchSection,
 } from "./types";
 import type {
-  ConnectStep, MusicItem, MusicPage, MusicProvider, SearchGroup, Shelf,
+  ConnectStep, HistoryItem, MusicItem, MusicPage, MusicProvider, SearchGroup, Shelf, SuggestedItem,
 } from "./music";
 import type { AppSettings, Automation, AutomationDraft, Catalog, Location, Run } from "./automations";
 
@@ -14,6 +14,14 @@ export class ApiError extends Error {
 }
 
 const enc = encodeURIComponent;
+
+function listQuery(o: { limit?: number; roomId?: string }): string {
+  const p = new URLSearchParams();
+  if (o.limit !== undefined) p.set("limit", String(o.limit));
+  if (o.roomId !== undefined) p.set("room_id", o.roomId);
+  const q = p.toString();
+  return q ? `?${q}` : "";
+}
 
 /** Typed calls for every /api/v1 route. Positions are 0-based, volumes 0–100. */
 export class ApiClient {
@@ -122,6 +130,14 @@ export class ApiClient {
   settings() { return this.req<AppSettings>("GET", "/settings"); }
   setLocation(l: Location) { return this.req<{ accepted: boolean }>("PUT", "/settings/location", l); }
   setCountry(country: string | null) { return this.req<AppSettings>("PUT", "/settings/country", { country }); }
+  setHistoryEnabled(enabled: boolean) { return this.req<AppSettings>("PUT", "/settings/history", { enabled }); }
+  clearHistory() { return this.req<void>("DELETE", "/history"); }
+  recent(opts: { limit?: number; roomId?: string } = {}) {
+    return this.req<{ items: HistoryItem[] }>("GET", `/history/recent${listQuery(opts)}`);
+  }
+  suggestions(opts: { limit?: number; roomId?: string } = {}) {
+    return this.req<{ items: SuggestedItem[] }>("GET", `/suggestions${listQuery(opts)}`);
+  }
   timezones() { return this.req<string[]>("GET", "/settings/timezones"); }
   automationCatalog() { return this.req<Catalog>("GET", "/automations/catalog"); }
   automations() { return this.req<Automation[]>("GET", "/automations"); }

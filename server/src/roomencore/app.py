@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+import logging
+import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -14,6 +16,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from roomencore import __version__
 from roomencore.api import art, library, music_v2, queue, rest, scenes, ws
 from roomencore.api import automations as automations_api
+from roomencore.api import history as history_api
 from roomencore.api import music as music_api
 from roomencore.api import settings as settings_api
 from roomencore.auth import Unauthorized, load_or_create_token, require_token
@@ -23,6 +26,8 @@ from roomencore.automations.store import AutomationStore
 from roomencore.config import Settings
 from roomencore.db import open_db
 from roomencore.errors import RoomEncoreError, error_code
+from roomencore.history.recorder import HistoryRecorder
+from roomencore.history.store import HistoryStore
 from roomencore.music.accounts import AccountStore
 from roomencore.music.connect import Build, ProviderFactory
 from roomencore.music.playlist_edits import PlaylistEditor
@@ -35,6 +40,8 @@ from roomencore.sonos.backend import SonosBackend
 from roomencore.state import StateStore
 from roomencore.supervisor import announce, core_location
 
+log = logging.getLogger(__name__)
+
 
 def create_app(settings: Settings, backend: SonosBackend | None = None,
                music: Music | None = None, registry: Registry | None = None,
@@ -42,12 +49,19 @@ def create_app(settings: Settings, backend: SonosBackend | None = None,
     store = StateStore()
     db = open_db(settings.data_dir / "roomencore.db")
     settings_store = SettingsStore(db)
+    history = HistoryStore(db)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
+        try:
+            history.prune(time.time())
+        except Exception:
+            log.exception("history: startup prune failed")
         if backend is not None:
             await backend.start(store)
             await engine.start()
+        if recorder is not None:
+            await recorder.start()
         # Fire and forget: a slow or absent Supervisor must never delay startup.
         announcing = asyncio.create_task(announce(settings, app.state.token))
         locating = asyncio.create_task(_ha_location(settings, settings_store, store))
@@ -57,6 +71,8 @@ def create_app(settings: Settings, backend: SonosBackend | None = None,
             announcing.cancel()
             locating.cancel()
             if backend is not None:
+                if recorder is not None:
+                    await recorder.stop()
                 await engine.stop()
                 await backend.stop()
             db.close()
@@ -73,6 +89,10 @@ def create_app(settings: Settings, backend: SonosBackend | None = None,
     engine = Engine(store, backend, app.state.scenes, app.state.automations, settings_store)
     app.state.engine = engine if backend is not None else None
     app.state.registry = registry if registry is not None else Registry()
+    app.state.history = history
+    recorder = (HistoryRecorder(store, history, settings_store, app.state.registry)
+                if backend is not None else None)
+    app.state.history_recorder = recorder
     app.state.accounts = AccountStore(settings.data_dir / "music-accounts.json")
     app.state.search_cache = SearchCache()
     app.state.playlist_editor = PlaylistEditor(app.state.registry, app.state.store)
@@ -111,6 +131,7 @@ def create_app(settings: Settings, backend: SonosBackend | None = None,
     protected.include_router(music_v2.router)
     protected.include_router(settings_api.router)
     protected.include_router(automations_api.router)
+    protected.include_router(history_api.router)
 
     public.include_router(art.router)
     app.include_router(public)

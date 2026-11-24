@@ -44,3 +44,10 @@ def test_tz_uses_location_else_local(tmp_path):
     assert tz(store) is not None
     store.set_location(OSLO)
     assert tz(store) == ZoneInfo("Europe/Oslo")
+
+
+def test_history_enabled_default_and_round_trip(tmp_path):
+    s = _store(tmp_path)
+    assert s.history_enabled() is True
+    s.set_history_enabled(False)
+    assert SettingsStore(s._conn).history_enabled() is False  # persisted

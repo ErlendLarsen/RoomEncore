@@ -23,6 +23,7 @@ ITEM = {"id": "fav1", "title": "Jazz FM", "subtitle": None, "art_url": None,
 SECTIONS = [{"kind": "track", "items": [ITEM]}]
 QUEUE = {"items": [{"position": 0, "track": {"title": "Song"}}], "total": 1,
          "queue_version": 3}
+HISTORY = {"items": [{"ref": "spotify:track:1", "title": "Song"}]}
 
 
 async def setup(hass: HomeAssistant, server: FakeServer):
@@ -41,6 +42,8 @@ async def loaded(hass: HomeAssistant, fake_server: FakeServer):
     fake_server.reply("GET", "/api/v1/library/playlists", 200, {"items": [ITEM]})
     fake_server.reply("GET", "/api/v1/library/favorites", 200, {"items": [ITEM]})
     fake_server.reply("GET", "/api/v1/groups/{g}/queue", 200, QUEUE)
+    fake_server.reply("GET", "/api/v1/history/recent", 200, HISTORY)
+    fake_server.reply("GET", "/api/v1/suggestions", 200, HISTORY)
     fake_server.reply("POST", "/api/v1/groups/{g}/queue", 202, {"accepted": True})
     fake_server.reply("POST", "/api/v1/library/playlists/{p}/items", 204)
     fake_server.reply("POST", "/api/v1/scenes/{s}/play", 202, {"accepted": True})
@@ -88,6 +91,19 @@ async def test_get_queue_resolves_the_rooms_group(hass: HomeAssistant,
     # Kitchen (RINCON_B) is a member of RINCON_A's group.
     assert await act(hass, "get_queue", True, entity_id=KITCHEN) == QUEUE
     assert got(fake_server, "/api/v1/groups/") == ["/api/v1/groups/RINCON_A/queue"]
+
+
+@pytest.mark.parametrize(("service", "path"), [("get_recent", "/api/v1/history/recent"),
+                                               ("get_suggestions", "/api/v1/suggestions")])
+async def test_history_lists(hass: HomeAssistant, fake_server: FakeServer, loaded,
+                             service: str, path: str) -> None:
+    assert await act(hass, service, True) == HISTORY
+    assert await act(hass, service, True, entity_id=KITCHEN, limit=3) == HISTORY
+    assert got(fake_server, path) == [f"{path}?limit=10", f"{path}?limit=3&room_id=RINCON_B"]
+    with pytest.raises(vol.Invalid):
+        await act(hass, service, True, limit=0)
+    with pytest.raises(vol.Invalid):
+        await act(hass, service, True, limit=51)
 
 
 async def test_play_and_enqueue(hass: HomeAssistant, fake_server: FakeServer, loaded) -> None:

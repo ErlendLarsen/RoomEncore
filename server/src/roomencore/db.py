@@ -9,6 +9,11 @@ MIGRATIONS: list[str] = [
     "CREATE TABLE automation_runs (id INTEGER PRIMARY KEY, automation_id TEXT NOT NULL,"
     " at REAL NOT NULL, trigger TEXT NOT NULL, ok INTEGER NOT NULL, error TEXT)",
     "CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)",
+    "CREATE TABLE plays (id INTEGER PRIMARY KEY, at REAL NOT NULL, ref TEXT NOT NULL,"
+    " kind TEXT NOT NULL, title TEXT NOT NULL, subtitle TEXT, art_url TEXT,"
+    " provider TEXT NOT NULL, group_id TEXT NOT NULL, rooms TEXT NOT NULL,"
+    " origin TEXT NOT NULL, context TEXT)",
+    "CREATE INDEX plays_at ON plays(at)",
 ]
 
 

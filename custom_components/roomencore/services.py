@@ -54,6 +54,8 @@ def _one_automation(data: dict[str, Any]) -> dict[str, Any]:
 
 
 BASE = {vol.Optional(ENTRY): cv.string}
+HISTORY = {**BASE, vol.Optional("entity_id"): ONE_ENTITY,
+           vol.Optional("limit"): vol.All(vol.Coerce(int), vol.Range(1, 50))}
 AUTOMATION = {**BASE, vol.Optional("automation_id"): cv.string,
               vol.Optional("entity_id"): ONE_ENTITY}
 SCHEMAS: dict[str, vol.Schema] = {
@@ -62,6 +64,8 @@ SCHEMAS: dict[str, vol.Schema] = {
                                                          [vol.In(KINDS)]),
                           vol.Optional("limit"): vol.All(vol.Coerce(int), vol.Range(1, 50))}),
     "get_queue": vol.Schema({**BASE, vol.Required("entity_id"): ONE_ENTITY}),
+    "get_recent": vol.Schema(HISTORY),
+    "get_suggestions": vol.Schema(HISTORY),
     "get_playlists": vol.Schema(BASE),
     "get_favorites": vol.Schema(BASE),
     "play": vol.All(vol.Schema({**BASE, vol.Required("entity_id"): ONE_ENTITY, **SOURCE}),
@@ -150,6 +154,16 @@ async def _library(hass: HomeAssistant, data: dict[str, Any], what: str) -> Serv
                                 f"/library/{what}"))
 
 
+async def _history(hass: HomeAssistant, data: dict[str, Any], path: str) -> ServiceResponse:
+    query: dict[str, Any] = {"limit": data.get("limit", 10)}
+    if "entity_id" in data:
+        entry, room_id = _entity(hass, data["entity_id"], "media_player")
+        query["room_id"] = room_id
+    else:
+        entry = _entry(hass, data)
+    return _response(await call(entry.runtime_data.client, "GET", f"{path}?{urlencode(query)}"))
+
+
 async def _enqueue(hass: HomeAssistant, data: dict[str, Any], mode: str) -> None:
     entry, group_id = _group_of(hass, data["entity_id"])
     await call(entry.runtime_data.client, "POST", f"/groups/{seg(group_id)}/queue",
@@ -202,6 +216,9 @@ def async_setup_services(hass: HomeAssistant) -> None:
             return await _search(hass, data)
         if name == "get_queue":
             return await _get_queue(hass, data)
+        if name in ("get_recent", "get_suggestions"):
+            return await _history(hass, data, "/history/recent" if name == "get_recent"
+                                  else "/suggestions")
         if name in ("get_playlists", "get_favorites"):
             return await _library(hass, data, name.removeprefix("get_"))
         if name == "play":
@@ -220,7 +237,8 @@ def async_setup_services(hass: HomeAssistant) -> None:
 
     for name, schema in SCHEMAS.items():
         response = (SupportsResponse.ONLY if name in ("search", "get_queue", "get_playlists",
-                                                      "get_favorites")
+                                                      "get_favorites", "get_recent",
+                                                      "get_suggestions")
                     else SupportsResponse.NONE)
         hass.services.async_register(DOMAIN, name, handle, schema=schema,
                                      supports_response=response)

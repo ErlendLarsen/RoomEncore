@@ -1,9 +1,10 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
+import { live } from "lit/directives/live.js";
 import type { ApiClient, AppSettings, Location } from "@roomencore/client";
 import { parts, shared } from "../shared";
 
-type Api = Pick<ApiClient, "settings" | "timezones" | "setLocation">;
+type Api = Pick<ApiClient, "settings" | "timezones" | "setLocation" | "setHistoryEnabled" | "clearHistory">;
 
 const SOURCE: Record<Location["source"], string> = {
   ha: "From Home Assistant", device: "From this device", manual: "Set by hand",
@@ -23,6 +24,7 @@ export class SettingsPanel extends LitElement {
     .row { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); min-height: 44px; }
     select { flex: 1; min-width: 0; min-height: 44px; padding: 0 var(--s3); border-radius: 12px; border: 0;
       background: var(--track); color: var(--fg); font: inherit; font-size: 16px; }
+    .switch { width: 22px; height: 22px; accent-color: var(--fg); margin: 0; }
     .act { padding: 0 var(--s4); border-radius: 999px; font-size: 15px; font-weight: 500; background: var(--track); white-space: nowrap; }
     .nav { width: 100%; justify-content: space-between; display: flex; align-items: center; min-height: 52px;
       padding: 0 var(--s3); border-radius: var(--r-tile); background: var(--track); font-size: 17px; }
@@ -93,6 +95,28 @@ export class SettingsPanel extends LitElement {
       ${this.error ? html`<p class="err" role="alert">${this.error}</p>` : nothing}`;
   }
 
+  private async toggleHistory(enabled: boolean) {
+    this.busy = true; this.error = "";
+    try { this.data = await this.api!.setHistoryEnabled(enabled); }
+    catch { this.error = "Couldn't change play history."; await this.refresh(); } finally { this.busy = false; }
+  }
+
+  private async clearHistory() {
+    if (!confirm("Clear all play history? This can't be undone.")) return;
+    this.busy = true; this.error = "";
+    try { await this.api!.clearHistory(); } catch { this.error = "Couldn't clear play history."; } finally { this.busy = false; }
+  }
+
+  private history() {
+    const off = !this.canEdit || this.busy || !this.data;
+    return html`<h3>Play history</h3>
+      <label class="row"><span>Remember what's played</span>
+        <input type="checkbox" class="switch" name="history" .checked=${live(this.data?.history_enabled ?? true)}
+          ?disabled=${off} @change=${(e: Event) => void this.toggleHistory((e.target as HTMLInputElement).checked)}></label>
+      <div class="row"><button class="act" data-clear-history ?disabled=${off}
+          @click=${() => void this.clearHistory()}>Clear play history</button></div>`;
+  }
+
   render() {
     return html`<div class="sheet" ?open=${this.open} ?inert=${!this.open}>
       <div class="scrim" @click=${this.close}></div>
@@ -103,6 +127,7 @@ export class SettingsPanel extends LitElement {
         <h3>Automations</h3>
         <button class="nav" data-automations @click=${() => this.emit("automations")}>Automations<span class="muted">›</span></button>
         ${this.location()}
+        ${this.history()}
       </div>
     </div>`;
   }

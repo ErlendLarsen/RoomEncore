@@ -119,6 +119,13 @@ class SonosLocalProvider(ProviderBase):
             out.append(int(pos))
         return out
 
+    async def favourite_ref(self, fid: str) -> str | None:
+        """The ref the favourites listing gives for a Sonos favourite id, else None."""
+        try:
+            return self._fav_item(await self._favourite(fid)).ref
+        except Exception:  # unknown id or the favourites lookup failed
+            return None
+
     async def _favourite(self, fid: str) -> MediaItem:
         for m in await self._backend.get_favorites():
             if m.id == fid:

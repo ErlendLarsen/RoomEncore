@@ -9,10 +9,12 @@ const $ = (el: Element, sel: string) => el.shadowRoot!.querySelector<HTMLElement
 
 function fakeApi() {
   return {
-    settings: vi.fn(async () => ({ location: { lat: 59.9, lon: 10.7, tz: "Europe/Oslo", source: "ha" }, country: "NO" })),
+    settings: vi.fn(async () => ({ location: { lat: 59.9, lon: 10.7, tz: "Europe/Oslo", source: "ha" }, country: "NO", history_enabled: true })),
     timezones: vi.fn(async () => ["Europe/London", "Europe/Oslo", "UTC"]),
     setLocation: vi.fn(async () => ({ accepted: true })),
     setCountry: vi.fn(async () => ({ location: null, country: "NO" })),
+    setHistoryEnabled: vi.fn(async (enabled: boolean) => ({ location: null, country: "NO", history_enabled: enabled })),
+    clearHistory: vi.fn(async () => undefined),
   };
 }
 
@@ -59,5 +61,43 @@ describe("settings panel", () => {
     const { el, events } = await panel();
     $(el, "[data-automations]").click();
     expect(events).toContain("automations");
+  });
+  it("toggles remembering history", async () => {
+    const { el, api } = await panel();
+    const sw = $(el, "input[name=history]") as HTMLInputElement;
+    expect(sw.checked).toBe(true);
+    sw.checked = false; sw.dispatchEvent(new Event("change"));
+    await tick();
+    expect(api.setHistoryEnabled).toHaveBeenCalledWith(false);
+  });
+
+  it("clears history only after confirming", async () => {
+    const { el, api } = await panel();
+    const confirm = vi.fn(() => false);
+    vi.stubGlobal("confirm", confirm);
+    $(el, "[data-clear-history]").click();
+    await tick();
+    expect(confirm).toHaveBeenCalledWith("Clear all play history? This can't be undone.");
+    expect(api.clearHistory).not.toHaveBeenCalled();
+    confirm.mockReturnValue(true);
+    $(el, "[data-clear-history]").click();
+    await tick();
+    expect(api.clearHistory).toHaveBeenCalledTimes(1);
+  });
+
+  it("disables the history controls when settings can't be edited", async () => {
+    const { el } = await panel();
+    el.canEdit = false; await el.updateComplete;
+    expect(($(el, "input[name=history]") as HTMLInputElement).disabled).toBe(true);
+    expect(($(el, "[data-clear-history]") as HTMLButtonElement).disabled).toBe(true);
+  });
+  it("puts the history switch back when the change fails", async () => {
+    const { el, api } = await panel();
+    api.setHistoryEnabled.mockRejectedValueOnce(new Error("boom"));
+    const sw = $(el, "input[name=history]") as HTMLInputElement;
+    sw.checked = false; sw.dispatchEvent(new Event("change"));
+    await tick(); await el.updateComplete; await tick(); await el.updateComplete;
+    expect(($(el, "input[name=history]") as HTMLInputElement).checked).toBe(true);
+    expect($(el, "[role=alert]").textContent).toContain("Couldn't change play history");
   });
 });

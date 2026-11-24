@@ -65,6 +65,10 @@ ANYONE = [
     ("PUT", "/api/v1/automations/a1/enabled"),
     ("GET", "/api/v1/settings"),
     ("GET", "/api/v1/settings/timezones"),
+    ("GET", "/api/v1/history/recent"),
+    ("GET", "/api/v1/history/recent?limit=10&room_id=RINCON_A"),
+    ("GET", "/api/v1/suggestions"),
+    ("GET", "/api/v1/suggestions?limit=10&room_id=RINCON_A"),
 ]
 
 ADMIN = [
@@ -73,6 +77,8 @@ ADMIN = [
     ("DELETE", "/api/v1/automations/a1"),
     ("PUT", "/api/v1/settings/location"),
     ("PUT", "/api/v1/settings/country"),
+    ("DELETE", "/api/v1/history"),
+    ("PUT", "/api/v1/settings/history"),
     ("POST", "/api/v1/music/services/spotify/link"),
     ("POST", "/api/v1/music/services/spotify/link/complete"),
     ("POST", "/api/v1/scenes"),
@@ -135,6 +141,9 @@ DENIED = [
     ("DELETE", f"{G}/queue/-1"),
     ("POST", f"{G}/queue/x/play"),
     ("GET", "/api/v1/settings/secret"),
+    ("GET", "/api/v1/history/recent?x=1"),
+    ("GET", "/api/v1/suggestions?x=1"),
+    ("GET", "/api/v1/history"),
     ("DELETE", "/api/v1/settings/location"),
     ("GET", "/api/v1/automations/a1/runs?limit=5"),
     ("DELETE", "/api/v1/automations/a1/run"),

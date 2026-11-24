@@ -159,4 +159,37 @@ describe("ApiClient", () => {
       expect(f.calls[0]!.init.method).toBe("POST");
     });
   });
+  describe("history", () => {
+    it("reads recent plays, omitting unset params", async () => {
+      const f = fakeFetch([{ status: 200, body: { items: [] } }, { status: 200, body: { items: [] } }]);
+      const c = new ApiClient("http://h", "t", f.fn);
+      await c.recent();
+      await c.recent({ limit: 5, roomId: "R 1" });
+      expect(f.calls[0]!.url).toBe("http://h/api/v1/history/recent");
+      expect(f.calls[0]!.init.method).toBe("GET");
+      expect(f.calls[1]!.url).toBe("http://h/api/v1/history/recent?limit=5&room_id=R+1");
+    });
+
+    it("reads suggestions", async () => {
+      const f = fakeFetch([{ status: 200, body: { items: [] } }]);
+      await new ApiClient("http://h", "t", f.fn).suggestions({ roomId: "R1" });
+      expect(f.calls[0]!.url).toBe("http://h/api/v1/suggestions?room_id=R1");
+    });
+
+    it("clears history", async () => {
+      const f = fakeFetch();
+      await new ApiClient("http://h", "t", f.fn).clearHistory();
+      expect(f.calls[0]!.url).toBe("http://h/api/v1/history");
+      expect(f.calls[0]!.init.method).toBe("DELETE");
+    });
+
+    it("toggles history and returns settings", async () => {
+      const f = fakeFetch([{ status: 200, body: { location: null, country: null, history_enabled: false } }]);
+      const s = await new ApiClient("http://h", "t", f.fn).setHistoryEnabled(false);
+      expect(f.calls[0]!.url).toBe("http://h/api/v1/settings/history");
+      expect(f.calls[0]!.init.method).toBe("PUT");
+      expect(JSON.parse(String(f.calls[0]!.init.body))).toEqual({ enabled: false });
+      expect(s.history_enabled).toBe(false);
+    });
+  });
 });

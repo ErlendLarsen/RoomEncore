@@ -1,0 +1,59 @@
+# Decisions taken on 2026-11-24 (owner away)
+
+You asked me to work through the roadmap alone and record what I decided, so it can be
+corrected later. Each entry says what I decided, why, and how to undo it.
+
+## Process
+
+1. **Merged PR #13 (duplicate Sonos chip) and PR #12 (handoff notes).** Both were green.
+2. **One release, not two.** The #13 fix ships together with M5b as **0.7.0**, so HA only
+   restarts once. If M5b had not been ready today, I would have cut 0.6.1 instead.
+3. **Next milestone: M5b (play history and suggestions).** This is item 4 in
+   `docs/handoff.md`, the first one not done yet.
+
+## M5b design (`docs/superpowers/specs/2026-11-24-m5b-suggestions-design.md`)
+
+4. **What counts as a play.**
+   - A source RoomEncore starts (album, playlist or station, from the app, a scene or an
+     automation) is recorded as the container.
+   - A track started outside RoomEncore (Sonos or Spotify app) is recorded once it has
+     played for 30 s, but only if we can map it back to a playable ref.
+   - Tracks inside a queue that RoomEncore started are *not* recorded one by one.
+5. **Debounce.** The same item in the same group within 30 minutes counts once.
+6. **Retention.** History is kept for 180 days, up to a maximum of 20,000 rows, in the
+   existing SQLite file.
+7. **How suggestions are scored.** Plays are weighted by:
+   - **Time of day:** within ±1 h counts 1.0, within ±2 h counts 0.5.
+   - **Day type:** a play on the same kind of day as today (weekday or weekend) counts
+     1.0; a play on the other kind counts 0.4.
+   - **Recency:** the weight fades with a 30-day decay.
+
+   Only plays from the last 90 days count. An item must have been played on at least
+   **2 different days** before it is suggested. Whatever is playing now is left out.
+8. **Home order.** "Usually played now" comes first, then "Recently played", then the
+   service shelves. Each has up to 12 items and is hidden when empty.
+9. **Privacy controls.** A "Remember what's played" switch (on by default) and a "Clear
+   play history" button in Settings, both admin-only.
+10. **HA actions.** `roomencore.get_recent` and `roomencore.get_suggestions` return a
+    response. Each takes an optional room (`entity_id`) and a `limit`.
+
+### Settled after a builder read the spec
+
+11. **Album played from the Spotify app shows once.** An outside track is skipped when the
+    group's last outside play is under 2 h old and from the same album and artist.
+12. **Plays are not lost when details can't be looked up.** If the provider can't describe
+    an item (SMAPI mode), the title and art we already have are used. A play is dropped
+    only when it can't be mapped to anything playable.
+13. **Scenes and automations that start a Sonos favourite** are recorded under the same
+    item the Favourites library shows, so they can be played again from Home.
+14. **Rooms are stored by id**, not name, so renaming a room keeps its history.
+15. **Time zone.** Uses the household location's zone, or the server's own zone when no
+    location is set.
+16. **The on/off switch lives with the other settings** (`GET /settings` shows it).
+
+### Settled while building
+
+17. **No repeats between the two Home shelves.** An item already in "Usually played now" is
+    left out of "Recently played" on Home, so the first screen isn't the same tiles twice.
+    The `/history/recent` API and the HA action still return the full list. To undo, drop
+    the filter in `history/shelves.py`.

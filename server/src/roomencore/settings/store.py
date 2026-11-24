@@ -42,6 +42,12 @@ class SettingsStore:
     def set_country(self, country: str | None) -> None:
         self._put("country", country.lower() if country else None)
 
+    def history_enabled(self) -> bool:
+        return self._get("history_enabled") is not False
+
+    def set_history_enabled(self, enabled: bool) -> None:
+        self._put("history_enabled", enabled)
+
     def _get(self, key: str) -> object:
         row = self._conn.execute("SELECT value FROM settings WHERE key = ?", (key,)).fetchone()
         return json.loads(row[0]) if row else None

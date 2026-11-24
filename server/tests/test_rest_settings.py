@@ -3,7 +3,7 @@ OSLO = {"lat": 59.9, "lon": 10.7, "tz": "Europe/Oslo", "source": "device"}
 
 
 def test_empty_settings(client):
-    assert client.get(URL).json() == {"location": None, "country": None}
+    assert client.get(URL).json() == {"location": None, "country": None, "history_enabled": True}
 
 
 def test_set_location_round_trip(client):
@@ -63,3 +63,13 @@ async def test_startup_takes_ha_location_only_when_unset(tmp_path, monkeypatch):
     store.set_location(Location(3.0, 4.0, "UTC", "device"))
     await app_module._ha_location(settings, store, StateStore())
     assert store.location().source == "device"
+
+
+def test_history_toggle(client):
+    r = client.put(f"{URL}/history", json={"enabled": False})
+    assert r.status_code == 200 and r.json()["history_enabled"] is False
+    assert client.get(URL).json()["history_enabled"] is False
+
+
+def test_history_toggle_needs_bool(client):
+    assert client.put(f"{URL}/history", json={"enabled": "nope"}).status_code in (400, 422)

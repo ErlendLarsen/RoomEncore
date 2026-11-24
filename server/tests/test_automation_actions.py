@@ -71,7 +71,7 @@ async def test_play_source_enqueues_and_announces(h):
     g = h.store.snapshot().groups["RINCON_C"]
     assert g.playback == "playing"
     assert g.track.uri == "x-file:song"
-    assert seen == [("RINCON_C", "pl1", "x-file:song")]
+    assert seen == [("RINCON_C", "pl1", "x-file:song", "Song", None)]
 
 
 async def test_play_source_with_no_rooms_fails(h):
