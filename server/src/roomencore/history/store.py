@@ -1,0 +1,113 @@
+"""Play history in SQLite: what was played, where, and when."""
+from __future__ import annotations
+
+import json
+import sqlite3
+import time
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Any, cast
+
+from roomencore.music.model import Item, Kind
+
+RETENTION_S = 180 * 86400
+MAX_ROWS = 20_000
+PRUNE_EVERY_S = 3600
+
+_COLS = "at, ref, kind, title, provider, group_id, rooms, origin, subtitle, art_url, context"
+
+
+@dataclass(frozen=True)
+class Play:
+    at: float
+    ref: str
+    kind: str
+    title: str
+    provider: str
+    group_id: str
+    rooms: tuple[str, ...]
+    origin: str  # "roomencore" | "external"
+    subtitle: str | None = None
+    art_url: str | None = None
+    context: str | None = None  # "album\x1fartist" for external plays
+
+    def to_item(self) -> Item:
+        return Item(ref=self.ref, kind=cast(Kind, self.kind), title=self.title,
+                    subtitle=self.subtitle, art_url=self.art_url, provider=self.provider)
+
+
+def _decode(row: tuple[Any, ...]) -> Play:
+    at, ref, kind, title, provider, group_id, rooms, origin, subtitle, art_url, context = row
+    return Play(at, ref, kind, title, provider, group_id, tuple(json.loads(rooms)), origin,
+                subtitle, art_url, context)
+
+
+class HistoryStore:
+    def __init__(self, conn: sqlite3.Connection,
+                 clock: Callable[[], float] = time.time) -> None:
+        self._conn = conn
+        self._clock = clock
+        self._last_prune: float | None = None
+
+    def add(self, play: Play) -> None:
+        with self._conn:
+            self._conn.execute(
+                f"INSERT INTO plays ({_COLS}) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                (play.at, play.ref, play.kind, play.title, play.provider, play.group_id,
+                 json.dumps(list(play.rooms)), play.origin, play.subtitle, play.art_url,
+                 play.context))
+        now = self._clock()
+        if self._last_prune is None or now - self._last_prune >= PRUNE_EVERY_S:
+            self.prune(now)
+
+    def recent(self, limit: int, room_id: str | None = None) -> list[Play]:
+        """Distinct by ref, newest first; each ref is represented by its newest row."""
+        rows = self._conn.execute(
+            f"SELECT {_COLS} FROM plays ORDER BY at DESC, id DESC").fetchall()
+        out: list[Play] = []
+        seen: set[str] = set()
+        for row in rows:
+            play = _decode(row)
+            if play.ref in seen or (room_id is not None and room_id not in play.rooms):
+                continue
+            seen.add(play.ref)
+            out.append(play)
+            if len(out) >= limit:
+                break
+        return out
+
+    def plays_since(self, ts: float) -> list[Play]:
+        rows = self._conn.execute(
+            f"SELECT {_COLS} FROM plays WHERE at >= ? ORDER BY at, id", (ts,))
+        return [_decode(r) for r in rows.fetchall()]
+
+    def latest(self, group_id: str, origin: str | None = None) -> Play | None:
+        sql = f"SELECT {_COLS} FROM plays WHERE group_id = ?"
+        args: list[Any] = [group_id]
+        if origin is not None:
+            sql += " AND origin = ?"
+            args.append(origin)
+        row = self._conn.execute(sql + " ORDER BY at DESC, id DESC LIMIT 1", args).fetchone()
+        return _decode(row) if row else None
+
+    def latest_for(self, ref: str, group_id: str) -> Play | None:
+        row = self._conn.execute(
+            f"SELECT {_COLS} FROM plays WHERE ref = ? AND group_id = ?"
+            " ORDER BY at DESC, id DESC LIMIT 1", (ref, group_id)).fetchone()
+        return _decode(row) if row else None
+
+    def clear(self) -> None:
+        with self._conn:
+            self._conn.execute("DELETE FROM plays")
+
+    def prune(self, now: float) -> int:
+        """Drop rows past retention, then all but the newest MAX_ROWS."""
+        self._last_prune = now
+        with self._conn:
+            n = self._conn.execute(
+                "DELETE FROM plays WHERE at < ?", (now - RETENTION_S,)).rowcount
+            n += self._conn.execute(
+                "DELETE FROM plays WHERE id NOT IN"
+                " (SELECT id FROM plays ORDER BY at DESC, id DESC LIMIT ?)",
+                (MAX_ROWS,)).rowcount
+        return n
