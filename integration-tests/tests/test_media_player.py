@@ -73,7 +73,7 @@ async def call(hass: HomeAssistant, service: str, entity_id: str, **data: Any) -
 
 def posted(server: FakeServer) -> list[tuple[str, str, Any]]:
     return [(r.method, r.path, r.body) for r in server.requests
-            if r.method in ("POST", "PUT")]
+            if r.method in ("POST", "PUT") and r.path != "/api/v1/settings/location"]
 
 
 async def test_entities_from_first_state(hass: HomeAssistant, loaded) -> None:

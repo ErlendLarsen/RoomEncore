@@ -177,6 +177,46 @@
           "description": "The RoomEncore server to use. Needed only when more than one is set up."
         }
       }
+    },
+    "run_automation": {
+      "name": "Run automation",
+      "description": "Runs a RoomEncore automation now, skipping its triggers and conditions.",
+      "fields": {
+        "automation_id": {
+          "name": "Automation ID",
+          "description": "The RoomEncore automation's ID. Give this or an automation entity."
+        },
+        "entity_id": {
+          "name": "Automation entity",
+          "description": "The automation's switch or run button."
+        },
+        "config_entry_id": {
+          "name": "Server",
+          "description": "The RoomEncore server to use. Needed only when more than one is set up."
+        }
+      }
+    },
+    "set_automation_enabled": {
+      "name": "Turn automation on or off",
+      "description": "Turns a RoomEncore automation on or off.",
+      "fields": {
+        "automation_id": {
+          "name": "Automation ID",
+          "description": "The RoomEncore automation's ID. Give this or an automation entity."
+        },
+        "entity_id": {
+          "name": "Automation entity",
+          "description": "The automation's switch or run button."
+        },
+        "enabled": {
+          "name": "Enabled",
+          "description": "On or off."
+        },
+        "config_entry_id": {
+          "name": "Server",
+          "description": "The RoomEncore server to use. Needed only when more than one is set up."
+        }
+      }
     }
   }
 }

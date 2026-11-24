@@ -93,3 +93,28 @@ play_scene:
           integration: roomencore
           domain: scene
     config_entry_id: *entry
+
+run_automation:
+  fields:
+    automation_id: &automation_id
+      example: "a1"
+      selector:
+        text:
+    entity_id: &automation_entity
+      selector:
+        entity:
+          integration: roomencore
+          domain:
+            - switch
+            - button
+    config_entry_id: *entry
+
+set_automation_enabled:
+  fields:
+    automation_id: *automation_id
+    entity_id: *automation_entity
+    enabled:
+      required: true
+      selector:
+        boolean:
+    config_entry_id: *entry

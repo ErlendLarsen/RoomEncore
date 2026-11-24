@@ -47,7 +47,15 @@ def _one_scene(data: dict[str, Any]) -> dict[str, Any]:
     return data
 
 
+def _one_automation(data: dict[str, Any]) -> dict[str, Any]:
+    if ("automation_id" in data) == ("entity_id" in data):
+        raise vol.Invalid("give either automation_id or entity_id")
+    return data
+
+
 BASE = {vol.Optional(ENTRY): cv.string}
+AUTOMATION = {**BASE, vol.Optional("automation_id"): cv.string,
+              vol.Optional("entity_id"): ONE_ENTITY}
 SCHEMAS: dict[str, vol.Schema] = {
     "search": vol.Schema({**BASE, vol.Required("query"): vol.All(cv.string, vol.Length(1, 200)),
                           vol.Optional("kinds"): vol.All(cv.ensure_list, vol.Length(min=1),
@@ -64,6 +72,10 @@ SCHEMAS: dict[str, vol.Schema] = {
                                            **SOURCE}), _one_source),
     "play_scene": vol.All(vol.Schema({**BASE, vol.Optional("scene_id"): cv.string,
                                       vol.Optional("entity_id"): ONE_ENTITY}), _one_scene),
+    "run_automation": vol.All(vol.Schema(AUTOMATION), _one_automation),
+    "set_automation_enabled": vol.All(vol.Schema({**AUTOMATION,
+                                                  vol.Required("enabled"): cv.boolean}),
+                                      _one_automation),
 }
 
 
@@ -158,6 +170,31 @@ async def _play_scene(hass: HomeAssistant, data: dict[str, Any]) -> None:
     await call(entry.runtime_data.client, "POST", f"/scenes/{seg(scene_id)}/play")
 
 
+def _automation(hass: HomeAssistant,
+                data: dict[str, Any]) -> tuple[RoomEncoreConfigEntry, str]:
+    """(entry, automation id) from automation_id, or from its switch or run button."""
+    if "automation_id" not in data:
+        found = er.async_get(hass).async_get(data["entity_id"])
+        domain = found.domain if found and found.domain in ("switch", "button") else "switch"
+        entry, unique_id = _entity(hass, data["entity_id"], domain)
+        for prefix in (f"{entry.entry_id}_automation_run_", f"{entry.entry_id}_automation_"):
+            if unique_id.startswith(prefix):
+                return entry, unique_id.removeprefix(prefix)
+        raise ServiceValidationError(f"{data['entity_id']} is not a RoomEncore automation")
+    return _entry(hass, data), data["automation_id"]
+
+
+async def _run_automation(hass: HomeAssistant, data: dict[str, Any]) -> None:
+    entry, automation_id = _automation(hass, data)
+    await call(entry.runtime_data.client, "POST", f"/automations/{seg(automation_id)}/run")
+
+
+async def _set_automation_enabled(hass: HomeAssistant, data: dict[str, Any]) -> None:
+    entry, automation_id = _automation(hass, data)
+    await call(entry.runtime_data.client, "PUT", f"/automations/{seg(automation_id)}/enabled",
+               {"enabled": data["enabled"]})
+
+
 def async_setup_services(hass: HomeAssistant) -> None:
     async def handle(service: ServiceCall) -> ServiceResponse:
         data, name = dict(service.data), service.service
@@ -175,6 +212,10 @@ def async_setup_services(hass: HomeAssistant) -> None:
             await _add_to_playlist(hass, data)
         elif name == "play_scene":
             await _play_scene(hass, data)
+        elif name == "run_automation":
+            await _run_automation(hass, data)
+        elif name == "set_automation_enabled":
+            await _set_automation_enabled(hass, data)
         return None
 
     for name, schema in SCHEMAS.items():
