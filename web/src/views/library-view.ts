@@ -75,7 +75,7 @@ export class LibraryView extends LitElement {
     this.provsAsked = true;
     try {
       this.provs = (await this.api.providers()).filter((p) => p.status === "connected" && p.capabilities.includes("library")
-        && p.library_kinds.length > 0);
+        && p.library_kinds.length > 0 && p.id !== SONOS); // the built-in Sonos tab already covers it
     } catch { /* the Sonos tab still works */ }
     if (this.tab !== SONOS && !this.provs.some((p) => p.id === this.tab)) this.tab = SONOS;
   }

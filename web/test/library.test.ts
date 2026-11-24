@@ -97,6 +97,19 @@ describe("<re-library>", () => {
     rows(el)[0]!.dispatchEvent(new CustomEvent("open", { detail: mItem, bubbles: true, composed: true }));
     expect(events).toContainEqual(["open", mItem]);
   });
+
+  it("does not add a second Sonos tab when providers() lists the local Sonos library", async () => {
+    const prov = (id: string, name: string, caps: string[], kinds: string[]) =>
+      ({ id, name, status: "connected", capabilities: caps, library_kinds: kinds });
+    const sonos = prov("sonos", "Sonos", ["library", "playlist_edit"], ["favourites", "playlists"]);
+    const base = { favorites: vi.fn(async () => [fav]), playlists: vi.fn(async () => []) };
+    const { el } = await library({ ...base, providers: vi.fn(async () => [sonos, prov("spotify", "Spotify", ["library"], ["playlists"])]) });
+    const tabs = [...el.shadowRoot!.querySelectorAll<HTMLButtonElement>(".tabs button")];
+    expect(tabs.map((b) => b.textContent!.trim())).toEqual(["Sonos", "Spotify"]);
+    document.body.innerHTML = "";
+    const only = await library({ ...base, providers: vi.fn(async () => [sonos]) });
+    expect(only.el.shadowRoot!.querySelector(".tabs")).toBeNull();
+  });
 });
 
 describe("<re-playlist>", () => {
