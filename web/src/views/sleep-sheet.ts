@@ -38,7 +38,7 @@ export class SleepSheet extends LitElement {
     return html`<div class="sheet" ?open=${this.open} ?inert=${!this.open}>
       <div class="scrim" @click=${this.close}></div>
       <div class="panel glass" role="dialog" aria-modal="true" aria-label="Sleep timer"
-        @keydown=${(e: KeyboardEvent) => e.key === "Escape" && this.close()}>
+        @keydown=${(e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); this.close(); } }}>
         <div class="grip"></div>
         <h2>Sleep timer</h2>
         <ul>${item("Off", null)}${CHOICES.map((m) => item(`${m} min`, m))}</ul>

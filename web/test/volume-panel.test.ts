@@ -72,6 +72,13 @@ describe("<re-volume-panel>", () => {
     return c.shadowRoot!;
   };
 
+  it("names the EQ summary and Reset button after the room", async () => {
+    const { el, rooms } = await panel();
+    const name = rooms[0]!.name;
+    expect(el.shadowRoot!.querySelector("[data-eq-toggle]")!.getAttribute("aria-label")).toBe(`EQ for ${name}`);
+    expect(el.shadowRoot!.querySelector("[data-eq-reset]")!.getAttribute("aria-label")).toBe(`Reset EQ for ${name}`);
+  });
+
   it("hides the EQ disclosure when the room has no EQ", async () => {
     const { el } = await panel(false);
     expect(el.shadowRoot!.querySelector("[data-eq-toggle]")).toBeNull();

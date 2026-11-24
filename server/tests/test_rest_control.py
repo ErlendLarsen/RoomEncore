@@ -82,6 +82,16 @@ def test_sleep_timer_validation(client):
     assert client.post(url, json={"minutes": 1439}).status_code == 204
 
 
+def test_sleep_timer_requires_minutes(client):
+    url = "/api/v1/groups/RINCON_A/sleep-timer"
+    client.post(url, json={"minutes": 5})
+    assert client.post(url, json={}).status_code == 422
+    assert client.post(url, json={"minute": 30}).status_code == 422
+    assert state(client)["groups"]["RINCON_A"]["sleep_timer_s"] == 300
+    assert client.post(url, json={"minutes": None}).status_code == 204
+    assert state(client)["groups"]["RINCON_A"]["sleep_timer_s"] is None
+
+
 def test_eq_route(client):
     url = "/api/v1/rooms/RINCON_B/eq"
     assert client.post(url, json={"bass": 4, "treble": -3, "loudness": False}).status_code == 204

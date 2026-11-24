@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import "../src/views/now-playing";
 import type { NowPlaying } from "../src/views/now-playing";
 import { group } from "./fixtures";
@@ -82,6 +82,20 @@ describe("now playing art swipe", () => {
       choice(el, "30 min").click();
       choice(el, "Off").click();
       expect(calls).toEqual([["LR", 30], ["LR", null]]);
+    });
+    it("Escape closes only the sleep sheet, not the player", async () => {
+      const { el } = await mount();
+      const closed = vi.fn();
+      el.addEventListener("close", closed);
+      btn(el, "[data-sleep]").click();
+      await el.updateComplete;
+      const sheet = el.shadowRoot!.querySelector("re-sleep-sheet") as HTMLElement & { updateComplete: Promise<unknown> };
+      await sheet.updateComplete;
+      const panel = sheet.shadowRoot!.querySelector(".panel")!;
+      panel.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, composed: true }));
+      await el.updateComplete;
+      expect(closed).not.toHaveBeenCalled();
+      expect(sheet.hasAttribute("open")).toBe(false);
     });
     it("marks the running choice", async () => {
       const { el } = await mount();

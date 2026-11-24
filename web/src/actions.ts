@@ -60,7 +60,8 @@ export class Actions {
   }
 
   setRoomEq(r: string, eq: { bass?: number; treble?: number; loudness?: boolean }) {
-    void this.store.act(withRoom(r, () => eq), () => this.api.setRoomEq(r, eq), `eq:${r}`);
+    const key = Object.keys(eq).sort().join(",");
+    void this.store.act(withRoom(r, () => eq), () => this.api.setRoomEq(r, eq), `eq:${r}:${key}`);
   }
 
   setCrossfade(g: string, on: boolean) {

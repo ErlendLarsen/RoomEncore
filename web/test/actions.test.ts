@@ -85,4 +85,15 @@ describe("Actions.playItem", () => {
     await Promise.resolve(); await Promise.resolve();
     expect(onError).toHaveBeenCalledOnce();
   });
+
+  it("keeps both EQ fields optimistic when two change quickly", async () => {
+    const store = await storeWith(household());
+    const { api } = hangingApi();
+    const a = new Actions(store, api as never);
+    const room = Object.keys(store.state!.rooms)[0]!;
+    a.setRoomEq(room, { bass: 4 });
+    a.setRoomEq(room, { treble: -3 });
+    expect(store.state!.rooms[room]!.bass).toBe(4);
+    expect(store.state!.rooms[room]!.treble).toBe(-3);
+  });
 });

@@ -41,7 +41,7 @@ class Crossfade(BaseModel):
 
 
 class SleepTimer(BaseModel):
-    minutes: int | None = Field(default=None, ge=0, le=1439)
+    minutes: int | None = Field(..., ge=0, le=1439)
 
 
 class Eq(BaseModel):

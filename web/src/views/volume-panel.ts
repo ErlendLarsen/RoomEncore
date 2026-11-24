@@ -54,11 +54,11 @@ export class VolumePanel extends LitElement {
 
   private eq(r: Room) {
     return html`<details>
-      <summary data-eq-toggle>EQ</summary>
+      <summary data-eq-toggle aria-label="EQ for ${r.name}">EQ</summary>
       <div class="eq">
         <re-eq-controls .bass=${r.bass} .treble=${r.treble} .loudness=${r.loudness} label=${r.name}
           @eq=${(e: CustomEvent<EqChange>) => this.actions?.setRoomEq(r.id, e.detail)}></re-eq-controls>
-        <button class="reset" data-eq-reset
+        <button class="reset" data-eq-reset aria-label="Reset EQ for ${r.name}"
           @click=${() => this.actions?.setRoomEq(r.id, { bass: 0, treble: 0, loudness: true })}>Reset</button>
       </div></details>`;
   }
