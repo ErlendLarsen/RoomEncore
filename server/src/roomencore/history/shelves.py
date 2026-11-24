@@ -38,7 +38,9 @@ def local_shelves(history: HistoryStore, settings_store, store, registry: Regist
                   now: float) -> list[Shelf]:
     usually = [s.play for s in suggestions(history, settings_store, store, registry,
                                            now, SHELF_LIMIT)]
-    recent: list[Play] = history.recent(SHELF_LIMIT, None)
+    seen = {p.ref for p in usually}
+    recent: list[Play] = [p for p in history.recent(SHELF_LIMIT + len(usually), None)
+                          if p.ref not in seen][:SHELF_LIMIT]
     shelves = [("Usually played now", usually), ("Recently played", recent)]
     return [Shelf(title, "roomencore", [p.to_item() for p in plays])
             for title, plays in shelves if plays]

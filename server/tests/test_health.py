@@ -22,3 +22,13 @@ def test_unknown_api_404_shape_without_web(tmp_path):
     r = client.get("/api/v1/nope", headers=AUTH)
     assert r.status_code == 404
     assert r.json() == {"error": "not_found", "detail": "/api/v1/nope"}
+
+
+def test_startup_survives_prune_failure(tmp_path, monkeypatch):
+    from roomencore.history.store import HistoryStore
+
+    def boom(self, now):
+        raise RuntimeError("disk")
+    monkeypatch.setattr(HistoryStore, "prune", boom)
+    with TestClient(create_app(Settings(data_dir=tmp_path))) as client:
+        assert client.get("/api/v1/health").status_code == 200

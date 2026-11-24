@@ -98,9 +98,14 @@ class HistoryRecorder:
     async def tick(self) -> None:
         try:
             now = self._clock()
+            for gid in self._sessions:
+                g = self._groups.get(gid)
+                if g is None or g.playback != "playing":
+                    self._idle_since.setdefault(gid, now)
             for gid, since in list(self._idle_since.items()):
                 if now - since >= SESSION_IDLE_S:
                     self._sessions.discard(gid)
+                    del self._idle_since[gid]
             for gid, pending in list(self._pending.items()):
                 if pending.due <= now:
                     del self._pending[gid]

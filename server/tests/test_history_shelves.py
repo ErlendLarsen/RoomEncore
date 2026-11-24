@@ -44,11 +44,20 @@ def _shelves(client):
 
 def test_home_local_shelves_first(client):
     _habit(client, "apple:track:h")
+    client.app.state.history.add(_play("apple:track:other", time.time() - 10))
     shelves = _shelves(client)
     assert [s["title"] for s in shelves[:2]] == ["Usually played now", "Recently played"]
     assert {s["provider"] for s in shelves[:2]} == {"roomencore"}
     assert shelves[2]["title"] == "Fake picks"
     assert shelves[0]["items"][0]["ref"] == "apple:track:h"
+
+
+def test_recently_played_excludes_usually_refs(client):
+    _habit(client, "apple:track:h")
+    client.app.state.history.add(_play("apple:track:other", time.time() - 10))
+    usually, recent, *_ = _shelves(client)
+    assert "apple:track:h" in [i["ref"] for i in usually["items"]]
+    assert [i["ref"] for i in recent["items"]] == ["apple:track:other"]
 
 
 def test_home_omits_empty_local_shelves(client):

@@ -150,6 +150,17 @@ async def test_session_closes_after_15_min_idle(env):
     assert [p.ref for p in history.plays_since(0)] == ["spotify:album:a1", "spotify:track:t9"]
 
 
+async def test_session_for_unseen_group_closes_after_idle(env):
+    make, clock, history, _ = env
+    rec = make()
+    await rec.handle(SourceStarted(G, "spotify:album:a1", "x-uri"))
+    await settle(rec)
+    clock.now += 15 * 60
+    await settle(rec)
+    await play_track(rec, clock, "u9")
+    assert [p.ref for p in history.plays_since(0)] == ["spotify:album:a1", "spotify:track:t9"]
+
+
 async def test_idle_shorter_than_15_min_keeps_session(env):
     make, clock, history, _ = env
     rec = make()

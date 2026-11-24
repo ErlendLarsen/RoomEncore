@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -39,6 +40,8 @@ from roomencore.sonos.backend import SonosBackend
 from roomencore.state import StateStore
 from roomencore.supervisor import announce, core_location
 
+log = logging.getLogger(__name__)
+
 
 def create_app(settings: Settings, backend: SonosBackend | None = None,
                music: Music | None = None, registry: Registry | None = None,
@@ -50,7 +53,10 @@ def create_app(settings: Settings, backend: SonosBackend | None = None,
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
-        history.prune(time.time())
+        try:
+            history.prune(time.time())
+        except Exception:
+            log.exception("history: startup prune failed")
         if backend is not None:
             await backend.start(store)
             await engine.start()
