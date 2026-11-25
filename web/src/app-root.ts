@@ -32,7 +32,7 @@ import type { AutomationsView } from "./views/automations-view";
 import type { SettingsPanel } from "./views/settings-panel";
 import { musicChoices, type MenuChoice } from "./views/item-menu";
 import type { PlaylistSource } from "./views/playlist-sheet";
-import type { Automation, Group, MediaItem, MusicItem, MusicProvider, Scene, Shelf } from "@roomencore/client";
+import type { Automation, AutomationDraft, Group, MediaItem, MusicItem, MusicProvider, Scene, Shelf } from "@roomencore/client";
 import { artSrc, setArtToken } from "./art";
 import { QueueModel } from "./queue-model";
 import { SearchModel } from "./search-model";
@@ -132,6 +132,8 @@ export class AppRoot extends LitElement {
   @state() private sheet: "none" | "player" | "rooms" | "group" | "queue" | "services" | "accounts" | "settings" | "automations" = "none";
   /** The automation being edited (null: a new one). Kept while the editor animates out. */
   @state() private automation: Automation | null = null;
+  /** A template prefilling the editor for a new automation. */
+  @state() private template: AutomationDraft | null = null;
   @state() private automationOpen = false;
   @state() private queueRev = 0;
   @state() private searchRev = 0;
@@ -453,9 +455,10 @@ export class AppRoot extends LitElement {
         @automations=${(e: Event) => { e.stopPropagation(); this.sheet = "automations"; }}></re-settings>
       <re-automations ?open=${this.sheet === "automations"} .api=${this.api} .canEdit=${this.canEdit}
         .rooms=${s ? Object.values(s.rooms) : []} .scenes=${this.scenes} @close=${close}
-        @edit=${(e: CustomEvent<Automation | null>) => { e.stopPropagation(); this.automation = e.detail; this.automationOpen = true; }}
+        @edit=${(e: CustomEvent<Automation | null>) => { e.stopPropagation(); this.automation = e.detail; this.template = null; this.automationOpen = true; }}
+        @new-from-template=${(e: CustomEvent<AutomationDraft>) => { e.stopPropagation(); this.automation = null; this.template = e.detail; this.automationOpen = true; }}
         @ran=${(e: CustomEvent<Automation>) => this.say(`Ran ${e.detail.name}`)}></re-automations>
-      <re-automation-editor ?open=${this.automationOpen} .automation=${this.automation}
+      <re-automation-editor ?open=${this.automationOpen} .automation=${this.automation} .template=${this.template}
         .automations=${this.child<AutomationsView>("re-automations")?.automations ?? []}
         .rooms=${s ? Object.values(s.rooms) : []} .scenes=${this.scenes} .api=${this.api}
         @saved=${() => void this.child<AutomationsView>("re-automations")?.refresh()}

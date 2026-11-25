@@ -61,6 +61,8 @@ export class AutomationEditor extends LitElement {
 
   @property({ type: Boolean, reflect: true }) open = false;
   @property({ attribute: false }) automation: Automation | null = null;
+  /** Prefill for a new automation (ignored when `automation` is set). */
+  @property({ attribute: false }) template: AutomationDraft | null = null;
   @property({ attribute: false }) automations: Automation[] = [];
   @property({ attribute: false }) rooms: Room[] = [];
   @property({ attribute: false }) scenes: Scene[] = [];
@@ -78,15 +80,15 @@ export class AutomationEditor extends LitElement {
   @state() private tested: string[] = [];
 
   willUpdate(changed: Map<string, unknown>) {
-    if ((changed.has("open") || changed.has("automation")) && this.open) void this.reset();
+    if ((changed.has("open") || changed.has("automation") || changed.has("template")) && this.open) void this.reset();
     else if ((changed.has("name") || changed.has("steps")) && !this.testing) this.tested = [];  // stale once edited
   }
 
   private async reset() {
-    const a = this.automation;
-    this.name = a?.name ?? "";
-    this.steps = { triggers: (a?.triggers ?? []).map((s) => ({ ...s })), conditions: (a?.conditions ?? []).map((s) => ({ ...s })),
-      actions: (a?.actions ?? []).map((s) => ({ ...s })) };
+    const a = this.automation, src = a ?? this.template;
+    this.name = src?.name ?? "";
+    this.steps = { triggers: (src?.triggers ?? []).map((s) => ({ ...s })), conditions: (src?.conditions ?? []).map((s) => ({ ...s })),
+      actions: (src?.actions ?? []).map((s) => ({ ...s })) };
     this.confirming = false; this.busy = false; this.error = ""; this.testing = false; this.tested = [];
     const api = this.api;
     if (!api) return;

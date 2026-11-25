@@ -4,12 +4,13 @@ import { customElement, property, state } from "lit/decorators.js";
 import type { ApiClient, Automation, Room, Scene } from "@roomencore/client";
 import { summary } from "../automation-form";
 import { icon } from "../icons";
+import { TEMPLATES } from "../automation-templates";
 import { parts, shared } from "../shared";
 
 type Api = Pick<ApiClient, "automations" | "setAutomationEnabled" | "runAutomation" | "settings" | "setAwayMode">;
 
 /** The automation list: on/off switch, one-line summary, last failure, run-now and edit.
- *  Fires `edit` (detail: the automation, or null for a new one), `ran` and `close`. */
+ *  Fires `edit` (detail: the automation, or null for a blank new one), `new-from-template` (detail: a draft), `ran` and `close`. */
 @customElement("re-automations")
 export class AutomationsView extends LitElement {
   static styles = [shared, parts, css`
@@ -20,7 +21,7 @@ export class AutomationsView extends LitElement {
     .back { justify-self: start; padding: 0 var(--s2); margin-left: calc(-1 * var(--s2)); font-size: 17px; }
     .new { justify-self: end; padding: 0 var(--s4); border-radius: 999px; background: var(--fg); color: var(--bg); font-weight: 500; }
     .body { overflow-y: auto; overscroll-behavior: contain; padding: var(--s3) var(--s4) calc(var(--sa-b) + var(--s4)); }
-    .row { display: grid; grid-template-columns: auto 1fr auto; gap: var(--s3); align-items: center; padding: var(--s3);
+    .row { width: 100%; font: inherit; color: inherit; text-align: left; display: grid; grid-template-columns: auto 1fr auto; gap: var(--s3); align-items: center; padding: var(--s3);
       border-radius: var(--r-tile); background: rgb(var(--art) / .12); margin-bottom: var(--s2); }
     .switch { width: 22px; height: 22px; accent-color: var(--fg); margin: 0; }
     .text { min-width: 0; text-align: left; display: grid; gap: 2px; padding: 0; min-height: 44px; align-content: center; }
@@ -42,9 +43,10 @@ export class AutomationsView extends LitElement {
   @state() private list: Automation[] = [];
   @state() private away = false;
   @state() private error = "";
+  @state() private choosing = false;
 
   willUpdate(changed: Map<string, unknown>) {
-    if (changed.has("open") && this.open) void this.refresh();
+    if (changed.has("open") && this.open) { this.choosing = false; void this.refresh(); }
   }
 
   /** Reload (also called by the app on `automations_changed`). */
@@ -93,6 +95,18 @@ export class AutomationsView extends LitElement {
     </div>`;
   }
 
+  private pick(name: string, detail: unknown) { this.choosing = false; this.fire(name, detail); }
+
+  private chooser() {
+    return html`<div class="body" data-chooser>
+      <button class="row" data-blank @click=${() => this.pick("edit", null)}>
+        <span></span><span class="text"><span class="name">Blank</span><span class="sum">Start from scratch.</span></span><span></span></button>
+      ${TEMPLATES.map((t) => html`<button class="row" data-template=${t.id}
+        @click=${() => this.pick("new-from-template", t.build({ rooms: this.rooms, scenes: this.scenes }))}>
+        <span></span><span class="text"><span class="name">${t.name}</span><span class="sum">${t.blurb}</span></span><span></span></button>`)}
+    </div>`;
+  }
+
   render() {
     return html`<div class="sheet" ?open=${this.open} ?inert=${!this.open}>
       <div class="scrim" @click=${this.close}></div>
@@ -100,12 +114,14 @@ export class AutomationsView extends LitElement {
         @keydown=${(e: KeyboardEvent) => e.key === "Escape" && this.close()}>
         <div class="grip"></div>
         <div class="head">
-          <button class="back" @click=${this.close}>Done</button>
-          <h2>Automations</h2>
-          ${this.canEdit ? html`<button class="new" data-new @click=${() => this.fire("edit", null)}>New</button>` : html`<span></span>`}
+          ${this.choosing
+            ? html`<button class="back" data-cancel @click=${() => { this.choosing = false; }}>Cancel</button>`
+            : html`<button class="back" @click=${this.close}>Done</button>`}
+          <h2>${this.choosing ? "New automation" : "Automations"}</h2>
+          ${this.canEdit && !this.choosing ? html`<button class="new" data-new @click=${() => { this.choosing = true; }}>New</button>` : html`<span></span>`}
         </div>
         ${this.away ? html`<p class="away-note" data-away>Away — automations paused</p>` : nothing}
-        <div class="body">
+        ${this.choosing ? this.chooser() : html`<div class="body">
           <label class="row"><input type="checkbox" class="switch" name="away" aria-label="Away mode"
               .checked=${live(this.away)} ?disabled=${!this.canEdit}
               @change=${(e: Event) => void this.setAway((e.target as HTMLInputElement).checked)} />
@@ -116,7 +132,7 @@ export class AutomationsView extends LitElement {
             : html`<p class="muted empty">No automations yet.</p>`}
           <p class="muted hint">Each automation can also be run from iPhone Shortcuts:
             POST /api/v1/automations/&lt;id&gt;/run with your token.</p>
-        </div>
+        </div>`}
       </div>
     </div>`;
   }
