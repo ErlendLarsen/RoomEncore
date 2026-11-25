@@ -94,7 +94,7 @@
         },
         "sections": {
           "name": "Sections",
-          "description": "Which sections to return: favorites, playlists, recent, suggestions. Defaults to all."
+          "description": "Which sections to return: favorites, playlists, recent, suggestions. Defaults to favorites, playlists and recent."
         },
         "limit": {
           "name": "Limit",

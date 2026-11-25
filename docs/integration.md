@@ -87,6 +87,7 @@ Call with `return_response`.
 | `roomencore.get_queue` | `entity_id` (required, a room) | `{"items": [{"position": 0, "track": {"title": "Song"}}], "total": 1, "queue_version": 3}` |
 | `roomencore.get_playlists` | `config_entry_id` | `{"items": [<item>]}` |
 | `roomencore.get_favorites` | `config_entry_id` | `{"items": [<item>]}` |
+| `roomencore.get_media` | `entity_id`, `sections`, `limit` (1-50), `config_entry_id` | `{"sections": [{"id", "title", "items": [<media item with cover>]}]}`; see [Media lists for dashboards](#media-lists-for-dashboards) |
 
 `search` with `query: "miles davis"`, `kinds: ["track", "album"]`, `limit: 5` asks the server for `/api/v1/music/search?q=miles+davis&kinds=track,album&limit=5`. Without `kinds` the server's default applies. Positions are 0-based. `get_queue` reads the queue of the room's group, so Kitchen (a member of the Living Room's group) returns the Living Room group's queue.
 
@@ -94,8 +95,8 @@ Call with `return_response`.
 
 | Action | Fields | What it sends |
 |---|---|---|
-| `roomencore.play` | `entity_id` (required); `item` or `uri` (+ optional `metadata`), not both | enqueue with mode `play_now` |
-| `roomencore.enqueue` | `entity_id`, `mode` (required: `play`, `next`, `add`, `replace`); `item` or `uri` (+ `metadata`) | enqueue with mode `play_now`, `next`, `end`, `replace` |
+| `roomencore.play` | `entity_id` (required); `item` (with a `ref` or a `uri`) or `uri` (+ optional `metadata`), not both | enqueue with mode `play_now`; an item with a `ref` goes to `/queue/items` |
+| `roomencore.enqueue` | `entity_id`, `mode` (required: `play`, `next`, `add`, `replace`); `item` (with a `ref` or a `uri`) or `uri` (+ `metadata`) | enqueue with mode `play_now`, `next`, `end`, `replace` |
 | `roomencore.add_to_playlist` | `playlist_id` (required); `item` or `uri` (+ `metadata`); `config_entry_id` | add to a Sonos playlist |
 | `roomencore.play_scene` | `scene_id` or `entity_id` (a `scene.roomencore_*` entity); `config_entry_id` | play the scene |
 | `roomencore.run_automation` | `automation_id` or `entity_id` (its switch or run button); `config_entry_id` | `POST /automations/{id}/run` |
@@ -193,6 +194,7 @@ What `roomencore/request` may reach (copied from `custom_components/roomencore/p
 | GET | `/music/services` | any user | none |
 | POST | `/music/services/ID/link` | HA admin | none |
 | POST | `/music/services/ID/link/complete` | HA admin | none |
+| GET | `/media` | any user | `sections`, `limit`, `room_id` |
 | GET | `/library/favorites` | any user | none |
 | GET | `/library/playlists` | any user | none |
 | POST | `/library/playlists` | any user | none |
@@ -233,6 +235,8 @@ Base `/api/v1`, `Authorization: Bearer <token>` on everything except `/health`. 
 | `GET /music/services` | | `[{"name", "kind": "smapi"/"catalogue", "linked"}]` |
 | `POST /music/services/{name}/link` | | `{"url": "..."}` |
 | `POST /music/services/{name}/link/complete` | | `{"linked": true}` |
+| `GET /media?sections&limit&room_id` | | `{"sections": [{"id", "title", "items": [media item], "error"?}]}` (see [Media lists for dashboards](#media-lists-for-dashboards)) |
+| `POST /groups/{g}/queue/items` | `{"ref", "mode"?: "play_now"/"next"/"end"/"replace"}` | 202 `{"accepted": true}` |
 | `GET /library/favorites` | | `{"items": [item]}` |
 | `GET /library/playlists` | | `{"items": [item]}` |
 | `POST /library/playlists` | `{"title"}` | 201 `{"id"}` |
@@ -305,7 +309,7 @@ customElements.define("favourites-card", FavouritesCard);
 
 ## Small cards
 
-Four small dashboard cards ship in the same `roomencore-panel.js` resource as the panel, so one resource covers them all. They share one connection to the server (through the integration's websocket commands) and each shows one room. The room is the one behind `entity` if set, else the room named by `room` (case-insensitive), else the group that is playing, else the first group. Unhandled actions (linking a service, adding to a playlist, group editing) show "Open RoomEncore to do that".
+Five small dashboard cards ship in the same `roomencore-panel.js` resource as the panel, so one resource covers them all. They share one connection to the server (through the integration's websocket commands) and each shows one room. The room is the one behind `entity` if set, else the room named by `room` (case-insensitive), else the group that is playing, else the first group. Unhandled actions (linking a service, adding to a playlist, group editing) show "Open RoomEncore to do that".
 
 | Option | Meaning |
 | --- | --- |
@@ -341,6 +345,190 @@ Playlist (`roomencore-playlist`): one playlist, matched by `playlist` against it
 type: custom:roomencore-playlist
 room: Kitchen
 playlist: Road trip
+```
+
+## Media lists for dashboards
+
+One call returns favourites, playlists, recent plays and suggestions, each item ready to play and (through Home Assistant) with a cover image an https dashboard can load. Three ways to use it: the server route `GET /api/v1/media`, the response action `roomencore.get_media`, and the card `custom:roomencore-media`. Needs server 0.10.0 or newer (the integration's `MIN_SERVER` is 0.10.0).
+
+### `GET /api/v1/media`
+
+| Query | Type | Default | Meaning |
+|---|---|---|---|
+| `sections` | comma list | `favorites,playlists,recent` | Any of `favorites`, `playlists`, `recent`, `suggestions`. Order is kept, duplicates and blanks are dropped. |
+| `limit` | integer 1-50 | `12` | Items per section. |
+| `room_id` | string | none | Narrows `recent` and `suggestions` to that room, like `/history/recent`. An unknown room gives empty lists. `favorites` and `playlists` ignore it. |
+
+```bash
+curl -s -H "Authorization: Bearer <token>" \
+  "http://<server>:8584/api/v1/media?sections=favorites,recent&limit=6"
+```
+
+Reply (shortened):
+
+```json
+{"sections": [
+  {"id": "favorites", "title": "Favourites", "items": [
+    {"id": "fav1", "title": "Jazz FM", "subtitle": null, "art_url": "http://10.0.0.5:1400/getaa?s=1&u=x-sonosapi-radio%3ajazz",
+     "kind": "favorite", "service": "sonos", "uri": "x-sonosapi-radio:jazz", "metadata": "<DIDL-Lite/>",
+     "queueable": true, "raw_ref": "sonos:raw:<base64 of uri>"}]},
+  {"id": "recent", "title": "Recently played", "items": [
+    {"ref": "spotify:album:abc", "kind": "album", "title": "Kind of Blue", "subtitle": "Miles Davis",
+     "art_url": "https://i.scdn.co/image/x", "duration_s": null, "playable": true, "browsable": true,
+     "editable": false, "provider": "spotify"}]}
+]}
+```
+
+A section whose lookup fails or takes longer than 5 seconds does not fail the call. It comes back as `{"id": "recent", "title": "Recently played", "items": [], "error": "unavailable"}` and the other sections are intact.
+
+Section fields:
+
+| Field | Type | Present | Meaning |
+|---|---|---|---|
+| `id` | string | always | `favorites`, `playlists`, `recent` or `suggestions`. |
+| `title` | string | always | Fixed English label: `Favourites`, `Playlists`, `Recently played`, `Usually played now`. |
+| `items` | list | always | At most `limit` items. Empty when there is nothing, or on error. |
+| `error` | string | only on failure | `"unavailable"`. |
+
+Item fields. The item is a plain Sonos item in `favorites` and `playlists`, and a music-service item in `recent` and `suggestions`, so the fields differ by section. Treat unknown fields as ignorable.
+
+| Field | Type | Present | Meaning |
+|---|---|---|---|
+| `title` | string | always | Display title. |
+| `subtitle` | string or null | always | Artist, owner or similar. |
+| `art_url` | string or null | always | Cover URL as the server has it. Often `http://<speaker>:1400/...`, which an https page cannot load; use `cover` from the HA action instead. |
+| `kind` | string | always | `favorite`, `playlist`, `album`, `track`, `station`, ... |
+| `ref` | string | when a music provider recognises the item (always in `recent` and `suggestions`; in `favorites` and `playlists` only when recognised) | Stable id such as `spotify:album:abc`. Preferred way to play. |
+| `raw_ref` | string | `favorites` and `playlists` without a `ref` | `sonos:raw:<base64 of uri>`. Accepted when adding to a Sonos playlist, not a `ref` for playing: play such an item by `uri`. |
+| `uri` | string | `favorites` and `playlists` | Sonos URI. Missing in `recent` and `suggestions`. |
+| `metadata` | string or null | `favorites` and `playlists` | DIDL XML to send with `uri`. |
+| `queueable` | boolean | `favorites` and `playlists` | `false` for radio stations and similar: they can only be played with `play_now`. |
+| `id`, `service` | string | `favorites` and `playlists` | Sonos item id and service name. |
+| `playable`, `browsable`, `editable`, `duration_s`, `provider`, `entry_id` | various | `recent` and `suggestions` | Music-service item fields. `entry_id` only when set. The history extras `played_at`, `rooms` and `score` are removed. |
+
+Errors:
+
+| Case | Result |
+|---|---|
+| Unknown section name (`sections=foo`) | 422 `{"detail": "unknown section: foo"}` style validation error. |
+| `limit` below 1 or above 50, or not a number | 422. |
+| Missing or wrong token | 401 `{"error": "unauthorized"}`. |
+| Server older than 0.10.0 | 404 (no such route). The integration refuses to set up against such a server and raises a repair issue. |
+
+### Playing an item
+
+Pick the route from what the item has. `{g}` is a group id from `/state` (a room's `group_id`), URL-encoded.
+
+1. The item has a `ref`: `POST /api/v1/groups/{g}/queue/items` with `{"ref": "spotify:album:abc", "mode": "play_now"}`.
+2. Otherwise it has a `uri`: `POST /api/v1/groups/{g}/queue` with `{"uri": "...", "metadata": "<DIDL-Lite/>", "mode": "play_now"}`.
+
+`mode` is `play_now`, `next`, `end` or `replace`. Both return 202 `{"accepted": true}` and run in the background; a failure arrives as an `error` WebSocket event. An item with `"queueable": false` (a radio station) works only with `play_now`. An item with neither `ref` nor `uri` cannot be played (`raw_ref` does not count).
+
+### `roomencore.get_media`
+
+Response action. Call with `return_response`.
+
+| Field | Required | Meaning |
+|---|---|---|
+| `entity_id` | no | One `media_player.roomencore_*`. Tailors `recent` and `suggestions` to that room (sent as `room_id`). |
+| `sections` | no | List of `favorites`, `playlists`, `recent`, `suggestions`. Default: favorites, playlists and recent. |
+| `limit` | no | 1-50 items per section. Default 12. |
+| `config_entry_id` | with several servers | Which server. |
+
+The response is the server reply above, with one extra field on every item:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `cover` | string or null | An `https:` `art_url` is passed through. An `http:` speaker URL becomes `/api/roomencore/art?u=<encoded>&key=<art key>`, a path on your HA that loads on any dashboard. `null` when there is no art. `art_url` stays as it is. Only the art key is in the URL, never a token. |
+
+Example response (`return_response`, shortened):
+
+```json
+{"sections": [{"id": "favorites", "title": "Favourites", "items": [
+  {"id": "fav1", "title": "Jazz FM", "subtitle": null, "art_url": "http://10.0.0.5:1400/getaa?s=1",
+   "cover": "/api/roomencore/art?u=http%3A%2F%2F10.0.0.5%3A1400%2Fgetaa%3Fs%3D1&key=<art key>",
+   "kind": "favorite", "service": "sonos", "uri": "x-sonosapi-radio:jazz", "metadata": "<DIDL-Lite/>",
+   "queueable": true, "raw_ref": "sonos:raw:<base64 of uri>"}]}]}
+```
+
+Pass an item as it is to `roomencore.play` or `roomencore.enqueue` as `item` (extra keys such as `cover` are ignored). With a `ref` the integration posts to `/queue/items`; otherwise to `/queue`. An item with neither is rejected ("an item needs a ref or a uri"). `add_to_playlist` still needs a `uri`, so a ref-only item there fails with "this action needs an item with a uri, not just a ref".
+
+Script: fetch favourites and play the first on the Kitchen.
+
+```yaml
+script:
+  play_first_favourite:
+    sequence:
+      - action: roomencore.get_media
+        data:
+          sections: [favorites]
+          limit: 1
+        response_variable: media
+      - action: roomencore.play
+        data:
+          entity_id: media_player.roomencore_kitchen
+          item: "{{ media.sections[0]['items'][0] }}"
+```
+
+Template and button-card: use `cover` as the image. A template sensor cannot call an action, so call it from a script or automation and keep the result in a trigger-based template:
+
+```yaml
+template:
+  - triggers:
+      - trigger: time_pattern
+        minutes: "/15"
+    actions:
+      - action: roomencore.get_media
+        data: {sections: [favorites], limit: 8}
+        response_variable: media
+    sensor:
+      - name: RoomEncore favourites
+        state: "{{ media.sections[0]['items'] | count }}"
+        attributes:
+          items: "{{ media.sections[0]['items'] | map(attribute='title') | list }}"
+          covers: "{{ media.sections[0]['items'] | map(attribute='cover') | list }}"
+```
+
+```yaml
+type: custom:button-card
+entity: sensor.roomencore_favourites
+show_entity_picture: true
+entity_picture: "[[[ return entity.attributes.covers[0]; ]]]"
+name: "[[[ return entity.attributes.items[0]; ]]]"
+tap_action:
+  action: perform-action
+  perform_action: roomencore.play
+  data:
+    entity_id: media_player.roomencore_kitchen
+    item:
+      uri: x-sonosapi-radio:jazz
+      metadata: "<DIDL-Lite/>"
+```
+
+Keep trigger-based template attributes small (titles and covers, not DIDL), since large attributes bloat the recorder. A `cover` path loads from the same HA origin, so it works behind https.
+
+Errors: a bad `sections` entry or a `limit` outside 1-50 is a validation error before anything is sent. An `entity_id` that is not a RoomEncore media player is a validation error. A section the server could not build comes back with `items: []` and `"error": "unavailable"`; check it before using `items`. A server older than 0.10.0 answers 404, shown as a RoomEncore server error.
+
+### Card `custom:roomencore-media`
+
+A grid of cover tiles per section. Tap a tile to play it now in the card's room, by `ref` when it has one, otherwise by `uri`. Stations stay in the grid. It loads when the card appears and again when it is reconnected to the page, with no polling. Missing covers show an icon; an empty section shows "Nothing here yet" and a failed one "Couldn't load".
+
+| Option | Default | Meaning |
+|---|---|---|
+| `entity` | none (required) | A RoomEncore `media_player.` entity; its room plays the tap and narrows `recent` and `suggestions`. The code also accepts `room` (a room name) like the other small cards, see the table above. |
+| `room` | none | Room name, used when `entity` is not set. |
+| `entry_id` | none | Integration entry, if you have more than one. |
+| `sections` | `[favorites]` | List of `favorites`, `playlists`, `recent`, `suggestions`. Unknown names are ignored. |
+| `limit` | `12` | Items per section, 1-50. |
+| `columns` | `4` | Tiles per row, 2-8. |
+| `title` | the section's title | Heading; used only when exactly one section is shown. |
+
+```yaml
+type: custom:roomencore-media
+entity: media_player.roomencore_kitchen
+sections: [favorites, recent]
+limit: 8
+columns: 4
 ```
 
 ## Releasing
