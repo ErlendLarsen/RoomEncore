@@ -84,6 +84,28 @@
         }
       }
     },
+    "get_media": {
+      "name": "Get media",
+      "description": "Returns favourites, playlists, recently played and suggestions in sections, each item with a cover image URL for dashboards.",
+      "fields": {
+        "entity_id": {
+          "name": "Room",
+          "description": "Tailor recent and suggestions to this RoomEncore room."
+        },
+        "sections": {
+          "name": "Sections",
+          "description": "Which sections to return: favorites, playlists, recent, suggestions. Defaults to favorites, playlists and recent."
+        },
+        "limit": {
+          "name": "Limit",
+          "description": "How many items per section (1-50)."
+        },
+        "config_entry_id": {
+          "name": "Server",
+          "description": "The RoomEncore server to use. Needed only when more than one is set up."
+        }
+      }
+    },
     "get_suggestions": {
       "name": "Get suggestions",
       "description": "Returns what is usually played around this time of day. Needs history to be on.",

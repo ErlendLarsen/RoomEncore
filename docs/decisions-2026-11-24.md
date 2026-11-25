@@ -187,3 +187,37 @@ corrected later. Each entry says what I decided, why, and how to undo it.
 60. **Released as 0.9.0 with no `MIN_SERVER` bump**, since the server and websocket are unchanged. PR #20 (feature) and PR #21 (release) were merged with merge commits, and `v0.9.0` is tagged. The owner approved both merges and the release beforehand.
 61. **0.9.0 installed on HA (2026-11-25):** add-on files copied to `<ha-addons>/roomencore`, app updated to 0.9.0, integration replaced from the release zip, HA restarted. Health shows 0.9.0 and the log has no RoomEncore errors. Undo: the 0.8.0 integration backup is in the session scratchpad (`rel090/backup-080`); reinstall it and the 0.8.0 add-on files.
 62. **The small cards went on `scratch-dashboard`, not on the House Music page.** A new sections view `small-cards` holds all four cards on Bathroom. The House Music page keeps the full panel (the owner's guard: it must never be dropped). Checked in the browser with nothing played: all four render live, and the console shows no errors. Undo: delete the `small-cards` view.
+
+## Media list for dashboards (`docs/superpowers/specs/2026-11-25-media-list-design.md`)
+
+63. **One server route, `GET /api/v1/media?sections=&limit=&room_id=`, returns its results as sections.** The default sections are favourites, playlists and recent. `limit` is 1–50, default 12. A section that fails comes back with `error: "unavailable"` and does not fail the whole call. Why: dashboards need one round trip, and a slow or broken provider shouldn't blank the rest. Undo: drop the route; the existing per-list routes stay.
+64. **No sensor entities that hold item lists.** Large attributes bloat the recorder and run into HA's state size limits. Response actions are the supported way to get lists.
+65. **HA action `roomencore.get_media` adds a `cover` to each item.** For `http:` art, `cover` is `/api/roomencore/art?u=…&key=<art key>`. `https:` art is passed through, and an item with no art gets `null`. The raw `art_url` is kept. Only the art key goes into the URL, never a token. Why: a dashboard card can then use `cover` as `<img src>` as it is.
+66. **New card `custom:roomencore-media`.** It shows a grid of cover tiles from the chosen `sections` (default `[favorites]`), with `limit` (12) and `columns` (4, range 2–8). Tapping a tile plays the item now on the card's group. Items marked non-queueable are hidden. It refreshes on start and on the existing change events, with no polling.
+67. **Card proxy policy row `GET /media` is open to any HA user**, with the query keys sections, limit and room_id. It is a read, like `/library/favorites`.
+68. **The integration needs server 0.10.0 (`MIN_SERVER` 0.10.0).** Release as 0.10.0.
+69. **The media card goes on `scratch-dashboard` view `small-cards`, on Bathroom, showing favourites and recent.** The House Music page stays unchanged.
+70. **One item shape across sections.** Every item has `title`, `subtitle`, `art_url`, `kind` and `queueable`. It has `ref` when the server can name it (favourites and playlists through `annotate_refs`, the same as the queue route; recent and suggestions always have one), and `uri`/`metadata` for favourites and playlists. Why: one tap path for every tile. Undo: split the shapes per section.
+71. **`roomencore.play` / `enqueue` accept `item.ref`.** The `item` schema takes `ref` or `uri`. A ref posts to `/groups/{g}/queue/items`, a uri to `/queue` as before. Why: recent and suggestions have no uri, so `get_media` items must stay playable.
+72. **Revises 66: stations stay in the grid.** The card only plays now, and play-now works for non-queueable items (stations). Why: hiding them would drop most radio favourites.
+73. **Revises 66: the card loads on start and when it is reconnected (view switch).** No new server events. Why: no favourites/playlists change events exist, and adding them is out of scope.
+74. **Covers:** the card uses `haArtSrc`; the HA action builds `cover` with one helper in the integration, shared with the art view's key.
+75. **Sections run concurrently with a 5 s timeout each**; a timeout counts as `error: "unavailable"`. History reads run inline (sqlite).
+76. **`room_id` narrows only recent and suggestions.** Favourites and playlists come from the backend default, as the existing routes do.
+77. **Unknown section names:** 422 on the server and `vol.In` in HA; the card drops unknown names before calling.
+78. **The card passes its resolved room as `room_id`** when it has one.
+79. **Against an older server (404 on `/media`) the card shows "Couldn't load".** The HA action is covered by `MIN_SERVER` 0.10.0.
+80. **Favourites and playlists get `ref` through `annotate_refs`.** A tile plays by ref when it has one and by uri otherwise, so a favourite the registry can't name still plays.
+81. **An unknown `room_id` filters `recent`/`suggestions` to empty lists, not a 404.** This matches `/history/recent`. The spec is fixed to say so.
+82. **Section titles are fixed English strings:** "Favourites", "Playlists", "Recently played", "Usually played now", matching the web app's Home.
+83. **Docs are written for developers and AI agents** (owner request, 2026-11-25): exact request and response shapes, a table for every field, copy-paste examples and the error cases, so nobody has to read code to build on the integration.
+84. **No changelog file in the repo.** There is none today; 0.10.0 release notes go in the GitHub release body. Undo: add a root `CHANGELOG.md` and back-fill from the GitHub releases.
+85. **Docs follow the code for `recent`/`suggestions` item fields.** They are music-v2 `Item`s: `playable`/`browsable`/`provider`, no `queueable`/`uri`/`metadata`. Favourites/playlists the registry can't name carry `raw_ref` and play by `uri`. The Task 1 shape was reviewed clean, so the spec was corrected, not the code. Undo: add `queueable` to those items in `sections.py` and the docs.
+
+### New owner requests (2026-11-25), added to the roadmap after the media list
+
+- Refine the HA dashboard linked to "House" (not the origami ones).
+- A better, phone-friendly Apple Music sign-in.
+- Extra functions and a design refinement of the RoomEncore web app.
+- Full API docs, user guides and an HA integration guide, written so a developer or an AI agent can build on them easily.
+- When the usage limit is hit, resume once it frees.

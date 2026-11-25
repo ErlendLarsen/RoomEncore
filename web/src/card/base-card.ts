@@ -98,6 +98,15 @@ export abstract class RoomEncoreCardBase extends HTMLElement {
   connectedCallback() { this.start(); }
   disconnectedCallback() { this.stop(); }
 
+  /** The room this card is about: the entity's room, else the named room, else the shown group's coordinator. */
+  protected get roomId(): string | null {
+    const { entity, room } = this.config;
+    const looked = entity ? this.roomIds.get(entity) : null;
+    if (looked) return looked;
+    const byName = room && this.state ? Object.values(this.state.rooms).find((r) => r.name.toLowerCase() === room.trim().toLowerCase()) : null;
+    return byName?.id ?? this.group?.coordinator_id ?? null;
+  }
+
   protected abstract renderBody(): TemplateResult;
   protected onGroupChange(_prev: Group | null): void {}
 
