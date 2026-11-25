@@ -113,9 +113,45 @@ describe("automations list", () => {
     const el = await mount<AutomationsView>("re-automations", { api: fakeApi(), rooms, scenes: [] });
     const edits: unknown[] = [];
     el.addEventListener("edit", (e) => edits.push((e as CustomEvent).detail));
-    $(el, "[data-new]").click();
+    $(el, "[data-new]").click(); await el.updateComplete;
+    $(el, "[data-blank]").click(); await el.updateComplete;
     $(el, "[data-automation=a1] [data-edit]").click();
     expect(edits).toEqual([null, wake]);
+  });
+
+  it("New opens a chooser with Blank and every template; it can be dismissed", async () => {
+    const el = await mount<AutomationsView>("re-automations", { api: fakeApi(), rooms, scenes: [] });
+    expect($(el, "[data-chooser]")).toBeNull();
+    $(el, "[data-new]").click(); await el.updateComplete;
+    expect($(el, "[data-blank]")).not.toBeNull();
+    expect($$(el, "[data-template]")).toHaveLength(6);
+    $(el, "[data-cancel]").click(); await el.updateComplete;
+    expect($(el, "[data-chooser]")).toBeNull();
+    expect($(el, "[data-automation=a1]")).not.toBeNull();
+  });
+
+  it("Escape closes only the chooser, and focus moves into it and back", async () => {
+    const el = await mount<AutomationsView>("re-automations", { api: fakeApi(), rooms, scenes: [] });
+    const closed = vi.fn(); el.addEventListener("close", closed);
+    $(el, "[data-new]").click(); await el.updateComplete; await el.updateComplete;
+    expect(el.shadowRoot!.activeElement).toBe($(el, "[data-blank]"));
+    $(el, ".panel").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    await el.updateComplete; await el.updateComplete;
+    expect($(el, "[data-chooser]")).toBeNull();
+    expect(closed).not.toHaveBeenCalled();
+    expect(el.shadowRoot!.activeElement).toBe($(el, "[data-new]"));
+  });
+
+  it("a template fires new-from-template with a draft built from rooms and closes the chooser", async () => {
+    const el = await mount<AutomationsView>("re-automations", { api: fakeApi(), rooms, scenes: [] });
+    const got: unknown[] = [], edits: unknown[] = [];
+    el.addEventListener("new-from-template", (e) => got.push((e as CustomEvent).detail));
+    el.addEventListener("edit", (e) => edits.push((e as CustomEvent).detail));
+    $(el, "[data-new]").click(); await el.updateComplete;
+    $(el, "[data-template=tv-on]").click(); await el.updateComplete;
+    expect(edits).toEqual([]);
+    expect(JSON.stringify(got)).toContain('"room":"K"');
+    expect($(el, "[data-chooser]")).toBeNull();
   });
 });
 
