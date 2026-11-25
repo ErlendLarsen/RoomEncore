@@ -221,3 +221,8 @@ corrected later. Each entry says what I decided, why, and how to undo it.
 - Extra functions and a design refinement of the RoomEncore web app.
 - Full API docs, user guides and an HA integration guide, written so a developer or an AI agent can build on them easily.
 - When the usage limit is hit, resume once it frees.
+
+## After 0.10.0 (2026-11-25)
+
+86. **History never stores a raw ref id as a play title.** The doubled ref `spotify:album:spotify:album:…` is correct (`provider:kind:id`, where the Spotify id is a full URI). The bug: over the Sonos link (`SmapiProvider`) item lookup raises NotSupported and play-by-ref passes no title, so the recorder used the id as the title. Now it uses the playing album (album refs) or track title (track refs), and otherwise a label such as "Spotify album". Old rows whose title equals the ref id read back as that label. Not released yet; it ships with the next release. Undo: revert the fix commit on `fix/history-raw-ref-title`.
+87. **The roadmap is `docs/roadmap.md`, not an HTML artifact** (owner request). The handoff points to it. Undo: republish the artifact and restore the link.
