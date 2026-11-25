@@ -40,3 +40,10 @@ resumes normal behaviour; nothing is replayed.
 - An automation whose id slugifies to `away_mode` would collide with the away switch's entity id in
   HA; the automation's switch then gets HA's usual registry suffix or fails to add. Rare; not handled.
 - No schedule for away mode; HA automations can flip the switch.
+- In the web app the away switch follows `canEdit`, like each automation's enabled switch, so in the
+  HA panel non-admins see it disabled even though the policy allows them (decision 101). HA's own
+  switch entity works for everyone.
+- Two quick web toggles can briefly show the older state if a slow `settings_changed` refresh lands
+  after the second reply; it settles on the next `settings_changed`.
+- A playlist trigger that starts while away is marked as seen, so it doesn't fire later when away
+  mode is turned off.
