@@ -361,10 +361,12 @@ async def test_matured_playback_hold_while_away_logs_one_skip(h):
 
 async def test_disabled_automation_logs_nothing_while_away(h):
     a = h.add(triggers=AT7, enabled=False)
+    control = h.add(triggers=AT7)
     h.settings.set_away_mode(True)
     await h.engine.tick()
     await h.engine.drain()
     assert runs(h, a) == []
+    assert [r["skipped"] for r in runs(h, control)] == ["away mode"]
 
 
 async def test_active_run_returns_without_away_skip(h):
