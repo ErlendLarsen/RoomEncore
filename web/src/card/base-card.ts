@@ -1,0 +1,160 @@
+import { html, render, type TemplateResult } from "lit";
+import type { Group, HouseholdState } from "@roomencore/client";
+import themeCss from "../theme.css?inline";
+import "../views/toast";
+import { acquireSession, type CardSession } from "./card-session";
+import type { HassLike } from "./ha-transport";
+import { lookupRoomId, pickGroup, type CardConfig } from "./resolve-group";
+
+export type { CardConfig };
+
+/** The app's tokens scoped to the card, with explicit dark and light blocks keyed on the `dark` attribute (HA's theme),
+ *  not on the OS. No full height and no forced page background: the card sits inside a dashboard. */
+const STYLES = `${themeCss.replaceAll(":root", ":host").replace(/@media \(prefers-color-scheme: light\) \{[\s\S]*?\n\}\n/, "").replace(/html, body \{[^}]*\}/, "")}
+:host { display: block; position: relative; --font: -apple-system, "SF Pro Text", system-ui, sans-serif; font-family: var(--font); color: var(--fg); }
+:host([dark]) {
+  color-scheme: dark;
+  --fg: #EEF3F7; --fg-2: rgb(238 243 247 / .68); --track: rgb(238 243 247 / .16);
+  --glass: rgb(18 28 37 / .72); --glass-edge: rgb(255 255 255 / .2); --danger: #D2604F; --scrim: rgb(0 0 0 / .45);
+}
+:host(:not([dark])) {
+  color-scheme: light;
+  --fg: #0F1A22; --fg-2: rgb(15 26 34 / .66); --track: rgb(15 26 34 / .14);
+  --glass: rgb(255 255 255 / .72); --glass-edge: rgb(255 255 255 / .9); --danger: #B4483C; --scrim: rgb(15 26 34 / .25);
+}
+.note { padding: var(--s4); color: var(--fg-2); font-size: 15px; }
+re-toast { position: absolute; bottom: var(--s2); }
+`;
+
+const UNHANDLED = ["link-service", "playlist-add", "playing-more", "group", "more"];
+const WAIT = html`<div class="note">Connecting to RoomEncore…</div>`;
+
+/** Shared plumbing for the small cards: one shared session, resolving which group to show, theme, and toasts. */
+export abstract class RoomEncoreCardBase extends HTMLElement {
+  protected session: CardSession | null = null;
+  protected config: CardConfig = {};
+  protected group: Group | null = null;
+  protected state: HouseholdState | null = null;
+  private current: HassLike | null = null;
+  private label: string | null = null;
+  private roomIds = new Map<string, string | null>();
+  private lookupGen = 0;
+  private lookingUp = false;
+  private pending = true;
+  private unlisten: Array<() => void> = [];
+  private toastText = "";
+  private toastSeq = 0;
+  private body: HTMLElement;
+
+  constructor() {
+    super();
+    const root = this.attachShadow({ mode: "open" });
+    const style = document.createElement("style");
+    style.textContent = STYLES;
+    this.body = document.createElement("div");
+    root.append(style, this.body);
+    this.addEventListener("toast", (e) => this.toast(String((e as CustomEvent).detail ?? "")));
+    for (const name of UNHANDLED) {
+      this.addEventListener(name, (e) => { e.stopPropagation(); this.toast("Open RoomEncore to do that"); });
+    }
+  }
+
+  static getStubConfig(hass: HassLike): CardConfig {
+    const e = Object.values(hass.entities ?? {}).find((x) => x.platform === "roomencore" && x.entity_id.startsWith("media_player."));
+    return e ? { entity: e.entity_id } : {};
+  }
+
+  setConfig(config: CardConfig) {
+    if (!config || typeof config !== "object") throw new Error("Invalid configuration");
+    if (config.entity !== undefined && (typeof config.entity !== "string" || !config.entity.startsWith("media_player."))) {
+      throw new Error("entity must be a media_player entity");
+    }
+    if (config.entry_id !== undefined && (typeof config.entry_id !== "string" || !config.entry_id)) {
+      throw new Error("entry_id must be a non-empty string");
+    }
+    const entryChanged = this.session !== null && this.config.entry_id !== config.entry_id;
+    this.config = { ...config };
+    this.lookupGen++;
+    this.lookingUp = false;
+    if (entryChanged) this.stop();
+    this.start();
+    this.refresh();
+  }
+
+  set hass(hass: HassLike) {
+    this.current = hass;
+    this.toggleAttribute("dark", hass.themes?.darkMode === true);
+    if (this.session) { this.session.setHass(hass); this.refresh(); } else this.start();
+  }
+
+  get hass(): HassLike | null { return this.current; }
+
+  connectedCallback() { this.start(); }
+  disconnectedCallback() { this.stop(); }
+
+  protected abstract renderBody(): TemplateResult;
+  protected onGroupChange(_prev: Group | null): void {}
+
+  protected toast(text: string) {
+    this.toastText = text;
+    this.toastSeq++;
+    this.paint();
+  }
+
+  private start() {
+    if (this.session || !this.current || !this.isConnected) return;
+    const session = this.session = acquireSession(this.current, this.config.entry_id);
+    this.unlisten = [session.store.subscribe((e) => { if (e.type === "change") this.refresh(); }), session.onChange(() => this.paint())];
+    this.refresh(); // the store may already hold data
+  }
+
+  private stop() {
+    this.unlisten.forEach((f) => f());
+    this.unlisten = [];
+    this.session?.release();
+    this.session = null;
+    this.lookupGen++;
+    this.lookingUp = false;
+  }
+
+  /** Resolve the entity's room id once (guarded against stale answers), then pick the group synchronously. */
+  private refresh() {
+    const entity = this.config.entity;
+    if (entity && this.current && !this.roomIds.has(entity) && !this.lookingUp) {
+      const gen = this.lookupGen;
+      this.lookingUp = true;
+      void lookupRoomId(this.current, entity, this.roomIds).then((id) => {
+        if (gen !== this.lookupGen) return;
+        this.lookingUp = false;
+        this.roomIds.set(entity, id);
+        this.refresh();
+      });
+    }
+    this.state = this.session?.store.state ?? null;
+    const prev = this.group;
+    this.pending = !this.state || (!!entity && !this.roomIds.has(entity));
+    const r = this.pending ? { group: null, label: null } : pickGroup(this.state!, this.current, this.config, entity ? this.roomIds.get(entity) ?? null : null);
+    this.group = r.group;
+    this.label = r.label;
+    if (this.group?.id !== prev?.id) this.onGroupChange(prev);
+    this.paint();
+  }
+
+  private paint() {
+    let content: TemplateResult;
+    if (this.session?.refused) content = html`<div class="note">RoomEncore refused the connection. Check the integration.</div>`;
+    else if (this.pending) content = WAIT;
+    else if (!this.group && this.label) content = html`<div class="note">Room not found: ${this.label}</div>`;
+    else if (!this.group) content = html`<div class="note">No rooms yet</div>`;
+    else content = this.renderBody();
+    render(html`${content}<re-toast .message=${this.toastText} .seq=${this.toastSeq}></re-toast>`, this.body);
+  }
+}
+
+/** Define the element (once) and list it in the card picker (once). */
+export function registerCard(type: string, ctor: CustomElementConstructor, name: string, description: string) {
+  if (!customElements.get(type)) customElements.define(type, ctor);
+  const w = window as unknown as { customCards?: Array<Record<string, unknown>> };
+  w.customCards ??= [];
+  if (!w.customCards.some((c) => c.type === type)) w.customCards.push({ type, name, description, preview: true });
+}
