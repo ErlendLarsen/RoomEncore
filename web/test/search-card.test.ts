@@ -1,0 +1,75 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import "../src/card/search-card";
+import type { RoomEncoreCardBase } from "../src/card/base-card";
+import { setArtBuilder, webArtSrc } from "../src/art";
+import { fakeHass } from "./ha-fake";
+import { multiHousehold } from "./fixtures";
+
+const tick = (ms = 0) => new Promise((r) => setTimeout(r, ms));
+const settle = async () => { for (let i = 0; i < 8; i++) await tick(); };
+const paths = (sent: Array<Record<string, unknown>>) => sent.map((m) => `${m.method} ${m.path}`);
+const music = { ref: "fake:album:a1", kind: "album", title: "Rumours", subtitle: "Fleetwood Mac", playable: true, browsable: true, editable: false, provider: "fake" };
+
+async function mount() {
+  const f = fakeHass({ routes: {
+    "GET /api/v1/state": { status: 200, body: multiHousehold() },
+    "GET /api/v1/search?q=rum&limit=20": { status: 200, body: { groups: [{ provider: "fake", name: "Fake Music", status: "ok", sections: { album: [music] }, next: {} }] } },
+  } });
+  const el = document.createElement("roomencore-search") as RoomEncoreCardBase & { getCardSize(): number };
+  el.setConfig({ room: "Kitchen" });
+  document.body.append(el);
+  el.hass = f.hass;
+  await settle();
+  return { f, el };
+}
+const q = (el: HTMLElement, sel: string) => el.shadowRoot!.querySelector(sel) as (HTMLElement & Record<string, any>) | null;
+const open = (el: HTMLElement, detail: unknown) => {
+  q(el, "re-search")!.dispatchEvent(new CustomEvent("open", { detail, bubbles: true, composed: true }));
+  return settle();
+};
+
+afterEach(() => { document.body.innerHTML = ""; setArtBuilder(webArtSrc); vi.restoreAllMocks(); });
+
+describe("roomencore-search", () => {
+  it("typing searches", async () => {
+    const { f, el } = await mount();
+    const input = q(el, "re-search")!.shadowRoot!.querySelector("input")!;
+    input.value = "rum";
+    input.dispatchEvent(new Event("input"));
+    await tick(400);
+    expect(paths(f.sent)).toContain("GET /api/v1/search?q=rum&limit=20");
+  });
+
+  it("open music item shows detail in place, back returns with the query kept", async () => {
+    const { el } = await mount();
+    const input = q(el, "re-search")!.shadowRoot!.querySelector("input")!;
+    input.value = "rum";
+    input.dispatchEvent(new Event("input"));
+    await tick(400);
+    await open(el, music);
+    expect(q(el, "re-music-detail")).not.toBeNull();
+    expect(q(el, "re-search")).toBeNull();
+    q(el, "re-music-detail")!.dispatchEvent(new CustomEvent("back", { bubbles: true, composed: true }));
+    await settle();
+    expect(q(el, "re-music-detail")).toBeNull();
+    expect(q(el, "re-search")!.shadowRoot!.querySelector("input")!.value).toBe("rum");
+  });
+
+  it("detail play uses the resolved group", async () => {
+    const { el } = await mount();
+    await open(el, music);
+    expect(q(el, "re-music-detail")!.group.id).toBe("g2");
+  });
+
+  it("opening something that isn't a music item toasts", async () => {
+    const { el } = await mount();
+    await open(el, { kind: "playlist", service: "Sonos", title: "P" });
+    expect(q(el, "re-music-detail")).toBeNull();
+    expect(el.shadowRoot!.querySelector("re-toast")!.shadowRoot!.textContent).toContain("Open RoomEncore to do that");
+  });
+
+  it("getCardSize is 6", async () => {
+    const { el } = await mount();
+    expect(el.getCardSize()).toBe(6);
+  });
+});
