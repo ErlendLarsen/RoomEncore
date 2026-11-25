@@ -15,6 +15,7 @@ from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import entity_registry as er
 
+from .art_url import cover_url
 from .const import DOMAIN
 from .rest import call, seg
 
@@ -25,8 +26,18 @@ KINDS = ("track", "album", "playlist", "favorite", "station")  # server MediaKin
 MODES = {"play": "play_now", "next": "next", "add": "end", "end": "end", "replace": "replace"}
 ENTRY = "config_entry_id"
 
-ITEM = vol.Schema({vol.Required("uri"): cv.string, vol.Optional("metadata"): vol.Any(
-    None, cv.string)}, extra=vol.ALLOW_EXTRA)
+SECTIONS = ("favorites", "playlists", "recent", "suggestions")  # server /media sections
+
+
+def _ref_or_uri(item: dict[str, Any]) -> dict[str, Any]:
+    if not item.get("ref") and not item.get("uri"):
+        raise vol.Invalid("an item needs a ref or a uri")
+    return item
+
+
+ITEM = vol.All(vol.Schema({vol.Optional("ref"): cv.string, vol.Optional("uri"): cv.string,
+                           vol.Optional("metadata"): vol.Any(None, cv.string)},
+                          extra=vol.ALLOW_EXTRA), _ref_or_uri)
 ONE_ENTITY = vol.All(cv.ensure_list, vol.Length(min=1, max=1), [cv.entity_id],
                      lambda ids: ids[0])
 SOURCE = {vol.Optional("item"): ITEM, vol.Optional("uri"): cv.string,
@@ -67,6 +78,10 @@ SCHEMAS: dict[str, vol.Schema] = {
     "get_queue": vol.Schema({**BASE, vol.Required("entity_id"): ONE_ENTITY}),
     "get_recent": vol.Schema(HISTORY),
     "get_suggestions": vol.Schema(HISTORY),
+    "get_media": vol.Schema({**BASE, vol.Optional("entity_id"): ONE_ENTITY,
+                             vol.Optional("sections"): vol.All(cv.ensure_list, vol.Length(min=1),
+                                                               [vol.In(SECTIONS)]),
+                             vol.Optional("limit"): vol.All(vol.Coerce(int), vol.Range(1, 50))}),
     "get_playlists": vol.Schema(BASE),
     "get_favorites": vol.Schema(BASE),
     "play": vol.All(vol.Schema({**BASE, vol.Required("entity_id"): ONE_ENTITY, **SOURCE}),
@@ -134,7 +149,28 @@ def _group_of(hass: HomeAssistant, entity_id: str) -> tuple[RoomEncoreConfigEntr
 
 def _source(data: dict[str, Any]) -> dict[str, Any]:
     item = data.get("item") or data
+    if not item.get("uri"):
+        raise ServiceValidationError("this action needs an item with a uri, not just a ref")
     return {"uri": item["uri"], "metadata": item.get("metadata")}
+
+
+async def _get_media(hass: HomeAssistant, data: dict[str, Any]) -> ServiceResponse:
+    query: dict[str, Any] = {}
+    if "sections" in data:
+        query["sections"] = ",".join(data["sections"])
+    if "limit" in data:
+        query["limit"] = data["limit"]
+    if "entity_id" in data:
+        entry, query["room_id"] = _entity(hass, data["entity_id"], "media_player")
+    else:
+        entry = _entry(hass, data)
+    path = "/media" + (f"?{urlencode(query)}" if query else "")
+    reply = _response(await call(entry.runtime_data.client, "GET", path))
+    key = entry.runtime_data.art_key
+    for section in reply.get("sections") or []:
+        for item in section.get("items") or []:
+            item["cover"] = cover_url(item.get("art_url"), key)
+    return reply
 
 
 def _response(reply: Any) -> dict[str, Any]:
@@ -176,6 +212,11 @@ async def _history(hass: HomeAssistant, data: dict[str, Any], path: str) -> Serv
 
 async def _enqueue(hass: HomeAssistant, data: dict[str, Any], mode: str) -> None:
     entry, group_id = _group_of(hass, data["entity_id"])
+    item = data.get("item") or data
+    if item.get("ref"):
+        await call(entry.runtime_data.client, "POST", f"/groups/{seg(group_id)}/queue/items",
+                   {"ref": item["ref"], "mode": mode})
+        return
     await call(entry.runtime_data.client, "POST", f"/groups/{seg(group_id)}/queue",
                {**_source(data), "mode": mode})
 
@@ -244,6 +285,8 @@ def async_setup_services(hass: HomeAssistant) -> None:
             return await _search(hass, data)
         if name == "get_queue":
             return await _get_queue(hass, data)
+        if name == "get_media":
+            return await _get_media(hass, data)
         if name in ("get_recent", "get_suggestions"):
             return await _history(hass, data, "/history/recent" if name == "get_recent"
                                   else "/suggestions")
@@ -272,7 +315,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
     for name, schema in SCHEMAS.items():
         response = (SupportsResponse.ONLY if name in ("search", "get_queue", "get_playlists",
                                                       "get_favorites", "get_recent",
-                                                      "get_suggestions")
+                                                      "get_suggestions", "get_media")
                     else SupportsResponse.NONE)
         hass.services.async_register(DOMAIN, name, handle, schema=schema,
                                      supports_response=response)

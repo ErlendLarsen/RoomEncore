@@ -50,6 +50,28 @@ get_recent: &history
 
 get_suggestions: *history
 
+get_media:
+  fields:
+    entity_id:
+      selector:
+        entity:
+          integration: roomencore
+          domain: media_player
+    sections:
+      example: '["favorites", "recent"]'
+      selector:
+        select:
+          multiple: true
+          options: [favorites, playlists, recent, suggestions]
+    limit:
+      example: 10
+      selector:
+        number:
+          min: 1
+          max: 50
+          mode: box
+    config_entry_id: *entry
+
 get_playlists:
   fields:
     config_entry_id: *entry
@@ -62,7 +84,7 @@ play:
   fields:
     entity_id: *room
     item: &item
-      example: '{"uri": "x-sonosapi-radio:...", "metadata": "<DIDL-Lite ...>"}'
+      example: '{"ref": "sonos:fav:3"} or {"uri": "x-sonosapi-radio:...", "metadata": "<DIDL-Lite ...>"}'
       selector:
         object:
     uri: &uri

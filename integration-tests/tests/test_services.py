@@ -11,6 +11,7 @@ from homeassistant.exceptions import ServiceValidationError
 from homeassistant.util.yaml import load_yaml
 
 from custom_components.roomencore import services
+from custom_components.roomencore.art_url import cover_url
 from custom_components.roomencore.const import DOMAIN
 from tests.conftest import wait_for
 from tests.fake_server import FakeServer
@@ -243,3 +244,61 @@ async def test_entry_choice_with_two_servers(hass: HomeAssistant, fake_server: F
         await hass.config_entries.async_unload(second.entry_id)
     finally:
         await other.close()
+
+
+MEDIA_ITEMS = [
+    {"title": "A", "subtitle": None, "art_url": "http://10.0.0.5:1400/getaa?s=1&u=x",
+     "kind": "favorite", "queueable": True, "ref": "sonos:fav:3"},
+    {"title": "B", "subtitle": None, "art_url": None, "kind": "track", "queueable": True},
+]
+
+
+def test_cover_url() -> None:
+    assert cover_url(None, "k") is None
+    assert cover_url("https://x/a.jpg", "k") == "https://x/a.jpg"
+    url = cover_url("http://10.0.0.5:1400/getaa?s=1&u=x", "k")
+    assert url.startswith("/api/roomencore/art?u=")
+    assert "%26" in url
+    assert "key=k" in url
+
+
+async def test_get_media_adds_cover(hass: HomeAssistant, fake_server: FakeServer,
+                                    loaded) -> None:
+    fake_server.reply("GET", "/api/v1/media", 200, {"sections": [
+        {"id": "favorites", "title": "Favourites", "items": MEDIA_ITEMS},
+        {"id": "recent", "title": "Recently played", "items": [], "error": "unavailable"}]})
+    result = await act(hass, "get_media", True, sections=["favorites", "recent"], limit=5)
+    key = loaded.runtime_data.art_key
+    first, second = result["sections"][0]["items"]
+    assert first["cover"] == cover_url(MEDIA_ITEMS[0]["art_url"], key)
+    assert key in first["cover"]
+    assert first["art_url"] == MEDIA_ITEMS[0]["art_url"]
+    assert second["cover"] is None
+    assert result["sections"][1]["error"] == "unavailable"
+    assert got(fake_server, "/api/v1/media") == [
+        "/api/v1/media?sections=favorites%2Crecent&limit=5"]
+
+
+async def test_get_media_entity_maps_room(hass: HomeAssistant, fake_server: FakeServer,
+                                          loaded) -> None:
+    fake_server.reply("GET", "/api/v1/media", 200, {"sections": []})
+    await act(hass, "get_media", True, entity_id=KITCHEN)
+    assert got(fake_server, "/api/v1/media") == ["/api/v1/media?room_id=RINCON_B"]
+
+
+async def test_get_media_rejects_unknown_section(hass: HomeAssistant, loaded) -> None:
+    with pytest.raises(vol.Invalid):
+        await act(hass, "get_media", True, sections=["bogus"])
+
+
+async def test_play_with_ref_posts_queue_items(hass: HomeAssistant, fake_server: FakeServer,
+                                               loaded) -> None:
+    fake_server.reply("POST", "/api/v1/groups/{g}/queue/items", 202, {"accepted": True})
+    await act(hass, "play", entity_id=KITCHEN, item={"ref": "sonos:fav:3", "title": "x"})
+    assert sent(fake_server) == [("POST", "/api/v1/groups/RINCON_A/queue/items",
+                                  {"ref": "sonos:fav:3", "mode": "play_now"})]
+
+
+async def test_item_needs_ref_or_uri(hass: HomeAssistant, loaded) -> None:
+    with pytest.raises(vol.Invalid):
+        await act(hass, "play", entity_id=KITCHEN, item={"title": "x"})

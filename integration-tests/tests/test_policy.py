@@ -72,6 +72,9 @@ ANYONE = [
     ("GET", "/api/v1/history/recent?limit=10&room_id=RINCON_A"),
     ("GET", "/api/v1/suggestions"),
     ("GET", "/api/v1/suggestions?limit=10&room_id=RINCON_A"),
+    ("GET", "/api/v1/media"),
+    ("GET", "/api/v1/media?sections=favorites&limit=3&room_id=r"),
+    ("GET", "/api/v1/media?sections=favorites%2Crecent&limit=5"),
 ]
 
 ADMIN = [
@@ -146,6 +149,9 @@ DENIED = [
     ("GET", "/api/v1/settings/secret"),
     ("GET", "/api/v1/history/recent?x=1"),
     ("GET", "/api/v1/suggestions?x=1"),
+    ("GET", "/api/v1/media?x=1"),
+    ("GET", "/api/v1/media?sections=favorites&token=abc"),
+    ("POST", "/api/v1/media"),
     ("GET", "/api/v1/history"),
     ("DELETE", "/api/v1/settings/location"),
     ("GET", "/api/v1/automations/a1/runs?limit=5"),

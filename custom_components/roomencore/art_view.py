@@ -16,6 +16,7 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.http import KEY_HASS
 
+from .art_url import ART_PATH
 from .const import DOMAIN
 
 HEADERS = {
@@ -35,7 +36,7 @@ def _entry_for(hass: HomeAssistant, key: str):
 
 
 class ArtView(HomeAssistantView):
-    url = "/api/roomencore/art"
+    url = ART_PATH
     name = "api:roomencore:art"
     requires_auth = False
 

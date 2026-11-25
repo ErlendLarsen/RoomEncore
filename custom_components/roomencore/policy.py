@@ -69,6 +69,7 @@ ROUTES: list[tuple[str, re.Pattern[str], bool, frozenset[str]]] = [
         # api/history.py (M5b): reading is for anyone; clearing and the switch are admin
         ("GET", "/history/recent", False, frozenset({"limit", "room_id"})),
         ("GET", "/suggestions", False, frozenset({"limit", "room_id"})),
+        ("GET", "/media", False, frozenset({"sections", "limit", "room_id"})),
         ("DELETE", "/history", True, frozenset()),
         ("PUT", "/settings/history", True, frozenset()),
         # api/music_v2.py (music providers, 0.5)
