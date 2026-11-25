@@ -5,7 +5,7 @@ export interface CardConfig { type?: string; entity?: string; room?: string; ent
 export interface Resolved { group: Group | null; label: string | null }
 
 /** The RoomEncore room id behind a media_player entity (its registry unique_id), asked once per entity.
- *  A failure or another platform caches `null`. */
+ *  The caller stores the result (a failure or another platform gives `null`); this only reads the cache. */
 export async function lookupRoomId(hass: HassLike, entity: string, cache: Map<string, string | null>): Promise<string | null> {
   if (cache.has(entity)) return cache.get(entity)!;
   let id: string | null = null;
@@ -39,11 +39,4 @@ export function pickGroup(state: HouseholdState, hass: HassLike | null, cfg: Car
   const groups = Object.values(state.groups).sort((a, b) =>
     Number(b.playback === "playing") - Number(a.playback === "playing") || a.name.localeCompare(b.name));
   return { group: groups[0] ?? null, label: null };
-}
-
-/** Async convenience: look the entity up (cached), then pick. */
-export async function resolveGroup(state: HouseholdState, hass: HassLike, cfg: CardConfig, cache: Map<string, string | null>): Promise<Resolved> {
-  const id = cfg.entity ? await lookupRoomId(hass, cfg.entity, cache) : null;
-  if (cfg.entity) cache.set(cfg.entity, id);
-  return pickGroup(state, hass, cfg, id);
 }

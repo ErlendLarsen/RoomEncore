@@ -41,6 +41,7 @@ export abstract class RoomEncoreCardBase extends HTMLElement {
   private lookupGen = 0;
   private lookingUp = false;
   private pending = true;
+  private connection: unknown = null;
   private unlisten: Array<() => void> = [];
   private toastText = "";
   private toastSeq = 0;
@@ -84,6 +85,7 @@ export abstract class RoomEncoreCardBase extends HTMLElement {
   set hass(hass: HassLike) {
     this.current = hass;
     this.toggleAttribute("dark", hass.themes?.darkMode === true);
+    if (this.session && hass.connection !== this.connection) this.stop(); // a new HA connection: subscribe again
     if (this.session) { this.session.setHass(hass); this.refresh(); } else this.start();
   }
 
@@ -103,6 +105,7 @@ export abstract class RoomEncoreCardBase extends HTMLElement {
 
   private start() {
     if (this.session || !this.current || !this.isConnected) return;
+    this.connection = this.current.connection;
     const session = this.session = acquireSession(this.current, this.config.entry_id);
     this.unlisten = [session.store.subscribe((e) => { if (e.type === "change") this.refresh(); }), session.onChange(() => this.paint())];
     this.refresh(); // the store may already hold data

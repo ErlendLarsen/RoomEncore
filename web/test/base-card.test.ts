@@ -100,6 +100,16 @@ describe("RoomEncoreCardBase", () => {
     expect(f.unsub).toHaveBeenCalledTimes(2);
   });
 
+  it("a new hass connection restarts the session", async () => {
+    const { f, el } = await mount({});
+    const g = fakeHass({ routes: { "GET /api/v1/state": { status: 200, body: multiHousehold() } } });
+    el.hass = g.hass;
+    await settle();
+    expect(f.unsub).toHaveBeenCalledTimes(1);
+    expect(g.subs).toHaveLength(1);
+    expect(text(el)).toContain("B kitchen");
+  });
+
   it("unhandled events toast", async () => {
     const { el } = await mount({});
     el.shadowRoot!.querySelector(".g")!.dispatchEvent(new CustomEvent("playlist-add", { bubbles: true, composed: true }));
