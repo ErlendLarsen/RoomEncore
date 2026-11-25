@@ -66,7 +66,14 @@ class AutomationStore:
                                (id, name, json.dumps(body)))
         return self.get(id)
 
+    def duplicate(self, id: str) -> Automation:
+        src = self.get(id).to_dict()
+        del src["id"]
+        return self.create({**src, "name": f"{src['name']} copy", "enabled": False})
+
     def update(self, id: str, draft: dict[str, Any]) -> Automation:
+        if "enabled" not in draft:  # the editor's draft leaves it out; keep what is stored
+            draft = {**draft, "enabled": self.get(id).enabled}
         body = self.validate(draft)
         with self._conn:
             cur = self._conn.execute("UPDATE automations SET name = ?, body = ? WHERE id = ?",

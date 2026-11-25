@@ -66,6 +66,7 @@ ANYONE = [
     ("GET", "/api/v1/automations/a1/runs"),
     ("POST", "/api/v1/automations/a1/run"),
     ("PUT", "/api/v1/automations/a1/enabled"),
+    ("POST", "/api/v1/automations/a1/test"),
     ("GET", "/api/v1/settings"),
     ("GET", "/api/v1/settings/timezones"),
     ("GET", "/api/v1/history/recent"),
@@ -79,6 +80,8 @@ ANYONE = [
 
 ADMIN = [
     ("POST", "/api/v1/automations"),
+    ("POST", "/api/v1/automations/a1/duplicate"),
+    ("POST", "/api/v1/automations/test"),
     ("PUT", "/api/v1/automations/a1"),
     ("DELETE", "/api/v1/automations/a1"),
     ("PUT", "/api/v1/settings/location"),

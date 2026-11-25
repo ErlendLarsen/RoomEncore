@@ -14,6 +14,7 @@ from tests.test_services import act, setup
 
 WAKE = {"id": "a1", "name": "Wake", "enabled": True, "triggers": [], "conditions": [],
         "actions": [], "last_run": None}
+TESTED = {"ok": True, "error": None, "conditions_met": True}
 
 
 @pytest.fixture
@@ -24,6 +25,8 @@ async def loaded(hass: HomeAssistant, fake_server: FakeServer):
     fake_server.reply("PUT", "/api/v1/settings/location", 200, {"accepted": True})
     fake_server.reply("PUT", "/api/v1/automations/{a}/enabled", 200, {**WAKE, "enabled": False})
     fake_server.reply("POST", "/api/v1/automations/{a}/run", 202, {"accepted": True})
+    fake_server.reply("POST", "/api/v1/automations/{a}/duplicate", 201, {**WAKE, "id": "a2"})
+    fake_server.reply("POST", "/api/v1/automations/{a}/test", 200, TESTED)
     await hass.config.async_update(latitude=59.9, longitude=10.7, time_zone="Europe/Oslo")
     entry = await setup(hass, fake_server)
     yield entry
@@ -81,3 +84,15 @@ async def test_action_needs_one_target(hass: HomeAssistant, loaded) -> None:
         await act(hass, "run_automation", automation_id="a1",
                   entity_id="switch.roomencore_a1")
     assert hass.services.has_service(DOMAIN, "set_automation_enabled")
+
+
+@pytest.mark.parametrize("target", [{"automation_id": "a1"},
+                                    {"entity_id": "switch.roomencore_a1"},
+                                    {"entity_id": "button.roomencore_run_a1"}])
+async def test_duplicate_and_test(hass: HomeAssistant, loaded, fake_server: FakeServer,
+                                  target) -> None:
+    assert await act(hass, "duplicate_automation", **target) is None
+    assert await act(hass, "test_automation", response=True, **target) == TESTED
+    assert calls(fake_server, "/api/v1/automations") == [
+        ("POST", "/api/v1/automations/a1/duplicate", None),
+        ("POST", "/api/v1/automations/a1/test", None)]

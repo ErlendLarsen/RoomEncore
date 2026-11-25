@@ -237,3 +237,90 @@ async def test_start_and_stop_listen_for_events(h):
     await eng.drain()
     await eng.stop()
     assert len(runs(h, a)) == 1
+
+
+async def test_test_runs_actions_and_reports_conditions(h):
+    cond = {"type": "room_playing", "room": "RINCON_A", "playing": True}
+    a = h.add(enabled=False, cooldown_s=600, conditions=[cond])
+    h.engine._last_fire[a.id] = h.clock.t
+    out = await h.engine.test(a)
+    assert h.store.snapshot().rooms["RINCON_C"].muted is True
+    assert out["done"] is True and out["ok"] is True and out["error"] is None
+    assert out["would_run"] is False
+    assert [(c["type"], c["met"]) for c in out["conditions"]] == [("room_playing", False)]
+    assert out["conditions"][0]["label"]
+    assert runs(h, a) == []
+    assert a.id not in h.engine._active
+
+
+async def test_test_would_run_true_without_conditions(h):
+    a = h.add()
+    out = await h.engine.test(a)
+    assert out["would_run"] is True and out["conditions"] == []
+
+
+async def test_test_emits_no_automation_ran(h):
+    a = h.add()
+    seen = []
+
+    async def watch():
+        async with h.store.subscribe() as sub:
+            async for e in sub:
+                seen.append(e)
+
+    t = asyncio.create_task(watch())
+    await asyncio.sleep(0)
+    await h.engine.test(a)
+    await asyncio.sleep(0.01)
+    t.cancel()
+    assert not any(isinstance(e, AutomationRan) for e in seen)
+
+
+async def test_test_reports_skipped_rooms_and_failures(h):
+    a = h.add(actions=[{"type": "mute", "rooms": ["RINCON_C", "RINCON_X"], "muted": True}])
+    out = await h.engine.test(a)
+    assert out["ok"] is True and "RINCON_X" in out["error"]
+    bad = h.add("B", actions=[{"type": "set_volume", "rooms": ["RINCON_C"], "volume": 5}])
+    h.fake.fail_next(RuntimeError("speaker said no"))
+    out = await h.engine.test(bad)
+    assert (out["ok"], out["error"]) == (False, "speaker said no")
+
+
+async def test_test_self_reference_fails(h):
+    me = h.add("Me", actions=[{"type": "run_automation", "automation_id": "me"}])
+    out = await h.engine.test(me)
+    assert out["ok"] is False and "itself" in out["error"]
+
+
+async def test_test_slow_action_returns_not_done_and_finishes_unlogged(tmp_path):
+    gate = asyncio.Event()
+
+    async def slow(_s: float) -> None:
+        await gate.wait()
+
+    h = await Harness(tmp_path, sleep=slow).start()
+    a = h.add(actions=[{"type": "wait", "seconds": 5},
+                       {"type": "mute", "rooms": ["RINCON_C"], "muted": True}])
+    out = await h.engine.test(a, wait=0.01)
+    assert out["done"] is False and out["ok"] is None and out["error"] is None
+    assert h.store.snapshot().rooms["RINCON_C"].muted is False
+    gate.set()
+    await h.engine.drain()
+    assert h.store.snapshot().rooms["RINCON_C"].muted is True
+    assert runs(h, a) == []
+    assert a.id not in h.engine._active
+
+
+async def test_test_cancelled_by_stop_reports_not_done(tmp_path):
+    gate = asyncio.Event()
+
+    async def slow(_s: float) -> None:
+        await gate.wait()
+
+    h = await Harness(tmp_path, sleep=slow).start()
+    a = h.add(actions=[{"type": "wait", "seconds": 5}])
+    pending = asyncio.create_task(h.engine.test(a, wait=5))
+    await asyncio.sleep(0.01)
+    await h.engine.stop()
+    out = await pending
+    assert out["done"] is False and out["ok"] is None

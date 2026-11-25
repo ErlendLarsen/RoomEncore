@@ -28,3 +28,9 @@ export type AutomationMessage =
   | { type: "automations_changed" }
   | { type: "settings_changed" }
   | { type: "automation_ran"; id: string; name: string; ok: boolean; error: string | null; trigger: string };
+
+/** What POST /automations/test and /automations/{id}/test return after a real test run. */
+export interface TestResult {
+  done: boolean; ok: boolean | null; error: string | null;
+  conditions: { type: string; label: string; met: boolean }[]; would_run: boolean;
+}

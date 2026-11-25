@@ -1,13 +1,15 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import type { ApiClient, Automation, AutomationDraft, Catalog, CatalogType, MediaItem, Room, Scene, Step } from "@roomencore/client";
+import type { ApiClient, Automation, AutomationDraft, Catalog, CatalogType, MediaItem, Room, Scene, Step, TestResult } from "@roomencore/client";
 import { defaultConfig } from "../automation-form";
 import { icon } from "../icons";
 import { parts, shared } from "../shared";
 import "./run-log";
+import { conditionsLine, testLine } from "./test-result";
 import { fieldInput, type Choices } from "./step-fields";
 
-type Api = Pick<ApiClient, "automationCatalog" | "favorites" | "playlists" | "createAutomation" | "updateAutomation" | "deleteAutomation" | "automationRuns">;
+type Api = Pick<ApiClient, "automationCatalog" | "favorites" | "playlists" | "createAutomation" | "updateAutomation" | "deleteAutomation" | "automationRuns"
+  | "duplicateAutomation" | "testAutomation">;
 type Section = "triggers" | "conditions" | "actions";
 const SECTIONS: { key: Section; title: string; add: string }[] = [
   { key: "triggers", title: "When", add: "Add a trigger" },
@@ -50,6 +52,9 @@ export class AutomationEditor extends LitElement {
     .danger { margin-top: var(--s5); display: flex; gap: var(--s2); }
     .del { flex: 1; border-radius: 999px; font-size: 15px; font-weight: 500; color: var(--danger); background: var(--track); }
     .del[data-confirm] { background: var(--danger); color: var(--bg); }
+    .tools { margin-top: var(--s4); display: flex; gap: var(--s2); align-items: center; }
+    .tool { padding: 0 var(--s4); min-height: 44px; border-radius: 999px; font-size: 15px; font-weight: 500; background: var(--track); }
+    .note, .result { margin: var(--s2) 0 0; font-size: 13px; color: var(--fg-2); }
     .keep { padding: 0 var(--s4); border-radius: 999px; font-size: 15px; background: var(--track); }
     .err { margin: var(--s3) 0 0; font-size: 13px; color: var(--danger); }
   `];
@@ -69,9 +74,12 @@ export class AutomationEditor extends LitElement {
   @state() private confirming = false;
   @state() private busy = false;
   @state() private error = "";
+  @state() private testing = false;
+  @state() private tested: string[] = [];
 
   willUpdate(changed: Map<string, unknown>) {
-    if (changed.has("open") && this.open) void this.reset();
+    if ((changed.has("open") || changed.has("automation")) && this.open) void this.reset();
+    else if ((changed.has("name") || changed.has("steps")) && !this.testing) this.tested = [];  // stale once edited
   }
 
   private async reset() {
@@ -79,7 +87,7 @@ export class AutomationEditor extends LitElement {
     this.name = a?.name ?? "";
     this.steps = { triggers: (a?.triggers ?? []).map((s) => ({ ...s })), conditions: (a?.conditions ?? []).map((s) => ({ ...s })),
       actions: (a?.actions ?? []).map((s) => ({ ...s })) };
-    this.confirming = false; this.busy = false; this.error = "";
+    this.confirming = false; this.busy = false; this.error = ""; this.testing = false; this.tested = [];
     const api = this.api;
     if (!api) return;
     try {
@@ -123,6 +131,32 @@ export class AutomationEditor extends LitElement {
   private save() {
     const d = this.draft(), id = this.automation?.id;
     if (d) void this.run((api) => (id ? api.updateAutomation(id, d) : api.createAutomation(d)), "Couldn't save the automation. Try again.");
+  }
+
+  private async duplicate() {
+    const id = this.automation?.id, api = this.api;
+    if (!id || !api || this.busy) return;
+    this.busy = true; this.error = "";
+    try {
+      const copy = await api.duplicateAutomation(id);
+      this.dispatchEvent(new CustomEvent("duplicated", { detail: copy, bubbles: true, composed: true }));
+    } catch (e) {
+      const err = e as { status?: number; message?: string };
+      this.error = err.status === 400 && err.message ? err.message : "Couldn't duplicate the automation. Try again.";
+    } finally { this.busy = false; }
+  }
+
+  private async testNow() {
+    const d = this.draft(), api = this.api, id = this.automation?.id;
+    if (!d || !api || this.testing) return;
+    this.testing = true; this.tested = [];
+    try {
+      const r: TestResult = await api.testAutomation(id ? { ...d, id } : d);
+      this.tested = [testLine(r), conditionsLine(r)].filter((l): l is string => !!l);
+    } catch (e) {
+      const err = e as { status?: number; message?: string };
+      this.tested = [err.status === 400 && err.message ? err.message : "Couldn't run the test."];
+    } finally { this.testing = false; }
   }
 
   private askDelete() {
@@ -183,6 +217,12 @@ export class AutomationEditor extends LitElement {
             enterkeyhint="done" .value=${this.name} @input=${(e: Event) => { this.name = (e.target as HTMLInputElement).value; }} />
           ${SECTIONS.map((s) => this.section(s.key, s.title, s.add, c))}
           ${this.error ? html`<p class="err" role="alert">${this.error}</p>` : nothing}
+          <div class="tools">
+            <button class="tool" data-test ?disabled=${!this.draft() || this.testing} @click=${() => void this.testNow()}>Test now</button>
+            ${editing ? html`<button class="tool" data-duplicate ?disabled=${this.busy} @click=${() => void this.duplicate()}>Duplicate</button>` : nothing}
+          </div>
+          <p class="note" data-test-note>Runs the real actions.</p>
+          ${this.tested.length ? html`<p class="result" data-test-result role="status">${this.tested.join(" ")}</p>` : nothing}
           ${editing ? html`<div class="danger">
             ${this.confirming ? html`<button class="keep" @click=${() => { this.confirming = false; }}>Keep</button>` : nothing}
             <button class="del" ?data-confirm=${this.confirming} data-delete ?disabled=${this.busy}

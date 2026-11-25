@@ -62,6 +62,16 @@ async def create_automation(draft: Draft, autos: Automations, store: Store) -> d
     return _out(a, autos)
 
 
+@router.post("/test")
+async def test_draft(draft: Draft, autos: Automations, engine: Runner) -> dict:
+    body = autos.validate(draft)
+    aid = draft.get("id")
+    if not isinstance(aid, str) or not any(a.id == aid for a in autos.list()):
+        aid = ":draft"  # slugify never makes this, so it cannot match a saved automation
+    a = Automation.from_dict({**body, "id": aid, "name": draft["name"].strip()})
+    return await engine.test(a)
+
+
 @router.get("/{aid}")
 async def get_automation(aid: str, autos: Automations) -> dict:
     return _out(autos.get(aid), autos)
@@ -70,6 +80,13 @@ async def get_automation(aid: str, autos: Automations) -> dict:
 @router.put("/{aid}")
 async def update_automation(aid: str, draft: Draft, autos: Automations, store: Store) -> dict:
     a = autos.update(aid, draft)
+    store.automations_changed()
+    return _out(a, autos)
+
+
+@router.post("/{aid}/duplicate", status_code=201)
+async def duplicate_automation(aid: str, autos: Automations, store: Store) -> dict:
+    a = autos.duplicate(aid)
     store.automations_changed()
     return _out(a, autos)
 
@@ -99,3 +116,8 @@ async def run_automation(aid: str, autos: Automations, engine: Runner) -> dict:
 async def list_runs(aid: str, autos: Automations) -> list[dict]:
     autos.get(aid)
     return autos.runs(aid)
+
+
+@router.post("/{aid}/test")
+async def test_saved(aid: str, autos: Automations, engine: Runner) -> dict:
+    return await engine.test(autos.get(aid))
