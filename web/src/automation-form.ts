@@ -65,7 +65,8 @@ function action(s: Step, n: Names): string {
       : `${rooms(n, s.rooms)} volume ${Number(s.delta) >= 0 ? "+" : ""}${s.delta}`;
     case "mute": return `${s.muted ? "mute" : "unmute"} ${rooms(n, s.rooms)}`;
     case "group": return `group with ${n.room(s.coordinator)}`;
-    case "ungroup": return `ungroup ${rooms(n, s.rooms)}`;
+    case "ungroup": return Array.isArray(s.rooms) && s.rooms.length ? `ungroup ${rooms(n, s.rooms)}` : "ungroup all";
+    case "restore_grouping": return "restore grouping";
     case "wait": return `wait ${s.seconds}s`;
     case "run_automation": return "run another automation";
     default: return s.type;
