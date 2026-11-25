@@ -169,3 +169,21 @@ corrected later. Each entry says what I decided, why, and how to undo it.
 55. **A configured playlist that can't be found shows "Playlist not found: X"** with no back
     button. Without a configured playlist, the picker's back returns to the list.
 56. **Cards show a live preview in HA's card picker** (`preview: true`).
+
+### Settled while building and releasing small cards (0.9.0)
+
+57. **Build rulings C1–C10 are kept as made.** They are listed in PR #20. In short:
+    - The queue card renders `<re-queue inline open>`.
+    - The store resets `authRequired` on start.
+    - The session waits for the art key.
+    - The queue and now-playing cards share `queue-holder.ts`.
+    - `re-playlist` gets `noBack`.
+    - Group resolution is synchronous and cached.
+    - The light and dark tokens follow HA's `dark` flag.
+
+    Undo: revert the commits named in PR #20.
+58. **A failed playlist load shows an error row with Retry**, not "No playlists". The final review found this.
+59. **The now-playing card's room-name tweak was left out.** It was an optional final-review item with no concrete fix, and the card shows the room already.
+60. **Released as 0.9.0 with no `MIN_SERVER` bump**, since the server and websocket are unchanged. PR #20 (feature) and PR #21 (release) were merged with merge commits, and `v0.9.0` is tagged. The owner approved both merges and the release beforehand.
+61. **0.9.0 installed on HA (2026-11-25):** add-on files copied to `<ha-addons>/roomencore`, app updated to 0.9.0, integration replaced from the release zip, HA restarted. Health shows 0.9.0 and the log has no RoomEncore errors. Undo: the 0.8.0 integration backup is in the session scratchpad (`rel090/backup-080`); reinstall it and the 0.8.0 add-on files.
+62. **The small cards went on `scratch-dashboard`, not on the House Music page.** A new sections view `small-cards` holds all four cards on Bathroom. The House Music page keeps the full panel (the owner's guard: it must never be dropped). Checked in the browser with nothing played: all four render live, and the console shows no errors. Undo: delete the `small-cards` view.
