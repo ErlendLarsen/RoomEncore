@@ -92,24 +92,41 @@ class AutomationStore:
             raise NotFound(f"unknown automation {id}")
 
     def add_run(self, id: str, trigger: str, ok: bool, error: str | None, at: float) -> None:
+        self._insert(id, trigger, int(ok), error, None, at)
+
+    def add_skip(self, id: str, trigger: str, reason: str, at: float) -> None:
+        self._insert(id, trigger, 0, None, reason, at)
+
+    def _insert(self, id: str, trigger: str, ok: int, error: str | None,
+                skipped: str | None, at: float) -> None:
+        """Insert a row, then trim that kind (real runs vs skips) to RUN_LOG_SIZE."""
+        kind = "skipped IS NULL" if skipped is None else "skipped IS NOT NULL"
         with self._conn:
             self._conn.execute(
-                "INSERT INTO automation_runs (automation_id, at, trigger, ok, error)"
-                " VALUES (?, ?, ?, ?, ?)", (id, at, trigger, int(ok), error))
+                "INSERT INTO automation_runs (automation_id, at, trigger, ok, error, skipped)"
+                " VALUES (?, ?, ?, ?, ?, ?)", (id, at, trigger, ok, error, skipped))
             self._conn.execute(
-                "DELETE FROM automation_runs WHERE automation_id = ? AND id NOT IN"
-                " (SELECT id FROM automation_runs WHERE automation_id = ?"
+                f"DELETE FROM automation_runs WHERE automation_id = ? AND {kind} AND id NOT IN"
+                f" (SELECT id FROM automation_runs WHERE automation_id = ? AND {kind}"
                 "  ORDER BY at DESC, id DESC LIMIT ?)", (id, id, RUN_LOG_SIZE))
 
     def runs(self, id: str, limit: int = RUN_LOG_SIZE) -> list[dict[str, Any]]:
         rows = self._conn.execute(
-            "SELECT at, trigger, ok, error FROM automation_runs WHERE automation_id = ?"
+            "SELECT at, trigger, ok, error, skipped FROM automation_runs WHERE automation_id = ?"
             " ORDER BY at DESC, id DESC LIMIT ?", (id, limit)).fetchall()
-        return [{"at": at, "trigger": t, "ok": bool(ok), "error": err} for at, t, ok, err in rows]
+        return [_run(r) for r in rows]
 
     def last_run(self, id: str) -> dict[str, Any] | None:
-        runs = self.runs(id, 1)
-        return runs[0] if runs else None
+        row = self._conn.execute(
+            "SELECT at, trigger, ok, error, skipped FROM automation_runs"
+            " WHERE automation_id = ? AND skipped IS NULL ORDER BY at DESC, id DESC LIMIT 1",
+            (id,)).fetchone()
+        return _run(row) if row else None
+
+
+def _run(r: tuple) -> dict[str, Any]:
+    at, trigger, ok, error, skipped = r
+    return {"at": at, "trigger": trigger, "ok": bool(ok), "error": error, "skipped": skipped}
 
 
 def _decode(id: str, name: str, body: str) -> Automation:

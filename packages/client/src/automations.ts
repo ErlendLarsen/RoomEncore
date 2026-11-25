@@ -16,7 +16,7 @@ export type Step = { type: string } & Record<string, unknown>;
 export interface AutomationDraft {
   name: string; triggers: Step[]; conditions: Step[]; actions: Step[]; cooldown_s?: number;
 }
-export interface Run { at: number; trigger: string; ok: boolean; error: string | null }
+export interface Run { at: number; trigger: string; ok: boolean; error: string | null; skipped?: string | null }
 export interface Automation extends AutomationDraft {
   id: string; enabled: boolean; last_run?: Run | null;
 }

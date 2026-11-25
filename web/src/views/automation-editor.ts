@@ -4,9 +4,10 @@ import type { ApiClient, Automation, AutomationDraft, Catalog, CatalogType, Medi
 import { defaultConfig } from "../automation-form";
 import { icon } from "../icons";
 import { parts, shared } from "../shared";
+import "./run-log";
 import { fieldInput, type Choices } from "./step-fields";
 
-type Api = Pick<ApiClient, "automationCatalog" | "favorites" | "playlists" | "createAutomation" | "updateAutomation" | "deleteAutomation">;
+type Api = Pick<ApiClient, "automationCatalog" | "favorites" | "playlists" | "createAutomation" | "updateAutomation" | "deleteAutomation" | "automationRuns">;
 type Section = "triggers" | "conditions" | "actions";
 const SECTIONS: { key: Section; title: string; add: string }[] = [
   { key: "triggers", title: "When", add: "Add a trigger" },
@@ -187,6 +188,7 @@ export class AutomationEditor extends LitElement {
             <button class="del" ?data-confirm=${this.confirming} data-delete ?disabled=${this.busy}
               @click=${() => this.askDelete()}>${this.confirming ? "Delete automation?" : "Delete automation"}</button>
           </div>` : nothing}
+          ${editing && this.open ? html`<re-run-log .api=${this.api} .automationId=${this.automation!.id}></re-run-log>` : nothing}
         </div>
       </div>
     </div>`;

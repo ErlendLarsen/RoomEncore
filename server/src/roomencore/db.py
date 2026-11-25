@@ -14,6 +14,7 @@ MIGRATIONS: list[str] = [
     " provider TEXT NOT NULL, group_id TEXT NOT NULL, rooms TEXT NOT NULL,"
     " origin TEXT NOT NULL, context TEXT)",
     "CREATE INDEX plays_at ON plays(at)",
+    "ALTER TABLE automation_runs ADD COLUMN skipped TEXT",
 ]
 
 

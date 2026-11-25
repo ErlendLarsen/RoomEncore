@@ -64,6 +64,44 @@ async def test_false_condition_blocks(h):
     assert not h.engine._fire(a, "time")
 
 
+async def test_cooldown_skip_is_logged_with_reason(h):
+    a = h.add(triggers=AT7, cooldown_s=60)
+    assert h.engine._fire(a, "time")
+    await h.engine.drain()
+    h.clock.t += 30
+    assert not h.engine._fire(a, "time")
+    skip = runs(h, a)[0]
+    assert skip["skipped"] == "cooldown, 30 s left" and skip["trigger"] == "time"
+    assert skip["at"] == h.clock.now.timestamp()
+
+
+async def test_condition_skip_names_the_condition(h):
+    cond = {"type": "room_playing", "room": "RINCON_A", "playing": True}
+    a = h.add(triggers=AT7, conditions=[cond])
+    assert not h.engine._fire(a, "time")
+    label = h.automations.registry.conditions["room_playing"].label
+    assert runs(h, a)[0]["skipped"] == f"condition not met: {label}"
+
+
+async def test_skip_for_a_deleted_automation_is_not_logged(h):
+    cond = {"type": "room_playing", "room": "RINCON_A", "playing": True}
+    a = h.add(triggers=AT7, conditions=[cond])
+    h.automations.delete(a.id)
+    assert not h.engine._fire(a, "time")
+    assert runs(h, a) == []
+
+
+async def test_loop_guard_and_manual_run_log_no_skip(h):
+    a = h.add(triggers=AT7, cooldown_s=0, actions=[{"type": "wait", "seconds": 1}])
+    assert h.engine._fire(a, "time")
+    assert not h.engine._fire(a, "time")  # active: loop guard
+    await h.engine.drain()
+    assert not h.engine._fire(a, "time")  # settling
+    await h.engine.run(a.id)
+    assert all(r["skipped"] is None for r in runs(h, a))
+    assert len(runs(h, a)) == 2
+
+
 async def test_loop_guard_and_settle(h, tmp_path):
     gate = asyncio.Event()
 
