@@ -162,8 +162,8 @@ corrected later. Each entry says what I decided, why, and how to undo it.
 52. **The 30 s retry after a refused connection has no timer.** The session notes when it was
     refused, and the next `hass` update after 30 s restarts the store. HA sends `hass` updates
     often, so this retries about as soon as a timer would, and nothing is left running.
-53. **The search card opens albums/artists in place** (`re-music-detail`) and Sonos playlists in
-    `re-playlist`; anything else, and "more", shows "Open RoomEncore to do that".
+53. **The search card opens albums/artists in place** (`re-music-detail`, the `pushed` event);
+    every other result, and "more", shows "Open RoomEncore to do that". (amended: ruling C7)
 54. **A failed entity lookup is cached too**, so a card doesn't ask HA again on every update; the
     friendly-name fallback is used instead.
 55. **A configured playlist that can't be found shows "Playlist not found: X"** with no back

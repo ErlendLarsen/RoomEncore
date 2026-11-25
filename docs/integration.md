@@ -313,7 +313,7 @@ Four small dashboard cards ship in the same `roomencore-panel.js` resource as th
 | `room` | A room name, used when `entity` is not set. |
 | `entry_id` | The integration entry to use, if you have more than one. |
 
-Now playing (`roomencore-now-playing`): art, title, transport and volume.
+Now playing (`roomencore-now-playing`): art, title, transport and volume. Tapping the card opens the full now-playing sheet; when nothing is playing it shows "Nothing playing in <room>".
 
 ```yaml
 type: custom:roomencore-now-playing
