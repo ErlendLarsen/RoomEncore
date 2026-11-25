@@ -35,6 +35,27 @@ describe("run log", () => {
     expect(r[4]).toMatch(/Failed: unknown error$/);
   });
 
+  it("shows midnight as 00, not 24", async () => {
+    const at = new Date(2026, 10, 23, 0, 5).getTime() / 1000;
+    expect(rows(await mount(async () => [{ at, trigger: "time", ok: true, error: null }]))[0]).toContain("00:05");
+  });
+
+  it("drops a stale response after the id changes", async () => {
+    let release!: (r: Run[]) => void;
+    const el = document.createElement("re-run-log") as RunLog;
+    el.api = { automationRuns: vi.fn((id: string) => id === "a1"
+      ? new Promise<Run[]>((r) => { release = r; })
+      : Promise.resolve([{ at: 1, trigger: "b-trigger", ok: true, error: null }])) };
+    el.automationId = "a1";
+    document.body.append(el);
+    await el.updateComplete;
+    el.automationId = "b2";
+    await el.updateComplete; await tick();
+    release([{ at: 1, trigger: "a-trigger", ok: true, error: null }]);
+    await tick(); await el.updateComplete;
+    expect(rows(el)[0]).toContain("b-trigger");
+  });
+
   it("shows only the newest 20", async () => {
     const runs = Array.from({ length: 25 }, (_, i) => ({ at: i, trigger: "time", ok: true, error: null }));
     expect(rows(await mount(async () => runs))).toHaveLength(20);

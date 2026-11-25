@@ -83,6 +83,14 @@ async def test_condition_skip_names_the_condition(h):
     assert runs(h, a)[0]["skipped"] == f"condition not met: {label}"
 
 
+async def test_skip_for_a_deleted_automation_is_not_logged(h):
+    cond = {"type": "room_playing", "room": "RINCON_A", "playing": True}
+    a = h.add(triggers=AT7, conditions=[cond])
+    h.automations.delete(a.id)
+    assert not h.engine._fire(a, "time")
+    assert runs(h, a) == []
+
+
 async def test_loop_guard_and_manual_run_log_no_skip(h):
     a = h.add(triggers=AT7, cooldown_s=0, actions=[{"type": "wait", "seconds": 1}])
     assert h.engine._fire(a, "time")

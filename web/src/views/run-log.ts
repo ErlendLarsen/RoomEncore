@@ -10,7 +10,7 @@ function status(r: Run): string {
   if (r.skipped) return `Skipped: ${r.skipped}`;
   return `Failed: ${r.error ?? "unknown error"}`;
 }
-const when = (at: number) => new Date(at * 1000).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false });
+const when = (at: number) => new Date(at * 1000).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 
 /** The last runs of one automation, newest first, with why each ran, was skipped or failed. */
 @customElement("re-run-log")
@@ -32,9 +32,14 @@ export class RunLog extends LitElement {
   }
 
   private async load() {
-    if (!this.api || !this.automationId) return;
+    const id = this.automationId;
+    if (!this.api || !id) return;
     this.failed = false;
-    try { this.runs = (await this.api.automationRuns(this.automationId)).slice(0, SHOWN); } catch { this.failed = true; }
+    this.runs = null;
+    try {
+      const runs = await this.api.automationRuns(id);
+      if (id === this.automationId) this.runs = runs.slice(0, SHOWN);
+    } catch { if (id === this.automationId) this.failed = true; }
   }
 
   render() {

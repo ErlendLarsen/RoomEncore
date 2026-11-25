@@ -200,7 +200,11 @@ class Engine:
         return True
 
     def _skip(self, a: Automation, trigger: str, reason: str) -> bool:
-        self.automations.add_skip(a.id, trigger, reason, self._now().timestamp())
+        try:
+            self.automations.get(a.id)
+            self.automations.add_skip(a.id, trigger, reason, self._now().timestamp())
+        except NotFound:
+            pass  # deleted while a trigger was being checked
         return False
 
     async def run(self, id: str, trigger: str = "manual") -> RunResult:
