@@ -7,33 +7,9 @@ import type { AppRoot } from "../src/app-root";
 import type { ServicesSheet } from "../src/views/services-sheet";
 import { artSrc, setArtBuilder, webArtSrc } from "../src/art";
 import { group, household } from "./fixtures";
+import { fakeHass } from "./ha-fake";
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
-
-/** A fake `hass`: callWS answers `roomencore/request` from `routes` (by "METHOD /path"), and subscribe hands out `push`. */
-function fakeHass(opts: { admin?: boolean; routes?: Record<string, { status: number; body?: unknown }>;
-  info?: () => Promise<unknown> } = {}) {
-  const sent: Array<Record<string, unknown>> = [];
-  const subs: Array<Record<string, unknown>> = [];
-  let listener: ((m: unknown) => void) | null = null;
-  const unsub = vi.fn();
-  const routes = { "GET /api/v1/state": { status: 200, body: household() }, "GET /api/v1/scenes": { status: 200, body: [] }, ...opts.routes };
-  const hass: HassLike = {
-    user: { is_admin: opts.admin ?? true },
-    callWS: vi.fn(async (msg: Record<string, unknown>) => {
-      sent.push(msg);
-      if (msg.type === "roomencore/info") return opts.info ? opts.info() : { art_key: "k 1", entry_id: "e1" };
-      const r = routes[`${String(msg.method)} ${String(msg.path)}` as keyof typeof routes];
-      return r ?? { status: 404, body: { error: "not_found", detail: "no route" } };
-    }) as HassLike["callWS"],
-    connection: {
-      subscribeMessage: vi.fn(async (cb: (m: unknown) => void, msg: Record<string, unknown>) => {
-        subs.push(msg); listener = cb; return unsub;
-      }) as HassLike["connection"]["subscribeMessage"],
-    },
-  };
-  return { hass, sent, subs, unsub, push: (m: unknown) => listener?.(m) };
-}
 
 afterEach(() => { document.body.innerHTML = ""; localStorage.clear(); setArtBuilder(webArtSrc); });
 

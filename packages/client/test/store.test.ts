@@ -137,6 +137,14 @@ describe("HouseholdStore", () => {
     expect(events.some((e) => e.type === "auth_required")).toBe(true);
   });
 
+  it("emits auth_required again after a restart", async () => {
+    const { store, events, status } = setup(); await store.start();
+    status("unauthorized");
+    await store.start();
+    status("unauthorized");
+    expect(events.filter((e) => e.type === "auth_required")).toHaveLength(2);
+  });
+
   it("forwards queue_changed", async () => {
     const { store, events, push } = setup(); await store.start();
     push({ type: "queue_changed", group_id: "A", queue_version: 4 });

@@ -117,3 +117,55 @@ corrected later. Each entry says what I decided, why, and how to undo it.
     new HA actions (`set_sleep_timer`, `set_crossfade`, `set_eq`) call routes that only exist from
     0.8.0. As before, the bump went through its own release PR (#18) and the `v0.8.0` tag sits on
     its merge commit.
+
+## Small HA cards (`docs/superpowers/specs/2026-11-24-small-cards-design.md`)
+
+39. **Next item: small HA cards** (roadmap 6), as the first item not done yet.
+40. **Four cards in the existing bundle:** `custom:roomencore-now-playing` (mini player that
+    opens the full Now playing), `custom:roomencore-queue`, `custom:roomencore-search` and
+    `custom:roomencore-playlist` (one playlist by title/id, or a picker). They ship in the same
+    `roomencore-panel.js`, so the integration's `frontend.py` does not change. To undo a card:
+    drop its file and its import.
+41. **All cards on a page share one connection** per HA login and RoomEncore entry (one state
+    load, one subscription). The panel uses the same shared session. Each card picks its own
+    room and never changes the room the panel has selected.
+42. **Which room a card controls:** `entity` (the room's `media_player`), else `room` (room name),
+    else the first group (playing first). A room that can't be found shows "Room not found".
+43. **Cards follow the HA light/dark theme** (the panel keeps its dark House look). YAML config
+    only, no visual editor yet; each card has a stub config so it can be added from the card
+    picker.
+44. **No server or integration change and no `MIN_SERVER` bump.** None of the views the cards
+    use has admin-only controls, so the cards have no admin handling; the server still refuses
+    admin-only routes.
+45. **Docs:** each card's YAML is in `docs/integration.md` under "Small cards".
+
+### Settled after a builder read the spec
+
+46. **Entity → room goes through HA's entity registry.** The `media_player` has no room id
+    attribute, but its registry `unique_id` is the room id, so a card asks
+    `config/entity_registry/get` once per entity (cached), and falls back to matching the
+    entity's friendly name to a room name. No integration change. To undo: add a `room_id`
+    attribute in `media_player.py` and read it instead.
+47. **The shared session owns the store.** The panel gets a view of it whose `stop()` does
+    nothing, so closing the panel's view doesn't cut the cards' live updates. The session runs
+    the 30 s retry after a refused connection for everyone.
+48. **A card without a room picks its own** (playing first, then by name) and never reads or
+    changes the room selected in the panel.
+49. **The queue card shows the queue inline** (new `inline` option on the queue view: no close
+    button, no dimmed background).
+50. **Each card keeps its own queue/search state**, rebuilt when its room's group changes. Only
+    the connection, store and actions are shared.
+51. **Several RoomEncore servers:** a card without `entry_id` uses the default one, like the panel.
+
+### Settled while planning (`docs/superpowers/plans/2026-11-24-small-cards.md`)
+
+52. **The 30 s retry after a refused connection has no timer.** The session notes when it was
+    refused, and the next `hass` update after 30 s restarts the store. HA sends `hass` updates
+    often, so this retries about as soon as a timer would, and nothing is left running.
+53. **The search card opens albums/artists in place** (`re-music-detail`, the `pushed` event);
+    every other result, and "more", shows "Open RoomEncore to do that". (amended: ruling C7)
+54. **A failed entity lookup is cached too**, so a card doesn't ask HA again on every update; the
+    friendly-name fallback is used instead.
+55. **A configured playlist that can't be found shows "Playlist not found: X"** with no back
+    button. Without a configured playlist, the picker's back returns to the list.
+56. **Cards show a live preview in HA's card picker** (`preview: true`).

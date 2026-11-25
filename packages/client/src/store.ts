@@ -42,6 +42,7 @@ export class HouseholdStore {
   }
 
   async start(): Promise<void> {
+    this.authRequired = false;
     this.socket.start();
     await this.load();
   }
