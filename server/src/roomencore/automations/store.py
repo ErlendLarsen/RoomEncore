@@ -66,6 +66,11 @@ class AutomationStore:
                                (id, name, json.dumps(body)))
         return self.get(id)
 
+    def duplicate(self, id: str) -> Automation:
+        src = self.get(id).to_dict()
+        del src["id"]
+        return self.create({**src, "name": f"{src['name']} copy", "enabled": False})
+
     def update(self, id: str, draft: dict[str, Any]) -> Automation:
         body = self.validate(draft)
         with self._conn:

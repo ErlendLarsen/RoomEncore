@@ -74,6 +74,13 @@ async def update_automation(aid: str, draft: Draft, autos: Automations, store: S
     return _out(a, autos)
 
 
+@router.post("/{aid}/duplicate", status_code=201)
+async def duplicate_automation(aid: str, autos: Automations, store: Store) -> dict:
+    a = autos.duplicate(aid)
+    store.automations_changed()
+    return _out(a, autos)
+
+
 @router.put("/{aid}/enabled")
 async def set_enabled(aid: str, body: EnabledIn, autos: Automations, store: Store) -> dict:
     a = autos.set_enabled(aid, body.enabled)

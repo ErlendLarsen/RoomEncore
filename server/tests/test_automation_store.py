@@ -165,3 +165,25 @@ def test_previous_schema_db_gains_skipped_column(tmp_path):
     conn.close()
     cols = [r[1] for r in db.open_db(path).execute("PRAGMA table_info(automation_runs)")]
     assert "skipped" in cols
+
+
+def test_duplicate_copies_disabled_with_new_id(store):
+    orig = store.create(draft(enabled=True, cooldown_s=7))
+    copy = store.duplicate(orig.id)
+    assert copy.id != orig.id
+    assert copy.name == "Morning kitchen copy"
+    assert copy.enabled is False
+    assert (copy.triggers, copy.conditions, copy.actions, copy.cooldown_s) == (
+        orig.triggers, orig.conditions, orig.actions, orig.cooldown_s)
+    assert store.get(orig.id) == orig
+
+
+def test_duplicate_twice_gives_distinct_ids(store):
+    orig = store.create(draft())
+    ids = {orig.id, store.duplicate(orig.id).id, store.duplicate(orig.id).id}
+    assert len(ids) == 3
+
+
+def test_duplicate_unknown_is_not_found(store):
+    with pytest.raises(NotFound):
+        store.duplicate("nope")

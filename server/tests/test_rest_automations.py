@@ -92,3 +92,20 @@ def test_run_without_backend_is_503(tmp_path):
     with TestClient(app, headers=AUTH) as c:
         aid = c.post(URL, json=DRAFT).json()["id"]
         assert c.post(f"{URL}/{aid}/run").status_code == 503
+
+
+def test_duplicate_is_201_disabled_copy(client):
+    orig = client.post(URL, json={**DRAFT, "enabled": True, "cooldown_s": 9}).json()
+    res = client.post(f"{URL}/{orig['id']}/duplicate")
+    assert res.status_code == 201
+    copy = res.json()
+    assert copy["id"] != orig["id"] and copy["name"] == "Evening copy"
+    assert copy["enabled"] is False and copy["cooldown_s"] == 9
+    assert copy["triggers"] == orig["triggers"] and copy["actions"] == orig["actions"]
+    assert client.get(f"{URL}/{orig['id']}").json()["enabled"] is True
+    again = client.post(f"{URL}/{orig['id']}/duplicate").json()
+    assert again["id"] not in (orig["id"], copy["id"])
+
+
+def test_duplicate_unknown_is_404(client):
+    assert client.post(f"{URL}/nope/duplicate").status_code == 404
