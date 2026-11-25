@@ -1,3 +1,5 @@
+import sqlite3
+
 import pytest
 
 from roomencore.automations.model import Automation
@@ -91,7 +93,8 @@ def test_runs_trimmed_to_newest_50(store):
     runs = store.runs(a.id)
     assert len(runs) == 50
     assert runs[0]["at"] == 54.0 and runs[-1]["at"] == 5.0
-    assert runs[0] == {"at": 54.0, "trigger": "time", "ok": True, "error": None}
+    assert runs[0] == {"at": 54.0, "trigger": "time", "ok": True, "error": None,
+                       "skipped": None}
     assert store.last_run(a.id)["at"] == 54.0
 
 
@@ -100,3 +103,65 @@ def test_delete_removes_runs(store):
     store.add_run(a.id, "manual", True, None, 1.0)
     store.delete(a.id)
     assert store.runs(a.id) == []
+
+
+def test_skip_row_shape(store):
+    a = store.create(draft())
+    store.add_skip(a.id, "time", "cooldown, 30 s left", 5.0)
+    assert store.runs(a.id) == [{"at": 5.0, "trigger": "time", "ok": False, "error": None,
+                                 "skipped": "cooldown, 30 s left"}]
+
+
+def test_skips_do_not_push_out_real_runs(store):
+    a = store.create(draft())
+    for i in range(10):
+        store.add_run(a.id, "time", True, None, float(i))
+    for i in range(60):
+        store.add_skip(a.id, "time", "cooldown", 100.0 + i)
+    runs = store.runs(a.id, 200)
+    assert len(runs) == 60
+    assert sum(r["skipped"] is None for r in runs) == 10
+    store.add_run(a.id, "time", True, None, 200.0)
+    for i in range(60):
+        store.add_run(a.id, "time", True, None, 300.0 + i)
+    store.add_skip(a.id, "time", "cooldown", 400.0)
+    runs = store.runs(a.id, 200)
+    assert sum(r["skipped"] is None for r in runs) == 50
+    assert sum(r["skipped"] is not None for r in runs) == 50
+
+
+def test_runs_limit_spans_both_kinds_newest_first(store):
+    a = store.create(draft())
+    store.add_run(a.id, "time", True, None, 1.0)
+    store.add_skip(a.id, "time", "x", 2.0)
+    assert [r["at"] for r in store.runs(a.id)] == [2.0, 1.0]
+    assert [r["at"] for r in store.runs(a.id, 1)] == [2.0]
+
+
+def test_last_run_ignores_newer_skip(store):
+    a = store.create(draft())
+    store.add_run(a.id, "time", True, None, 1.0)
+    store.add_skip(a.id, "time", "x", 2.0)
+    assert store.last_run(a.id)["at"] == 1.0
+    assert store.last_run("nope") is None
+
+
+def test_delete_removes_skips(store):
+    a = store.create(draft())
+    store.add_skip(a.id, "time", "x", 1.0)
+    store.delete(a.id)
+    assert store.runs(a.id) == []
+
+
+def test_previous_schema_db_gains_skipped_column(tmp_path):
+    from roomencore import db
+    path = tmp_path / "old.db"
+    conn = sqlite3.connect(path)
+    conn.execute("CREATE TABLE schema_version (version INTEGER NOT NULL)")
+    for v, sql in enumerate(db.MIGRATIONS[:-1], start=1):
+        conn.execute(sql)
+        conn.execute("INSERT INTO schema_version (version) VALUES (?)", (v,))
+    conn.commit()
+    conn.close()
+    cols = [r[1] for r in db.open_db(path).execute("PRAGMA table_info(automation_runs)")]
+    assert "skipped" in cols
