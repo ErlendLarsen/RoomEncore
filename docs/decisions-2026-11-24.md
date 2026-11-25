@@ -211,6 +211,8 @@ corrected later. Each entry says what I decided, why, and how to undo it.
 81. **An unknown `room_id` filters `recent`/`suggestions` to empty lists, not a 404.** This matches `/history/recent`. The spec is fixed to say so.
 82. **Section titles are fixed English strings:** "Favourites", "Playlists", "Recently played", "Usually played now", matching the web app's Home.
 83. **Docs are written for developers and AI agents** (owner request, 2026-11-25): exact request and response shapes, a table for every field, copy-paste examples and the error cases, so nobody has to read code to build on the integration.
+84. **No changelog file in the repo.** There is none today; 0.10.0 release notes go in the GitHub release body. Undo: add a root `CHANGELOG.md` and back-fill from the GitHub releases.
+85. **Docs follow the code for `recent`/`suggestions` item fields.** They are music-v2 `Item`s: `playable`/`browsable`/`provider`, no `queueable`/`uri`/`metadata`. Favourites/playlists the registry can't name carry `raw_ref` and play by `uri`. The Task 1 shape was reviewed clean, so the spec was corrected, not the code. Undo: add `queueable` to those items in `sections.py` and the docs.
 
 ### New owner requests (2026-11-25), added to the roadmap after the media list
 

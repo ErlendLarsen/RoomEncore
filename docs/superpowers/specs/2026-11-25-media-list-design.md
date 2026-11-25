@@ -68,9 +68,12 @@ The reply looks like this:
  "queueable": true, "ref": "sonos:fav:3", "uri": "x-rincon-...", "metadata": "<DIDL...>"}
 ```
 
-- `title`, `subtitle`, `art_url` (may be null), `kind` and `queueable` are always there.
+- `title`, `subtitle`, `art_url` (may be null) and `kind` are always there. `queueable` is on
+  favourites and playlists; `recent` and `suggestions` carry `playable`/`browsable` instead
+  (decision 85).
 - `ref` is there whenever the server can name the item by ref. Favourites and playlists get it
-  through the same `annotate_refs` / `registry.ref_for_uri` path the queue route uses.
+  through the same `annotate_refs` / `registry.ref_for_uri` path the queue route uses; when the
+  registry can't name one it carries `raw_ref` instead, and is played by `uri`.
   `recent` and `suggestions` always have it, since they are music-v2 `Item`s.
 - `uri` and `metadata` are there for favourites and playlists (the `MediaItem` fields), and
   missing for `recent` and `suggestions`.
