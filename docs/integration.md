@@ -65,6 +65,34 @@ Server messages are fired on HA's event bus as `roomencore_<type>` with `config_
 | `roomencore_track_changed` | `group_id`, `room_ids`, `title`, `artist`, `album` |
 | `roomencore_playlist_changed` | `ref`: a playlist was edited (items added, moved or removed) |
 
+## Blueprints
+
+The presence blueprint turns away mode on and off from who is home. It counts the `person` entities in a zone (`zone.home` by default). When the count drops to zero and stays there for the delay, it turns on `switch.roomencore_away_mode` and can run a "leaving" automation. When someone comes back, it turns the switch off and can run an "arriving" automation. Presence stays in Home Assistant; RoomEncore only gets the switch and the run buttons. Manual runs ignore away mode.
+
+[![Open your Home Assistant instance and show the blueprint import dialog](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FErlendLarsen%2FRoomEncore%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Froomencore%2Fpresence_away_mode.yaml)
+
+To install by hand, copy `blueprints/automation/roomencore/presence_away_mode.yaml` to `config/blueprints/automation/roomencore/` and reload automations.
+
+| Input | Default | What it does |
+|---|---|---|
+| `home_zone` | `zone.home` | The zone whose `person` count decides who is home |
+| `leave_delay` | 10 minutes | How long the zone must stay empty before leaving runs |
+| `away_switch` | `switch.roomencore_away_mode` | The away mode switch to turn on and off |
+| `leave_automation` | none | Optional `button.roomencore_run_*` to press when the house empties |
+| `arrive_automation` | none | Optional `button.roomencore_run_*` to press when someone arrives |
+
+Recipe:
+
+1. In the RoomEncore web app, make a "Leaving" automation, for example ungroup all rooms or stop playback.
+2. Make a "Welcome home" automation, for example play a scene in the kitchen.
+3. Create an automation from the blueprint and pick their `button.roomencore_run_*` entities as `leave_automation` and `arrive_automation`.
+
+Known gaps:
+
+- Guests are not `person` entities, so a house with only guests counts as empty.
+- One zone only. People tracked outside `person` entities are ignored.
+- If Home Assistant restarts while nobody is home, leaving does not run again. The away switch keeps its state, so nothing is lost.
+
 ## Actions
 
 All are `roomencore.<name>`. Fields with `config_entry_id` pick the server when more than one is configured (an entity does it by itself). A server 4xx comes back as a validation error carrying the server's `detail`, for example `no scene called nope`.
