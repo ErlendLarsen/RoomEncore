@@ -21,12 +21,18 @@ Spotify URI) as a play title (decision 86).
 
 ## Next
 
-8. **Automation extras** (deferred from M5a)
-   - Regroup when the TV turns on.
-   - Import Sonos alarms.
-   - Presence triggers (HA person/zone).
-   - An automation templates gallery.
+8. **Automation extras** (deferred from M5a), built in small slices, one PR each (decision 88):
+   - 8.1 Run log shows why a run was skipped, viewable in the app.
+   - 8.2 Duplicate an automation; test run from the web app and HA.
+   - 8.3 Away mode: one setting pauses all automations, plus an HA switch.
+   - 8.4 Ungroup when the TV turns on: an all-rooms option for ungroup, and a `restore_grouping` action for TV off.
+   - 8.5 Templates gallery ("New from template"), plus an HA presence blueprint and docs recipe. Presence stays in HA.
+   - 8.6 Release 0.11.0 and update HA.
    - (The sleep timer as an action already shipped in 0.8.0.)
+
+## Later
+
+- **Import Sonos alarms.** Deferred at the owner's request on 2026-11-25 (decision 88).
 
 8a. **Owner requests (2026-11-25)**
    - Refine the House HA dashboard (not origami).
