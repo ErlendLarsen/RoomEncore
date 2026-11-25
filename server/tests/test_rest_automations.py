@@ -109,3 +109,35 @@ def test_duplicate_is_201_disabled_copy(client):
 
 def test_duplicate_unknown_is_404(client):
     assert client.post(f"{URL}/nope/duplicate").status_code == 404
+
+
+def test_test_draft_returns_result_and_logs_nothing(client):
+    r = client.post(f"{URL}/test", json=DRAFT)
+    assert r.status_code == 200
+    body = r.json()
+    assert body["done"] is True and body["ok"] is True and body["would_run"] is True
+    assert body["conditions"] == []
+    assert client.get(URL).json() == []
+
+
+def test_test_draft_bad_is_400(client):
+    assert client.post(f"{URL}/test", json={**DRAFT, "actions": []}).status_code == 400
+
+
+def test_test_draft_with_saved_id_refuses_self_run(client):
+    aid = client.post(URL, json=DRAFT).json()["id"]
+    loop = {**DRAFT, "id": aid, "actions": [{"type": "run_automation", "automation_id": aid}]}
+    body = client.post(f"{URL}/test", json=loop).json()
+    assert body["ok"] is False and "itself" in body["error"]
+    assert client.get(f"{URL}/{aid}/runs").json() == []
+
+
+def test_test_saved(client):
+    aid = client.post(URL, json=DRAFT).json()["id"]
+    r = client.post(f"{URL}/{aid}/test")
+    assert r.status_code == 200 and r.json()["ok"] is True
+    assert client.get(f"{URL}/{aid}/runs").json() == []
+
+
+def test_test_saved_unknown_is_404(client):
+    assert client.post(f"{URL}/nope/test").status_code == 404

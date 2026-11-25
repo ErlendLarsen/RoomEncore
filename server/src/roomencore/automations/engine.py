@@ -1,7 +1,8 @@
 """Runs automations: watches state events and a 15 s clock, checks guards, runs actions.
 
 Triggers respect enabled, cooldown, conditions and the loop guard (one active run per
-automation, plus a short settle after it ends). Manual/API runs skip all of those.
+automation, plus a short settle after it ends). Manual/API runs skip all of those; a test run
+also skips the run log and the automation_ran event.
 """
 from __future__ import annotations
 
@@ -29,6 +30,7 @@ log = logging.getLogger(__name__)
 
 TICK_S = 15
 SETTLE_S = 2.0
+TEST_WAIT_S = 8
 
 
 @dataclass(frozen=True)
@@ -217,6 +219,22 @@ class Engine:
         self._runs.add(task)
         task.add_done_callback(self._runs.discard)
 
+    async def test(self, a: Automation, wait: float = TEST_WAIT_S) -> dict:
+        """Run the real actions now, unlogged; report the conditions a trigger would see."""
+        state, now = self.store.snapshot(), self._now()
+        specs = self.automations.registry.conditions
+        conds = [{"type": c["type"], "label": specs[c["type"]].label,
+                  "met": bool(specs[c["type"]].impl(c, state, now))} for c in a.conditions]
+        report = {"conditions": conds, "would_run": all(c["met"] for c in conds)}
+        task = asyncio.create_task(self._execute(a, "test", log=False))
+        self._runs.add(task)
+        task.add_done_callback(self._runs.discard)
+        await asyncio.wait({task}, timeout=wait)
+        if not task.done():
+            return {"done": False, "ok": None, "error": None, **report}
+        r = task.result()
+        return {"done": True, "ok": r.ok, "error": r.error, **report}
+
     async def run_nested(self, ctx: ActionContext, id: str) -> None:
         if id in ctx.chain:
             raise InvalidRequest(f"automation {id} would run itself")
@@ -233,7 +251,7 @@ class Engine:
         for cfg in actions:
             await specs[cfg["type"]].impl(ctx, cfg)
 
-    async def _execute(self, a: Automation, trigger: str) -> RunResult:
+    async def _execute(self, a: Automation, trigger: str, log: bool = True) -> RunResult:
         self._active.add(a.id)
         ctx = ActionContext(self.backend, self.store, self.scenes, self.automations, self,
                             chain=(a.id,), sleep=self._sleep)
@@ -249,6 +267,8 @@ class Engine:
             self._ended[a.id] = self._clock()
         if ok and ctx.skipped:
             error = "skipped unavailable rooms: " + ", ".join(ctx.skipped)
+        if not log:
+            return RunResult(ok, error)
         try:
             self.automations.get(a.id)
             self.automations.add_run(a.id, trigger, ok, error, self._now().timestamp())
