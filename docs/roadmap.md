@@ -15,9 +15,7 @@ Each milestone goes brainstorm → spec → plan → TDD → review → release.
 | 5 | Scene extras: crossfade, sleep timer, EQ | 0.8.0 | PR #17 |
 | 6 | Small HA cards: now playing, queue, search, playlist | 0.9.0 | PRs #20, #21 |
 | 7 | Media list for dashboards: `GET /media`, `roomencore.get_media`, `custom:roomencore-media` | 0.10.0 | PR #23 |
-
-Fixed on main since 0.10.0 and not released yet: history no longer stores a raw ref id (such as a full
-Spotify URI) as a play title (decision 86).
+| 8 | Automation extras: skip reasons, duplicate + test run, away mode, TV ungroup/regroup, templates, presence blueprint | 0.11.0 | PRs #28–#33 (also history raw-ref fix, #26) |
 
 ## Next
 
@@ -31,7 +29,7 @@ Spotify URI) as a play title (decision 86).
    - 8.6 Release 0.11.0 and update HA.
    - (The sleep timer as an action already shipped in 0.8.0.)
 
-   Status: 8.1 ☑ · 8.2 ☑ · 8.3 ☑ · 8.4 ☑ · 8.5a ☑ · 8.5b ☑ · 8.6 ☐
+   Status: 8.1 ☑ · 8.2 ☑ · 8.3 ☑ · 8.4 ☑ · 8.5a ☑ · 8.5b ☑ · 8.6 ☑
    Order: 8.1 → 8.2 → 8.3 → 8.4 → 8.5a → 8.5b → 8.6. 8.3 needs 8.1 (an away-mode skip shows as a skip reason).
 
 ### Running a slice
