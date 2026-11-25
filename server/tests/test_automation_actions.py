@@ -127,3 +127,52 @@ def test_sleep_timer_is_registered(h):
     spec = h.automations.registry.actions["sleep_timer"]
     assert spec.label == "Sleep timer"
     assert [f.name for f in spec.fields] == ["rooms", "minutes"]
+
+
+def _grouping(h):
+    return {g.coordinator_id: sorted(g.member_ids) for g in h.store.snapshot().groups.values()}
+
+
+async def test_ungroup_without_rooms_splits_all_and_saves_grouping(h):
+    await act(h, {"type": "group", "coordinator": "RINCON_A", "members": ["RINCON_B"]})
+    await act(h, {"type": "ungroup"})
+    assert _grouping(h) == {"RINCON_A": ["RINCON_A"], "RINCON_B": ["RINCON_B"],
+                            "RINCON_C": ["RINCON_C"]}
+    assert h.engine.saved_grouping == [("RINCON_A", ["RINCON_A", "RINCON_B"])]
+
+
+async def test_restore_grouping_regroups_and_clears(h):
+    await act(h, {"type": "group", "coordinator": "RINCON_A", "members": ["RINCON_B"]})
+    await act(h, {"type": "ungroup", "rooms": []})
+    await act(h, {"type": "restore_grouping"})
+    assert h.store.snapshot().rooms["RINCON_B"].group_id == "RINCON_A"
+    assert h.engine.saved_grouping == []
+
+
+async def test_restore_grouping_with_nothing_saved_is_noop(h):
+    await act(h, {"type": "restore_grouping"})
+    assert _grouping(h)["RINCON_A"] == ["RINCON_A"]
+
+
+async def test_restore_grouping_promotes_member_when_coordinator_is_gone(h):
+    await act(h, {"type": "group", "coordinator": "RINCON_A",
+                  "members": ["RINCON_B", "RINCON_C"]})
+    await act(h, {"type": "ungroup"})
+    h.fake.set_unavailable("RINCON_A")
+    await act(h, {"type": "restore_grouping"})
+    assert h.store.snapshot().rooms["RINCON_C"].group_id == "RINCON_B"
+    assert h.engine.saved_grouping == []
+
+
+async def test_restore_grouping_skips_group_left_with_one_room(h):
+    await act(h, {"type": "group", "coordinator": "RINCON_A", "members": ["RINCON_B"]})
+    await act(h, {"type": "ungroup"})
+    h.fake.set_unavailable("RINCON_A")
+    await act(h, {"type": "restore_grouping"})
+    assert h.store.snapshot().rooms["RINCON_B"].group_id == "RINCON_B"
+
+
+async def test_ungroup_with_nothing_grouped_keeps_saved_grouping(h):
+    h.engine.saved_grouping = [("RINCON_A", ["RINCON_A", "RINCON_B"])]
+    await act(h, {"type": "ungroup"})
+    assert h.engine.saved_grouping == [("RINCON_A", ["RINCON_A", "RINCON_B"])]

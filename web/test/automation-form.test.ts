@@ -57,4 +57,14 @@ describe("summary", () => {
       actions: [{ type: "set_volume", rooms: ["K"], volume: 20 }, { type: "pause" }] } as Automation;
     expect(summary(a, [room("K", "Kitchen")], [])).toBe("Kitchen switches to TV, or run by hand → Kitchen volume 20, pause");
   });
+
+  it("reads ungroup with and without rooms, and restore_grouping", () => {
+    const mk = (actions: unknown[]) => ({ id: "a", name: "T", enabled: true, conditions: [],
+      triggers: [{ type: "manual" }], actions }) as Automation;
+    const rl = [room("K", "Kitchen")];
+    expect(summary(mk([{ type: "ungroup" }]), rl, [])).toBe("run by hand → ungroup all");
+    expect(summary(mk([{ type: "ungroup", rooms: [] }]), rl, [])).toBe("run by hand → ungroup all");
+    expect(summary(mk([{ type: "ungroup", rooms: ["K"] }]), rl, [])).toBe("run by hand → ungroup Kitchen");
+    expect(summary(mk([{ type: "restore_grouping" }]), rl, [])).toBe("run by hand → restore grouping");
+  });
 });

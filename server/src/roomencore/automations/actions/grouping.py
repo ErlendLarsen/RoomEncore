@@ -13,13 +13,29 @@ async def group(ctx, cfg: dict) -> None:
 
 
 async def ungroup(ctx, cfg: dict) -> None:
-    for r in ctx.present(cfg["rooms"]):
+    groups = [g for g in ctx.store.snapshot().groups.values() if len(g.member_ids) > 1]
+    targets = cfg.get("rooms") or [m for g in groups for m in g.member_ids]
+    saved = [(g.coordinator_id, list(g.member_ids)) for g in groups
+             if any(m in targets for m in g.member_ids)]
+    if saved:
+        ctx.engine.saved_grouping = saved
+    for r in ctx.present(targets):
         await ctx.backend.ungroup(r)
+
+
+async def restore_grouping(ctx, cfg: dict) -> None:
+    saved, ctx.engine.saved_grouping = ctx.engine.saved_grouping, []
+    for coord, members in saved:
+        rooms = ctx.present([coord, *(m for m in members if m != coord)])
+        if len(rooms) >= 2:
+            await ctx.backend.regroup(rooms[0], rooms[1:])
 
 
 SPECS = (
     (TypeSpec("group", "Group rooms", [
         Field("coordinator", "room", label="Main room"),
         Field("members", "rooms", label="Join")]), group),
-    (TypeSpec("ungroup", "Ungroup rooms", [Field("rooms", "rooms", label="Rooms")]), ungroup),
+    (TypeSpec("ungroup", "Ungroup rooms", [
+        Field("rooms", "rooms", required=False, label="Rooms (empty = all)")]), ungroup),
+    (TypeSpec("restore_grouping", "Restore grouping", []), restore_grouping),
 )

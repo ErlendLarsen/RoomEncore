@@ -60,6 +60,7 @@ class Engine:
         self._watch = PlaylistWatch(backend, clock)
         self._runs: set[asyncio.Task] = set()
         self._loops: list[asyncio.Task] = []
+        self.saved_grouping: list[tuple[str, list[str]]] = []
 
     # lifecycle -----------------------------------------------------------------
     async def start(self) -> None:
