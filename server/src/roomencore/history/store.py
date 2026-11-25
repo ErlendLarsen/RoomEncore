@@ -8,7 +8,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, cast
 
-from roomencore.music.model import Item, Kind
+from roomencore.music.model import Item, Kind, parse_ref
 
 RETENTION_S = 180 * 86400
 MAX_ROWS = 20_000
@@ -36,8 +36,16 @@ class Play:
                     subtitle=self.subtitle, art_url=self.art_url, provider=self.provider)
 
 
+def ref_label(ref: str) -> str:
+    """A readable stand-in title; never the raw id (Spotify ids are full URIs)."""
+    provider, kind, _ = parse_ref(ref)
+    return f"{provider.capitalize()} {kind}"
+
+
 def _decode(row: tuple[Any, ...]) -> Play:
     at, ref, kind, title, provider, group_id, rooms, origin, subtitle, art_url, context = row
+    if title == ref.split(":", 2)[-1]:  # older rows used the raw id as title
+        title = ref_label(ref)
     return Play(at, ref, kind, title, provider, group_id, tuple(json.loads(rooms)), origin,
                 subtitle, art_url, context)
 

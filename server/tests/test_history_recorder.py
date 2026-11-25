@@ -264,12 +264,31 @@ async def test_item_lookup_failure_uses_fallback(env):
                                                         "spotify")
 
 
-async def test_item_lookup_failure_without_title_uses_ref_id(env):
+async def test_item_lookup_failure_without_title_uses_playing_album(env):
     make, _, history, _ = env
     rec = make(StubProvider({}, fail=NotSupported("smapi")))
-    await rec.handle(SourceStarted(G, "spotify:album:a1", "x"))
+    rec._store.update_group(group(t=track("x", album="Real Album")))
+    await rec.handle(SourceStarted(G, "spotify:album:spotify:album:a1", "x"))
     await rec.drain()
-    assert history.plays_since(0)[0].title == "a1"
+    [p] = history.plays_since(0)
+    assert (p.title, p.subtitle, p.art_url) == ("Real Album", "Artist", "t-art")
+
+
+async def test_item_lookup_failure_without_any_title_never_shows_raw_id(env):
+    make, _, history, _ = env
+    rec = make(StubProvider({}, fail=NotSupported("smapi")))
+    await rec.handle(SourceStarted(G, "spotify:album:spotify:album:a1", "x"))
+    await rec.drain()
+    assert history.plays_since(0)[0].title == "Spotify album"
+
+
+async def test_playlist_lookup_failure_ignores_track_title(env):
+    make, _, history, _ = env
+    rec = make(StubProvider({}, fail=NotSupported("smapi")))
+    rec._store.update_group(group(t=track("x")))
+    await rec.handle(SourceStarted(G, "spotify:playlist:spotify:playlist:p1", "x"))
+    await rec.drain()
+    assert history.plays_since(0)[0].title == "Spotify playlist"
 
 
 async def test_external_lookup_failure_uses_track(env):

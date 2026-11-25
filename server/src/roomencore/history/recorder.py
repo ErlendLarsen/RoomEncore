@@ -14,7 +14,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from roomencore.history.store import HistoryStore, Play
+from roomencore.history.store import HistoryStore, Play, ref_label
 from roomencore.model import Group, Track
 from roomencore.music.model import Item, parse_ref
 from roomencore.music.ref_registry import Registry
@@ -132,7 +132,9 @@ class HistoryRecorder:
             return
 
         def fallback() -> tuple[str, str | None, str | None]:
-            return ev.title or parse_ref(ref)[2], None, ev.art_url
+            if ev.title:
+                return ev.title, None, ev.art_url
+            return self._guess(ref, ev.group_id, ev.art_url)
 
         await self._record(ref, ev.group_id, rooms, at, "roomencore", None, fallback)
 
@@ -172,7 +174,7 @@ class HistoryRecorder:
         def fallback() -> tuple[str, str | None, str | None]:
             if t is not None and t.title:
                 return t.title, t.artist, t.art_url
-            return parse_ref(ref)[2], None, None
+            return ref_label(ref), None, None
 
         self._spawn(self._record(ref, gid, self._rooms(gid), self._clock(), "external",
                                  context, fallback))
@@ -198,6 +200,17 @@ class HistoryRecorder:
         except Exception:
             log.debug("history: favourite lookup failed for %s", fid)
             return None
+
+    def _guess(self, ref: str, gid: str,
+               art: str | None) -> tuple[str, str | None, str | None]:
+        """No item and no title: name an album or track from what the group plays."""
+        g = self._store.snapshot().groups.get(gid) or self._groups.get(gid)
+        t = g.track if g is not None else None
+        kind = parse_ref(ref)[1]
+        name = (t.album if kind == "album" else t.title if kind == "track" else None) if t else None
+        if name:
+            return name, t.artist, art or t.art_url
+        return ref_label(ref), None, art
 
     def _rooms(self, gid: str) -> tuple[str, ...]:
         g = self._store.snapshot().groups.get(gid) or self._groups.get(gid)
@@ -235,3 +248,4 @@ class HistoryRecorder:
         except Exception as exc:
             log.debug("history: item lookup failed for %s: %s", ref, type(exc).__name__)
             return None
+
