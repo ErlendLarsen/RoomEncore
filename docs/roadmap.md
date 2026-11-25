@@ -31,7 +31,7 @@ Spotify URI) as a play title (decision 86).
    - 8.6 Release 0.11.0 and update HA.
    - (The sleep timer as an action already shipped in 0.8.0.)
 
-   Status: 8.1 ☑ · 8.2 ☑ · 8.3 ☑ · 8.4 ☑ · 8.5a ☐ · 8.5b ☐ · 8.6 ☐
+   Status: 8.1 ☑ · 8.2 ☑ · 8.3 ☑ · 8.4 ☑ · 8.5a ☑ · 8.5b ☐ · 8.6 ☐
    Order: 8.1 → 8.2 → 8.3 → 8.4 → 8.5a → 8.5b → 8.6. 8.3 needs 8.1 (an away-mode skip shows as a skip reason).
 
 ### Running a slice
