@@ -23,6 +23,8 @@ async def loaded(hass: HomeAssistant, fake_server: FakeServer):
     fake_server.reply("GET", "/api/v1/scenes", 200, [])
     fake_server.reply("GET", "/api/v1/automations", 200, [WAKE])
     fake_server.reply("PUT", "/api/v1/settings/location", 200, {"accepted": True})
+    fake_server.reply("GET", "/api/v1/settings", 200, {"away_mode": False})
+    fake_server.reply("PUT", "/api/v1/settings/away", 200, {"away_mode": True})
     fake_server.reply("PUT", "/api/v1/automations/{a}/enabled", 200, {**WAKE, "enabled": False})
     fake_server.reply("POST", "/api/v1/automations/{a}/run", 202, {"accepted": True})
     fake_server.reply("POST", "/api/v1/automations/{a}/duplicate", 201, {**WAKE, "id": "a2"})
@@ -96,3 +98,21 @@ async def test_duplicate_and_test(hass: HomeAssistant, loaded, fake_server: Fake
     assert calls(fake_server, "/api/v1/automations") == [
         ("POST", "/api/v1/automations/a1/duplicate", None),
         ("POST", "/api/v1/automations/a1/test", None)]
+
+
+async def test_away_switch(hass: HomeAssistant, loaded, fake_server: FakeServer) -> None:
+    state = hass.states.get("switch.roomencore_away_mode")
+    assert state.state == "off"
+    assert state.attributes["friendly_name"] == "Away mode"
+    await hass.services.async_call("switch", "turn_on",
+                                   {"entity_id": "switch.roomencore_away_mode"}, blocking=True)
+    assert calls(fake_server, "/api/v1/settings/away") == [
+        ("PUT", "/api/v1/settings/away", {"enabled": True})]
+    assert hass.states.get("switch.roomencore_away_mode").state == "on"
+
+
+async def test_away_switch_follows_settings_changed(hass: HomeAssistant, loaded,
+                                                    fake_server: FakeServer) -> None:
+    fake_server.reply("GET", "/api/v1/settings", 200, {"away_mode": True})
+    await fake_server.send({"type": "settings_changed"})
+    await wait_for(lambda: hass.states.get("switch.roomencore_away_mode").state == "on")
