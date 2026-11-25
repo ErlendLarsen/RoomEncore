@@ -146,6 +146,7 @@ export class ApiClient {
   settings() { return this.req<AppSettings>("GET", "/settings"); }
   setLocation(l: Location) { return this.req<{ accepted: boolean }>("PUT", "/settings/location", l); }
   setCountry(country: string | null) { return this.req<AppSettings>("PUT", "/settings/country", { country }); }
+  setAwayMode(enabled: boolean) { return this.req<AppSettings>("PUT", "/settings/away", { enabled }); }
   setHistoryEnabled(enabled: boolean) { return this.req<AppSettings>("PUT", "/settings/history", { enabled }); }
   clearHistory() { return this.req<void>("DELETE", "/history"); }
   recent(opts: { limit?: number; roomId?: string } = {}) {
