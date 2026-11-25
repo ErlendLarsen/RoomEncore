@@ -19,9 +19,9 @@ const STYLE = html`<style>
   .cover { position: relative; display: grid; place-items: center; aspect-ratio: 1; border-radius: var(--r-tile, 12px); background: var(--track); overflow: hidden; color: var(--fg-2); }
   .cover svg { width: 40%; height: 40%; }
   .cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-  .tile b, .tile span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
-  .tile b { margin-top: 6px; font-weight: 500; }
-  .tile span { color: var(--fg-2); }
+  .tile b, .tile span { display: block; overflow: hidden; font-size: 13px; }
+  .tile b { margin-top: 6px; font-weight: 500; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; }
+  .tile span { color: var(--fg-2); text-overflow: ellipsis; white-space: nowrap; }
   .note { padding: var(--s2) 0; }
 </style>`;
 

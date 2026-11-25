@@ -110,4 +110,13 @@ describe("roomencore-media", () => {
     expect(b!.querySelector("img")).toBeNull();
     expect(b!.querySelector("svg")).not.toBeNull();
   });
+
+  it("clips the title to two lines and the subtitle to one", async () => {
+    const { el } = await mount({});
+    const css = root(el).querySelector("style:not(:first-child)")?.textContent ?? [...root(el).querySelectorAll("style")].map((x) => x.textContent).join("");
+    const rule = (sel: string) => [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].filter((m) => m[1]!.trim() === sel).map((m) => m[2]).join(" ");
+    expect(rule(".tile b")).toContain("-webkit-line-clamp: 2");
+    expect(rule(".tile b")).not.toContain("nowrap");
+    expect(rule(".tile span")).toContain("nowrap");
+  });
 });
