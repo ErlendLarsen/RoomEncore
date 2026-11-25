@@ -1,5 +1,5 @@
 import type {
-  EnqueueMode, HouseholdState, MediaItem, MusicService, QueuePage, Repeat, Scene, SceneDraft, SearchSection,
+  EnqueueMode, HouseholdState, MediaItem, MediaListSection, MusicService, QueuePage, Repeat, Scene, SceneDraft, SearchSection,
 } from "./types";
 import type {
   ConnectStep, HistoryItem, MusicItem, MusicPage, MusicProvider, SearchGroup, Shelf, SuggestedItem,
@@ -120,6 +120,12 @@ export class ApiClient {
   }
   async favorites(): Promise<MediaItem[]> {
     return (await this.req<{ items: MediaItem[] }>("GET", "/library/favorites")).items;
+  }
+  /** Dashboard lists (favourites, playlists, recent, suggestions); `roomId` narrows recent and suggestions. */
+  async media(sections: string[], limit: number, roomId?: string): Promise<MediaListSection[]> {
+    const p = new URLSearchParams({ sections: sections.join(","), limit: String(limit) });
+    if (roomId) p.set("room_id", roomId);
+    return (await this.req<{ sections: MediaListSection[] }>("GET", `/media?${p}`)).sections;
   }
   async playlists(): Promise<MediaItem[]> {
     return (await this.req<{ items: MediaItem[] }>("GET", "/library/playlists")).items;

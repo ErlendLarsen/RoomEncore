@@ -72,6 +72,25 @@ export interface MediaItem {
   queueable: boolean;
 }
 
+/** One tile of `GET /media`. `ref` plays through the music provider; without it, `uri` (and `metadata`) go to the queue. */
+export interface MediaListItem {
+  title: string;
+  subtitle: string | null;
+  art_url: string | null;
+  kind: string;
+  queueable: boolean;
+  ref?: string;
+  uri?: string;
+  metadata?: string | null;
+}
+
+export interface MediaListSection {
+  id: string;
+  title: string;
+  items: MediaListItem[];
+  error?: "unavailable";
+}
+
 export interface SearchSection {
   service: string;
   items: MediaItem[];
