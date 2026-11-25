@@ -207,3 +207,15 @@ corrected later. Each entry says what I decided, why, and how to undo it.
 77. **Unknown section names:** 422 on the server and `vol.In` in HA; the card drops unknown names before calling.
 78. **The card passes its resolved room as `room_id`** when it has one.
 79. **Against an older server (404 on `/media`) the card shows "Couldn't load".** The HA action is covered by `MIN_SERVER` 0.10.0.
+80. **Favourites and playlists get `ref` through `annotate_refs`.** A tile plays by ref when it has one and by uri otherwise, so a favourite the registry can't name still plays.
+81. **An unknown `room_id` filters `recent`/`suggestions` to empty lists, not a 404.** This matches `/history/recent`. The spec is fixed to say so.
+82. **Section titles are fixed English strings:** "Favourites", "Playlists", "Recently played", "Usually played now", matching the web app's Home.
+83. **Docs are written for developers and AI agents** (owner request, 2026-11-25): exact request and response shapes, a table for every field, copy-paste examples and the error cases, so nobody has to read code to build on the integration.
+
+### New owner requests (2026-11-25), added to the roadmap after the media list
+
+- Refine the HA dashboard linked to "House" (not the origami ones).
+- A better, phone-friendly Apple Music sign-in.
+- Extra functions and a design refinement of the RoomEncore web app.
+- Full API docs, user guides and an HA integration guide, written so a developer or an AI agent can build on them easily.
+- When the usage limit is hit, resume once it frees.

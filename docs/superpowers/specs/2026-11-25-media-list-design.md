@@ -50,7 +50,7 @@ The query takes:
   name gives a 422.
 - `limit`: items per section, 1–50. The default is 12.
 - `room_id` (optional): narrows `recent` and `suggestions`, the same way the existing history
-  routes do. An unknown room gives a 404, matching `/history/recent`.
+  routes do. An unknown room filters them to empty lists, matching `/history/recent` (decision 81).
 
 The reply looks like this:
 
@@ -86,7 +86,8 @@ station) can only be played with `play_now`. Section details:
 - `suggestions` uses the same data as `/suggestions`.
 
 A section that raises gets `items: []` and `error: "unavailable"`. The exception is logged with
-its type only. The section titles are fixed English strings, matching the web app's Home.
+its type only. The section titles are fixed English strings, matching the web app's Home: "Favourites", "Playlists", "Recently played",
+"Usually played now" (decision 82).
 
 Who can call it: any token. This is a read, like `/library/favorites`.
 
