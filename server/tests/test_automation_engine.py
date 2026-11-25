@@ -75,6 +75,25 @@ async def test_cooldown_skip_is_logged_with_reason(h):
     assert skip["at"] == h.clock.now.timestamp()
 
 
+async def test_away_mode_skips_and_logs_without_consuming_cooldown(h):
+    a = h.add(triggers=AT7, cooldown_s=600)
+    h.settings.set_away_mode(True)
+    assert not h.engine._fire(a, "time")
+    await h.engine.drain()
+    assert [r["skipped"] for r in runs(h, a)] == ["away mode"]
+    assert h.store.snapshot().rooms["RINCON_C"].muted is False
+    h.settings.set_away_mode(False)
+    assert h.engine._fire(a, "time")  # cooldown untouched, fires at once
+    await h.engine.drain()
+
+
+async def test_manual_run_ignores_away_mode(h):
+    a = h.add(triggers=AT7)
+    h.settings.set_away_mode(True)
+    result = await h.engine.run(a.id)
+    assert result.ok and runs(h, a)[0]["trigger"] == "manual"
+
+
 async def test_condition_skip_names_the_condition(h):
     cond = {"type": "room_playing", "room": "RINCON_A", "playing": True}
     a = h.add(triggers=AT7, conditions=[cond])

@@ -51,3 +51,10 @@ def test_history_enabled_default_and_round_trip(tmp_path):
     assert s.history_enabled() is True
     s.set_history_enabled(False)
     assert SettingsStore(s._conn).history_enabled() is False  # persisted
+
+
+def test_away_mode_default_and_round_trip(tmp_path):
+    s = _store(tmp_path)
+    assert s.away_mode() is False
+    s.set_away_mode(True)
+    assert SettingsStore(s._conn).away_mode() is True  # persisted

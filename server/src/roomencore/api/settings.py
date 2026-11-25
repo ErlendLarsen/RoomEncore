@@ -45,7 +45,8 @@ class HistoryIn(BaseModel):
 def _settings_json(settings: SettingsStore) -> dict:
     loc = settings.location()
     return {"location": None if loc is None else loc.__dict__.copy(),
-            "country": settings.country(), "history_enabled": settings.history_enabled()}
+            "country": settings.country(), "history_enabled": settings.history_enabled(),
+            "away_mode": settings.away_mode()}
 
 
 @router.get("")
@@ -73,6 +74,13 @@ async def put_country(body: CountryIn, settings: Settings, store: Store) -> dict
 @router.put("/history")
 async def put_history(body: HistoryIn, settings: Settings, store: Store) -> dict:
     settings.set_history_enabled(body.enabled)
+    store.settings_changed()
+    return _settings_json(settings)
+
+
+@router.put("/away")
+async def put_away(body: HistoryIn, settings: Settings, store: Store) -> dict:
+    settings.set_away_mode(body.enabled)
     store.settings_changed()
     return _settings_json(settings)
 
