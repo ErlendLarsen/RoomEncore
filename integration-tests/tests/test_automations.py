@@ -116,3 +116,21 @@ async def test_away_switch_follows_settings_changed(hass: HomeAssistant, loaded,
     fake_server.reply("GET", "/api/v1/settings", 200, {"away_mode": True})
     await fake_server.send({"type": "settings_changed"})
     await wait_for(lambda: hass.states.get("switch.roomencore_away_mode").state == "on")
+
+
+async def test_away_switch_refetches_on_ws_open(hass: HomeAssistant, loaded,
+                                                fake_server: FakeServer) -> None:
+    fake_server.reply("GET", "/api/v1/settings", 200, {"away_mode": True})
+    await fake_server.send({"type": "status", "status": "open"})
+    await wait_for(lambda: hass.states.get("switch.roomencore_away_mode").state == "on")
+
+
+async def test_away_switch_unknown_when_first_fetch_fails(hass: HomeAssistant,
+                                                          fake_server: FakeServer) -> None:
+    fake_server.state = household()
+    fake_server.reply("GET", "/api/v1/scenes", 200, [])
+    fake_server.reply("GET", "/api/v1/automations", 200, [WAKE])
+    fake_server.reply("GET", "/api/v1/settings", 500, {"error": "boom"})
+    entry = await setup(hass, fake_server)
+    assert hass.states.get("switch.roomencore_away_mode").state == "unknown"
+    await hass.config_entries.async_unload(entry.entry_id)

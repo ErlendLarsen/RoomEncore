@@ -38,7 +38,7 @@ class CountryIn(BaseModel):
     country: str | None = Field(default=None, pattern=r"^[A-Za-z]{2}$")
 
 
-class HistoryIn(BaseModel):
+class EnabledIn(BaseModel):
     enabled: StrictBool
 
 
@@ -72,14 +72,14 @@ async def put_country(body: CountryIn, settings: Settings, store: Store) -> dict
 
 
 @router.put("/history")
-async def put_history(body: HistoryIn, settings: Settings, store: Store) -> dict:
+async def put_history(body: EnabledIn, settings: Settings, store: Store) -> dict:
     settings.set_history_enabled(body.enabled)
     store.settings_changed()
     return _settings_json(settings)
 
 
 @router.put("/away")
-async def put_away(body: HistoryIn, settings: Settings, store: Store) -> dict:
+async def put_away(body: EnabledIn, settings: Settings, store: Store) -> dict:
     settings.set_away_mode(body.enabled)
     store.settings_changed()
     return _settings_json(settings)

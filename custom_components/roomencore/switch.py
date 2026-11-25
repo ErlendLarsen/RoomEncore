@@ -22,7 +22,7 @@ _LOGGER = logging.getLogger(__name__)
 
 async def async_setup_entry(hass: HomeAssistant, entry: RoomEncoreConfigEntry,
                             async_add_entities: AddConfigEntryEntitiesCallback) -> None:
-    async_add_entities([AwayModeSwitch(entry.runtime_data, entry.entry_id)])
+    async_add_entities([AwayModeSwitch(entry, entry.runtime_data)])
     await track_automations(hass, entry, async_add_entities,
                             lambda a: AutomationSwitch(entry.runtime_data, entry.entry_id, a),
                             "automation switches")
@@ -84,11 +84,12 @@ class AwayModeSwitch(SwitchEntity):
     _attr_should_poll = False
     _attr_name = "Away mode"
     _attr_icon = "mdi:home-export-outline"
-    _attr_is_on = False
+    _attr_is_on = None  # unknown until the first successful read
 
-    def __init__(self, data: RoomEncoreData, entry_id: str) -> None:
+    def __init__(self, entry: RoomEncoreConfigEntry, data: RoomEncoreData) -> None:
+        self._entry = entry
         self._data = data
-        self._attr_unique_id = f"{entry_id}_away_mode"
+        self._attr_unique_id = f"{entry.entry_id}_away_mode"
         self.entity_id = f"switch.{DOMAIN}_away_mode"
 
     @property
@@ -104,7 +105,8 @@ class AwayModeSwitch(SwitchEntity):
     def _on_message(self, message: dict) -> None:
         kind = message.get("type")
         if kind == "settings_changed" or (kind == "status" and message.get("status") == "open"):
-            self.hass.async_create_task(self._refresh(), "roomencore away mode")
+            self._entry.async_create_background_task(self.hass, self._refresh(),
+                                                     "roomencore away mode")
         elif kind == "status":
             self.async_write_ha_state()
 
