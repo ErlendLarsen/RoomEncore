@@ -4,7 +4,7 @@ import type {
 import type {
   ConnectStep, HistoryItem, MusicItem, MusicPage, MusicProvider, SearchGroup, Shelf, SuggestedItem,
 } from "./music";
-import type { AppSettings, Automation, AutomationDraft, Catalog, Location, Run } from "./automations";
+import type { AppSettings, Automation, AutomationDraft, Catalog, Location, Run, TestResult } from "./automations";
 
 export class ApiError extends Error {
   constructor(public status: number, public code: string, message?: string) {
@@ -165,6 +165,9 @@ export class ApiClient {
     return this.req<Automation>("PUT", `/automations/${enc(id)}/enabled`, { enabled });
   }
   runAutomation(id: string) { return this.req<{ accepted: boolean }>("POST", `/automations/${enc(id)}/run`); }
+  duplicateAutomation(id: string) { return this.req<Automation>("POST", `/automations/${enc(id)}/duplicate`); }
+  testAutomation(d: AutomationDraft & { id?: string }) { return this.req<TestResult>("POST", "/automations/test", d); }
+  testSavedAutomation(id: string) { return this.req<TestResult>("POST", `/automations/${enc(id)}/test`); }
   automationRuns(id: string) { return this.req<Run[]>("GET", `/automations/${enc(id)}/runs`); }
   createScene(d: SceneDraft) { return this.req<Scene>("POST", "/scenes", d); }
   updateScene(id: string, d: SceneDraft) { return this.req<Scene>("PUT", `/scenes/${enc(id)}`, d); }

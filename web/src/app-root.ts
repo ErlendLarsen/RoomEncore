@@ -459,6 +459,7 @@ export class AppRoot extends LitElement {
         .automations=${this.child<AutomationsView>("re-automations")?.automations ?? []}
         .rooms=${s ? Object.values(s.rooms) : []} .scenes=${this.scenes} .api=${this.api}
         @saved=${() => void this.child<AutomationsView>("re-automations")?.refresh()}
+        @duplicated=${(e: CustomEvent<Automation>) => { e.stopPropagation(); void this.child<AutomationsView>("re-automations")?.refresh(); this.automation = e.detail; }}
         @close=${(e: Event) => { e.stopPropagation(); this.automationOpen = false; }}></re-automation-editor>
       <re-item-menu ?open=${this.menuOpen} .heading=${this.menu?.heading ?? ""} .choices=${this.menu?.choices ?? []}
         @choose=${(e: CustomEvent<MenuChoice>) => this.onChoose(e.detail, group)} @close=${() => { this.menuOpen = false; }}></re-item-menu>
