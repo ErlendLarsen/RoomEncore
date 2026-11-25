@@ -1,4 +1,5 @@
 import sqlite3
+import time
 
 import pytest
 
@@ -110,3 +111,11 @@ def test_recent_room_uses_newest_play_in_that_room(conn):
     s.add(play(200, "x", rooms=("RINCON_B",)))
     out = s.recent(10, room_id="RINCON_A")
     assert [(p.ref, p.at) for p in out] == [("x", 100)]
+
+
+def test_old_rows_with_raw_id_title_read_as_label(conn):
+    h = HistoryStore(conn)
+    ref = "spotify:album:spotify:album:06Cv"
+    h.add(Play(at=time.time(), ref=ref, kind="album", title="spotify:album:06Cv",
+               provider="spotify", group_id="g1", rooms=("RINCON_A",), origin="roomencore"))
+    assert h.recent(5)[0].title == "Spotify album"
