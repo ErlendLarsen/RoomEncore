@@ -149,6 +149,18 @@ run_automation:
             - button
     config_entry_id: *entry
 
+duplicate_automation:
+  fields:
+    automation_id: *automation_id
+    entity_id: *automation_entity
+    config_entry_id: *entry
+
+test_automation:
+  fields:
+    automation_id: *automation_id
+    entity_id: *automation_entity
+    config_entry_id: *entry
+
 set_automation_enabled:
   fields:
     automation_id: *automation_id

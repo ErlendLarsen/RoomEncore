@@ -102,6 +102,8 @@ SCHEMAS: dict[str, vol.Schema] = {
                                   vol.Optional("loudness"): cv.boolean}),
                       cv.has_at_least_one_key("bass", "treble", "loudness")),
     "run_automation": vol.All(vol.Schema(AUTOMATION), _one_automation),
+    "duplicate_automation": vol.All(vol.Schema(AUTOMATION), _one_automation),
+    "test_automation": vol.All(vol.Schema(AUTOMATION), _one_automation),
     "set_automation_enabled": vol.All(vol.Schema({**AUTOMATION,
                                                   vol.Required("enabled"): cv.boolean}),
                                       _one_automation),
@@ -254,6 +256,16 @@ async def _run_automation(hass: HomeAssistant, data: dict[str, Any]) -> None:
     await call(entry.runtime_data.client, "POST", f"/automations/{seg(automation_id)}/run")
 
 
+async def _duplicate_automation(hass: HomeAssistant, data: dict[str, Any]) -> None:
+    entry, automation_id = _automation(hass, data)
+    await call(entry.runtime_data.client, "POST", f"/automations/{seg(automation_id)}/duplicate")
+
+
+async def _test_automation(hass: HomeAssistant, data: dict[str, Any]) -> ServiceResponse:
+    entry, automation_id = _automation(hass, data)
+    return await call(entry.runtime_data.client, "POST", f"/automations/{seg(automation_id)}/test")
+
+
 async def _set_automation_enabled(hass: HomeAssistant, data: dict[str, Any]) -> None:
     entry, automation_id = _automation(hass, data)
     await call(entry.runtime_data.client, "PUT", f"/automations/{seg(automation_id)}/enabled",
@@ -287,6 +299,8 @@ def async_setup_services(hass: HomeAssistant) -> None:
             return await _get_queue(hass, data)
         if name == "get_media":
             return await _get_media(hass, data)
+        if name == "test_automation":
+            return await _test_automation(hass, data)
         if name in ("get_recent", "get_suggestions"):
             return await _history(hass, data, "/history/recent" if name == "get_recent"
                                   else "/suggestions")
@@ -308,6 +322,8 @@ def async_setup_services(hass: HomeAssistant) -> None:
             await _set_eq(hass, data)
         elif name == "run_automation":
             await _run_automation(hass, data)
+        elif name == "duplicate_automation":
+            await _duplicate_automation(hass, data)
         elif name == "set_automation_enabled":
             await _set_automation_enabled(hass, data)
         return None
@@ -315,7 +331,8 @@ def async_setup_services(hass: HomeAssistant) -> None:
     for name, schema in SCHEMAS.items():
         response = (SupportsResponse.ONLY if name in ("search", "get_queue", "get_playlists",
                                                       "get_favorites", "get_recent",
-                                                      "get_suggestions", "get_media")
+                                                      "get_suggestions", "get_media",
+                                                      "test_automation")
                     else SupportsResponse.NONE)
         hass.services.async_register(DOMAIN, name, handle, schema=schema,
                                      supports_response=response)

@@ -254,6 +254,42 @@
         }
       }
     },
+    "duplicate_automation": {
+      "name": "Duplicate automation",
+      "description": "Makes a disabled copy named '<name> copy'.",
+      "fields": {
+        "automation_id": {
+          "name": "Automation ID",
+          "description": "The RoomEncore automation's ID. Give this or an automation entity."
+        },
+        "entity_id": {
+          "name": "Automation entity",
+          "description": "The automation's switch or run button."
+        },
+        "config_entry_id": {
+          "name": "Server",
+          "description": "The RoomEncore server to use. Needed only when more than one is set up."
+        }
+      }
+    },
+    "test_automation": {
+      "name": "Test automation",
+      "description": "Runs a saved automation once, waits up to 8 seconds and returns ok, error and whether its conditions are met now.",
+      "fields": {
+        "automation_id": {
+          "name": "Automation ID",
+          "description": "The RoomEncore automation's ID. Give this or an automation entity."
+        },
+        "entity_id": {
+          "name": "Automation entity",
+          "description": "The automation's switch or run button."
+        },
+        "config_entry_id": {
+          "name": "Server",
+          "description": "The RoomEncore server to use. Needed only when more than one is set up."
+        }
+      }
+    },
     "set_automation_enabled": {
       "name": "Turn automation on or off",
       "description": "Turns a RoomEncore automation on or off.",
