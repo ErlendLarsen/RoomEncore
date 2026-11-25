@@ -230,3 +230,8 @@ corrected later. Each entry says what I decided, why, and how to undo it.
 ## Automation extras (2026-11-25)
 
 88. **Item 8 is built in small slices; Sonos alarm import is deferred.** The owner asked to skip alarm import for now and build it later, and to build the rest. To keep each session's context small, item 8 ships as slices 8.1–8.6 (skip reasons, duplicate + test run, away mode, ungroup on TV + restore grouping, templates + HA presence blueprint, release 0.11.0), each with its own short spec, plan, TDD and PR. Presence stays in HA (a blueprint calling `roomencore.run_automation`), not a RoomEncore trigger. Undo: put "Import Sonos alarms" back under item 8 in `docs/roadmap.md` and `docs/handoff.md`.
+89. **A skip is a run-log row with a `skipped` reason** (slice 8.1). One migration adds `automation_runs.skipped TEXT`; a skip has `ok` false and `error` null. Undo: drop the column use and `add_skip`; old rows are untouched.
+90. **Only cooldown and condition skips are logged**, not the loop guard (already running or the 2 s settle). Those are echoes of the automation's own actions and would bury real entries. Undo: call `add_skip` in the loop-guard branch of `Engine._fire`.
+91. **Runs and skips are capped separately, 50 each per automation**, so a chatty trigger can't push real runs out of the log. `/runs` returns the newest 50 of both. Undo: trim on all rows again.
+92. **`last_run` ignores skips**, so the list's failure line and the HA switch's `last_run` attribute keep meaning "the last real run". Undo: drop the `skipped IS NULL` filter.
+93. **The run log shows in the automation editor** (newest 20 rows), so it needs edit rights to open, like the editor. Undo: remove `re-run-log` from the editor.
