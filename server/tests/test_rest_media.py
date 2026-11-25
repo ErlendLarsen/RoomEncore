@@ -1,3 +1,6 @@
+import time
+from dataclasses import replace
+
 import pytest
 
 from roomencore.history.store import Play
@@ -19,6 +22,15 @@ def _play(ref="apple:track:a", rooms=("RINCON_A",)):
     return Play(at=1_700_000_000, ref=ref, kind="track", title="T", provider="apple",
                 group_id="RINCON_A", rooms=tuple(rooms), origin="roomencore",
                 subtitle="Artist", art_url="http://art")
+
+
+DAY = 86400
+
+
+def _seed_habit(client, ref="apple:track:h"):
+    now = time.time()
+    for d in (1, 2):
+        client.app.state.history.add(replace(_play(ref), at=now - d * DAY))
 
 
 def _ids(client, query=""):
@@ -56,9 +68,20 @@ def test_blank_parts_ignored(client):
     assert _ids(client, "?sections=") == ["favorites", "playlists", "recent"]
 
 
+def test_suggestions_title(client):
+    _seed_habit(client)
+    s = client.get("/api/v1/media?sections=suggestions").json()["sections"][0]
+    assert s["title"] == "Usually played now"
+
+
 def test_unknown_room_filters(client):
-    client.app.state.history.add(_play())
-    body = client.get("/api/v1/media?sections=recent,suggestions&room_id=nope").json()
+    _seed_habit(client)
+    q = "?sections=recent,suggestions"
+    for s in client.get(f"/api/v1/media{q}").json()["sections"]:
+        assert s["items"], s["id"]
+    for s in client.get(f"/api/v1/media{q}&room_id=RINCON_A").json()["sections"]:
+        assert s["items"], s["id"]
+    body = client.get(f"/api/v1/media{q}&room_id=nope").json()
     for s in body["sections"]:
         assert s["items"] == [] and "error" not in s
 

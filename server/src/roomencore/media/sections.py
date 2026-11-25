@@ -17,7 +17,7 @@ log = logging.getLogger(__name__)
 SECTIONS: tuple[str, ...] = ("favorites", "playlists", "recent", "suggestions")
 DEFAULT: tuple[str, ...] = ("favorites", "playlists", "recent")
 TITLES: dict[str, str] = {"favorites": "Favourites", "playlists": "Playlists",
-                          "recent": "Recently played", "suggestions": "Suggestions"}
+                          "recent": "Recently played", "suggestions": "Usually played now"}
 TIMEOUT = 5.0
 
 
