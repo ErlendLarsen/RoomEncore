@@ -68,6 +68,21 @@ describe("roomencore-playlist", () => {
     expect(el.shadowRoot!.textContent).toContain("Playlist not found: Nope");
   });
 
+  it("a failed load shows an error row and Retry reloads", async () => {
+    const { f, el } = await mount({});
+    f.routes["GET /api/v1/library/playlists"] = { status: 500, body: { error: "boom" } };
+    el.remove();
+    document.body.append(el);
+    el.hass = f.hass;
+    await settle();
+    expect(el.shadowRoot!.textContent).toContain("Couldn't load playlists");
+    expect(el.shadowRoot!.textContent).not.toContain("No playlists");
+    f.routes["GET /api/v1/library/playlists"] = { status: 200, body: { items: lists } };
+    q(el, "button.retry")!.click();
+    await settle();
+    expect(el.shadowRoot!.querySelectorAll("button.pick").length).toBe(2);
+  });
+
   it("getCardSize is 5", async () => {
     const { el } = await mount({});
     expect(el.getCardSize()).toBe(5);

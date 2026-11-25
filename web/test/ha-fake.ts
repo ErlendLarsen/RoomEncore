@@ -37,5 +37,5 @@ export function fakeHass(opts: {
       }) as HassLike["connection"]["subscribeMessage"],
     },
   };
-  return { hass, sent, subs, unsub, push: (m: unknown) => listener?.(m) };
+  return { hass, routes, sent, subs, unsub, push: (m: unknown) => listener?.(m) };
 }

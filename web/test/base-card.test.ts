@@ -79,6 +79,15 @@ describe("RoomEncoreCardBase", () => {
     expect(text(el)).toContain("A study");
   });
 
+  it("light and dark blocks both set the surface tokens", async () => {
+    const { el } = await mount({});
+    const css = el.shadowRoot!.querySelector("style")!.textContent!;
+    const block = (sel: string) => css.slice(css.indexOf(sel)).split("}")[0]!;
+    for (const sel of [":host([dark]) {", ":host(:not([dark])) {"]) {
+      for (const t of ["--bg:", "--shadow-art:", "--shadow-glass:"]) expect(block(sel)).toContain(t);
+    }
+  });
+
   it("dark follows hass theme", async () => {
     const { f, el } = await mount({});
     el.hass = { ...f.hass, themes: { darkMode: true } };

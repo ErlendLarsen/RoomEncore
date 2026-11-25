@@ -14,11 +14,15 @@ const STYLES = `${themeCss.replaceAll(":root", ":host").replace(/@media \(prefer
 :host { display: block; position: relative; --font: -apple-system, "SF Pro Text", system-ui, sans-serif; font-family: var(--font); color: var(--fg); }
 :host([dark]) {
   color-scheme: dark;
+  --bg: #0A1117; --shadow-art: 0 30px 60px -14px rgb(0 0 0 / .6);
+  --shadow-glass: inset 0 .5px 0 var(--glass-edge), 0 12px 28px -14px rgb(0 0 0 / .55);
   --fg: #EEF3F7; --fg-2: rgb(238 243 247 / .68); --track: rgb(238 243 247 / .16);
   --glass: rgb(18 28 37 / .72); --glass-edge: rgb(255 255 255 / .2); --danger: #D2604F; --scrim: rgb(0 0 0 / .45);
 }
 :host(:not([dark])) {
   color-scheme: light;
+  --bg: #EEF1F4; --shadow-art: 0 24px 48px -16px rgb(15 26 34 / .35);
+  --shadow-glass: inset 0 .5px 0 var(--glass-edge), 0 1px 2px rgb(15 26 34 / .06), 0 10px 24px -12px rgb(15 26 34 / .18);
   --fg: #0F1A22; --fg-2: rgb(15 26 34 / .66); --track: rgb(15 26 34 / .14);
   --glass: rgb(255 255 255 / .72); --glass-edge: rgb(255 255 255 / .9); --danger: #B4483C; --scrim: rgb(15 26 34 / .25);
 }

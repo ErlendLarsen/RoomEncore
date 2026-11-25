@@ -13,6 +13,7 @@ export class RoomEncorePlaylistCard extends RoomEncoreCardBase {
   private lists: MediaItem[] | null = null;
   private listsFor: CardSession | null = null;
   private picked: MediaItem | null = null;
+  private listsError = false;
 
   setConfig(config: CardConfig & { playlist?: string }) {
     this.picked = null;
@@ -25,6 +26,7 @@ export class RoomEncorePlaylistCard extends RoomEncoreCardBase {
     super.disconnectedCallback();
     this.listsFor = null;
     this.lists = null;
+    this.listsError = false;
   }
 
   /** Playlists load once per session acquire. */
@@ -32,14 +34,18 @@ export class RoomEncorePlaylistCard extends RoomEncoreCardBase {
     if (this.listsFor === session) return;
     this.listsFor = session;
     this.lists = null;
+    this.listsError = false;
     session.api.playlists().then((l) => { if (this.listsFor === session) { this.lists = l; this.paint(); } },
-      () => { if (this.listsFor === session) { this.lists = []; this.paint(); } });
+      () => { if (this.listsFor === session) { this.listsError = true; this.paint(); } });
   }
 
   protected renderBody(): TemplateResult {
     const session = this.session;
     if (!session) return html``;
     this.load(session);
+    if (this.listsError) {
+      return html`<div class="note">Couldn't load playlists <button class="retry" @click=${() => { this.listsFor = null; this.listsError = false; this.paint(); }}>Retry</button></div>`;
+    }
     if (!this.lists) return html`<div class="note">Loading playlists…</div>`;
     const wanted = (this.config as { playlist?: string }).playlist;
     let item = this.picked;
