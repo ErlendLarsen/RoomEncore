@@ -303,6 +303,46 @@ class FavouritesCard extends HTMLElement {
 customElements.define("favourites-card", FavouritesCard);
 ```
 
+## Small cards
+
+Four small dashboard cards ship in the same `roomencore-panel.js` resource as the panel, so one resource covers them all. They share one connection to the server (through the integration's websocket commands) and each shows one room. The room is the one behind `entity` if set, else the room named by `room` (case-insensitive), else the group that is playing, else the first group. Unhandled actions (linking a service, adding to a playlist, group editing) show "Open RoomEncore to do that".
+
+| Option | Meaning |
+| --- | --- |
+| `entity` | A RoomEncore `media_player.` entity; its room is shown. |
+| `room` | A room name, used when `entity` is not set. |
+| `entry_id` | The integration entry to use, if you have more than one. |
+
+Now playing (`roomencore-now-playing`): art, title, transport and volume.
+
+```yaml
+type: custom:roomencore-now-playing
+entity: media_player.roomencore_kitchen
+```
+
+Queue (`roomencore-queue`): the room's queue, scrolling inside `height` pixels (default 420).
+
+```yaml
+type: custom:roomencore-queue
+room: Kitchen
+height: 420
+```
+
+Search (`roomencore-search`): search music and play it in the room.
+
+```yaml
+type: custom:roomencore-search
+room: Kitchen
+```
+
+Playlist (`roomencore-playlist`): one playlist, matched by `playlist` against its id or title (case-insensitive). Without `playlist` the card lists your playlists to pick from.
+
+```yaml
+type: custom:roomencore-playlist
+room: Kitchen
+playlist: Road trip
+```
+
 ## Releasing
 
 Release checklist addition: bump `custom_components/roomencore/manifest.json` and `MIN_SERVER` (`custom_components/roomencore/const.py`) alongside the five existing version files.

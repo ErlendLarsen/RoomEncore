@@ -25,6 +25,8 @@ export class PlaylistView extends LitElement {
   @property({ attribute: false }) actions: Actions | null = null;
   @property({ attribute: false }) group: Group | null = null;
   @property({ attribute: false }) item!: MediaItem;
+  /** Hide the Back button (a card showing one fixed playlist has nowhere to go back to). */
+  @property({ type: Boolean }) noBack = false;
   @state() private tracks: MediaItem[] = [];
   @state() private total = 0;
   @state() private failed = false;
@@ -75,7 +77,7 @@ export class PlaylistView extends LitElement {
 
   render() {
     const more = !this.failed && this.tracks.length < this.total;
-    return html`<button class="back" aria-label="Back" @click=${() => this.dispatchEvent(new CustomEvent("back"))}>${icon("chevronLeft")}Back</button>
+    return html`${this.noBack ? nothing : html`<button class="back" aria-label="Back" @click=${() => this.dispatchEvent(new CustomEvent("back"))}>${icon("chevronLeft")}Back</button>`}
       <h2>${this.item.title}</h2>
       ${this.tracks.map((t) => html`<re-media-row .item=${t}
         @play=${(e: Event) => this.add(e, "play_now")} @next=${(e: Event) => this.add(e, "next")} @end=${(e: Event) => this.add(e, "end")}></re-media-row>`)}

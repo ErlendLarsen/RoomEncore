@@ -1,5 +1,9 @@
 import themeCss from "../theme.css?inline";
 import "../app-root";
+import "./now-playing-card";
+import "./queue-card";
+import "./search-card";
+import "./playlist-card";
 import type { AppRoot } from "../app-root";
 import { acquireSession, storeView, type CardSession } from "./card-session";
 import type { HassLike } from "./ha-transport";
