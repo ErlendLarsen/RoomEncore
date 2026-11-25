@@ -49,10 +49,19 @@ describe("editor with a template", () => {
   });
 
   it("does not mutate the template", async () => {
-    const t = bedtime(), before = JSON.stringify(t), el = await mount(fakeApi(), t);
+    const api = fakeApi(), t = bedtime(), before = JSON.stringify(t), el = await mount(api, t);
     ($(el, "input[name=name]") as HTMLInputElement).value = "X";
     $(el, "input[name=name]").dispatchEvent(new Event("input"));
+    el.shadowRoot!.querySelector<HTMLElement>("button.day")!.click(); await el.updateComplete;
     expect(JSON.stringify(t)).toBe(before);
+    $(el, "[data-save]").click(); await tick();
+    const sent = (api.createAutomation.mock.calls as unknown as [{ triggers: { weekdays: number[] }[] }][])[0]![0];
+    expect(sent.triggers[0]!.weekdays).toEqual([1, 2, 3, 4, 5, 6]);
+  });
+
+  it("blocks Save while a picker the template left unset is empty", async () => {
+    const el = await mount(fakeApi(), { ...bedtime(), triggers: [{ type: "time", at: "" }] });
+    expect(($(el, "[data-save]") as HTMLButtonElement).disabled).toBe(true);
   });
 
   it("without a template the blank default stays", async () => {

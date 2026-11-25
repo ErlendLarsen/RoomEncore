@@ -130,6 +130,18 @@ describe("automations list", () => {
     expect($(el, "[data-automation=a1]")).not.toBeNull();
   });
 
+  it("Escape closes only the chooser, and focus moves into it and back", async () => {
+    const el = await mount<AutomationsView>("re-automations", { api: fakeApi(), rooms, scenes: [] });
+    const closed = vi.fn(); el.addEventListener("close", closed);
+    $(el, "[data-new]").click(); await el.updateComplete; await el.updateComplete;
+    expect(el.shadowRoot!.activeElement).toBe($(el, "[data-blank]"));
+    $(el, ".panel").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    await el.updateComplete; await el.updateComplete;
+    expect($(el, "[data-chooser]")).toBeNull();
+    expect(closed).not.toHaveBeenCalled();
+    expect(el.shadowRoot!.activeElement).toBe($(el, "[data-new]"));
+  });
+
   it("a template fires new-from-template with a draft built from rooms and closes the chooser", async () => {
     const el = await mount<AutomationsView>("re-automations", { api: fakeApi(), rooms, scenes: [] });
     const got: unknown[] = [], edits: unknown[] = [];

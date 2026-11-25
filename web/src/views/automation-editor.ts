@@ -116,6 +116,8 @@ export class AutomationEditor extends LitElement {
   private draft(): AutomationDraft | null {
     const name = this.name.trim();
     if (!name || !this.steps.triggers.length || !this.steps.actions.length) return null;
+    const all = [...this.steps.triggers, ...this.steps.conditions, ...this.steps.actions];
+    if (all.some((s) => Object.values(s).some((v) => v === null || v === ""))) return null; // a picker left unset
     const d: AutomationDraft = { name, ...this.steps };
     if (this.automation?.cooldown_s != null) d.cooldown_s = this.automation.cooldown_s;
     return d;

@@ -95,6 +95,13 @@ export class AutomationsView extends LitElement {
     </div>`;
   }
 
+  /** Open/close the chooser and keep keyboard focus on what replaced the pressed button. */
+  private async setChoosing(on: boolean) {
+    this.choosing = on;
+    await this.updateComplete;
+    this.renderRoot.querySelector<HTMLElement>(on ? "[data-blank]" : "[data-new]")?.focus();
+  }
+
   private pick(name: string, detail: unknown) { this.choosing = false; this.fire(name, detail); }
 
   private chooser() {
@@ -111,14 +118,14 @@ export class AutomationsView extends LitElement {
     return html`<div class="sheet" ?open=${this.open} ?inert=${!this.open}>
       <div class="scrim" @click=${this.close}></div>
       <div class="panel glass" role="dialog" aria-modal="true" aria-label="Automations"
-        @keydown=${(e: KeyboardEvent) => e.key === "Escape" && this.close()}>
+        @keydown=${(e: KeyboardEvent) => e.key === "Escape" && (this.choosing ? this.setChoosing(false) : this.close())}>
         <div class="grip"></div>
         <div class="head">
           ${this.choosing
-            ? html`<button class="back" data-cancel @click=${() => { this.choosing = false; }}>Cancel</button>`
+            ? html`<button class="back" data-cancel @click=${() => this.setChoosing(false)}>Cancel</button>`
             : html`<button class="back" @click=${this.close}>Done</button>`}
           <h2>${this.choosing ? "New automation" : "Automations"}</h2>
-          ${this.canEdit && !this.choosing ? html`<button class="new" data-new @click=${() => { this.choosing = true; }}>New</button>` : html`<span></span>`}
+          ${this.canEdit && !this.choosing ? html`<button class="new" data-new @click=${() => this.setChoosing(true)}>New</button>` : html`<span></span>`}
         </div>
         ${this.away ? html`<p class="away-note" data-away>Away — automations paused</p>` : nothing}
         ${this.choosing ? this.chooser() : html`<div class="body">

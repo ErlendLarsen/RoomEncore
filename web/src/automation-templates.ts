@@ -14,9 +14,9 @@ export const TEMPLATES: Template[] = [
     build: ({ rooms }) => {
       const r = rooms[0]?.id;
       return { name: "Wake up", conditions: [],
-        triggers: [{ type: "time", at: "07:00", weekdays: WEEK }],
-        actions: [{ type: "play_source", rooms: r ? [r] : [], source: null },
-          { type: "set_volume", rooms: r ? [r] : [], volume: 20 }] };
+        triggers: [{ type: "time", at: "07:00", weekdays: [...WEEK] }],
+        actions: [{ type: "set_volume", rooms: r ? [r] : [], volume: 20 },
+          { type: "play_source", rooms: r ? [r] : [], source: null }] };
     } },
   { id: "sunset-music", name: "Sunset music", blurb: "Start a scene when the sun sets.",
     build: ({ scenes }) => ({ name: "Sunset music", conditions: [],
@@ -40,6 +40,6 @@ export const TEMPLATES: Template[] = [
     } },
   { id: "bedtime", name: "Bedtime", blurb: "Pause everything at 23:00.",
     build: () => ({ name: "Bedtime", conditions: [],
-      triggers: [{ type: "time", at: "23:00", weekdays: ALL }],
+      triggers: [{ type: "time", at: "23:00", weekdays: [...ALL] }],
       actions: [{ type: "pause", rooms: [] }] }) },
 ];

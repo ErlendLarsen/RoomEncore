@@ -43,8 +43,8 @@ describe("TEMPLATES", () => {
 
   it("fills rooms and scene from the first ones", () => {
     expect(get("wake-up").actions).toEqual([
-      { type: "play_source", rooms: ["r1"], source: null },
-      { type: "set_volume", rooms: ["r1"], volume: 20 }]);
+      { type: "set_volume", rooms: ["r1"], volume: 20 },
+      { type: "play_source", rooms: ["r1"], source: null }]);
     expect(get("wake-up").triggers).toEqual([{ type: "time", at: "07:00", weekdays: [0, 1, 2, 3, 4] }]);
     expect(get("sunset-music").triggers).toEqual([{ type: "sun", event: "sunset" }]);
     expect(get("sunset-music").actions).toEqual([{ type: "play_scene", scene_id: "s1" }]);
@@ -61,7 +61,7 @@ describe("TEMPLATES", () => {
   });
 
   it("copes with an empty house", () => {
-    expect(get("wake-up", empty).actions[0]).toEqual({ type: "play_source", rooms: [], source: null });
+    expect(get("wake-up", empty).actions[1]).toEqual({ type: "play_source", rooms: [], source: null });
     expect(get("sunset-music", empty).actions[0]).toEqual({ type: "play_scene", scene_id: "" });
     expect(get("tv-on", empty).triggers[0]?.room).toBe("");
   });
