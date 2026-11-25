@@ -515,7 +515,7 @@ A grid of cover tiles per section. Tap a tile to play it now in the card's room,
 
 | Option | Default | Meaning |
 |---|---|---|
-| `entity` | none (required) | A RoomEncore `media_player.` entity; its room plays the tap and narrows `recent` and `suggestions`. The code also accepts `room` (a room name) like the other small cards, see the table above. |
+| `entity` | none | A RoomEncore `media_player.` entity; its room plays the tap and narrows `recent` and `suggestions`. The code also accepts `room` (a room name) like the other small cards, see the table above. |
 | `room` | none | Room name, used when `entity` is not set. |
 | `entry_id` | none | Integration entry, if you have more than one. |
 | `sections` | `[favorites]` | List of `favorites`, `playlists`, `recent`, `suggestions`. Unknown names are ignored. |
