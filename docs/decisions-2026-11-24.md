@@ -226,3 +226,7 @@ corrected later. Each entry says what I decided, why, and how to undo it.
 
 86. **History never stores a raw ref id as a play title.** The doubled ref `spotify:album:spotify:album:…` is correct (`provider:kind:id`, where the Spotify id is a full URI). The bug: over the Sonos link (`SmapiProvider`) item lookup raises NotSupported and play-by-ref passes no title, so the recorder used the id as the title. Now it uses the playing album (album refs) or track title (track refs), and otherwise a label such as "Spotify album". Old rows whose title equals the ref id read back as that label. Not released yet; it ships with the next release. Undo: revert the fix commit on `fix/history-raw-ref-title`.
 87. **The roadmap is `docs/roadmap.md`, not an HTML artifact** (owner request). The handoff points to it. Undo: republish the artifact and restore the link.
+
+## Automation extras (2026-11-25)
+
+88. **Item 8 is built in small slices; Sonos alarm import is deferred.** The owner asked to skip alarm import for now and build it later, and to build the rest. To keep each session's context small, item 8 ships as slices 8.1–8.6 (skip reasons, duplicate + test run, away mode, ungroup on TV + restore grouping, templates + HA presence blueprint, release 0.11.0), each with its own short spec, plan, TDD and PR. Presence stays in HA (a blueprint calling `roomencore.run_automation`), not a RoomEncore trigger. Undo: put "Import Sonos alarms" back under item 8 in `docs/roadmap.md` and `docs/handoff.md`.
