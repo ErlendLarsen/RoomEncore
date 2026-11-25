@@ -72,7 +72,7 @@ function create(first: HassLike, entryId: string | undefined, drop: () => void):
 
   setArtBuilder((url) => url); // card mode: never the web app's /api/v1/art form, even before the key arrives
   /** The art key comes first: views render art from the first state and won't re-render until their data changes. */
-  s.artReady = loadArtKey(first, entryId).then(() => { void store.start(); });
+  s.artReady = loadArtKey(first, entryId).then(() => { if (s.count > 0) void store.start(); });
   return s;
 }
 

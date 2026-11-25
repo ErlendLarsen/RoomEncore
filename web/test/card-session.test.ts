@@ -81,6 +81,18 @@ describe("acquireSession", () => {
     s.release();
   });
 
+  it("release before the art key arrives never starts the store", async () => {
+    let resolve!: (v: unknown) => void;
+    const f = fakeHass({ info: () => new Promise((r) => { resolve = r; }) });
+    const a = acquireSession(f.hass);
+    a.release();
+    resolve({ art_key: "k", entry_id: "e1" });
+    await a.artReady; await settle();
+    expect(f.subs).toHaveLength(0);
+    expect(states(f)).toHaveLength(0);
+    expect(acquireSession(f.hass)).not.toBe(a);
+  });
+
   it("panel removal keeps card stream", async () => {
     const f = fakeHass();
     const panel = document.createElement("roomencore-panel") as RoomEncorePanel;
