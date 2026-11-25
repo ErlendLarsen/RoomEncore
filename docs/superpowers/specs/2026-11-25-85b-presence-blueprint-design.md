@@ -24,6 +24,13 @@ Inputs:
 Triggers (no templates in triggers):
 - `leave`: `numeric_state` of `home_zone` below 1 for `leave_delay`.
 - `arrive`: `numeric_state` of `home_zone` above 0.
+- `leave` (second trigger, same id): Home Assistant started. The `for` timer is lost on restart.
+
+Both branches are gated on current state so they are idempotent: leave needs the zone below 1 and
+the away switch off; arrive needs the away switch on. A short absence that never turned away mode
+on does not run the welcome automation. The blueprint requires HA 2024.10.0
+(`homeassistant: min_version`). Both `roomencore.run_automation` steps use `continue_on_error`, so a
+failed run never stops the switch from changing.
 
 Actions (`mode: restart`, `choose` on trigger id):
 - leave: if `leave_automation` is set, `roomencore.run_automation` on it; then `switch.turn_on`
@@ -48,5 +55,5 @@ no optional automations set → only the switch changes. 0 → 0 for less than t
 ## Out of scope / known gaps
 - Guests aren't `person` entities, so a house with only guests counts as empty.
 - One zone only; people tracked outside `person` entities are ignored.
-- HA restarts while nobody is home don't re-fire `leave`; the away switch keeps its server-side
-  state, so nothing is lost.
+- A restart while nobody is home loses the delay timer. The start trigger turns away mode on at
+  startup (no delay). An automation reload loses the timer too and does not re-check.
