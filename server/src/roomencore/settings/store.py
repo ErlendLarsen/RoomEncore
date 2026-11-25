@@ -48,6 +48,12 @@ class SettingsStore:
     def set_history_enabled(self, enabled: bool) -> None:
         self._put("history_enabled", enabled)
 
+    def away_mode(self) -> bool:
+        return self._get("away_mode") is True
+
+    def set_away_mode(self, enabled: bool) -> None:
+        self._put("away_mode", enabled)
+
     def _get(self, key: str) -> object:
         row = self._conn.execute("SELECT value FROM settings WHERE key = ?", (key,)).fetchone()
         return json.loads(row[0]) if row else None

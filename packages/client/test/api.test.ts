@@ -204,5 +204,14 @@ describe("ApiClient", () => {
       expect(JSON.parse(String(f.calls[0]!.init.body))).toEqual({ enabled: false });
       expect(s.history_enabled).toBe(false);
     });
+
+    it("sets away mode and returns settings", async () => {
+      const f = fakeFetch([{ status: 200, body: { location: null, country: null, history_enabled: true, away_mode: true } }]);
+      const s = await new ApiClient("http://h", "t", f.fn).setAwayMode(true);
+      expect(f.calls[0]!.url).toBe("http://h/api/v1/settings/away");
+      expect(f.calls[0]!.init.method).toBe("PUT");
+      expect(JSON.parse(String(f.calls[0]!.init.body))).toEqual({ enabled: true });
+      expect(s.away_mode).toBe(true);
+    });
   });
 });

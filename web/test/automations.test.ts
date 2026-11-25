@@ -43,6 +43,8 @@ function fakeApi() {
     deleteAutomation: vi.fn(async () => undefined),
     favorites: vi.fn(async () => []),
     playlists: vi.fn(async () => []),
+    settings: vi.fn(async () => ({ location: null, country: null, history_enabled: true, away_mode: false })),
+    setAwayMode: vi.fn(async (enabled: boolean) => ({ location: null, country: null, history_enabled: true, away_mode: enabled })),
   };
 }
 
@@ -63,6 +65,35 @@ describe("automations list", () => {
     expect(row.textContent).toContain("Wake");
     expect(row.textContent).toContain("07:00 → pause");
     expect(row.textContent).toContain("boom");
+  });
+
+  it("shows the away switch from settings", async () => {
+    const api = fakeApi();
+    api.settings.mockResolvedValueOnce({ location: null, country: null, history_enabled: true, away_mode: true });
+    const el = await mount<AutomationsView>("re-automations", { api, rooms, scenes: [] });
+    expect(($(el, "input[name=away]") as HTMLInputElement).checked).toBe(true);
+    expect(el.shadowRoot!.textContent).toContain("Away — automations paused");
+    expect(el.shadowRoot!.textContent).toContain("Pauses all automations. Run now still works.");
+  });
+
+  it("toggles away mode", async () => {
+    const api = fakeApi();
+    const el = await mount<AutomationsView>("re-automations", { api, rooms, scenes: [] });
+    expect(el.shadowRoot!.textContent).not.toContain("Away — automations paused");
+    ($(el, "input[name=away]") as HTMLInputElement).click();
+    await tick(); await el.updateComplete;
+    expect(api.setAwayMode).toHaveBeenCalledWith(true);
+    expect(el.shadowRoot!.textContent).toContain("Away — automations paused");
+  });
+
+  it("shows an error and re-reads when away mode fails", async () => {
+    const api = fakeApi();
+    api.setAwayMode.mockRejectedValueOnce(new Error("boom"));
+    const el = await mount<AutomationsView>("re-automations", { api, rooms, scenes: [] });
+    ($(el, "input[name=away]") as HTMLInputElement).click();
+    await tick(); await tick(); await el.updateComplete;
+    expect($(el, "[role=alert]").textContent).toContain("away mode");
+    expect(api.settings).toHaveBeenCalledTimes(2);
   });
 
   it("toggles and runs", async () => {

@@ -1,11 +1,12 @@
 import { LitElement, css, html, nothing } from "lit";
+import { live } from "lit/directives/live.js";
 import { customElement, property, state } from "lit/decorators.js";
 import type { ApiClient, Automation, Room, Scene } from "@roomencore/client";
 import { summary } from "../automation-form";
 import { icon } from "../icons";
 import { parts, shared } from "../shared";
 
-type Api = Pick<ApiClient, "automations" | "setAutomationEnabled" | "runAutomation">;
+type Api = Pick<ApiClient, "automations" | "setAutomationEnabled" | "runAutomation" | "settings" | "setAwayMode">;
 
 /** The automation list: on/off switch, one-line summary, last failure, run-now and edit.
  *  Fires `edit` (detail: the automation, or null for a new one), `ran` and `close`. */
@@ -28,6 +29,8 @@ export class AutomationsView extends LitElement {
     .fail { font-size: 13px; color: var(--danger); }
     .run { width: 44px; border-radius: 999px; --icon: 18px; }
     .empty { margin: var(--s5) 0; text-align: center; }
+    .away-note { margin: var(--s1) 0 0; font-size: 13px; color: var(--fg-2); text-align: center; }
+    .err { margin: 0 0 var(--s2); font-size: 13px; color: var(--danger); }
     .hint { margin: var(--s4) 0 0; font-size: 13px; }
   `];
 
@@ -37,6 +40,8 @@ export class AutomationsView extends LitElement {
   @property({ attribute: false }) rooms: Room[] = [];
   @property({ attribute: false }) scenes: Scene[] = [];
   @state() private list: Automation[] = [];
+  @state() private away = false;
+  @state() private error = "";
 
   willUpdate(changed: Map<string, unknown>) {
     if (changed.has("open") && this.open) void this.refresh();
@@ -46,6 +51,13 @@ export class AutomationsView extends LitElement {
   async refresh() {
     if (!this.api) return;
     try { this.list = await this.api.automations(); } catch { /* keep what we have */ }
+    try { this.away = (await this.api.settings()).away_mode ?? false; } catch { /* keep what we have */ }
+  }
+
+  private async setAway(enabled: boolean) {
+    this.error = "";
+    try { this.away = (await this.api!.setAwayMode(enabled)).away_mode; }
+    catch { this.error = "Couldn't change away mode."; await this.refresh(); }
   }
 
   /** The current list, for pickers elsewhere. */
@@ -92,7 +104,14 @@ export class AutomationsView extends LitElement {
           <h2>Automations</h2>
           ${this.canEdit ? html`<button class="new" data-new @click=${() => this.fire("edit", null)}>New</button>` : html`<span></span>`}
         </div>
+        ${this.away ? html`<p class="away-note" data-away>Away — automations paused</p>` : nothing}
         <div class="body">
+          <label class="row"><input type="checkbox" class="switch" name="away" aria-label="Away mode"
+              .checked=${live(this.away)} ?disabled=${!this.canEdit}
+              @change=${(e: Event) => void this.setAway((e.target as HTMLInputElement).checked)} />
+            <span class="text"><span class="name">Away mode</span>
+              <span class="sum">Pauses all automations. Run now still works.</span></span><span></span></label>
+          ${this.error ? html`<p class="err" role="alert">${this.error}</p>` : nothing}
           ${this.list.length ? this.list.map((a) => this.row(a))
             : html`<p class="muted empty">No automations yet.</p>`}
           <p class="muted hint">Each automation can also be run from iPhone Shortcuts:

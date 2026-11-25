@@ -75,6 +75,25 @@ async def test_cooldown_skip_is_logged_with_reason(h):
     assert skip["at"] == h.clock.now.timestamp()
 
 
+async def test_away_mode_skips_and_logs_without_consuming_cooldown(h):
+    a = h.add(triggers=AT7, cooldown_s=600)
+    h.settings.set_away_mode(True)
+    assert not h.engine._fire(a, "time")
+    await h.engine.drain()
+    assert [r["skipped"] for r in runs(h, a)] == ["away mode"]
+    assert h.store.snapshot().rooms["RINCON_C"].muted is False
+    h.settings.set_away_mode(False)
+    assert h.engine._fire(a, "time")  # cooldown untouched, fires at once
+    await h.engine.drain()
+
+
+async def test_manual_run_ignores_away_mode(h):
+    a = h.add(triggers=AT7)
+    h.settings.set_away_mode(True)
+    result = await h.engine.run(a.id)
+    assert result.ok and runs(h, a)[0]["trigger"] == "manual"
+
+
 async def test_condition_skip_names_the_condition(h):
     cond = {"type": "room_playing", "room": "RINCON_A", "playing": True}
     a = h.add(triggers=AT7, conditions=[cond])
@@ -324,3 +343,36 @@ async def test_test_cancelled_by_stop_reports_not_done(tmp_path):
     await h.engine.stop()
     out = await pending
     assert out["done"] is False and out["ok"] is None
+
+
+async def test_matured_playback_hold_while_away_logs_one_skip(h):
+    a = h.add(triggers=[{"type": "playback", "room": "RINCON_C", "state": "started",
+                         "for_min": 2}])
+    h.settings.set_away_mode(True)
+    await h.fake.play("RINCON_C")
+    await changed(h)
+    await h.engine.tick()
+    h.clock.now += timedelta(minutes=3)
+    await h.engine.tick()
+    await h.engine.tick()
+    await h.engine.drain()
+    assert [r["skipped"] for r in runs(h, a)] == ["away mode"]
+
+
+async def test_disabled_automation_logs_nothing_while_away(h):
+    a = h.add(triggers=AT7, enabled=False)
+    control = h.add(triggers=AT7)
+    h.settings.set_away_mode(True)
+    await h.engine.tick()
+    await h.engine.drain()
+    assert runs(h, a) == []
+    assert [r["skipped"] for r in runs(h, control)] == ["away mode"]
+
+
+async def test_active_run_returns_without_away_skip(h):
+    a = h.add(triggers=AT7, cooldown_s=0, actions=[{"type": "wait", "seconds": 1}])
+    assert h.engine._fire(a, "time")
+    h.settings.set_away_mode(True)
+    assert not h.engine._fire(a, "time")  # active: loop guard comes first
+    await h.engine.drain()
+    assert all(r["skipped"] is None for r in runs(h, a))

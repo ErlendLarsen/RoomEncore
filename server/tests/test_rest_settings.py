@@ -3,7 +3,8 @@ OSLO = {"lat": 59.9, "lon": 10.7, "tz": "Europe/Oslo", "source": "device"}
 
 
 def test_empty_settings(client):
-    assert client.get(URL).json() == {"location": None, "country": None, "history_enabled": True}
+    assert client.get(URL).json() == {"location": None, "country": None, "history_enabled": True,
+                                  "away_mode": False}
 
 
 def test_set_location_round_trip(client):
@@ -73,3 +74,14 @@ def test_history_toggle(client):
 
 def test_history_toggle_needs_bool(client):
     assert client.put(f"{URL}/history", json={"enabled": "nope"}).status_code in (400, 422)
+
+
+def test_away_toggle(client):
+    assert client.get(URL).json()["away_mode"] is False
+    r = client.put(f"{URL}/away", json={"enabled": True})
+    assert r.status_code == 200 and r.json()["away_mode"] is True
+    assert client.get(URL).json()["away_mode"] is True
+
+
+def test_away_toggle_needs_bool(client):
+    assert client.put(f"{URL}/away", json={"enabled": "nope"}).status_code in (400, 422)

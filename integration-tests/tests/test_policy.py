@@ -66,6 +66,7 @@ ANYONE = [
     ("GET", "/api/v1/automations/a1/runs"),
     ("POST", "/api/v1/automations/a1/run"),
     ("PUT", "/api/v1/automations/a1/enabled"),
+    ("PUT", "/api/v1/settings/away"),
     ("POST", "/api/v1/automations/a1/test"),
     ("GET", "/api/v1/settings"),
     ("GET", "/api/v1/settings/timezones"),

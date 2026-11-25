@@ -208,7 +208,7 @@ export class AppRoot extends LitElement {
       if (e.type === "queue_changed") this.queue?.onQueueChanged(e.group_id, e.queue_version);
       if (e.type === "scenes_changed") void this.loadScenes();
       if (e.type === "automations_changed") void this.child<AutomationsView>("re-automations")?.refresh();
-      if (e.type === "settings_changed") void this.child<SettingsPanel>("re-settings")?.refresh();
+      if (e.type === "settings_changed") { void this.child<SettingsPanel>("re-settings")?.refresh(); void this.child<AutomationsView>("re-automations")?.refresh(); }
       if (e.type === "automation_ran" && !e.ok) this.say(`${e.name}: ${e.error ?? "failed"}`);
       if (e.type === "notice" && e.code === "spotify_fallback") this.say("Spotify isn't reachable directly; playing through Sonos");
       if (e.type === "music_accounts_changed") { this.libraryRev++; void this.loadShelves(); }

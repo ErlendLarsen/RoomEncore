@@ -1,6 +1,6 @@
 """Runs automations: watches state events and a 15 s clock, checks guards, runs actions.
 
-Triggers respect enabled, cooldown, conditions and the loop guard (one active run per
+Triggers respect enabled, away mode, cooldown, conditions and the loop guard (one active run per
 automation, plus a short settle after it ends). Manual/API runs skip all of those; a test run
 also skips the run log and the automation_ran event.
 """
@@ -186,6 +186,8 @@ class Engine:
         t = self._clock()
         if a.id in self._active or t - self._ended.get(a.id, -1e9) < SETTLE_S:
             return False
+        if self.settings.away_mode():
+            return self._skip(a, trigger, "away mode")
         left = a.cooldown_s - (t - self._last_fire.get(a.id, -1e9))
         if left > 0:
             return self._skip(a, trigger, f"cooldown, {math.ceil(left)} s left")
