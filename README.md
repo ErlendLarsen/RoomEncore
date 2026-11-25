@@ -35,7 +35,7 @@ then App store → ⋮ → Check for updates → **Local apps** → RoomEncore.
 
 ## Home Assistant integration
 
-The integration gives Home Assistant one `media_player` per room, `scene` entities for RoomEncore scenes, actions for automations (search, queue, play, enqueue, add to playlist, play scene), and the full-page `custom:roomencore-panel` card, which is the web app running through Home Assistant (no server URL or token in the browser). Details and examples: [docs/integration.md](docs/integration.md).
+The integration gives Home Assistant one `media_player` per room, `scene` entities for RoomEncore scenes, actions for automations (search, queue, play, enqueue, add to playlist, play scene), and the full-page `custom:roomencore-panel` card, which is the web app running through Home Assistant (no server URL or token in the browser). Details and examples: [docs/integration.md](docs/integration.md). A [presence blueprint](docs/integration.md#blueprints) switches away mode on and off from who is home.
 
 **Install via HACS:** HACS → ⋮ → Custom repositories, add `https://github.com/ErlendLarsen/RoomEncore` with type **Integration**, then download **RoomEncore** and restart Home Assistant.
 
