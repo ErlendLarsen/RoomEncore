@@ -143,7 +143,7 @@ export abstract class RoomEncoreCardBase extends HTMLElement {
     this.paint();
   }
 
-  private paint() {
+  protected paint() {
     let content: TemplateResult;
     if (this.session?.refused) content = html`<div class="note">RoomEncore refused the connection. Check the integration.</div>`;
     else if (this.pending) content = WAIT;

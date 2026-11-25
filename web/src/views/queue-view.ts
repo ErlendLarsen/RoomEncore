@@ -63,6 +63,11 @@ export class QueueView extends LitElement {
     .menu button { justify-content: flex-start; gap: var(--s3); padding: 0 var(--s3); border-radius: var(--r-tile); font-size: 15px; }
     .menu .danger { color: var(--danger); }
     .menuScrim { position: absolute; inset: 0; z-index: 1; background: var(--scrim); border-radius: inherit; animation: fade var(--t-state) var(--ease-out); }
+    :host([inline]) { display: block; }
+    :host([inline]) .sheet { position: relative; inset: auto; height: 100%; z-index: auto; pointer-events: auto; }
+    :host([inline]) .sheet .panel { position: relative; inset: auto; height: 100%; transform: none; opacity: 1;
+      transition: none; border-radius: var(--r-panel); }
+    :host([inline]) .head { touch-action: auto; padding-bottom: var(--s2); }
     @keyframes fade { from { opacity: 0; } }
     @keyframes rise { from { transform: translateY(12px); opacity: 0; } }
     @media (prefers-reduced-motion: reduce) {
@@ -74,6 +79,8 @@ export class QueueView extends LitElement {
   /** House mode (the HA card): no scrollbars. */
   @property({ type: Boolean, reflect: true }) house = false;
   @property({ type: Boolean, reflect: true }) open = false;
+  /** Embedded in a card: always shown, no scrim, no close button, no swipe to close; the host sets the height. */
+  @property({ type: Boolean, reflect: true }) inline = false;
   @property({ attribute: false }) group: Group | null = null;
   @property({ attribute: false }) model: QueueModel | null = null;
   @property({ attribute: false }) actions: Actions | null = null;
@@ -266,14 +273,15 @@ export class QueueView extends LitElement {
     const times = g && cur >= 0 ? startTimes(near, cur, progressAt(g, Date.now()) ?? 0, Date.now()) : new Map<number, Date>();
     const rows = [];
     if (m) for (let p = from; p < to; p++) rows.push(this.row(p, cur, times));
-    return html`<div class="sheet" ?open=${this.open} ?inert=${!this.open}>
-      <div class="scrim" @click=${this.close}></div>
-      <div class="panel glass" role="dialog" aria-modal="true" aria-label="Queue"
-        @keydown=${(e: KeyboardEvent) => e.key === "Escape" && this.close()}>
-        <div class="head" @pointerdown=${this.headDown} @pointermove=${this.headMove}
-          @pointerup=${this.headUp} @pointercancel=${this.headUp}>
+    const inline = this.inline;
+    return html`<div class="sheet" ?open=${this.open} ?inert=${!inline && !this.open}>
+      ${inline ? nothing : html`<div class="scrim" @click=${this.close}></div>`}
+      <div class="panel glass" role="dialog" aria-modal=${inline ? nothing : "true"} aria-label="Queue"
+        @keydown=${(e: KeyboardEvent) => { if (!inline && e.key === "Escape") this.close(); }}>
+        <div class="head" @pointerdown=${inline ? nothing : this.headDown} @pointermove=${inline ? nothing : this.headMove}
+          @pointerup=${inline ? nothing : this.headUp} @pointercancel=${inline ? nothing : this.headUp}>
           <h2>Queue <span class="count num muted">${total}</span></h2>
-          <button aria-label="Close queue" @click=${this.close}>${icon("chevronDown")}</button>
+          ${inline ? nothing : html`<button aria-label="Close queue" @click=${this.close}>${icon("chevronDown")}</button>`}
         </div>
         <div class="list" @scroll=${() => { this.top = this.list.scrollTop; }}>
           ${total ? html`<div class="spacer" style="height:${total * ROW}px">${rows}</div>`
