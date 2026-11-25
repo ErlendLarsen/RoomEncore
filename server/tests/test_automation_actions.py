@@ -176,3 +176,34 @@ async def test_ungroup_with_nothing_grouped_keeps_saved_grouping(h):
     h.engine.saved_grouping = [("RINCON_A", ["RINCON_A", "RINCON_B"])]
     await act(h, {"type": "ungroup"})
     assert h.engine.saved_grouping == [("RINCON_A", ["RINCON_A", "RINCON_B"])]
+
+
+async def test_ungroup_all_keeps_coordinators_in_place(h):
+    await act(h, {"type": "group", "coordinator": "RINCON_A",
+                  "members": ["RINCON_B", "RINCON_C"]})
+    calls = []
+    real = h.fake.ungroup
+
+    async def spy(room_id):
+        calls.append(room_id)
+        await real(room_id)
+    h.fake.ungroup = spy
+    await act(h, {"type": "ungroup"})
+    assert calls == ["RINCON_B", "RINCON_C"]
+
+
+async def test_ungroup_with_rooms_saves_only_their_groups(h):
+    await act(h, {"type": "group", "coordinator": "RINCON_A", "members": ["RINCON_B"]})
+    await act(h, {"type": "ungroup", "rooms": ["RINCON_C"]})
+    assert h.engine.saved_grouping == []
+
+
+async def test_restore_grouping_keeps_unrestored_groups_on_failure(h):
+    h.engine.saved_grouping = [("RINCON_A", ["RINCON_A", "RINCON_B"])]
+
+    async def boom(coord, members):
+        raise RuntimeError("speaker gone")
+    h.fake.regroup = boom
+    with pytest.raises(RuntimeError):
+        await act(h, {"type": "restore_grouping"})
+    assert h.engine.saved_grouping == [("RINCON_A", ["RINCON_A", "RINCON_B"])]
