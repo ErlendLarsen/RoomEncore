@@ -1,0 +1,94 @@
+blueprint:
+  name: "RoomEncore: away mode from presence"
+  description: >
+    Turns RoomEncore away mode on when nobody has been home for a while, and off when someone
+    comes home. Optionally runs a RoomEncore automation when leaving and another when arriving
+    (for example "stop all" on leaving, "welcome home" on arriving).
+  domain: automation
+  source_url: https://github.com/ErlendLarsen/RoomEncore/blob/main/blueprints/automation/roomencore/presence_away_mode.yaml
+  input:
+    home_zone:
+      name: Home zone
+      description: Its state is the number of people in it.
+      default: zone.home
+      selector:
+        entity:
+          domain: zone
+    leave_delay:
+      name: Leave delay
+      description: Nobody home for this long counts as away.
+      default:
+        minutes: 10
+      selector:
+        duration:
+    away_switch:
+      name: Away mode switch
+      default: switch.roomencore_away_mode
+      selector:
+        entity:
+          integration: roomencore
+          domain: switch
+    leave_automation:
+      name: Run when leaving (optional)
+      description: A RoomEncore automation run button, started when away mode turns on.
+      default: ""
+      selector:
+        entity:
+          integration: roomencore
+          domain: button
+    arrive_automation:
+      name: Run when arriving (optional)
+      description: A RoomEncore automation run button, started when away mode turns off.
+      default: ""
+      selector:
+        entity:
+          integration: roomencore
+          domain: button
+
+mode: restart
+
+variables:
+  leave_automation: !input leave_automation
+  arrive_automation: !input arrive_automation
+
+triggers:
+  - trigger: numeric_state
+    id: leave
+    entity_id: !input home_zone
+    below: 1
+    for: !input leave_delay
+  - trigger: numeric_state
+    id: arrive
+    entity_id: !input home_zone
+    above: 0
+
+actions:
+  - choose:
+      - conditions:
+          - condition: trigger
+            id: leave
+        sequence:
+          - if:
+              - condition: template
+                value_template: "{{ leave_automation != '' }}"
+            then:
+              - action: roomencore.run_automation
+                data:
+                  entity_id: !input leave_automation
+          - action: switch.turn_on
+            target:
+              entity_id: !input away_switch
+      - conditions:
+          - condition: trigger
+            id: arrive
+        sequence:
+          - action: switch.turn_off
+            target:
+              entity_id: !input away_switch
+          - if:
+              - condition: template
+                value_template: "{{ arrive_automation != '' }}"
+            then:
+              - action: roomencore.run_automation
+                data:
+                  entity_id: !input arrive_automation
