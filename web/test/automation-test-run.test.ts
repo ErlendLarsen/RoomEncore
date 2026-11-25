@@ -92,6 +92,14 @@ describe("test now", () => {
     const api = fakeApi(); api.testAutomation.mockRejectedValue(Object.assign(new Error("needs a location"), { status: 400 }));
     expect(await test(await mount(api, wake))).toBe("needs a location");
   });
+  it("clears the result when the draft is edited", async () => {
+    const el = await mount(fakeApi(), wake);
+    expect(await test(el)).toBe("Test ran.");
+    const name = $(el, "input[name=name], input") as HTMLInputElement;
+    name.value = "Wake up"; name.dispatchEvent(new Event("input"));
+    await el.updateComplete;
+    expect($(el, "[data-test-result]")).toBeNull();
+  });
   it("shows conditions", async () => {
     const met = await test(await mount(fakeApi(result({ conditions: [{ type: "t", label: "After dark", met: true }] })), wake));
     expect(met).toBe("Test ran. Conditions met now.");

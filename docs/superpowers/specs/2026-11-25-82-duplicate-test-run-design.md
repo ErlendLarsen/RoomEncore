@@ -14,7 +14,9 @@ automation (`roomencore.run_automation`, the run button) but gets no result back
 **Duplicate.** `AutomationStore.duplicate(id)` creates a copy named `"<name> copy"` with
 `enabled: false` (decision 95), through `create`, so the id is a fresh slug. Endpoint
 `POST /automations/{id}/duplicate` → 201 with the new automation (same shape as create);
-404 for an unknown id. It calls `store.automations_changed()`.
+404 for an unknown id. It calls `store.automations_changed()`. Saving an automation
+whose draft has no `enabled` keeps the stored value, so saving a disabled copy in the editor
+keeps it disabled.
 
 **Test run** (decision 94). `Engine.test(a: Automation) -> dict` runs `a`'s actions once,
 ignoring enabled, cooldown and conditions, like a manual run. Before running it evaluates
@@ -27,6 +29,9 @@ every condition against the current state and reports it. Result:
 ```
 
 - `would_run` is true when every condition is met (true with no conditions).
+- An unsaved draft runs under the placeholder id `:draft`, which no saved automation can have.
+- A test shares the loop guard with real runs of the same id. A test that overlaps a run can
+  end the other's guard early. This gap already existed for manual runs and is accepted.
 - `error` carries the "skipped unavailable rooms: …" note on an ok run, as the run log does.
 - A test is **not logged** in the run log and sends **no** `automation_ran` event
   (decision 96): a draft is not a saved automation, and a test shouldn't fire HA
@@ -43,8 +48,8 @@ Endpoints:
 
 ## Web app (editor)
 
-When editing an existing automation, a **Duplicate** button next to Delete calls
-`duplicateAutomation(id)`; the editor then shows the copy (fires `duplicated` with it; the
+When editing an existing automation, a **Duplicate** button in the tools row next to Test now
+calls `duplicateAutomation(id)`. It copies the saved version, not unsaved edits. The editor then shows the copy (fires `duplicated` with it; the
 app refreshes the list and opens the copy).
 
 A **Test now** button (new and existing automations, enabled when the draft is valid) sends

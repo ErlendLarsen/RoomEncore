@@ -79,6 +79,7 @@ export class AutomationEditor extends LitElement {
 
   willUpdate(changed: Map<string, unknown>) {
     if ((changed.has("open") || changed.has("automation")) && this.open) void this.reset();
+    else if ((changed.has("name") || changed.has("steps")) && !this.testing) this.tested = [];  // stale once edited
   }
 
   private async reset() {

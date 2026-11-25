@@ -141,3 +141,17 @@ def test_test_saved(client):
 
 def test_test_saved_unknown_is_404(client):
     assert client.post(f"{URL}/nope/test").status_code == 404
+
+
+def test_update_without_enabled_keeps_it(client):
+    aid = client.post(URL, json={**DRAFT, "enabled": False}).json()["id"]
+    saved = client.put(f"{URL}/{aid}", json={**DRAFT, "name": "Renamed"}).json()
+    assert saved["enabled"] is False
+    assert client.put(f"{URL}/{aid}", json={**DRAFT, "enabled": True}).json()["enabled"] is True
+
+
+def test_test_unsaved_draft_does_not_borrow_saved_draft_id(client):
+    aid = client.post(URL, json={**DRAFT, "name": "Draft"}).json()["id"]
+    loop = {**DRAFT, "actions": [{"type": "run_automation", "automation_id": aid}]}
+    body = client.post(f"{URL}/test", json=loop).json()
+    assert body["ok"] is True, body

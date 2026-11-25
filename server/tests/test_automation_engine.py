@@ -309,3 +309,18 @@ async def test_test_slow_action_returns_not_done_and_finishes_unlogged(tmp_path)
     assert h.store.snapshot().rooms["RINCON_C"].muted is True
     assert runs(h, a) == []
     assert a.id not in h.engine._active
+
+
+async def test_test_cancelled_by_stop_reports_not_done(tmp_path):
+    gate = asyncio.Event()
+
+    async def slow(_s: float) -> None:
+        await gate.wait()
+
+    h = await Harness(tmp_path, sleep=slow).start()
+    a = h.add(actions=[{"type": "wait", "seconds": 5}])
+    pending = asyncio.create_task(h.engine.test(a, wait=5))
+    await asyncio.sleep(0.01)
+    await h.engine.stop()
+    out = await pending
+    assert out["done"] is False and out["ok"] is None

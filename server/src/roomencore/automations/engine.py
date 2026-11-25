@@ -230,7 +230,7 @@ class Engine:
         self._runs.add(task)
         task.add_done_callback(self._runs.discard)
         await asyncio.wait({task}, timeout=wait)
-        if not task.done():
+        if not task.done() or task.cancelled():
             return {"done": False, "ok": None, "error": None, **report}
         r = task.result()
         return {"done": True, "ok": r.ok, "error": r.error, **report}

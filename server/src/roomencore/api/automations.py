@@ -67,7 +67,7 @@ async def test_draft(draft: Draft, autos: Automations, engine: Runner) -> dict:
     body = autos.validate(draft)
     aid = draft.get("id")
     if not isinstance(aid, str) or not any(a.id == aid for a in autos.list()):
-        aid = "draft"
+        aid = ":draft"  # slugify never makes this, so it cannot match a saved automation
     a = Automation.from_dict({**body, "id": aid, "name": draft["name"].strip()})
     return await engine.test(a)
 
