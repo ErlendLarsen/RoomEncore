@@ -46,6 +46,13 @@ def test_run_is_202_and_logged(client):
     assert client.get(URL).json()[0]["last_run"]["ok"] is True
 
 
+def test_runs_include_skip_rows(client):
+    aid = client.post(URL, json=DRAFT).json()["id"]
+    client.app.state.automations.add_skip(aid, "time", "cooldown, 5 s left", time.time())
+    row = client.get(f"{URL}/{aid}/runs").json()[0]
+    assert row["skipped"] == "cooldown, 5 s left" and row["trigger"] == "time"
+
+
 def test_unknown_id_is_404(client):
     for method, path in [("get", ""), ("delete", ""), ("post", "/run"), ("get", "/runs")]:
         assert getattr(client, method)(f"{URL}/nope{path}").status_code == 404

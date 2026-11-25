@@ -8,6 +8,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import math
 import time as _time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
@@ -183,18 +184,24 @@ class Engine:
         t = self._clock()
         if a.id in self._active or t - self._ended.get(a.id, -1e9) < SETTLE_S:
             return False
-        if t - self._last_fire.get(a.id, -1e9) < a.cooldown_s:
-            return False
+        left = a.cooldown_s - (t - self._last_fire.get(a.id, -1e9))
+        if left > 0:
+            return self._skip(a, trigger, f"cooldown, {math.ceil(left)} s left")
         state, now = self.store.snapshot(), self._now()
         conds = self.automations.registry.conditions
-        if not all(conds[c["type"]].impl(c, state, now) for c in a.conditions):
-            return False
+        for c in a.conditions:
+            if not conds[c["type"]].impl(c, state, now):
+                return self._skip(a, trigger, f"condition not met: {conds[c['type']].label}")
         self._last_fire[a.id] = t
         self._active.add(a.id)  # claim now so a second trigger in the same pass is dropped
         task = asyncio.create_task(self._execute(a, trigger))
         self._runs.add(task)
         task.add_done_callback(self._runs.discard)
         return True
+
+    def _skip(self, a: Automation, trigger: str, reason: str) -> bool:
+        self.automations.add_skip(a.id, trigger, reason, self._now().timestamp())
+        return False
 
     async def run(self, id: str, trigger: str = "manual") -> RunResult:
         """Run now, ignoring enabled, cooldown and conditions (Test now, Shortcuts)."""
