@@ -8,6 +8,8 @@ export interface HassLike {
   };
   user?: { is_admin?: boolean };
   themes?: { darkMode?: boolean };
+  entities?: Record<string, { entity_id: string; platform?: string }>;
+  states?: Record<string, { attributes: { friendly_name?: string } }>;
 }
 
 /** HA replaces `hass` often; pass a getter to always use the latest. */
