@@ -926,6 +926,33 @@ curl -H "Authorization: Bearer $TOKEN" $BASE/music/home
 
 Errors: none besides `401`.
 
+### GET /api/v1/music/{provider}/home
+
+One service's own shelves, for its Library page in the web app. Every section that service has (recently played, suggestions, stations) comes back whatever the [Home layout](#get-apiv1settingshome) hides, and play-history shelves are not included.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `provider` | string (path) | yes | Provider id, such as `spotify`, `apple` or `sonos`. |
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" $BASE/music/spotify/home
+```
+
+```json
+{
+  "shelves": [
+    {"title": "Recently played on Spotify", "provider": "spotify", "section": "recent",
+     "items": [{"ref": "spotify:track:aaa", "kind": "track", "title": "Song",
+                "subtitle": "Artist", "art_url": null, "duration_s": 201,
+                "playable": true, "browsable": false, "editable": false, "provider": "spotify"}]}
+  ]
+}
+```
+
+The shelf fields are the same as in [`/music/home`](#get-apiv1musichome). A service with no shelves of its own, one that fails, or one that takes more than 5 seconds gives `{"shelves": []}`, and empty shelves are left out.
+
+Errors: `409 provider_not_connected` (unknown or not connected provider).
+
 ### GET /api/v1/music/items/{ref}
 
 One item.

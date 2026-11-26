@@ -3413,6 +3413,47 @@
         "summary": "Complete Link"
       }
     },
+    "/api/v1/music/{provider}/home": {
+      "get": {
+        "operationId": "service_home_api_v1_music__provider__home_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "provider",
+            "required": true,
+            "schema": {
+              "title": "Provider",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Service Home Api V1 Music  Provider  Home Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Service Home"
+      }
+    },
     "/api/v1/music/{provider}/library/{kind}": {
       "get": {
         "operationId": "library_api_v1_music__provider__library__kind__get",

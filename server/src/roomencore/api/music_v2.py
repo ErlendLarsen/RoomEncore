@@ -12,9 +12,9 @@ from roomencore.api.deps import get_editor, get_factory, get_registry
 from roomencore.errors import InvalidRequest, NotSupported
 from roomencore.history.shelves import local_shelves
 from roomencore.music.connect import ProviderFactory
-from roomencore.music.home import build_home
+from roomencore.music.home import build_home, provider_home
 from roomencore.music.home_layout import stored_layout
-from roomencore.music.model import KINDS, Capability, Page, parse_ref
+from roomencore.music.model import KINDS, Capability, Page, Shelf, parse_ref
 from roomencore.music.playlist_edits import PlaylistEditor
 from roomencore.music.ref_registry import Registry
 from roomencore.music.search import search_all
@@ -91,9 +91,17 @@ async def home(request: Request, registry: Reg) -> dict:
         logger.exception("local history shelves failed")
         local = []
     layout = stored_layout(st.settings_store.home_layout())
+    return _shelves(await build_home(registry, layout, local))
+
+
+def _shelves(shelves: list[Shelf]) -> dict:
     return {"shelves": [{"title": s.title, "provider": s.provider, "section": s.section,
-                         "items": [i.to_json() for i in s.items]}
-                        for s in await build_home(registry, layout, local)]}
+                         "items": [i.to_json() for i in s.items]} for s in shelves]}
+
+
+@router.get("/music/{provider}/home")
+async def service_home(provider: str, registry: Reg) -> dict:
+    return _shelves(await provider_home(registry.get(provider)))
 
 
 @router.get("/music/items/{ref:path}/children")

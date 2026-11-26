@@ -55,3 +55,8 @@ async def build_home(registry: Registry, sections: list[Section] | None,
         elif s in live:
             out += [sh for sh in by_home[s.provider] if sh.section == s.kind]
     return [sh for sh in out if sh.items]
+
+
+async def provider_home(p: Provider, timeout_s: float = 5.0) -> list[Shelf]:
+    """One service's own shelves (its Library page): every section, empty ones dropped."""
+    return [sh for sh in await _guard(p, p.home, timeout_s) if sh.items]

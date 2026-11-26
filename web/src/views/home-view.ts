@@ -15,7 +15,7 @@ import "./shelf";
 @customElement("re-home")
 export class HomeView extends LitElement {
   static styles = [shared, parts, css`
-    :host { display: grid; gap: var(--s3); }
+    :host { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s3); }
     .now { display: flex; gap: var(--s3); align-items: center; padding: var(--s3); width: 100%; box-sizing: border-box;
       text-align: left; justify-content: flex-start; }
     .now .art { width: 64px; height: 64px; box-shadow: 0 8px 18px -6px rgb(0 0 0 / .5); }
@@ -26,8 +26,8 @@ export class HomeView extends LitElement {
     .bar { height: 3px; border-radius: 2px; background: var(--track); margin-top: var(--s2); }
     .bar i { display: block; height: 100%; border-radius: inherit; background: var(--fg); }
     h2 { margin: var(--s4) 0 0; font-size: 20px; font-weight: 600; letter-spacing: -.01em; }
-    .rooms { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--s2); }
-    .tile { padding: var(--s1) var(--s3) var(--s2); border-radius: var(--r-tile); display: grid; gap: 0; }
+    .rooms { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr)); gap: var(--s2); }
+    .tile { padding: var(--s1) var(--s3) var(--s2); border-radius: var(--r-tile); display: grid; gap: 0; min-width: 0; }
     .tile[data-here] { background: rgb(var(--art) / .32); }
     .tile[data-off] { opacity: .5; }
     .name { all: unset; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: var(--s2);

@@ -8,7 +8,7 @@ The app picks its layout from the space it has, its own width and the visible he
 
 | Layout | When | What you get |
 |---|---|---|
-| **Wide** | width 1024px or more | A side menu (Home, Search, Library) on the left, two columns, content capped at 1200px and centred, gutters that grow with the window. |
+| **Wide** | width 1024px or more | A side menu (Home, Search, Library) on the left, two columns, content up to 1440px wide beside the menu, gutters that grow with the window. |
 | **Split** | width 600–1023px and height 500px or more (iPhone Duo open, iPad, small windows) | Two columns, with the tab bar centred at the bottom. |
 | **Compact** | width under 360px, or under 600px with a short screen (height less than 1.6 × width), such as the iPhone Duo's closed outer screen | The phone layout with tighter margins, a smaller heading and a smaller tab bar. |
 | **Phone** | everything else, including phones turned sideways (height under 500px) | One column, the tab bar and the mini player at the bottom. |
@@ -63,7 +63,14 @@ For scripts, the layout is `GET`/`PUT`/`DELETE /api/v1/settings/home` ([API](../
 
 ## Library
 
-**Library** has a tab for Sonos (favourites and playlists) and one for each connected service with a library. Each service tab has a switch for its lists; tap a row to play it in the chosen room, or use **Show more** at the bottom of a long list.
+**Library** opens on **All**, then has a tab for each connected service with a library. Each tab starts with suggestion shelves, then the lists; tap a row to play it in the chosen room, or use **Show more** at the bottom of a long list.
+
+| Tab | Suggestions | Lists |
+| --- | --- | --- |
+| **All** | The Home shelves from every service, plus what you played recently | Sonos favourites and playlists (they hold items from every service) |
+| A service, such as **Spotify** | Every shelf that service offers (recently played, made for you, picks), even ones your Home layout hides | That service's lists, with a switch between them |
+
+A service whose suggestions fail or time out shows just its lists. The tabs only appear once a service with a library is connected; until then Library shows the Sonos lists alone.
 
 | Service | Lists | Needs |
 | --- | --- | --- |

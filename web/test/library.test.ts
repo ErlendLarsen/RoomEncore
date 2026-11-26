@@ -89,7 +89,7 @@ describe("<re-library>", () => {
       library: vi.fn(async () => ({ items: [mItem], next: null })) };
     const { el, events } = await library(api);
     const tabs = [...el.shadowRoot!.querySelectorAll<HTMLButtonElement>(".tabs button")];
-    expect(tabs.map((b) => b.textContent!.trim())).toEqual(["Sonos", "Spotify"]);
+    expect(tabs.map((b) => b.textContent!.trim())).toEqual(["All", "Spotify"]);
     tabs[1]!.click(); await flush(el);
     const segs = [...el.shadowRoot!.querySelectorAll<HTMLButtonElement>(".seg button")].map((b) => b.textContent!.trim());
     expect(segs).toEqual(["Playlists", "Albums"]);
@@ -109,17 +109,54 @@ describe("<re-library>", () => {
     expect(segs).toEqual(["Playlists", "Albums", "Liked songs"]);
   });
 
-  it("does not add a second Sonos tab when providers() lists the local Sonos library", async () => {
+  it("does not add a Sonos tab beside All when providers() lists the local Sonos library", async () => {
     const prov = (id: string, name: string, caps: string[], kinds: string[]) =>
       ({ id, name, status: "connected", capabilities: caps, library_kinds: kinds });
     const sonos = prov("sonos", "Sonos", ["library", "playlist_edit"], ["favourites", "playlists"]);
     const base = { favorites: vi.fn(async () => [fav]), playlists: vi.fn(async () => []) };
     const { el } = await library({ ...base, providers: vi.fn(async () => [sonos, prov("spotify", "Spotify", ["library"], ["playlists"])]) });
     const tabs = [...el.shadowRoot!.querySelectorAll<HTMLButtonElement>(".tabs button")];
-    expect(tabs.map((b) => b.textContent!.trim())).toEqual(["Sonos", "Spotify"]);
+    expect(tabs.map((b) => b.textContent!.trim())).toEqual(["All", "Spotify"]);
     document.body.innerHTML = "";
     const only = await library({ ...base, providers: vi.fn(async () => [sonos]) });
     expect(only.el.shadowRoot!.querySelector(".tabs")).toBeNull();
+  });
+
+  const shelf = (title: string, provider: string) =>
+    ({ title, provider, items: [{ ref: `${provider}:album:a`, kind: "album", title: "A", subtitle: null, art_url: null,
+      duration_s: null, playable: true, browsable: true, editable: false, provider }] });
+  const spotify = { id: "spotify", name: "Spotify", status: "connected", capabilities: ["library", "search"], library_kinds: ["playlists"] };
+  const titles = (el: LibraryView) => [...el.shadowRoot!.querySelectorAll<HTMLElement & { shelf: { title: string } }>("re-shelf")]
+    .map((s) => s.shelf.title);
+
+  it("All shows every service's suggestions above the favourites", async () => {
+    const api = { favorites: vi.fn(async () => [fav]), playlists: vi.fn(async () => []),
+      home: vi.fn(async () => [shelf("Usually played now", "roomencore"), shelf("Made for you", "spotify")]),
+      providers: vi.fn(async () => [spotify]), providerHome: vi.fn(async () => []), library: vi.fn(async () => ({ items: [], next: null })) };
+    const { el } = await library(api);
+    expect(el.shadowRoot!.querySelector(".tabs [aria-pressed=true]")!.textContent!.trim()).toBe("All");
+    expect(titles(el)).toEqual(["Usually played now", "Made for you"]);
+    expect(rows(el).map((r) => r.item.title)).toEqual(["Fave"]);
+    expect(api.providerHome).not.toHaveBeenCalled();
+  });
+
+  it("a service tab shows only that service's suggestions, then its library", async () => {
+    const api = { favorites: vi.fn(async () => [fav]), playlists: vi.fn(async () => []), home: vi.fn(async () => []),
+      providers: vi.fn(async () => [spotify]), providerHome: vi.fn(async () => [shelf("Recently played on Spotify", "spotify")]),
+      library: vi.fn(async () => ({ items: [], next: null })) };
+    const { el } = await library(api);
+    el.shadowRoot!.querySelectorAll<HTMLButtonElement>(".tabs button")[1]!.click(); await flush(el);
+    expect(api.providerHome).toHaveBeenCalledWith("spotify");
+    expect(titles(el)).toEqual(["Recently played on Spotify"]);
+    expect(el.shadowRoot!.querySelector(".seg")).not.toBeNull();
+  });
+
+  it("a failing suggestions call leaves the library rows", async () => {
+    const api = { favorites: vi.fn(async () => [fav]), playlists: vi.fn(async () => []),
+      home: vi.fn(async () => { throw new Error("down"); }) };
+    const { el } = await library(api);
+    expect(titles(el)).toEqual([]);
+    expect(rows(el)).toHaveLength(1);
   });
 });
 
