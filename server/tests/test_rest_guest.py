@@ -144,3 +144,45 @@ def test_wrong_service_ref_is_400(client, guest):
 def test_non_track_ref_is_400(client, guest):
     r = client.post(f"{G}/requests", json={"ref": "fake:album:a1"}, headers=guest)
     assert r.status_code == 400 and r.json()["error"] == "invalid_request"
+
+
+def test_parallel_requests_cannot_pass_the_limit(client, app, guest, monkeypatch):
+    import asyncio
+
+    import httpx
+
+    client.put("/api/v1/party", json={"group_id": "RINCON_A", "service": "fake",
+                                      "approval": False, "max_waiting": 2}, headers=AUTH)
+    provider = app.state.registry.peek("fake")
+    real_item = provider.item
+
+    async def slow_item(ref):
+        await asyncio.sleep(0.01)
+        return await real_item(ref)
+
+    monkeypatch.setattr(provider, "item", slow_item)
+
+    async def burst():
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://t") as c:
+            rs = await asyncio.gather(*(c.post(f"{G}/requests", headers=guest,
+                                               json={"ref": f"fake:track:t{n}"})
+                                        for n in range(1, 6)))
+        return [r.status_code for r in rs]
+
+    codes = client.portal.call(burst)
+    assert codes.count(201) == 2 and len(queue_uris(client, app)) == 2
+
+
+def test_guest_blocked_mid_request_adds_nothing(client, app, guest, monkeypatch):
+    provider = app.state.registry.peek("fake")
+    real_target = provider.sonos_target
+
+    async def block_then_target(ref):
+        app.state.party.set_blocked(client.guest_id, True)
+        return await real_target(ref)
+
+    monkeypatch.setattr(provider, "sonos_target", block_then_target)
+    r = request(client, guest, 1)
+    assert r.status_code == 403
+    assert app.state.party.guest_requests(client.guest_id) == []

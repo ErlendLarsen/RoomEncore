@@ -202,3 +202,10 @@ def test_host_routes_need_the_api_token(client, app, party):
         assert client.get(URL, headers=headers).status_code == 401
         assert client.put(URL, json=BODY, headers=headers).status_code == 401
         assert client.delete(URL, headers=headers).status_code == 401
+
+
+def test_update_with_null_approval_or_max_waiting_keeps_them(client):
+    client.put(URL, json={**BODY, "approval": False, "max_waiting": 5})
+    r = client.put(URL, json={**BODY, "approval": None, "max_waiting": None})
+    assert r.status_code == 200
+    assert (r.json()["approval"], r.json()["max_waiting"]) == (False, 5)

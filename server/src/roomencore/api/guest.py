@@ -1,13 +1,15 @@
 """Guest routes: party status, track search and song requests (guest bearer token)."""
 from __future__ import annotations
 
+import asyncio
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, Field
 
 from roomencore.api.deps import get_backend, get_party, get_registry, get_store
-from roomencore.errors import InvalidRequest, NotFound
+from roomencore.auth import Unauthorized
+from roomencore.errors import Blocked, InvalidRequest, NotFound
 from roomencore.music.model import parse_ref
 from roomencore.music.ref_registry import Registry
 from roomencore.music.search import search_all
@@ -38,6 +40,20 @@ def _party(parties: PartyStore) -> Party:
     return party
 
 
+def _lock_for(request: Request, guest_id: int) -> asyncio.Lock:
+    locks: dict[int, asyncio.Lock] = request.app.state.guest_locks
+    return locks.setdefault(guest_id, asyncio.Lock())
+
+
+def _still_welcome(parties: PartyStore, me: Guest) -> Party:
+    now = parties.guest_by_id(me.id)
+    if now is None or parties.get() is None:
+        raise Unauthorized()
+    if now.blocked:
+        raise Blocked("You have been blocked from this party")
+    return _party(parties)
+
+
 @router.get("/party")
 async def party_status(me: Me, parties: Parties, store: Store, backend: Backend) -> dict:
     party = _party(parties)
@@ -45,7 +61,6 @@ async def party_status(me: Me, parties: Parties, store: Store, backend: Backend)
     track = group.track if group else None
     mine = parties.guest_requests(me.id)
     uris = await upcoming_uris(backend, store, party.group_id)
-    live = [r for r in mine if r.status in ("pending", "queued")]
     return {
         "room": group.name if group else "",
         "service": party.service,
@@ -54,8 +69,8 @@ async def party_status(me: Me, parties: Parties, store: Store, backend: Backend)
         "now_playing": ({"title": track.title, "artist": track.artist, "art": track.art_url}
                         if track else None),
         "mine": [r.to_json() for r in mine],
-        "waiting": sum(r.status == "pending" or r.uri in uris for r in live),
-        "total": len(live),
+        "waiting": limits.waiting(mine, uris),
+        "total": sum(r.status in ("pending", "queued") for r in mine),
     }
 
 
@@ -73,23 +88,25 @@ async def search(request: Request, parties: Parties, registry: Reg,
 
 
 @router.post("/requests", status_code=201)
-async def add_request(body: RequestIn, me: Me, parties: Parties, store: Store,
+async def add_request(body: RequestIn, request: Request, me: Me, parties: Parties, store: Store,
                       backend: Backend, registry: Reg) -> dict:
     party = _party(parties)
     provider_id, kind, _ = parse_ref(body.ref)
     if kind != "track" or provider_id != party.service:
         raise InvalidRequest(f"only {party.service} tracks can be requested")
     provider = registry.for_ref(body.ref)
-    limits.check(party, parties.guest_requests(me.id),
-                 await upcoming_uris(backend, store, party.group_id))
-    item = await provider.item(body.ref)
-    uri = (await provider.sonos_target(body.ref)).uri
-    if party.approval:
-        status = "pending"
-    else:
-        await queue_at_end(backend, store, registry, party.group_id, body.ref)
-        status = "queued"
-    added = parties.add_request(me.id, body.ref, item.title, item.subtitle, item.art_url,
-                                uri, status)
+    async with _lock_for(request, me.id):  # check and add as one step, or a burst skips limits
+        limits.check(party, parties.guest_requests(me.id),
+                     await upcoming_uris(backend, store, party.group_id))
+        item = await provider.item(body.ref)
+        uri = (await provider.sonos_target(body.ref)).uri
+        party = _still_welcome(parties, me)  # blocked, ended or replaced while we waited
+        if party.approval:
+            status = "pending"
+        else:
+            await queue_at_end(backend, store, registry, party.group_id, body.ref)
+            status = "queued"
+        added = parties.add_request(me.id, body.ref, item.title, item.subtitle, item.art_url,
+                                    uri, status)
     store.party_changed()
     return added.to_json()

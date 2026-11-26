@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hmac
+import unicodedata
 
 from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field
@@ -25,6 +26,8 @@ async def join(body: JoinIn, request: Request) -> dict:
     name = body.name.strip()
     if not 1 <= len(name) <= 30:
         raise InvalidRequest("name must be 1-30 characters")
+    if any(unicodedata.category(ch) in ("Cc", "Cf") and ch != "\u200d" for ch in name):
+        raise InvalidRequest("name must not contain control characters")
     party = app.state.party.get()
     if party is None or not hmac.compare_digest(party.code.encode(), body.code.encode()):
         raise NotFound("no such party")

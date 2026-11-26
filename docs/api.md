@@ -2153,7 +2153,7 @@ Errors: none besides `401`.
 
 Party mode lets guests request songs from their phones. One party runs at a time, in one room, on one music service. The host routes below use the API token. A guest joins with the party code ([`POST /party/join`](#post-apiv1partyjoin)) and gets a guest token that only opens the [guest routes](#get-apiv1guestparty); it is never accepted on host routes, and the API token is not accepted on guest routes (both give `401`). Songs go into the normal Sonos queue; RoomEncore never streams audio. For the host's point of view see the [party guide](guides/party.md).
 
-How limits work. A guest's **waiting** songs are their pending requests plus their queued songs that are still ahead of the current track in the queue; when a song starts playing it stops counting. `max_waiting` caps that number (default 3). `max_total` caps pending plus queued requests over the whole party (default none). Rejected and removed requests do not count.
+How limits work. A guest's **waiting** songs are their pending requests plus their queued songs that are still ahead of the current track in the queue; when a song starts playing it stops counting. A song the guest requested more than once counts only as many times as it is still ahead in the queue. A guest's requests are handled one at a time, so sending several at once cannot get past a limit. `max_waiting` caps that number (default 3). `max_total` caps pending plus queued requests over the whole party (default none). Rejected and removed requests do not count.
 
 ### GET /api/v1/party
 
@@ -2194,8 +2194,8 @@ Start a party, or change the running one (guests stay). Sends `party_changed`.
 | --- | --- | --- | --- |
 | `group_id` | string (body) | yes | The room (group) the party plays in. `404 not_found` when unknown. |
 | `service` | string (body) | yes | The provider guests search, for example `spotify`. `400 invalid_request` when it is not connected or cannot search. |
-| `approval` | boolean (body) | no | Hold requests until approved. Default `true` on start. |
-| `max_waiting` | integer (body) | no | Songs a guest may have waiting, 1 to 20. Default 3. |
+| `approval` | boolean (body) | no | Hold requests until approved. Default `true` on start. Omitted or `null` on an update: unchanged. |
+| `max_waiting` | integer (body) | no | Songs a guest may have waiting, 1 to 20. Default 3. Omitted or `null` on an update: unchanged. |
 | `max_total` | integer or null (body) | no | Songs a guest may request in all, 1 to 200, or `null` for no cap. |
 
 ```bash
@@ -2268,7 +2268,7 @@ client address.
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
 | `code` | string (body) | yes | The party code from the join link. |
-| `name` | string (body) | yes | The guest's name, trimmed, 1 to 30 characters. |
+| `name` | string (body) | yes | The guest's name, trimmed, 1 to 30 characters, no control characters (line breaks, text-direction marks). |
 
 ```bash
 curl -X POST -H "Content-Type: application/json" -d '{"code": "abc", "name": "Ann"}' $BASE/party/join

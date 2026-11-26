@@ -102,6 +102,7 @@ def create_app(settings: Settings, backend: SonosBackend | None = None,
     app.state.settings_store = settings_store
     app.state.party = PartyStore(db)
     app.state.join_limiter = SlidingLimiter(10, 60)
+    app.state.guest_locks = {}
     app.state.automations = AutomationStore(db, automation_registry())
     engine = Engine(store, backend, app.state.scenes, app.state.automations, settings_store)
     app.state.engine = engine if backend is not None else None

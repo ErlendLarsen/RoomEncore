@@ -48,7 +48,7 @@ class PartyStore:
     def update(self, **settings: object) -> Party:
         """Change group_id, service, approval, max_waiting or max_total; guests stay."""
         values = {k: (int(v) if isinstance(v, bool) else v) for k, v in settings.items()
-                  if k in _SETTINGS}
+                  if k in _SETTINGS and (v is not None or k == "max_total")}
         if values:
             sets = ", ".join(f"{k} = ?" for k in values)
             with self._conn:

@@ -1,6 +1,8 @@
 """Party songs in the Sonos queue: queue at the end, find upcoming and waiting songs."""
 from __future__ import annotations
 
+from collections import Counter
+
 from roomencore.music.play import play_ref
 from roomencore.music.ref_registry import Registry
 from roomencore.sonos.backend import SonosBackend
@@ -26,8 +28,10 @@ async def upcoming(backend: SonosBackend, store: StateStore,
     return [(i.position, i.track.uri) for i in items if i.position >= first]
 
 
-async def upcoming_uris(backend: SonosBackend, store: StateStore, group_id: str) -> set[str]:
-    return {uri for _, uri in await upcoming(backend, store, group_id) if uri}
+async def upcoming_uris(backend: SonosBackend, store: StateStore,
+                        group_id: str) -> Counter[str]:
+    """How often each uri is in the queue after the current track."""
+    return Counter(uri for _, uri in await upcoming(backend, store, group_id) if uri)
 
 
 async def remove_waiting(backend: SonosBackend, store: StateStore, group_id: str,

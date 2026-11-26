@@ -123,3 +123,20 @@ def test_limiter_window_slides():
     assert limiter.hit("b")
     now[0] = 61
     assert limiter.hit("a")
+
+
+@pytest.mark.parametrize("name", ["Ann\nBob", "\x00", "a‮b", "   "])
+def test_join_rejects_control_characters(app, anon, name):
+    party = start(app)
+    r = anon.post(JOIN, json={"code": party.code, "name": name})
+    assert r.status_code == 400 and r.json()["error"] == "invalid_request"
+
+
+def test_limiter_forgets_idle_keys():
+    now = [0.0]
+    limiter = SlidingLimiter(2, 60, clock=lambda: now[0])
+    for i in range(5000):
+        limiter.hit(f"ip{i}")
+    now[0] = 61
+    limiter.hit("late")
+    assert len(limiter._hits) < 100
