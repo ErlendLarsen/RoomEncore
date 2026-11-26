@@ -243,3 +243,53 @@ describe("<re-app> library wiring", () => {
     expect(el.shadowRoot!.querySelector("re-album")).toBeNull();
   });
 });
+
+describe("<re-library house> playlist overview", () => {
+  const mix = item({ id: "p1", title: "Mix", kind: "playlist", uri: "pl:1", art_url: "http://x/mix.jpg" });
+  const chill = item({ id: "p2", title: "Chill", kind: "playlist", uri: "pl:2" });
+  const api = { favorites: async () => [], playlists: async () => [mix, chill] };
+
+  async function houseLibrary() {
+    localStorage.setItem("roomencore.library.seg", "playlists");
+    const playItem = vi.fn(() => "Playing Mix");
+    const el = document.createElement("re-library") as LibraryView;
+    el.house = true;
+    el.api = api as never; el.actions = { playItem } as never; el.group = group;
+    const events: Array<[string, unknown]> = [];
+    for (const n of ["toast", "open"]) el.addEventListener(n, (e) => events.push([n, (e as CustomEvent).detail]));
+    document.body.append(el);
+    await flush(el);
+    return { el, playItem, events };
+  }
+
+  it("shows the playlists as a cover grid instead of rows", async () => {
+    const { el } = await houseLibrary();
+    const grid = el.shadowRoot!.querySelector("re-playlist-grid")!;
+    expect(rows(el)).toHaveLength(0);
+    const tiles = [...grid.shadowRoot!.querySelectorAll(".tile")];
+    expect(tiles.map((t) => t.querySelector(".name")!.textContent!.trim())).toEqual(["Mix", "Chill"]);
+    expect(tiles[0]!.querySelector("img")!.getAttribute("src")).toBe("http://x/mix.jpg");
+  });
+
+  it("a tile opens the playlist; its play button plays it now in the shown group", async () => {
+    const { el, playItem, events } = await houseLibrary();
+    const grid = el.shadowRoot!.querySelector("re-playlist-grid")!;
+    grid.shadowRoot!.querySelector<HTMLElement>(".tile .open")!.click();
+    expect(events).toContainEqual(["open", mix]);
+    grid.shadowRoot!.querySelector<HTMLElement>("[aria-label='Play Chill']")!.click();
+    expect(playItem.mock.calls[0]!.slice(0, 3)).toEqual(["g1", chill, "play_now"]);
+    expect(events).toContainEqual(["toast", "Playing Mix"]);
+  });
+
+  it("favourites stay rows in house mode, and the card keeps playlist rows", async () => {
+    const { el } = await houseLibrary();
+    el.shadowRoot!.querySelector<HTMLElement>(".seg button")!.click();
+    await flush(el);
+    expect(el.shadowRoot!.querySelector("re-playlist-grid")).toBeNull();
+    const card = await library(api);
+    card.el.shadowRoot!.querySelectorAll<HTMLElement>(".seg button")[1]!.click();
+    await flush(card.el);
+    expect(card.el.shadowRoot!.querySelector("re-playlist-grid")).toBeNull();
+    expect(rows(card.el)).toHaveLength(2);
+  });
+});

@@ -450,7 +450,7 @@ export class AppRoot extends LitElement {
             : this.tab === "search"
               ? html`<re-search .model=${this.searchModel()} .rev=${this.searchRev} .group=${group} .actions=${this.actions}
                   @toast=${(e: CustomEvent<string>) => this.say(e.detail)}></re-search>`
-              : html`<re-library .api=${this.api} .rev=${this.libraryRev} .group=${group} .actions=${this.actions}
+              : html`<re-library ?house=${this.house} .api=${this.api} .rev=${this.libraryRev} .group=${group} .actions=${this.actions}
                   @toast=${(e: CustomEvent<string>) => this.say(e.detail)}></re-library>`}
         </main>
       </div>
