@@ -11,7 +11,9 @@ WS_TYPES = frozenset({
     "state", "queue_changed", "error", "scenes_changed", "settings_changed", "automation_ran",
     "automations_changed", "playlist_changed", "music_accounts_changed", "notice",
     "source_changed", "track_changed", "pong"})
-WS_PY = Path(__file__).parents[1] / "src" / "roomencore" / "api" / "ws.py"
+SRC = Path(__file__).parents[1] / "src" / "roomencore"
+WS_SOURCES = [SRC / "api" / "ws.py", SRC / "music" / "connect.py", SRC / "music" / "wiring.py",
+              SRC / "music" / "playlist_edits.py", SRC / "automations" / "music_events.py"]
 
 
 def documented_routes() -> set[str]:
@@ -39,11 +41,11 @@ def test_ws_types_have_sections():
     assert "\n## Websocket" in text, "docs/api.md has no '## Websocket' section"
     ws = text.split("\n## Websocket", 1)[1]
     headings = set(re.findall(r"^### (\S+)\s*$", ws, re.MULTILINE))
-    missing = WS_TYPES - headings
-    assert not missing, f"websocket types without a section: {sorted(missing)}"
+    headings.discard("Connecting")
+    assert headings == WS_TYPES, f"ws sections differ from WS_TYPES: {sorted(headings ^ WS_TYPES)}"
 
 
 def test_ws_literals_are_listed():
-    literals = set(re.findall(r'"type": "([a-z_]+)"', WS_PY.read_text()))
+    literals = {t for f in WS_SOURCES for t in re.findall(r'"type": "([a-z_]+)"', f.read_text())}
     unknown = literals - WS_TYPES
-    assert not unknown, f"ws.py sends types missing from WS_TYPES: {sorted(unknown)}"
+    assert not unknown, f"websocket types missing from WS_TYPES: {sorted(unknown)}"

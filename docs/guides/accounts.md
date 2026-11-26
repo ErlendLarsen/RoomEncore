@@ -42,7 +42,7 @@ Which services are searched is set by `ROOMENCORE_SMAPI_SERVICES`, see [Settings
 
 ## Settings that matter
 
-- `ROOMENCORE_COUNTRY` (add-on option `country`) picks the Apple Music storefront, a two-letter code. The server default is `us`; the add-on default is `no`. If neither is set the server asks Home Assistant, then uses `us`.
+- `ROOMENCORE_COUNTRY` (add-on option `country`) picks the Apple Music storefront, a two-letter code. When it is unset the server asks Home Assistant for its country, then uses `us`.
 - `ROOMENCORE_SMAPI_SERVICES` is a comma list of linked services to search (default `Spotify`). "Apple Music" is skipped there because that service does not work this way; use the Apple Music account above.
 - Apple Music catalogue search is cached for 10 minutes, because Apple allows about 20 requests a minute per IP.
 

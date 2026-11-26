@@ -86,7 +86,9 @@ A failure the server recognises returns a JSON body with a machine-readable `err
 | 503 | `unavailable` | The server is not running something the feature needs, for example speakers. |
 | 500 | `internal_error` | A RoomEncore error that has no code of its own. |
 
-Two cases do not use this body. A wrong HTTP method on a known path gives `405` with FastAPI's default `{"detail": "Method Not Allowed"}`. An unexpected exception in a handler gives `500` with Starlette's plain-text body `Internal Server Error`, not JSON.
+A few routes, noted where they occur, return a plain `{"detail": "..."}` body instead. Otherwise two cases do not use this body. A wrong HTTP method on a known path gives `405` with FastAPI's default `{"detail": "Method Not Allowed"}`. An unexpected exception in a handler gives `500` with Starlette's plain-text body `Internal Server Error`, not JSON.
+
+Ids in paths should be URL-encoded (`RINCON_A:1` becomes `RINCON_A%3A1`); a `:` may also be left as it is.
 
 A `422` has no `error` code. Its `detail` is a list, one entry per bad field:
 
@@ -303,7 +305,7 @@ Set the membership of a group. The listed rooms end up together, led by `coordin
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
 | `coordinator_id` | string (body) | yes | Room that will lead the group. |
-| `member_ids` | string[] (body) | yes | The other rooms. The coordinator may be listed; it is ignored. An empty list leaves the coordinator alone. |
+| `member_ids` | string[] (body) | yes | The other rooms. The coordinator may be listed; it is ignored. An empty list makes the coordinator a group of its own. |
 
 ```bash
 curl -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
@@ -1731,7 +1733,7 @@ Errors: `404 not_found`, `503 unavailable` (the server runs without the automati
 
 ### GET /api/v1/automations/{aid}/runs
 
-The run log, newest first. It keeps the latest 50 real runs and, separately, the latest 50 skips.
+The run log, newest first. It keeps the latest 50 real runs and, separately, the latest 50 skips. The route returns the newest 50 of these, runs and skips together.
 
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
@@ -2017,7 +2019,7 @@ What the connection does not do: it has no subscriptions, every client gets ever
 
 Throttling: `state` messages are sent at most once every 50 ms. If more changes come in during that time, the client gets one `state` with the latest. Other messages are not throttled.
 
-Client messages: the server reads JSON from the client for one thing, `{"type": "ping"}`, answered with [`pong`](#pong). Use it as a keep-alive. Any other message is ignored. A message that is not valid JSON closes the connection.
+Client messages: the server reads JSON from the client for one thing, `{"type": "ping"}`, answered with [`pong`](#pong). Use it as a keep-alive. Any other message is ignored. A message that is not valid JSON closes the connection (code `1011`).
 
 ```bash
 # websocat is one convenient client

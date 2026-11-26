@@ -8,7 +8,7 @@ A fast, local controller for Sonos speakers. RoomEncore runs on your own server 
 
 1. In Home Assistant: Settings → Apps → Install app → ⋮ → Repositories, add `https://github.com/ErlendLarsen/RoomEncore`.
 2. Install **RoomEncore** and start it. The API token is in the app's Log tab.
-3. Open the web app from the app page. Docker, HACS and the dashboard cards are covered in the [guides](docs/README.md).
+3. Open the web app from the app page. Docker is covered in the [install guide](docs/guides/install.md#docker); HACS and the dashboard cards are in the [guides](docs/README.md).
 
 ## Documentation
 

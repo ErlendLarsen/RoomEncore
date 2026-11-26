@@ -15,7 +15,7 @@ Options (the app's Configuration tab):
 
 | Option | Default | Meaning |
 | --- | --- | --- |
-| `country` | `no` | Two-letter code (`us`, `gb`, ...) for the Apple Music catalogue storefront that search uses. |
+| `country` | from Home Assistant | Two-letter code (`us`, `gb`, ...) for the Apple Music catalogue storefront that search uses. Leave empty to use Home Assistant's country (then `us`). |
 | `certfile`, `keyfile` | empty | File names in Home Assistant's `/ssl` folder. When both files exist the app serves HTTPS only on port 8584. |
 
 HTTPS: put a certificate in `/ssl` (for example from the Let's Encrypt app), set `certfile` and `keyfile` (for example `fullchain.pem` and `privkey.pem`), and restart. Use the hostname the certificate names, not the LAN IP. HTTPS lets the web app cache itself for offline start. If a file is missing the app falls back to HTTP and logs `HTTPS off: certificate not found`.
