@@ -19,6 +19,7 @@ from roomencore.api import (
     home_settings,
     library,
     music_v2,
+    party,
     party_public,
     queue,
     rest,
@@ -149,6 +150,7 @@ def create_app(settings: Settings, backend: SonosBackend | None = None,
     protected.include_router(automations_api.router)
     protected.include_router(history_api.router)
     protected.include_router(media_api.router)
+    protected.include_router(party.router)
 
     public.include_router(art.router)
     public.include_router(party_public.router)

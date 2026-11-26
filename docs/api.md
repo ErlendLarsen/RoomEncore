@@ -2149,6 +2149,90 @@ Errors: none besides `401`.
 Party mode lets guests request songs from their phones. Host routes use the API token; joining
 needs only the party code. (Detailed docs land with the guest routes.)
 
+### GET /api/v1/party
+
+The running party, or `{"active": false}`. Minimal entry; the full guide follows with the guest routes.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" $BASE/party
+```
+
+Response: `{"active": true, "group_id", "service", "approval", "max_waiting", "max_total", "started_at", "code", "join_path", "join_url", "guests": [], "requests": []}`.
+
+### PUT /api/v1/party
+
+Start a party, or change the running one (guests stay). Sends `party_changed`.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `group_id` | string (body) | yes | The room (group) the party plays in. `404 not_found` when unknown. |
+| `service` | string (body) | yes | The provider guests search, for example `spotify`. `400 invalid_request` when it is not connected or cannot search. |
+| `approval` | boolean (body) | no | Hold requests until approved. Default `true` on start. |
+| `max_waiting` | integer (body) | no | Songs a guest may have waiting, 1 to 20. Default 3. |
+| `max_total` | integer or null (body) | no | Songs a guest may request in all, 1 to 200, or `null` for no cap. |
+
+```bash
+curl -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"group_id": "RINCON_A", "service": "spotify"}' $BASE/party
+```
+
+Response: `200` with the party, as in `GET /party`.
+
+### DELETE /api/v1/party
+
+End the party and forget its guests and requests. Sends `party_changed`. Response `204`, also when none is running.
+
+```bash
+curl -X DELETE -H "Authorization: Bearer $TOKEN" $BASE/party
+```
+
+### POST /api/v1/party/code
+
+Replace the join code; joined guests stay. Sends `party_changed`. Response `200` with the party; `404 not_found` when none is running.
+
+```bash
+curl -X POST -H "Authorization: Bearer $TOKEN" $BASE/party/code
+```
+
+### POST /api/v1/party/requests/{request_id}/approve
+
+Queue a pending request at the end of the room's queue. Sends `party_changed`. Response `200` with the request (`status` `queued`). Errors: `404 not_found`, `409 conflict` when it is not pending.
+
+```bash
+curl -X POST -H "Authorization: Bearer $TOKEN" $BASE/party/requests/7/approve
+```
+
+### POST /api/v1/party/requests/{request_id}/reject
+
+Reject a pending request. Sends `party_changed`. Response `204`. Errors: `404 not_found`, `409 conflict` when it is not pending.
+
+```bash
+curl -X POST -H "Authorization: Bearer $TOKEN" $BASE/party/requests/7/reject
+```
+
+### DELETE /api/v1/party/requests/{request_id}
+
+Remove a request: a queued song still waiting in the queue (first match after the current track) is deleted from it, and the request becomes `removed`. Sends `party_changed`. Response `204`. Errors: `404 not_found`.
+
+```bash
+curl -X DELETE -H "Authorization: Bearer $TOKEN" $BASE/party/requests/7
+```
+
+### PUT /api/v1/party/guests/{guest_id}
+
+Block or unblock a guest. Blocking rejects their pending requests and makes their token return `403 blocked`. Sends `party_changed`.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `blocked` | boolean (body) | yes | `true` to block, `false` to unblock. |
+
+```bash
+curl -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"blocked": true}' $BASE/party/guests/3
+```
+
+Response: `200` with the guest `{"id", "name", "blocked", "joined_at"}`. Errors: `404 not_found`.
+
 ### POST /api/v1/party/join
 
 Join the running party with its code. No API token needed. At most 10 attempts a minute per
@@ -2296,6 +2380,14 @@ A setting changed. Reload [`GET /settings`](#get-apiv1settings); when the [Home 
 
 ```json
 {"type": "settings_changed"}
+```
+
+### party_changed
+
+The party, its guests or its requests changed. Reload [`GET /party`](#get-apiv1party). No other fields.
+
+```json
+{"type": "party_changed"}
 ```
 
 ### automation_ran
