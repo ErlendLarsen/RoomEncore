@@ -10,7 +10,7 @@ import type { QueueModel } from "../queue-model";
 import { parts, shared } from "../shared";
 import { Ticker } from "../ticker";
 import { classifySwipe } from "../swipe";
-import { cover, pct, playButton } from "./bits";
+import { cover, formatBadges, pct, playButton } from "./bits";
 import "./sleep-sheet";
 import "./volume-panel";
 
@@ -159,6 +159,7 @@ export class NowPlaying extends LitElement {
           </div></div>
           <h2>${t?.title ?? "Nothing playing"}</h2>
           <div class="sub muted">${[t?.artist, t?.album].filter(Boolean).join(" · ")}</div>
+          ${formatBadges(g)}
           <input type="range" min="0" max=${dur} step="1" .value=${String(Math.floor(pos))} style=${pct(pos, dur)}
             aria-label="Seek" ?disabled=${!dur}
             @input=${(e: Event) => { this.dragging = Number((e.target as HTMLInputElement).value); }}

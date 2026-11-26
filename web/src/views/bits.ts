@@ -1,4 +1,4 @@
-import { html } from "lit";
+import { html, nothing } from "lit";
 import { keyed } from "lit/directives/keyed.js";
 import type { Group, Track } from "@roomencore/client";
 import { artSrc } from "../art";
@@ -17,6 +17,13 @@ export const playButton = (g: Group, onClick: () => void, size = 44) => {
     <span ?data-off=${playing}>${icon("play")}</span>
     <span ?data-off=${!playing}>${icon("pause")}</span>
   </button>`;
+};
+
+/** The group's format badges as small text chips; nothing when unknown or badge-less. */
+export const formatBadges = (g: Group | null | undefined) => {
+  const badges = g?.audio_format?.badges ?? [];
+  return badges.length ? html`<div class="badges" data-badges role="group" aria-label="Audio format">
+    ${badges.map((b) => html`<span class="badge">${b}</span>`)}</div>` : nothing;
 };
 
 /** A range input's filled part, as a CSS variable (WebKit has no ::range-progress). */
