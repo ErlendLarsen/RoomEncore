@@ -92,3 +92,32 @@ describe("re-app device layouts", () => {
     for (const o of Fake.all) expect(o.disconnect).toHaveBeenCalled();
   });
 });
+
+describe("layout styles", async () => {
+  const { layoutStyles } = await import("../src/layout-styles");
+  const text = layoutStyles.cssText.replace(/\s+/g, " ");
+  it("has compact, split and wide rules, House compact, the side nav and the content cap", () => {
+    expect(text).toContain(":host([layout=compact]:not([house])) h1 { font-size: 26px");
+    expect(text).toContain(":host([layout=compact][house]) nav button i");
+    expect(text).toMatch(/:host\(\[layout=split\]:not\(\[house\]\)\)/);
+    expect(text).toMatch(/:host\(\[layout=wide\]:not\(\[house\]\)\) nav \{ position: fixed/);
+    expect(text).toContain("max-width: 1200px");
+    expect(text).toContain("clamp(16px, 3vw, 40px)");
+  });
+});
+
+describe("header height outside House mode", () => {
+  it("is the sticky header's own height, whatever the page scroll", async () => {
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      if (this.localName === "header") return { top: 0, bottom: 52, height: 52, width: 669 } as DOMRect;
+      if (this.localName === "re-app") return { top: -900, bottom: 2000, height: 2900, width: 669 } as DOMRect;
+      return { top: 0, bottom: 0, height: 0, width: 0 } as DOMRect;
+    });
+    const el = document.createElement("re-app") as AppRoot;
+    document.body.append(el);
+    el.attach(await storeWith(household()) as never);
+    await el.updateComplete;
+    await el.updateComplete;
+    expect(el.style.getPropertyValue("--head-h")).toBe("52px");
+  });
+});

@@ -394,7 +394,10 @@ export class AppRoot extends LitElement {
     if (head !== this.headEl) {
       this.stopHead?.();
       this.headEl = head;
-      this.stopHead = head ? watchHeight(head, this, "--head-h", () => Math.round(head.getBoundingClientRect().bottom - this.getBoundingClientRect().top + this.scrollTop)) : null;
+      // House mode: the static header's bottom from re-app's content top; else the sticky header's own height.
+      this.stopHead = head ? watchHeight(head, this, "--head-h", () => Math.round(this.house
+        ? head.getBoundingClientRect().bottom - this.getBoundingClientRect().top + this.scrollTop
+        : head.getBoundingClientRect().height)) : null;
     }
   }
 
