@@ -51,6 +51,37 @@ One per server scene, named after the scene id slug (`scene.roomencore_evening_j
 
 One pair per server automation, named after the automation id slug. The switch turns the automation on or off (`PUT /automations/{id}/enabled`); the button runs it now (`POST /automations/{id}/run`, 202). They appear and disappear on `automations_changed`.
 
+### `switch.roomencore_party`
+
+On means a party is running ([Party guide](guides/party.md)). It reads `GET /party` at setup, on every `party_changed` event and each time the link to the server comes back; it is `unknown` until the first read works and `unavailable` while the server is down.
+
+- **Turn on** starts a party with `PUT /party`. It reuses the last party's settings (`group_id`, `service`, `approval`, `max_waiting`, `max_total`), which it keeps across Home Assistant restarts. With none saved, it uses the first room and the first music service that is connected and can search, with the server's defaults (approval on, 3 songs waiting, no total cap). When the saved room no longer exists (rooms were regrouped), it uses the first room. With no room or no searchable service, the action fails with an error and nothing is sent. Turning it on while a party runs applies those settings to it; guests stay.
+- **Turn off** ends the party with `DELETE /party` (guests and requests are forgotten).
+
+| Attribute | Type | Meaning |
+| --- | --- | --- |
+| `join_url` | string or null | The link guests open (the QR in the party card). `null` with no party. |
+| `pending` | integer | Requests waiting for approval. |
+| `guests` | integer | Guests who joined, blocked ones included. |
+
+```yaml
+# Tell the host when songs wait for approval.
+alias: Party songs waiting
+triggers:
+  - trigger: state
+    entity_id: switch.roomencore_party
+    attribute: pending
+conditions:
+  - condition: template
+    value_template: "{{ (trigger.to_state.attributes.pending | int(0)) > 0 }}"
+actions:
+  - action: notify.notify
+    data:
+      message: "{{ trigger.to_state.attributes.pending }} songs wait for approval"
+```
+
+The switch calls the server with the integration's own token, so any Home Assistant user who may use the switch can start and end a party. The card and `roomencore/request` follow the route policy below instead, where starting, changing and ending a party need an HA admin.
+
 ### Location
 
 On setup, and each time the link to the server comes back, the integration sends HA's latitude, longitude and time zone to `PUT /api/v1/settings/location` with `source: "ha"`. Sunrise and sunset triggers use it. A location set by hand in the web app's Settings is kept (the server ignores an `ha` push over a `manual` one).
@@ -234,6 +265,15 @@ What `roomencore/request` may reach (copied from `custom_components/roomencore/p
 | PUT | `/scenes/ID` | HA admin | none |
 | DELETE | `/scenes/ID` | HA admin | none |
 | POST | `/scenes/ID/play` | any user | none |
+| GET | `/party` | any user | none |
+| PUT | `/party` | HA admin | none |
+| DELETE | `/party` | HA admin | none |
+| POST | `/party/code` | HA admin | none |
+| POST | `/party/requests/N/approve`, `reject` | any user | none |
+| DELETE | `/party/requests/N` | any user | none |
+| PUT | `/party/guests/N` | any user | none |
+
+Pairing (`/pairing*`), `POST /party/join` and the guest routes (`/guest/*`) are never reachable through Home Assistant.
 
 The card hides admin-only controls when `hass.user.is_admin` is false.
 
