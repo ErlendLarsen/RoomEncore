@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field, StrictBool
 from roomencore.api.deps import get_store
 from roomencore.errors import InvalidRequest
 from roomencore.settings.location import timezones, valid_tz
+from roomencore.settings.public_url import normalize
 from roomencore.settings.store import Location, SettingsStore
 from roomencore.state import StateStore
 
@@ -38,6 +39,10 @@ class CountryIn(BaseModel):
     country: str | None = Field(default=None, pattern=r"^[A-Za-z]{2}$")
 
 
+class PublicUrlIn(BaseModel):
+    url: str | None = Field(max_length=500)
+
+
 class EnabledIn(BaseModel):
     enabled: StrictBool
 
@@ -46,7 +51,7 @@ def _settings_json(settings: SettingsStore) -> dict:
     loc = settings.location()
     return {"location": None if loc is None else loc.__dict__.copy(),
             "country": settings.country(), "history_enabled": settings.history_enabled(),
-            "away_mode": settings.away_mode()}
+            "away_mode": settings.away_mode(), "public_url": settings.public_url()}
 
 
 @router.get("")
@@ -81,6 +86,13 @@ async def put_history(body: EnabledIn, settings: Settings, store: Store) -> dict
 @router.put("/away")
 async def put_away(body: EnabledIn, settings: Settings, store: Store) -> dict:
     settings.set_away_mode(body.enabled)
+    store.settings_changed()
+    return _settings_json(settings)
+
+
+@router.put("/public-url")
+async def put_public_url(body: PublicUrlIn, settings: Settings, store: Store) -> dict:
+    settings.set_public_url(None if body.url is None else normalize(body.url))
     store.settings_changed()
     return _settings_json(settings)
 

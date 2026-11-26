@@ -62,6 +62,13 @@ class SettingsStore:
     def set_home_layout(self, sections: list[dict] | None) -> None:
         self._put("home_layout", sections)
 
+    def public_url(self) -> str | None:
+        value = self._get("public_url")
+        return value if isinstance(value, str) else None
+
+    def set_public_url(self, url: str | None) -> None:
+        self._put("public_url", url)
+
     def _get(self, key: str) -> object:
         row = self._conn.execute("SELECT value FROM settings WHERE key = ?", (key,)).fetchone()
         return json.loads(row[0]) if row else None

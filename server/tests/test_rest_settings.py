@@ -1,10 +1,12 @@
+import pytest
+
 URL = "/api/v1/settings"
 OSLO = {"lat": 59.9, "lon": 10.7, "tz": "Europe/Oslo", "source": "device"}
 
 
 def test_empty_settings(client):
     assert client.get(URL).json() == {"location": None, "country": None, "history_enabled": True,
-                                  "away_mode": False}
+                                  "away_mode": False, "public_url": None}
 
 
 def test_set_location_round_trip(client):
@@ -85,3 +87,24 @@ def test_away_toggle(client):
 
 def test_away_toggle_needs_bool(client):
     assert client.put(f"{URL}/away", json={"enabled": "nope"}).status_code in (400, 422)
+
+
+def test_public_url_round_trip(client):
+    assert client.get(URL).json()["public_url"] is None
+    events = []
+    client.app.state.store.settings_changed = lambda: events.append(1)
+    r = client.put(f"{URL}/public-url", json={"url": "https://music.example.com/"})
+    assert r.status_code == 200 and r.json()["public_url"] == "https://music.example.com"
+    assert client.get(URL).json()["public_url"] == "https://music.example.com"
+    assert events == [1]
+    client.put(f"{URL}/public-url", json={"url": "http://192.168.1.5:8099"})
+    assert client.get(URL).json()["public_url"] == "http://192.168.1.5:8099"
+    client.put(f"{URL}/public-url", json={"url": None})
+    assert client.get(URL).json()["public_url"] is None
+
+
+@pytest.mark.parametrize("url", ["ftp://x.com", "music.example.com", "https://x.com/path",
+                                 "https://x.com?a=1", "https://x.com/#f", "http://"])
+def test_public_url_rejects_bad_urls(client, url):
+    r = client.put(f"{URL}/public-url", json={"url": url})
+    assert r.status_code == 400 and r.json()["error"] == "invalid_request"

@@ -18,6 +18,7 @@ The REST API of the RoomEncore server. Every route sits under `/api/v1`. This fi
 - [Automations](#automations)
 - [History](#history)
 - [Settings](#settings)
+- [Party](#party)
 - [Art](#art)
 - [Websocket](#websocket)
 
@@ -1938,6 +1939,7 @@ The settings object:
 | `country` | string or null | A lowercase two-letter country code, or `null`. |
 | `history_enabled` | boolean | Whether plays are recorded. Default `true`. |
 | `away_mode` | boolean | When `true`, no automation starts from a trigger. Default `false`. |
+| `public_url` | string or null | Base URL for party join links, set by `PUT /settings/public-url`. Default `null`. |
 
 ### GET /api/v1/settings
 
@@ -1953,7 +1955,7 @@ curl -H "Authorization: Bearer $TOKEN" $BASE/settings
 
 ```json
 {"location": {"lat": 59.9, "lon": 10.7, "tz": "Europe/Oslo", "source": "manual"},
- "country": null, "history_enabled": true, "away_mode": false}
+ "country": null, "history_enabled": true, "away_mode": false, "public_url": null}
 ```
 
 Errors: none besides `401`.
@@ -2141,6 +2143,46 @@ curl -H "Authorization: Bearer $TOKEN" $BASE/settings/timezones
 ```
 
 Errors: none besides `401`.
+
+## Party
+
+Party mode lets guests request songs from their phones. Host routes use the API token; joining
+needs only the party code. (Detailed docs land with the guest routes.)
+
+### POST /api/v1/party/join
+
+Join the running party with its code. No API token needed. At most 10 attempts a minute per
+client address.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `code` | string (body) | yes | The party code from the join link. |
+| `name` | string (body) | yes | The guest's name, trimmed, 1 to 30 characters. |
+
+```bash
+curl -X POST -H "Content-Type: application/json" -d '{"code": "abc", "name": "Ann"}' $BASE/party/join
+```
+
+Response: `200` `{"token": "...", "guest": {"id": 1, "name": "Ann"}}`. The token is the guest's bearer token.
+
+Errors: `400 invalid_request` (bad name), `404 not_found` (no party or wrong code), `429 rate_limited`.
+
+### PUT /api/v1/settings/public-url
+
+Set the base URL party join links are built on, or `null` to use the request's own address. Sends `settings_changed`.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `url` | string or null (body) | yes | An `http` or `https` origin with no path, query or fragment. A trailing `/` is dropped. |
+
+```bash
+curl -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"url": "https://music.example.com"}' $BASE/settings/public-url
+```
+
+Response: `200` with the same shape as [`GET /settings`](#get-apiv1settings).
+
+Errors: `400 invalid_request` when the URL is not an http(s) origin.
 
 ## Art
 

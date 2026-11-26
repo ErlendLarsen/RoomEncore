@@ -69,8 +69,13 @@ class AutomationsChanged:
     pass
 
 
+@dataclass(frozen=True)
+class PartyChanged:
+    pass
+
+
 Event = (StateChanged | QueueChanged | EnqueueFailed | ScenesChanged | SettingsChanged
-         | SourceStarted | MusicEvent | AutomationRan | AutomationsChanged)
+         | SourceStarted | MusicEvent | AutomationRan | AutomationsChanged | PartyChanged)
 
 
 class Subscription:
@@ -136,6 +141,9 @@ class StateStore:
 
     def settings_changed(self) -> None:
         self._emit(SettingsChanged())
+
+    def party_changed(self) -> None:
+        self._emit(PartyChanged())
 
     def source_started(self, group_id: str, item_id: str | None, uri: str,
                        title: str | None = None, art_url: str | None = None) -> None:
