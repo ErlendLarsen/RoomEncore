@@ -77,3 +77,7 @@ Spotify through the Sonos link:
 - The same Spotify playlists can also be a Home section (Settings › Home › **Add a section…** › Playlists, source Spotify).
 
 Search finds Spotify both ways too; when both are linked, the developer app is used.
+
+## Party
+
+Open **Settings › Party mode** to let guests add songs from their phones by scanning a QR code. Guests land on a page of their own at `/party`, with no app, account or household token. See the [party guide](party.md).
