@@ -54,10 +54,10 @@ describe("<re-volume-panel>", () => {
     nums.forEach((n) => { expect(n.classList.contains("num")).toBe(true); expect(n.classList.contains("mono")).toBe(false); });
   });
 
-  async function panel(eqSupported = true) {
+  async function panel(eqSupported = true, extra: Record<string, number | null> = {}) {
     const s = household();
     const g = s.groups.LR!;
-    const rooms = g.member_ids.map((id) => ({ ...s.rooms[id]!, eq_supported: eqSupported }));
+    const rooms = g.member_ids.map((id) => ({ ...s.rooms[id]!, eq_supported: eqSupported, ...extra }));
     const setRoomEq = vi.fn();
     const el = document.createElement("re-volume-panel") as VolumePanel;
     el.group = g; el.rooms = rooms; el.actions = { setRoomEq } as never;
@@ -112,5 +112,41 @@ describe("<re-volume-panel>", () => {
     el.shadowRoot!.querySelector<HTMLElement>("[data-eq-reset]")!.click();
     expect(setRoomEq).toHaveBeenCalledTimes(1);
     expect(setRoomEq).toHaveBeenCalledWith(rooms[0]!.id, { bass: 0, treble: 0, loudness: true });
+  });
+
+  it("hides the sub and surround levels when the room has none", async () => {
+    const { el } = await panel();
+    const c = await controls(el);
+    expect(c.querySelector("[data-eq=sub_gain]")).toBeNull();
+    expect(c.querySelector("[data-eq=surround_tv]")).toBeNull();
+    expect(c.querySelector("[data-eq=surround_music]")).toBeNull();
+  });
+
+  it("shows the sub level only when there is a sub", async () => {
+    const { el, rooms, setRoomEq } = await panel(true, { sub_gain: 3, surround_tv: null, surround_music: null });
+    const c = await controls(el);
+    const sub = c.querySelector<HTMLInputElement>("[data-eq=sub_gain]")!;
+    expect(sub.min).toBe("-15");
+    expect(sub.max).toBe("15");
+    expect(sub.value).toBe("3");
+    expect(c.querySelector("[data-eq=surround_tv]")).toBeNull();
+    sub.value = "-7"; sub.dispatchEvent(new Event("change"));
+    expect(setRoomEq).toHaveBeenCalledWith(rooms[0]!.id, { sub_gain: -7 });
+  });
+
+  it("shows TV and music surround levels when there are surrounds", async () => {
+    const { el, rooms, setRoomEq } = await panel(true, { sub_gain: null, surround_tv: -2, surround_music: 5 });
+    const c = await controls(el);
+    expect(c.querySelector("[data-eq=sub_gain]")).toBeNull();
+    expect(c.querySelector("[data-eq=surround_tv]")!.getAttribute("aria-label")).toBe(`Surround TV for ${rooms[0]!.name}`);
+    const music = c.querySelector<HTMLInputElement>("[data-eq=surround_music]")!;
+    music.value = "9"; music.dispatchEvent(new Event("change"));
+    expect(setRoomEq).toHaveBeenCalledWith(rooms[0]!.id, { surround_music: 9 });
+  });
+
+  it("Reset also zeroes the sub and surround levels the room has", async () => {
+    const { el, rooms, setRoomEq } = await panel(true, { sub_gain: 4, surround_tv: null, surround_music: null });
+    el.shadowRoot!.querySelector<HTMLElement>("[data-eq-reset]")!.click();
+    expect(setRoomEq).toHaveBeenCalledWith(rooms[0]!.id, { bass: 0, treble: 0, loudness: true, sub_gain: 0 });
   });
 });

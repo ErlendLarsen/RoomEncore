@@ -1,11 +1,14 @@
 import { LitElement, css, html } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { parts, shared } from "../shared";
+import type { RoomEq } from "@roomencore/client";
 import { pct } from "./bits";
 
-export interface EqChange { bass?: number; treble?: number; loudness?: boolean }
+export type EqChange = RoomEq;
+type Level = "bass" | "treble" | "sub_gain" | "surround_tv" | "surround_music";
 
-/** Bass and treble sliders plus a loudness switch. Fires `eq` with the one value that changed, on release. */
+/** Bass and treble sliders plus a loudness switch, and sub and surround sliders when the room has them (a value
+ *  that isn't null). Fires `eq` with the one value that changed, on release. */
 @customElement("re-eq-controls")
 export class EqControls extends LitElement {
   static styles = [shared, parts, css`
@@ -19,6 +22,10 @@ export class EqControls extends LitElement {
   @property({ type: Number }) bass = 0;
   @property({ type: Number }) treble = 0;
   @property({ type: Boolean }) loudness = true;
+  /** -15..15, or null when the room has no sub / no surrounds: the slider is then left out. */
+  @property({ attribute: false }) sub_gain: number | null = null;
+  @property({ attribute: false }) surround_tv: number | null = null;
+  @property({ attribute: false }) surround_music: number | null = null;
   /** Names the controls for assistive tech, e.g. a room name. */
   @property() label = "";
 
@@ -26,11 +33,13 @@ export class EqControls extends LitElement {
     this.dispatchEvent(new CustomEvent<EqChange>("eq", { detail: change, bubbles: true, composed: true }));
   }
 
-  private slider(key: "bass" | "treble", title: string) {
+  private slider(key: Level, title: string, range = 10) {
     const v = this[key];
+    if (v == null) return "";
     const suffix = this.label ? ` for ${this.label}` : "";
     return html`<div class="line"><span class="muted">${title}</span>
-      <input type="range" min="-10" max="10" step="1" data-eq=${key} .value=${String(v)} style=${pct(v + 10, 20)}
+      <input type="range" min=${-range} max=${range} step="1" data-eq=${key} .value=${String(v)}
+        style=${pct(v + range, 2 * range)}
         aria-label="${title}${suffix}"
         @input=${(e: Event) => { this[key] = Number((e.target as HTMLInputElement).value); }}
         @change=${(e: Event) => this.fire({ [key]: Number((e.target as HTMLInputElement).value) })} />
@@ -42,6 +51,8 @@ export class EqControls extends LitElement {
       <label class="loud"><span class="muted">Loudness</span>
         <input type="checkbox" role="switch" data-eq="loudness" .checked=${this.loudness}
           aria-label="Loudness${this.label ? ` for ${this.label}` : ""}"
-          @change=${(e: Event) => this.fire({ loudness: (e.target as HTMLInputElement).checked })} /></label>`;
+          @change=${(e: Event) => this.fire({ loudness: (e.target as HTMLInputElement).checked })} /></label>
+      ${this.slider("sub_gain", "Sub", 15)}${this.slider("surround_tv", "Surround TV", 15)}
+      ${this.slider("surround_music", "Surround music", 15)}`;
   }
 }

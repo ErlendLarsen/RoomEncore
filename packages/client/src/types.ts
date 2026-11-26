@@ -27,6 +27,17 @@ export interface Room {
   treble: number; // -10..10
   loudness: boolean;
   eq_supported: boolean;
+  /** -15..15; null (or absent, from an older server) when the room has no sub. */
+  sub_gain?: number | null;
+  /** -15..15; null when the room has no surround speakers. */
+  surround_tv?: number | null;
+  surround_music?: number | null;
+}
+
+/** A partial EQ change for `POST /rooms/{id}/eq`. */
+export interface RoomEq {
+  bass?: number; treble?: number; loudness?: boolean;
+  sub_gain?: number; surround_tv?: number; surround_music?: number;
 }
 
 export interface Group {
