@@ -61,7 +61,7 @@ The WebSocket at `/api/v1/ws` takes the token as a `?token=` query parameter ins
 
 ### Errors
 
-A failed request returns a JSON body with a machine-readable `error` code and a human-readable `detail`:
+A failure the server recognises returns a JSON body with a machine-readable `error` code and a human-readable `detail`:
 
 ```json
 {"error": "not_found", "detail": "group nope not found"}
@@ -83,7 +83,9 @@ A failed request returns a JSON body with a machine-readable `error` code and a 
 | 502 | `service_error` | The music service returned an error. |
 | 503 | `busy` | A music service is rate-limiting; try again later. |
 | 503 | `unavailable` | The server is not running something the feature needs, for example speakers. |
-| 500 | `internal_error` | Unexpected server error. |
+| 500 | `internal_error` | A RoomEncore error that has no code of its own. |
+
+Two cases do not use this body. A wrong HTTP method on a known path gives `405` with FastAPI's default `{"detail": "Method Not Allowed"}`. An unexpected exception in a handler gives `500` with Starlette's plain-text body `Internal Server Error`, not JSON.
 
 A `422` has no `error` code. Its `detail` is a list, one entry per bad field:
 
@@ -487,7 +489,7 @@ List the queue, a page at a time.
 | `limit` | integer (query) | no | Page size. Default `100`, 1 to 500. |
 
 ```bash
-curl -H "Authorization: Bearer $TOKEN" "$BASE/groups/RINCON_DEMO_A/queue?offset=0&limit=50"
+curl -H "Authorization: Bearer $TOKEN" "$BASE/groups/RINCON_DEMO_A/queue?offset=0&limit=1"
 ```
 
 ```json
@@ -693,7 +695,7 @@ curl -H "Authorization: Bearer $TOKEN" "$BASE/search?q=radiohead&kinds=track,alb
 | `groups` | object[] | One per searched provider, in provider order. |
 | `groups[].provider` | string | Provider id. |
 | `groups[].name` | string | Display name. |
-| `groups[].status` | string | `ok`, `needs_reconnect` (sign-in expired), `timeout` or `error`. Any other status has empty `sections`. |
+| `groups[].status` | string | `ok`, `needs_reconnect` (the provider's status is anything but `connected`, for example an expired sign-in), `timeout` or `error`. Any other status has empty `sections`. |
 | `groups[].sections` | object | Items by kind. |
 | `groups[].next` | object | For each kind with more results, a cursor to pass to [`/search/more`](#get-apiv1searchmore). |
 
@@ -750,7 +752,8 @@ curl -H "Authorization: Bearer $TOKEN" \
 
 Errors:
 
-- `400 invalid_request`: `kind` is unknown, or is a list of more than one kind.
+- `400 invalid_request`: `kind` is a single unknown kind.
+- `500`: pass exactly one kind. Several kinds (`track,album`), or an empty `kind`, are not validated and currently fail with a plain-text `500 Internal Server Error`.
 - `400 not_supported`: the provider has no search, or cannot search that kind.
 - `409 provider_not_connected`: the provider is not connected.
 - `422`: `provider`, `kind` or `q` missing; `limit` out of range.

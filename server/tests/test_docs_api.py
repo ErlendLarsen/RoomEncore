@@ -12,6 +12,10 @@ NOT_YET = ("/api/v1/music", "/api/v1/library", "/api/v1/media", "/api/v1/scenes"
            "/api/v1/automations", "/api/v1/history", "/api/v1/settings", "/api/v1/art")
 
 
+def _later(path: str) -> bool:
+    return any(path == x or path.startswith(x + "/") for x in NOT_YET)
+
+
 def documented_routes() -> set[str]:
     return {f"{m} {p}" for m, p in HEADING.findall(API_MD.read_text())}
 
@@ -24,7 +28,7 @@ def app_routes(tmp_path: Path) -> set[str]:
 
 def test_every_route_has_a_section(tmp_path):
     missing = {r for r in app_routes(tmp_path) - documented_routes()
-               if not r.split(" ", 1)[1].startswith(NOT_YET)}
+               if not _later(r.split(" ", 1)[1])}
     assert not missing, f"routes missing from docs/api.md: {sorted(missing)}"
 
 
