@@ -81,3 +81,30 @@ Search finds Spotify both ways too; when both are linked, the developer app is u
 ## Party
 
 Open **Settings › Party mode** to let guests add songs from their phones by scanning a QR code. Guests land on a page of their own at `/party`, with no app, account or household token. See the [party guide](party.md).
+
+## Adding a phone
+
+Connect another phone without copying the API token. On a device that is already connected:
+
+1. Open **Settings › Add a phone**. RoomEncore shows a 6-digit code, its QR code and how long it still works.
+2. On the new phone, scan the QR code with the camera. The link opens RoomEncore and connects; the code is removed from the address.
+3. Or open `http://<host>:8584` on the phone and type the 6 digits in **Code** on the Connect screen.
+
+| Rule | Value |
+| --- | --- |
+| Valid for | 5 minutes, one phone |
+| Codes at once | 5; making a sixth cancels the oldest |
+| Wrong tries | 5 a minute per device, then "Too many tries" for a minute. 20 wrong tries in all cancel every open code |
+| Access | The phone gets the household token: full access, like the device that made the code |
+
+The QR link starts with the public address from **Settings › Party mode › Public address** when one is set, otherwise with the address the app is open on. A phone can't open `localhost`, so make the code from the server's network address (for example `http://192.168.1.5:8584`) or set the public address.
+
+Messages on the Connect screen:
+
+| Message | Meaning |
+| --- | --- |
+| That code is wrong or has expired. | The digits are wrong, the code was used, or 5 minutes passed. Press **New code** on the other device. |
+| Too many tries. | Wait a minute. |
+| Can't reach the RoomEncore server. | The phone isn't on the server's network, or the server is down. |
+
+Pasting the token still works under the code field. **Add a phone** isn't shown in the Home Assistant card, which connects through Home Assistant. The API behind it is in [Pairing](../api.md#pairing).

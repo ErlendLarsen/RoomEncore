@@ -36,6 +36,8 @@ To connect Home Assistant itself, see the [integration reference](../integration
 2. Read the API token from the log: `docker compose -f compose.example.yml logs`. It is also stored in `./data/token`. To choose your own, uncomment `ROOMENCORE_TOKEN` in the compose file.
 3. Open `http://<host>:8584` and paste the token.
 
+More phones don't need the token: on a connected device open **Settings › Add a phone** and scan the code ([Adding a phone](web-app.md#adding-a-phone)).
+
 The example uses `network_mode: host`, which discovery needs, and keeps its data in `./data` (mounted at `/data`). The image is `ghcr.io/erlendlarsen/roomencore`.
 
 Settings come from environment variables. The ones most people use:
@@ -67,7 +69,7 @@ Checking against real speakers is manual: keep them muted or at low volume.
 ## Troubleshooting
 
 - **No rooms appear.** The server and the speakers must be on the same network, and the server must use the host network (`network_mode: host` in Docker, already set for the add-on).
-- **Lost the token.** Read it from the log, or from the `token` file in the data folder.
+- **Lost the token.** Read it from the log, or from the `token` file in the data folder. To connect a phone, [add it with a code](web-app.md#adding-a-phone) from a device that's still connected.
 - **401 from the API.** Send `Authorization: Bearer <token>`. See [authentication](../api.md#authentication).
 - **Port 8584 is taken.** In Docker, set `ROOMENCORE_PORT`. The add-on's port is fixed.
 - **HTTPS is off although you set files.** Check the names in the add-on log; both files must exist in `/ssl`.
