@@ -30,7 +30,7 @@ export class PairPhoneSheet extends LitElement {
 
   willUpdate(changed: Map<string, unknown>) {
     if (!changed.has("open")) return;
-    if (this.open) void this.fresh(); else this.stop();
+    if (this.open) void this.fresh(); else { this.stop(); this.code = null; this.secs = 0; this.error = ""; }
   }
 
   disconnectedCallback() { super.disconnectedCallback(); this.stop(); }
@@ -46,7 +46,9 @@ export class PairPhoneSheet extends LitElement {
     if (!this.api || this.busy) return;
     this.busy = true; this.error = "";
     try {
-      this.code = await this.api.createPairingCode();
+      const code = await this.api.createPairingCode();
+      if (!this.open) return;  // closed while it was on its way: show nothing old next time
+      this.code = code;
       this.stop(); this.tick();
       if (this.secs) this.timer = setInterval(this.tick, 1000);
     } catch { this.error = "Couldn't make a code. Try again."; } finally { this.busy = false; }

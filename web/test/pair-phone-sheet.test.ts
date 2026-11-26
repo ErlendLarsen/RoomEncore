@@ -54,4 +54,28 @@ describe("<re-pair-phone>", () => {
     ($(el, "button.close") as HTMLButtonElement).click();
     expect(close).toHaveBeenCalled();
   });
+
+  it("drops the old code on close, so reopening never shows a used one", async () => {
+    let resolve!: (c: ReturnType<typeof code>) => void;
+    const api = { createPairingCode: vi.fn(async () => code("111111")) };
+    const { el } = await mount(api);
+    el.open = false; await el.updateComplete;
+    api.createPairingCode.mockImplementation(() => new Promise((r) => { resolve = r; }));
+    el.open = true; await tick(); await el.updateComplete;
+    expect($(el, ".digits")).toBeNull();
+    expect(text(el)).toContain("Making a code");
+    resolve(code("222222")); await tick(); await el.updateComplete;
+    expect($(el, ".digits")!.textContent!.replace(/\s/g, "")).toBe("222222");
+  });
+
+  it("starts no countdown when closed before the code arrives", async () => {
+    let resolve!: (c: ReturnType<typeof code>) => void;
+    const api = { createPairingCode: vi.fn(() => new Promise((r) => { resolve = r; })) };
+    const { el } = await mount(api as never);
+    const spy = vi.spyOn(globalThis, "setInterval");
+    el.open = false; await el.updateComplete;
+    resolve(code()); await tick(); await el.updateComplete;
+    expect(spy).not.toHaveBeenCalled();
+    spy.mockRestore();
+  });
 });

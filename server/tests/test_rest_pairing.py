@@ -71,3 +71,21 @@ def test_successful_claims_do_not_count_toward_limit(anon):
 
 def test_claim_rejects_long_code(anon):
     assert anon.post(CLAIM, json={"code": "1" * 300}).status_code == 422
+
+
+def test_guest_token_cannot_make_a_code(app, anon):
+    party = app.state.party.start("RINCON_A", "spotify", approval=True, max_waiting=3,
+                                  max_total=None)
+    joined = anon.post("/api/v1/party/join", json={"code": party.code, "name": "Ann"})
+    guest = joined.json()["token"]
+    r = anon.post(PAIR, headers={"Authorization": f"Bearer {guest}"})
+    assert r.status_code == 401
+
+
+def test_cancelled_code_fails_from_a_fresh_client(app, anon):
+    code = anon.post(PAIR, headers=AUTH).json()["code"]
+    wrong = "000000" if code != "000000" else "111111"
+    for _ in range(20):
+        app.state.pairing.claim(wrong)
+    r = anon.post(CLAIM, json={"code": code})
+    assert r.status_code == 404
