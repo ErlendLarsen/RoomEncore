@@ -95,6 +95,15 @@ ROUTES: list[tuple[str, re.Pattern[str], bool, frozenset[str]]] = [
         ("DELETE", rf"/music/library/{REF}", False, frozenset()),
         ("POST", rf"/music/accounts/{ID}/(connect|complete)", True, frozenset()),
         ("DELETE", rf"/music/accounts/{ID}", True, frozenset({"which"})),
+        # api/party.py (M6.4): start, change, end and a new code are admin; moderating is
+        # not (decision 157). Pairing, /party/join and /guest/* are never exposed here.
+        ("GET", "/party", False, frozenset()),
+        ("PUT", "/party", True, frozenset()),
+        ("DELETE", "/party", True, frozenset()),
+        ("POST", "/party/code", True, frozenset()),
+        ("POST", rf"/party/requests/{POS}/(approve|reject)", False, frozenset()),
+        ("DELETE", rf"/party/requests/{POS}", False, frozenset()),
+        ("PUT", rf"/party/guests/{POS}", False, frozenset()),
     ]
 ]
 
