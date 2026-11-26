@@ -216,3 +216,68 @@ describe("SearchModel chips", () => {
     expect(m.loading).toBe(true);
   });
 });
+
+describe("Search service picker", () => {
+  const prov = (id: string, over: Record<string, unknown> = {}) =>
+    ({ id, name: id.toUpperCase(), status: "connected", capabilities: ["search"], library_kinds: [], ...over });
+
+  function pickerApi(list: unknown[]) {
+    const calls: Array<{ providers?: string[] }> = [];
+    const api = {
+      searchAll: (_q: string, opts: { providers?: string[] } = {}) => { calls.push({ providers: opts.providers }); return Promise.resolve([]); },
+      providers: () => Promise.resolve(list as never),
+    };
+    return { api, calls };
+  }
+
+  it("lists connected providers that can search, and starts at all services", async () => {
+    const { api } = pickerApi([prov("fake"), prov("spotify"), prov("radio", { capabilities: ["stations"] }),
+      prov("apple", { status: "needs_reconnect" })]);
+    const m = new SearchModel(api, () => {});
+    await m.ready;
+    expect(m.services.map((s) => s.id)).toEqual(["fake", "spotify"]);
+    expect(m.provider).toBe("all");
+  });
+
+  it("a chosen service narrows the search to that provider; all services clears it", async () => {
+    vi.useFakeTimers();
+    const { api, calls } = pickerApi([prov("fake"), prov("spotify")]);
+    const m = new SearchModel(api, () => {});
+    m.setQuery("dre"); vi.advanceTimersByTime(250);
+    expect(calls.at(-1)!.providers).toBeUndefined();
+    m.setProvider("spotify");
+    expect(calls.at(-1)!.providers).toEqual(["spotify"]);
+    m.setProvider("all");
+    expect(calls.at(-1)!.providers).toBeUndefined();
+  });
+
+  it("works without a providers call (no picker services)", () => {
+    const { api } = deferredApi();
+    const m = new SearchModel(api, () => {});
+    expect(m.services).toEqual([]);
+  });
+
+  const viewWith = async (services: unknown[], provider = "all") => {
+    const setProvider = vi.fn();
+    const el = document.createElement("re-search") as SearchView;
+    el.model = { groups: [], loading: false, failed: false, query: "", kind: "all", provider, services, setProvider } as never;
+    document.body.append(el);
+    await el.updateComplete;
+    return { el, setProvider };
+  };
+
+  it("shows a service chip row when two or more services can search", async () => {
+    const { el, setProvider } = await viewWith([prov("fake"), prov("spotify")], "spotify");
+    const row = el.shadowRoot!.querySelector("[aria-label='Service']")!;
+    const chips = [...row.querySelectorAll("button")];
+    expect(chips.map((b) => b.textContent!.trim())).toEqual(["All services", "FAKE", "SPOTIFY"]);
+    expect(chips[2]!.getAttribute("aria-pressed")).toBe("true");
+    chips[1]!.click();
+    expect(setProvider).toHaveBeenCalledWith("fake");
+  });
+
+  it("hides the row with one service", async () => {
+    const { el } = await viewWith([prov("fake")]);
+    expect(el.shadowRoot!.querySelector("[aria-label='Service']")).toBeNull();
+  });
+});

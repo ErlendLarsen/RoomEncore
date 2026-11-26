@@ -10,7 +10,7 @@ import "./media-row";
 const CHIPS: Array<[string, string]> = [["all", "All"], ["track", "Songs"], ["album", "Albums"], ["playlist", "Playlists"]];
 const items = (g: SearchGroup) => Object.values(g.sections).flat();
 
-/** The Search tab: a field, kind chips, and one section per music provider. Fires `toast`, `open`, `more` and `link-service`. */
+/** The Search tab: a field, kind chips, service chips when there's a choice, and one section per music provider. Fires `toast`, `open`, `more` and `link-service`. */
 @customElement("re-search")
 export class SearchView extends LitElement {
   static styles = [shared, css`
@@ -62,6 +62,17 @@ export class SearchView extends LitElement {
     </section>`;
   }
 
+  /** Which service to search: shown only when there is a choice, i.e. two or more can search. */
+  private services() {
+    const m = this.model, list = m?.services ?? [];
+    if (list.length < 2) return nothing;
+    const chip = (id: string, label: string) => html`<button aria-pressed=${(m?.provider ?? "all") === id ? "true" : "false"}
+      @click=${() => m?.setProvider(id)}>${label}</button>`;
+    return html`<div class="chips" role="group" aria-label="Service">
+      ${chip("all", "All services")}${list.map((p) => chip(p.id, p.name))}
+    </div>`;
+  }
+
   render() {
     const m = this.model;
     const groups = m?.groups ?? [];
@@ -72,6 +83,7 @@ export class SearchView extends LitElement {
       <div class="chips" role="group" aria-label="Show">
         ${CHIPS.map(([k, label]) => html`<button aria-pressed=${m?.kind === k ? "true" : "false"} @click=${() => m?.setKind(k)}>${label}</button>`)}
       </div>
+      ${this.services()}
       <div aria-busy=${m?.loading ? "true" : "false"}>
         ${m?.failed ? html`<p class="note muted">Search didn't answer. Try again.</p>` : nothing}
         ${empty ? html`<p class="note muted">No results for “${m!.query.trim()}”.</p>` : nothing}
