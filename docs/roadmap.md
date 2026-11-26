@@ -69,7 +69,7 @@ One slice per session. Start it with: *"Continue roadmap item 8, slice 8.N. Foll
    - 6.3 Phone pairing: a 6-digit code and QR from a signed-in device.
    - 6.4 HA: policy rows, a party switch, the `custom:roomencore-party` card, and the party QR on the House dashboard.
 
-   Status: 6.1 ☐ · 6.2 ☐ · 6.3 ☐ · 6.4 ☐
+   Status: 6.1 ☑ · 6.2 ☐ · 6.3 ☐ · 6.4 ☐
 
 ## Known follow-ups
 

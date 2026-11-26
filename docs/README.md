@@ -13,6 +13,7 @@
 - [Music accounts](guides/accounts.md): link Spotify and other services, search, and the library.
 - [Scenes](guides/scenes.md): save and play speaker setups.
 - [Automations](guides/automations.md): run scenes on a schedule, on leaving or arriving, and more.
+- [Party](guides/party.md): let guests add songs from their phones, with approval and limits.
 - [Dashboard cards](guides/dashboard-cards.md): the Home Assistant cards and the full-page panel.
 
 ## Project

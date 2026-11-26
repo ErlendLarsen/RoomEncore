@@ -74,17 +74,22 @@ A failure the server recognises returns a JSON body with a machine-readable `err
 | 400 | `invalid_request` | Well-formed, but not valid now: a position out of range, a bad ref, an unknown search kind. |
 | 400 | `not_supported` | The music provider cannot do this. |
 | 401 | `unauthorized` | Missing or wrong token. Body is `{"error": "unauthorized"}` with no `detail`. |
+| 403 | `blocked` | The party host blocked this guest. |
 | 403 | `not_editable` | The playlist cannot be edited by RoomEncore. |
 | 404 | `not_found` | Unknown room, group or route. For an unknown route `detail` is the request path. |
+| 409 | `conflict` | The request clashes with the current state, for example approving a request that is not pending. |
 | 409 | `needs_link` | A music service needs to be linked before use. |
 | 409 | `provider_not_connected` | The music provider is not connected. |
 | 409 | `provider_auth_expired` | The provider's sign-in has expired; reconnect it. |
 | 409 | `playlist_changed` | The playlist changed since it was read; reload and retry. |
+| 422 | `limit_waiting` | A party guest has as many songs waiting as the host allows. |
+| 422 | `limit_total` | A party guest has requested as many songs as the host allows in all. |
 | 422 | (none) | The request failed validation. Body is FastAPI's `{"detail": [...]}` list, see below. |
 | 502 | `speaker_error` | A speaker failed or could not be reached. |
 | 502 | `service_error` | The music service returned an error. |
 | 503 | `busy` | A music service is rate-limiting; try again later. |
 | 503 | `unavailable` | The server is not running something the feature needs, for example speakers. |
+| 429 | `rate_limited` | Too many attempts, for example party joins (10 a minute per client). |
 | 500 | `internal_error` | A RoomEncore error that has no code of its own. |
 
 A few routes, noted where they occur, return a plain `{"detail": "..."}` body instead. Otherwise two cases do not use this body. A wrong HTTP method on a known path gives `405` with FastAPI's default `{"detail": "Method Not Allowed"}`. An unexpected exception in a handler gives `500` with Starlette's plain-text body `Internal Server Error`, not JSON.
@@ -2146,18 +2151,40 @@ Errors: none besides `401`.
 
 ## Party
 
-Party mode lets guests request songs from their phones. Host routes use the API token; joining
-needs only the party code. (Detailed docs land with the guest routes.)
+Party mode lets guests request songs from their phones. One party runs at a time, in one room, on one music service. The host routes below use the API token. A guest joins with the party code ([`POST /party/join`](#post-apiv1partyjoin)) and gets a guest token that only opens the [guest routes](#get-apiv1guestparty); it is never accepted on host routes, and the API token is not accepted on guest routes (both give `401`). Songs go into the normal Sonos queue; RoomEncore never streams audio. For the host's point of view see the [party guide](guides/party.md).
+
+How limits work. A guest's **waiting** songs are their pending requests plus their queued songs that are still ahead of the current track in the queue; when a song starts playing it stops counting. `max_waiting` caps that number (default 3). `max_total` caps pending plus queued requests over the whole party (default none). Rejected and removed requests do not count.
 
 ### GET /api/v1/party
 
-The running party, or `{"active": false}`. Minimal entry; the full guide follows with the guest routes.
+The running party, or `{"active": false}`.
 
 ```bash
 curl -H "Authorization: Bearer $TOKEN" $BASE/party
 ```
 
-Response: `{"active": true, "group_id", "service", "approval", "max_waiting", "max_total", "started_at", "code", "join_path", "join_url", "guests": [], "requests": []}`.
+```json
+{"active": true, "group_id": "RINCON_A", "service": "spotify", "code": "k3Jx9",
+ "approval": true, "max_waiting": 3, "max_total": null, "started_at": 1790000000.0,
+ "join_path": "/party#c=k3Jx9", "join_url": "http://192.168.1.5:8584/party#c=k3Jx9",
+ "guests": [{"id": 1, "name": "Ann", "blocked": false, "joined_at": 1790000100.0}],
+ "requests": [{"id": 7, "guest_id": 1, "ref": "spotify:track:abc", "title": "Africa",
+               "artist": "Toto", "art": null, "uri": "x-sonos-spotify:abc",
+               "status": "pending", "created_at": 1790000200.0}]}
+```
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `active` | boolean | `false` is the only field when no party runs. |
+| `group_id`, `service` | string | The room and the provider id guests search. |
+| `code` | string | The join code, the credential in the link. |
+| `approval` | boolean | Requests wait for approval. |
+| `max_waiting`, `max_total` | integer, integer or null | The per-guest limits. |
+| `started_at` | number | Unix time. |
+| `join_path` | string | `/party#c=<code>`; the code is in the fragment so it is never sent to a server. |
+| `join_url` | string | The full link for a QR code: the [`public_url`](#put-apiv1settingspublic-url) setting if set, else the address of this request. |
+| `guests` | array | Joined guests: `id`, `name`, `blocked`, `joined_at`. |
+| `requests` | array | The latest 100 requests, as in [`POST /guest/requests`](#post-apiv1guestrequests). |
 
 ### PUT /api/v1/party
 
