@@ -35,6 +35,7 @@ import type { PlaylistSource } from "./views/playlist-sheet";
 import type { Automation, AutomationDraft, Group, MediaItem, MusicItem, MusicProvider, Scene, Shelf } from "@roomencore/client";
 import { artSrc, setArtToken } from "./art";
 import { QueueModel } from "./queue-model";
+import { dockClearance, watchHeight } from "./measure";
 import { SearchModel } from "./search-model";
 
 const BANNER_DELAY_MS = 2000;
@@ -62,12 +63,12 @@ export class AppRoot extends LitElement {
     .dock[data-back] { opacity: 0; transition: opacity var(--t-sheet) var(--ease-out); }
     @media (prefers-reduced-motion: reduce) { .stage[data-back] { transform: none; } }
     .push { position: fixed; inset: 0; z-index: 12; overflow-y: auto; overscroll-behavior: contain; background: var(--bg);
-      padding: calc(var(--sa-t) + var(--s2)) calc(var(--sa-r) + var(--s4)) calc(190px + var(--sa-b)) calc(var(--sa-l) + var(--s4));
+      padding: calc(var(--sa-t) + var(--s2)) calc(var(--sa-r) + var(--s4)) calc(var(--dock-h, 0px) + 16px) calc(var(--sa-l) + var(--s4));
       animation: push-in var(--t-sheet) var(--ease-out); }
     @keyframes push-in { from { opacity: 0; transform: translateX(32px); } }
     @media (prefers-reduced-motion: reduce) { @keyframes push-in { from { opacity: 0; } } }
     .ambient img { width: 100%; height: 100%; object-fit: cover; opacity: .5; }
-    main { padding: 0 calc(var(--sa-r) + var(--s4)) calc(190px + var(--sa-b)) calc(var(--sa-l) + var(--s4)); }
+    main { padding: 0 calc(var(--sa-r) + var(--s4)) calc(var(--dock-h, 0px) + 16px) calc(var(--sa-l) + var(--s4)); }
     h1 { font-size: 34px; font-weight: 700; letter-spacing: -.02em; line-height: 1.15; margin: var(--s1) 0 var(--s4); }
     .dock { position: fixed; left: calc(var(--sa-l) + var(--s2)); right: calc(var(--sa-r) + var(--s2)); bottom: calc(var(--sa-b) + var(--s2));
       z-index: 20; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s2); }
@@ -86,11 +87,15 @@ export class AppRoot extends LitElement {
       background: radial-gradient(60% 55% at 22% 18%, rgb(var(--art) / .5) 0%, rgb(var(--art) / .14) 55%, transparent 100%); }
     :host([house]) .ambient img { display: none; }
     :host([house]) main { padding-top: var(--s3); }
-    /* House phone: the dock (mini player + rail with labels) is about 227px tall. */
-    :host([house]) main, :host([house]) .push { padding-bottom: calc(240px + var(--sa-b)); }
     :host([house]) .push { scrollbar-width: none; }
     :host([house]) .push::-webkit-scrollbar { display: none; }
-    :host([house]) header { position: static; padding-top: calc(var(--sa-t) + 12px); }
+    :host([house]) header { position: static; padding-top: calc(var(--sa-t) + 12px);
+      flex-wrap: wrap; justify-content: flex-start; column-gap: 16px; row-gap: 8px; }
+    /* The tab heading sits in the header row after the group pill, and wraps under it when the row runs out (decision 117). */
+    :host([house]) .gear { margin-left: auto; }
+    :host([house]) header h1 { min-width: 0; margin: 0; font-size: clamp(28px, 1.6cqi + 18px, 40px); }
+    /* Pushed pages start below the header row, so Back never shares the pill's slot. */
+    :host([house]) .push { padding-top: var(--head-h, calc(var(--sa-t) + 64px)); }
     :host([house]) .dock { left: 0; right: 0; bottom: 0;
       padding: var(--s5) calc(var(--sa-r) + var(--s2)) calc(var(--sa-b) + var(--s2)) calc(var(--sa-l) + var(--s2));
       background: linear-gradient(rgb(14 17 24 / 0), var(--bg) 28px); }
@@ -103,13 +108,14 @@ export class AppRoot extends LitElement {
        right edge centred vertically (62px circles, 13px labels, 16px apart), text 48px from the left. */
     :host([house]) .pill { min-height: 38px; gap: 8px; padding: 0 15px; font-size: 15px; font-weight: 600; --icon: 18px;
       background: rgb(0 0 0 / .35); box-shadow: none; }
-    @media (min-width: 700px) {
-      /* Landscape iPhones land here too: the notch side adds its inset (0 on the iPad). */
-      :host([house]) header { padding: calc(var(--sa-t) + 22px) calc(var(--sa-r) + 124px) 0 calc(var(--sa-l) + 32px); }
-      :host([house]) main { padding: 24px calc(var(--sa-r) + 124px) calc(170px + var(--sa-b)) calc(var(--sa-l) + 48px); }
+    /* Phone or wide by the width the panel gets (its host is the container), not the screen's (decision 117).
+       Landscape iPhones land here too: the notch side adds its inset (0 on the iPad). */
+    @container (min-width: 700px) {
+      :host([house]) header { padding: calc(var(--sa-t) + 22px) calc(var(--sa-r) + 124px) 0 calc(var(--sa-l) + clamp(20px, 4cqi, 48px)); }
+      :host([house]) main { padding: 24px calc(var(--sa-r) + 124px) calc(var(--dock-h, 0px) + 16px) calc(var(--sa-l) + clamp(20px, 4cqi, 48px)); }
       /* Album and playlist pages keep clear of the rail, like main. */
-      :host([house]) .push { padding: calc(var(--sa-t) + 22px) calc(var(--sa-r) + 124px) calc(170px + var(--sa-b)) calc(var(--sa-l) + 48px); }
-      :host([house]) .dock { left: calc(var(--sa-l) + 48px); right: calc(var(--sa-r) + 124px); bottom: calc(var(--sa-b) + 16px); padding: 0; background: none; }
+      :host([house]) .push { padding: calc(var(--sa-t) + 22px) calc(var(--sa-r) + 124px) calc(var(--dock-h, 0px) + 16px) calc(var(--sa-l) + clamp(20px, 4cqi, 48px)); }
+      :host([house]) .dock { left: calc(var(--sa-l) + clamp(20px, 4cqi, 48px)); right: calc(var(--sa-r) + 124px); bottom: calc(var(--sa-b) + 16px); padding: 0; background: none; }
       :host([house]) nav { position: fixed; right: calc(var(--sa-r) + 30px); top: 50%; transform: translateY(-50%); flex-direction: column; gap: 16px; padding: 0; }
       :host([house]) nav button { font-size: 13px; }
       :host([house]) nav button i { width: 62px; height: 62px; --icon: 26px; }
@@ -174,6 +180,9 @@ export class AppRoot extends LitElement {
     this.removeEventListener("more", this.onMore);
     this.removeEventListener("playing-more", this.onPlayingMore);
     this.removeEventListener("playlist-add", this.onPlaylistAdd);
+    this.stopDock?.(); this.stopHead?.();
+    this.stopDock = this.stopHead = null;
+    this.dockEl = this.headEl = null;
     this.detach();
   }
 
@@ -358,9 +367,31 @@ export class AppRoot extends LitElement {
 
   private get over() { return this.sheet !== "none" || this.menuOpen || this.addOpen || this.editorOpen || this.automationOpen; }
   private wasOver = false;
+  private dockEl: Element | null = null;
+  private headEl: Element | null = null;
+  private stopDock: (() => void) | null = null;
+  private stopHead: (() => void) | null = null;
+
+  /** Keep --dock-h (and --head-h in house mode) in step with the measured dock and header (decision 116). */
+  private watchLayout() {
+    const root = this.shadowRoot;
+    const dock = root?.querySelector(".dock") ?? null;
+    if (dock !== this.dockEl) {
+      this.stopDock?.();
+      this.dockEl = dock;
+      this.stopDock = dock ? watchHeight(dock, this, "--dock-h", () => dockClearance(dock.getBoundingClientRect(), Math.min(this.getBoundingClientRect().bottom, window.innerHeight))) : null;
+    }
+    const head = this.house ? root?.querySelector("header") ?? null : null;
+    if (head !== this.headEl) {
+      this.stopHead?.();
+      this.headEl = head;
+      this.stopHead = head ? watchHeight(head, this, "--head-h", () => Math.round(head.getBoundingClientRect().bottom - this.getBoundingClientRect().top + this.scrollTop)) : null;
+    }
+  }
 
   /** Tell a host (the HA card) when a sheet or layer opens or closes, so it can stop its own scrolling. */
   protected updated() {
+    this.watchLayout();
     const over = this.over;
     if (over === this.wasOver) return;
     this.wasOver = over;
@@ -391,12 +422,13 @@ export class AppRoot extends LitElement {
         <header>
           <button class="pill glass" aria-label="Choose room: ${group?.name ?? "none"}" @click=${() => { this.sheet = "rooms"; }}>
             ${icon("speaker")}<span>${group?.name ?? "No rooms"}</span>${icon("chevronDown")}</button>
+          ${this.house && this.tab !== "home" ? html`<h1>${TABS.find(([t]) => t === this.tab)![1]}</h1>` : nothing}
           ${this.embedded ? nothing : html`<button class="gear glass" aria-label="Settings" @click=${() => { this.sheet = "settings"; }}>${icon("settings")}</button>`}
         </header>
         <main @open=${(e: CustomEvent<MediaItem | MusicItem>) => { this.pushed = "ref" in e.detail ? { kind: "music", item: e.detail }
           : { kind: e.detail.kind === "playlist" && e.detail.service === "Sonos" ? "playlist" : "album", item: e.detail }; }}
           @link-service=${() => { this.sheet = "accounts"; }} @services=${() => { this.sheet = "accounts"; }}>
-          ${this.house && this.tab === "home" ? nothing : html`<h1>${TABS.find(([t]) => t === this.tab)![1]}</h1>`}
+          ${this.house ? nothing : html`<h1>${TABS.find(([t]) => t === this.tab)![1]}</h1>`}
           ${this.tab === "home" && this.house
             ? html`<re-house-home .state=${s} .group=${group} .actions=${this.actions}
                 .queue=${queue} .rev=${this.queueRev} @queue=${openQueue}

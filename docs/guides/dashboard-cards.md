@@ -23,6 +23,8 @@ The integration loads the card file itself, so there is no dashboard resource to
 
 3. With more than one RoomEncore server, add `entry_id: <config entry id>`.
 
+The pages leave room for the player bar at the bottom by measuring it, so nothing hides under it and no gap is left. The panel switches to the wide layout when the card is 700px or wider, whatever the screen size.
+
 Anyone can browse and play. Only Home Assistant admins can edit scenes and automations. Linking music accounts is done in the web app at `http://<host>:8584`; see [accounts](accounts.md).
 
 ## Small cards

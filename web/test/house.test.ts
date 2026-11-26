@@ -132,3 +132,51 @@ describe("House stage cover and modes", () => {
     expect(calls).toEqual(["shuffle:LR", "repeat:LR"]);
   });
 });
+
+describe("House header row (decision 117)", () => {
+  async function app(house: boolean) {
+    const el = document.createElement("re-app") as AppRoot;
+    el.house = house;
+    document.body.append(el);
+    el.attach(await storeWith(threeRooms()) as never);
+    await el.updateComplete;
+    (el.shadowRoot!.querySelectorAll("nav button")[1] as HTMLElement).click();
+    await el.updateComplete;
+    return el.shadowRoot!;
+  }
+  const styles = () => {
+    const C = customElements.get("re-app") as unknown as { styles: unknown };
+    return [C.styles].flat(Infinity).map((s) => (s as { cssText: string }).cssText).join("\n");
+  };
+
+  it("puts the tab heading in the header row", async () => {
+    const root = await app(true);
+    expect(root.querySelector("header h1")!.textContent).toBe("Search");
+    expect(root.querySelector("main > h1")).toBeNull();
+  });
+
+  it("keeps the heading in main outside house mode", async () => {
+    const root = await app(false);
+    expect(root.querySelector("main > h1")!.textContent).toBe("Search");
+    expect(root.querySelector("header h1")).toBeNull();
+  });
+
+  it("wraps the header row instead of overlapping", () => {
+    expect(styles()).toMatch(/:host\(\[house\]\) header\s*\{[^}]*flex-wrap:\s*wrap/);
+  });
+
+  it("uses fluid gutters and heading size in the wide layout (plan Task 2)", () => {
+    const wide = styles().split("@container (min-width: 700px)")[1]!;
+    const gutter = String.raw`calc\(var\(--sa-l\) \+ clamp\(20px, 4cqi, 48px\)\)`;
+    for (const sel of ["header", "main", String.raw`\.push`]) {
+      expect(wide).toMatch(new RegExp(String.raw`:host\(\[house\]\) ${sel}\s*\{[^}]*` + gutter));
+    }
+    expect(wide).toMatch(/:host\(\[house\]\) \.dock\s*\{[^}]*left:\s*calc\(var\(--sa-l\) \+ clamp\(20px, 4cqi, 48px\)\)/);
+    expect(styles()).toContain("font-size: clamp(28px, 1.6cqi + 18px, 40px)");
+  });
+
+  it("switches layout by the panel's width, not the screen's", () => {
+    expect(styles()).not.toContain("@media (min-width: 700px)");
+    expect(styles()).toContain("@container (min-width: 700px)");
+  });
+});
