@@ -432,7 +432,8 @@ export class AppRoot extends LitElement {
           ${this.tab === "home" && this.house
             ? html`<re-house-home .state=${s} .group=${group} .actions=${this.actions}
                 .queue=${queue} .rev=${this.queueRev} @queue=${openQueue}
-                .scenes=${this.scenes} .canEdit=${this.canEdit}
+                .scenes=${this.scenes} .canEdit=${this.canEdit} .shelves=${this.shelves}
+                @toast=${(e: CustomEvent<string>) => this.say(e.detail)}
                 @play-scene=${(e: CustomEvent<string>) => this.playScene(e.detail)}
                 @edit-scene=${(e: CustomEvent<string>) => this.editScene(this.scenes.find((x) => x.id === e.detail) ?? null)}
                 @new-scene=${() => this.editScene(null)}
