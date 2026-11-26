@@ -28,6 +28,7 @@ import "./views/scene-editor";
 import "./views/settings-panel";
 import "./views/automations-view";
 import "./views/automation-editor";
+import "./party/guest-page";
 import type { AutomationsView } from "./views/automations-view";
 import type { SettingsPanel } from "./views/settings-panel";
 import { musicChoices, type MenuChoice } from "./views/item-menu";
@@ -163,6 +164,8 @@ export class AppRoot extends LitElement {
   /** The scene being edited (null: a new one). Kept while the editor animates out. */
   @state() private editing: Scene | null = null;
   @state() private editorOpen = false;
+  /** Opened at `/party`: a guest's phone, so no household token and no shell. */
+  @state() private guest = false;
   private api: ApiClient | null = null;
   private queue: QueueModel | null = null;
   private search: SearchModel | null = null;
@@ -177,6 +180,7 @@ export class AppRoot extends LitElement {
     this.addEventListener("playlist-add", this.onPlaylistAdd);
     this.stopLayout ??= watchLayout(this, (l) => { this.layout = l; });
     if (this.embedded) return;
+    if (location.pathname.endsWith("/party")) { this.guest = true; return; }
     const token = readToken(location, localStorage, history);
     if (token) this.connect(token);
   }
@@ -445,6 +449,7 @@ export class AppRoot extends LitElement {
   }
 
   render() {
+    if (this.guest) return html`<div class="ambient"></div><re-guest-party></re-guest-party>`;
     if (this.embedded && !this.store) {
       return html`<p class="note" role="status">${this.refused
         ? "RoomEncore refused Home Assistant's connection. Check the RoomEncore integration." : "Connecting to RoomEncore…"}</p>`;

@@ -48,6 +48,16 @@ describe("<re-app>", () => {
     expect(el.shadowRoot!.querySelector("re-pairing")).not.toBeNull();
   });
 
+  it("shows the guest page at /party, without reading a household token", async () => {
+    localStorage.setItem(TOKEN_KEY, "household");
+    history.replaceState(null, "", "/party");
+    const el = await mount();
+    history.replaceState(null, "", "/");
+    expect(el.shadowRoot!.querySelector("re-guest-party")).not.toBeNull();
+    expect(el.shadowRoot!.querySelector("re-pairing")).toBeNull();
+    expect(el.shadowRoot!.querySelector("nav")).toBeNull();
+  });
+
   it("shows the shell with an attached store, and pairing again on auth_required", async () => {
     const el = await mount();
     localStorage.setItem(TOKEN_KEY, "old");
