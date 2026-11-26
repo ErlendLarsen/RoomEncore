@@ -1,0 +1,123 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import "../src/app-root";
+import type { AppRoot } from "../src/app-root";
+import { household, storeWith } from "./fixtures";
+
+class Fake {
+  static all: Fake[] = [];
+  disconnect = vi.fn();
+  constructor(public cb: ResizeObserverCallback) { Fake.all.push(this); }
+  observe() {}
+  unobserve() {}
+  fire() { this.cb([], this as unknown as ResizeObserver); }
+}
+
+let size = { width: 402, height: 874 };
+beforeEach(() => {
+  Fake.all = [];
+  vi.stubGlobal("ResizeObserver", Fake);
+  vi.spyOn(window, "innerHeight", "get").mockImplementation(() => size.height);
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+    return (this.localName === "re-app" ? { ...size, top: 0, bottom: size.height } : { width: 0, height: 0, top: 0, bottom: 0 }) as DOMRect;
+  });
+});
+afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); document.body.innerHTML = ""; });
+
+async function mount(width: number, height: number, house = false) {
+  size = { width, height };
+  const el = document.createElement("re-app") as AppRoot;
+  el.house = house;
+  document.body.append(el);
+  el.attach(await storeWith(household()) as never);
+  await el.updateComplete;
+  await el.updateComplete;
+  return el;
+}
+
+const $ = (el: AppRoot, s: string) => el.shadowRoot!.querySelector(s);
+const tab = async (el: AppRoot, i: number) => {
+  (el.shadowRoot!.querySelectorAll("nav button")[i] as HTMLElement).click();
+  await el.updateComplete;
+};
+
+describe("re-app device layouts", () => {
+  it.each([[402, 874, "phone"], [466, 678, "compact"], [669, 951, "split"], [1440, 900, "wide"]])(
+    "reflects layout for %i×%i as %s", async (w, h, want) => {
+      expect((await mount(w, h)).getAttribute("layout")).toBe(want);
+    });
+
+  it("follows a resize", async () => {
+    const el = await mount(402, 874);
+    size = { width: 1280, height: 800 };
+    window.dispatchEvent(new Event("resize"));
+    await el.updateComplete;
+    expect(el.getAttribute("layout")).toBe("wide");
+  });
+
+  it("phone: one pane, with the mini player off Home", async () => {
+    const el = await mount(402, 874);
+    expect($(el, ".panes")).toBeNull();
+    await tab(el, 1);
+    expect($(el, "re-mini-player")).not.toBeNull();
+  });
+
+  it("split: Home beside the inline queue, then beside the tab, and no mini player", async () => {
+    const el = await mount(669, 951);
+    expect($(el, ".pane.side re-home")).not.toBeNull();
+    expect($(el, ".pane.main re-queue[inline]")).not.toBeNull();
+    await tab(el, 1);
+    expect($(el, ".pane.side re-home")).not.toBeNull();
+    expect($(el, ".pane.main re-search")).not.toBeNull();
+    expect($(el, "re-mini-player")).toBeNull();
+    await tab(el, 2);
+    expect($(el, ".pane.main re-library")).not.toBeNull();
+  });
+
+  it("wide: the same two panes", async () => {
+    const el = await mount(1440, 900);
+    expect($(el, ".pane.side re-home")).not.toBeNull();
+    expect($(el, ".pane.main re-queue[inline]")).not.toBeNull();
+  });
+
+  it("House mode keeps its own design at every width", async () => {
+    const el = await mount(1440, 900, true);
+    expect(el.getAttribute("layout")).toBe("wide");
+    expect($(el, ".panes")).toBeNull();
+    expect($(el, "re-house-home")).not.toBeNull();
+  });
+
+  it("stops watching on removal", async () => {
+    const el = await mount(669, 951);
+    el.remove();
+    for (const o of Fake.all) expect(o.disconnect).toHaveBeenCalled();
+  });
+});
+
+describe("layout styles", async () => {
+  const { layoutStyles } = await import("../src/layout-styles");
+  const text = layoutStyles.cssText.replace(/\s+/g, " ");
+  it("has compact, split and wide rules, House compact, the side nav and the content cap", () => {
+    expect(text).toContain(":host([layout=compact]:not([house])) h1 { font-size: 26px");
+    expect(text).toContain(":host([layout=compact][house]) nav button i");
+    expect(text).toMatch(/:host\(\[layout=split\]:not\(\[house\]\)\)/);
+    expect(text).toMatch(/:host\(\[layout=wide\]:not\(\[house\]\)\) nav \{ position: fixed/);
+    expect(text).toContain("max-width: 1200px");
+    expect(text).toContain("clamp(16px, 3vw, 40px)");
+  });
+});
+
+describe("header height outside House mode", () => {
+  it("is the sticky header's own height, whatever the page scroll", async () => {
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      if (this.localName === "header") return { top: 0, bottom: 52, height: 52, width: 669 } as DOMRect;
+      if (this.localName === "re-app") return { top: -900, bottom: 2000, height: 2900, width: 669 } as DOMRect;
+      return { top: 0, bottom: 0, height: 0, width: 0 } as DOMRect;
+    });
+    const el = document.createElement("re-app") as AppRoot;
+    document.body.append(el);
+    el.attach(await storeWith(household()) as never);
+    await el.updateComplete;
+    await el.updateComplete;
+    expect(el.style.getPropertyValue("--head-h")).toBe("52px");
+  });
+});

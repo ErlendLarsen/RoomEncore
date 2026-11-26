@@ -1,0 +1,45 @@
+import { css } from "lit";
+
+/** re-app's device-class rules (decision 128). The `layout` attribute comes from device-layout.ts. Split and wide
+ *  are the standalone look only; House mode keeps its phone/wide@700 design and gains compact (decision 129). */
+export const layoutStyles = css`
+  /* Compact (iPhone Duo closed, squat or very narrow windows): tighter type, gutters and tab bar. */
+  :host([layout=compact]:not([house])) header {
+    padding: calc(var(--sa-t) + var(--s1)) calc(var(--sa-r) + var(--s3)) var(--s1) calc(var(--sa-l) + var(--s3)); }
+  :host([layout=compact]:not([house])) main,
+  :host([layout=compact]:not([house])) .push { padding-left: calc(var(--sa-l) + var(--s3)); padding-right: calc(var(--sa-r) + var(--s3)); }
+  :host([layout=compact]:not([house])) h1 { font-size: 26px; margin: 0 0 var(--s3); }
+  :host([layout=compact]:not([house])) .dock { left: calc(var(--sa-l) + var(--s1)); right: calc(var(--sa-r) + var(--s1));
+    bottom: calc(var(--sa-b) + var(--s1)); gap: var(--s1); }
+  :host([layout=compact]:not([house])) nav { padding: 2px 0; }
+  :host([layout=compact]:not([house])) nav button { font-size: 10px; min-width: 52px; --icon: 20px; }
+  :host([layout=compact][house]) header h1 { font-size: 24px; }
+  :host([layout=compact][house]) nav button i { width: 44px; height: 44px; --icon: 20px; }
+
+  /* Split and wide: Home (now playing, rooms) in a pane that stays in view, beside the tab or the live queue. */
+  .panes { display: grid; grid-template-columns: minmax(280px, 5fr) minmax(0, 7fr); gap: var(--s5); align-items: start; }
+  .pane.side { position: sticky; top: var(--head-h, 52px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;
+    max-height: calc(100dvh - var(--head-h, 52px) - var(--dock-h, 0px) - var(--s4)); }
+  .pane.side::-webkit-scrollbar { display: none; }
+  .pane.main { min-width: 0; }
+  .pane.main re-queue { display: block; height: calc(100dvh - var(--head-h, 52px) - var(--dock-h, 0px) - var(--s4)); }
+  :host([layout=split]:not([house])) header { padding-left: calc(var(--sa-l) + var(--s5)); padding-right: calc(var(--sa-r) + var(--s5)); }
+  :host([layout=split]:not([house])) main { padding-left: calc(var(--sa-l) + var(--s5)); padding-right: calc(var(--sa-r) + var(--s5)); }
+  :host([layout=split]:not([house])) .dock { left: 50%; right: auto; width: min(560px, calc(100% - var(--s4))); transform: translateX(-50%); }
+
+  /* Wide: a persistent side navigation, content capped at 1200px with fluid gutters, and an empty dock. */
+  :host([layout=wide]:not([house])) { --side-w: 200px; --gut: clamp(16px, 3vw, 40px); }
+  :host([layout=wide]:not([house])) .stage { padding-left: calc(var(--sa-l) + var(--side-w)); }
+  :host([layout=wide]:not([house])) header,
+  :host([layout=wide]:not([house])) main { box-sizing: border-box; max-width: 1200px; margin: 0 auto;
+    padding-left: var(--gut); padding-right: calc(var(--sa-r) + var(--gut)); }
+  :host([layout=wide]:not([house])) header { padding-top: calc(var(--sa-t) + var(--s3)); }
+  :host([layout=wide]:not([house])) .push { left: calc(var(--sa-l) + var(--side-w));
+    padding-left: var(--gut); padding-right: calc(var(--sa-r) + var(--gut)); }
+  :host([layout=wide]:not([house])) nav { position: fixed; top: calc(var(--sa-t) + var(--s3)); left: calc(var(--sa-l) + var(--s3));
+    width: calc(var(--side-w) - 2 * var(--s3)); box-sizing: border-box; flex-direction: column; justify-content: flex-start;
+    gap: 2px; padding: var(--s2); }
+  :host([layout=wide]:not([house])) nav button { flex-direction: row; justify-content: flex-start; gap: var(--s3);
+    min-width: 0; min-height: 44px; padding: 0 var(--s3); border-radius: var(--r-tile); font-size: 15px; --icon: 20px; }
+  :host([layout=wide]:not([house])) nav button[aria-current="page"] { background: color-mix(in srgb, var(--fg) 10%, transparent); }
+`;

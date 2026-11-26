@@ -56,7 +56,7 @@ One slice per session. Start it with: *"Continue roadmap item 8, slice 8.N. Foll
      - ☑ **8a.2b Music features.** Suggestions; an easier EQ with sub (only when the system has one) and surround (music and TV levels); a playlist overview; a service picker in Search (decisions 120–123).
      - ☑ **8a.2c Format badges.** Small text chips (Dolby Atmos, Dolby Digital, Multichannel PCM, Stereo PCM, Lossless, Hi-Res) on now playing and the house stage, from the TV input format and the track metadata; `audio_format` on the group state and as an HA attribute (decisions 124–127).
    - **8a.3 App refinement.** The owner finds the app unfinished: it looks odd on the iPhone Duo (both screens) and on desktop.
-     - Layouts per device class: phone, iPhone Duo (open and closed), and desktop/wide.
+     - ☑ **8a.3a Device layouts.** Phone, compact (iPhone Duo closed), split (Duo open, iPad) and wide (desktop, side menu, capped content), picked by measured size, never the user agent ([guide](guides/web-app.md#layouts), decisions 128–132).
      - An editable Home: choose which sections show, and from which provider. Today Home has only "Recently played" and suggestions, and those come only from Spotify.
      - Spotify in Search/Library. Library shows only Sonos and Apple Music today. Spotify over the Sonos link (`SmapiProvider`) has only `SEARCH`, so it gets no Library tab. `spotify_web` has `LIBRARY`.
    - **8a.4 Apple Music sign-in, phone-friendly.** Music Assistant serves its own MusicKit JS page, which calls `music.authorize()` and POSTs `music-user-token` back to its server. That page uses a developer token MA has registered and bundles. We only have the scraped web-player token (`iss: AMPWebPlay`), which is probably limited to music.apple.com.
