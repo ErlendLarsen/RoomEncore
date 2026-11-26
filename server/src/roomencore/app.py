@@ -20,6 +20,7 @@ from roomencore.api import (
     home_settings,
     library,
     music_v2,
+    pairing,
     party,
     party_public,
     queue,
@@ -47,6 +48,7 @@ from roomencore.music.playlist_edits import PlaylistEditor
 from roomencore.music.ref_registry import Registry
 from roomencore.music.registry import Music
 from roomencore.music.search import SearchCache
+from roomencore.pairing import PairingCodes
 from roomencore.party.ratelimit import SlidingLimiter
 from roomencore.party.store import PartyStore
 from roomencore.scenes.store import SceneStore
@@ -102,6 +104,8 @@ def create_app(settings: Settings, backend: SonosBackend | None = None,
     app.state.settings_store = settings_store
     app.state.party = PartyStore(db)
     app.state.join_limiter = SlidingLimiter(10, 60)
+    app.state.pairing = PairingCodes()
+    app.state.pair_limiter = SlidingLimiter(5, 60)
     app.state.guest_locks = {}
     app.state.automations = AutomationStore(db, automation_registry())
     engine = Engine(store, backend, app.state.scenes, app.state.automations, settings_store)
@@ -153,9 +157,11 @@ def create_app(settings: Settings, backend: SonosBackend | None = None,
     protected.include_router(history_api.router)
     protected.include_router(media_api.router)
     protected.include_router(party.router)
+    protected.include_router(pairing.router)
 
     public.include_router(art.router)
     public.include_router(party_public.router)
+    public.include_router(pairing.public_router)
     public.include_router(guest.router)
     app.include_router(public)
     app.include_router(protected)

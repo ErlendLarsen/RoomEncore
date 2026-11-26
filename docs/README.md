@@ -8,7 +8,7 @@
 
 ## Guides
 
-- [Web app](guides/web-app.md): the app's layouts on phone, iPhone Duo, tablet and desktop, and editing Home.
+- [Web app](guides/web-app.md): the app's layouts on phone, iPhone Duo, tablet and desktop, editing Home, and adding a phone with a code.
 - [Install](guides/install.md): run the server as a Home Assistant add-on or in Docker.
 - [Music accounts](guides/accounts.md): link Spotify and other services, search, and the library.
 - [Scenes](guides/scenes.md): save and play speaker setups.

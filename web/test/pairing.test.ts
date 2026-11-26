@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { ApiError } from "@roomencore/client";
-import { TOKEN_KEY, readToken, verifyToken } from "../src/pairing";
+import { TOKEN_KEY, readPairCode, readToken, verifyToken } from "../src/pairing";
 
 function mem(): Storage {
   const m = new Map<string, string>();
@@ -26,6 +26,20 @@ describe("readToken", () => {
 
   it("returns null with nothing anywhere", () => {
     expect(readToken({ hash: "", pathname: "/", search: "" }, mem(), { replaceState: vi.fn() })).toBeNull();
+  });
+});
+
+describe("readPairCode", () => {
+  it("takes #pair= from the URL and clears the hash", () => {
+    const replace = vi.fn();
+    expect(readPairCode({ hash: "#pair=042137", pathname: "/", search: "?x=1" }, { replaceState: replace })).toBe("042137");
+    expect(replace).toHaveBeenCalledWith(null, "", "/?x=1");
+  });
+
+  it("is null and leaves the URL alone without one", () => {
+    const replace = vi.fn();
+    expect(readPairCode({ hash: "#token=abc", pathname: "/", search: "" }, { replaceState: replace })).toBeNull();
+    expect(replace).not.toHaveBeenCalled();
   });
 });
 

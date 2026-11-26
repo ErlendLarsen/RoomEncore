@@ -117,4 +117,30 @@ describe("<re-app>", () => {
     await el.updateComplete;
     expect((el as unknown as { sheet: string }).sheet).toBe("group");
   });
+  it("claims a #pair= code from the URL, saves the token and connects", async () => {
+    const connect = vi.spyOn(customElements.get("re-app")!.prototype as AppRoot, "connect").mockImplementation(() => {});
+    const fetchFn = vi.fn(async () => new Response(JSON.stringify({ token: "tok" }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchFn);
+    history.replaceState(null, "", "/#pair=042137");
+    await mount();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(location.hash).toBe("");
+    const [url, init] = fetchFn.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe(`${location.origin}/api/v1/pairing/claim`);
+    expect(JSON.parse(init.body as string)).toEqual({ code: "042137" });
+    expect(localStorage.getItem(TOKEN_KEY)).toBe("tok");
+    expect(connect).toHaveBeenCalledWith("tok");
+    connect.mockRestore(); vi.unstubAllGlobals();
+  });
+
+  it("shows pairing with a note when the #pair= code is refused", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ error: "not_found" }), { status: 404 })));
+    history.replaceState(null, "", "/#pair=000000");
+    const el = await mount();
+    await new Promise((r) => setTimeout(r, 0));
+    await el.updateComplete;
+    const view = el.shadowRoot!.querySelector("re-pairing") as HTMLElement & { notice: string };
+    expect(view.notice).toContain("wrong or has expired");
+    vi.unstubAllGlobals();
+  });
 });
