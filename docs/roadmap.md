@@ -18,6 +18,7 @@ Each milestone goes brainstorm → spec → plan → TDD → review → release.
 | 8 | Automation extras: skip reasons, duplicate + test run, away mode, TV ungroup/regroup, templates, presence blueprint | 0.11.0 | PRs #28–#33 (also history raw-ref fix, #26) |
 | 8a | Owner requests: House dashboard (8a.2a–c), app refinement (8a.3a–c); 8a.4 spike done | 0.12.0 | PRs #37–#39, #41–#43; spike #40 closed |
 | 9 | M6: party queue, guest page, phone pairing, HA party switch + card | 0.12.0 | PRs #44–#47 |
+| 8a.3d | Layout pass (side pane, wide cap, quiet empty states); Library All + per-service suggestions | 0.12.1 | PR #49 |
 
 ## Next
 
