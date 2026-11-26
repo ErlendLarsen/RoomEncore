@@ -6,7 +6,7 @@ Open **Library**, then **Music services**, to link a service. The **Music accoun
 
 ## Spotify
 
-The default way links Spotify through Sonos. It gives search and playback.
+The default way links Spotify through Sonos. That gives search only. Linking your own Spotify developer app (below) also gives your library, playlist editing, saving items and recent plays.
 
 1. In the Music accounts sheet, tap **Link via Sonos** under Spotify.
 2. Log in on the Sonos page that opens.
@@ -14,7 +14,7 @@ The default way links Spotify through Sonos. It gives search and playback.
 
 If it says "Not linked yet", finish logging in and tap again. The token is stored in `<data dir>/music-tokens.json` (file mode 600) and is never logged.
 
-To use your own Spotify developer app instead, open **Advanced: own developer app**, enter its **Client ID** and tap **Continue**. Sign in on the page that opens, then paste the whole address the browser ends up on into **Paste the address you landed on** and tap **Finish**. The Sonos route above is search only. The Client ID field only shows while Spotify is not connected.
+For the fuller account, use your own Spotify developer app instead: open **Advanced: own developer app**, enter its **Client ID** and tap **Continue**. Sign in on the page that opens, then paste the whole address the browser ends up on into **Paste the address you landed on** and tap **Finish**. The Client ID field only shows while Spotify is not connected.
 
 ## Apple Music
 
@@ -28,13 +28,13 @@ If the token expires, the sheet shows "needs reconnecting" and a **Reconnect** b
 
 A phone-friendly sign-in is planned (roadmap item 8a.4), so you will not need the browser tools.
 
-If a connected account shows "Save one ... favourite in the Sonos app", do that so speakers can play from your account; until then it plays through share links.
+If a connected account shows "Save one Apple Music favourite in the Sonos app", do that (shown for any connected account whose service is not yet linked in the Sonos app) so speakers can play from your account; until then it plays through share links.
 
 ## Other Sonos-linked services
 
 Other services that Sonos supports can be linked and searched too. In Music accounts tap **Other services on Sonos**, then **Link** next to a service. Log in on the Sonos page, then tap **Done - I've logged in**. Services marked "Built in" need nothing.
 
-The server searches the services named in `ROOMENCORE_SMAPI_SERVICES` (a comma list, default `Spotify`). "Apple Music" is skipped there, because that service does not work this way; use the Apple Music account above.
+Which services are searched is set by `ROOMENCORE_SMAPI_SERVICES`, see [Settings that matter](#settings-that-matter).
 
 ## Library
 
@@ -42,13 +42,14 @@ The server searches the services named in `ROOMENCORE_SMAPI_SERVICES` (a comma l
 
 ## Settings that matter
 
-- `ROOMENCORE_COUNTRY` (add-on option `country`) picks the Apple Music storefront. The server default is `us`; the add-on default is `no`. If neither is set the server asks Home Assistant, then uses `us`.
+- `ROOMENCORE_COUNTRY` (add-on option `country`) picks the Apple Music storefront, a two-letter code. The server default is `us`; the add-on default is `no`. If neither is set the server asks Home Assistant, then uses `us`.
+- `ROOMENCORE_SMAPI_SERVICES` is a comma list of linked services to search (default `Spotify`). "Apple Music" is skipped there because that service does not work this way; use the Apple Music account above.
 - Apple Music catalogue search is cached for 10 minutes, because Apple allows about 20 requests a minute per IP.
 
 ## Troubleshooting
 
-- **Apple rejects the token.** You get "invalid_request". Copy the whole value again, with no spaces.
-- **Spotify says the link did not work.** Copy the whole address, including everything after the `?`.
+- **Apple rejects the token.** The sheet says "Couldn't connect Apple Music. Check the token and try again." Copy the whole value again, with no spaces.
+- **Spotify says "That link didn't work. Copy the whole address and try again."** Copy the whole address, including everything after the `?`.
 - **A service shows "needs reconnecting".** Run its connect steps again.
 
 The routes behind these steps are in the API reference: [providers](../api.md#get-apiv1musicproviders), [connect](../api.md#post-apiv1musicaccountsproviderconnect), [complete](../api.md#post-apiv1musicaccountsprovidercomplete) and [services](../api.md#get-apiv1musicservices).
