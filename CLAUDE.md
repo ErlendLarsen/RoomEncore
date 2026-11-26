@@ -13,6 +13,7 @@ Local controller server for Sonos speakers + web app + Home Assistant integratio
 
 ## Commands (run in `server/`)
 - Tests: `uv run pytest -q` · Lint: `uv run ruff check` · Run with fake speakers: `ROOMENCORE_FAKE=1 ROOMENCORE_DATA_DIR=./.data uv run python -m roomencore`
+- Regenerate API spec: `uv run python -m roomencore.openapi_export` (a test fails when it's stale)
 
 ## Rules
 - We never stream audio; speakers play from the service. The queue is the Sonos queue.
@@ -20,4 +21,4 @@ Local controller server for Sonos speakers + web app + Home Assistant integratio
 - Tests use `FakeBackend`, never real speakers. Real-speaker checks are manual and muted/low volume.
 - Name: RoomEncore / `roomencore`. "Sonos" only descriptively. Don't copy Sonify or Spotify assets/branding.
 - Keep files small and single-purpose. TDD: failing test first.
-- Docs are part of every change, not a later task. A change to the API, an HA entity/action/card, a setting or a user-facing flow updates the matching doc in `docs/` in the same PR: exact request/response shapes, a field table, copy-paste examples, error cases (decision 83). A PR that changes behaviour without its doc update is not done.
+- Docs are part of every change, not a later task. A change to the API, an HA entity/action/card, a setting or a user-facing flow updates the matching doc in `docs/` in the same PR (`docs/README.md` is the entry point; API changes go in `docs/api.md`): exact request/response shapes, a field table, copy-paste examples, error cases (decision 83). A PR that changes behaviour without its doc update is not done.

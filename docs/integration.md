@@ -4,7 +4,7 @@ Reference for building automations and dashboard cards on top of the `roomencore
 
 The integration talks to one RoomEncore server per config entry: REST with the server token, plus one live WebSocket. It forwards; the server decides. The token never reaches the browser.
 
-- Install and discovery: see the README. With the add-on, HA shows the discovered server and you confirm it. Otherwise enter the server URL and token.
+- Install and discovery: see the [install guide](guides/install.md). With the add-on, HA shows the discovered server and you confirm it. Otherwise enter the server URL and token.
 - `entry_id` / `config_entry_id` is optional everywhere when exactly one server is configured, and required when more than one RoomEncore server is configured. The card (`custom:roomencore-panel`) then needs `entry_id: <config entry id>` in its config; without it the websocket commands fail with `not_found` ("several RoomEncore servers; pass entry_id") and the card stays offline.
 - Advertised host: the add-on announces `127.0.0.1` by default (`ROOMENCORE_ADVERTISE_HOST` overrides). When the add-on has `certfile`/`keyfile` it serves only HTTPS, announces `"ssl": true`, and the integration connects with `https://` without verifying the certificate (it names the public host, not the announced address). URLs you enter yourself are always verified.
 - Discovery payload (Supervisor, service `roomencore`): `{"host": "127.0.0.1", "port": 8584, "token": "<api token>", "ssl": false}`. A newer token or a changed `ssl` for a known host:port updates that entry and reloads it.
@@ -238,73 +238,7 @@ The card hides admin-only controls when `hass.user.is_admin` is false.
 
 ## Server REST API summary
 
-Base `/api/v1`, `Authorization: Bearer <token>` on everything except `/health`. Positions are 0-based, volumes 0-100. Errors are `{"error": <code>, "detail": <text>}` with these codes: `not_found` (404), `invalid_request` (400), `needs_link` (409), `speaker_error` (502), `busy` (503), `internal_error` (500). Bad input is 422, a bad token is 401 `{"error": "unauthorized"}`. IDs in paths must be URL-encoded (`RINCON_A:1` becomes `RINCON_A%3A1`).
-
-| Route | Body | Response |
-|---|---|---|
-| `GET /health` (no token) | | `{"status": "ok", "version": "..."}` |
-| `GET /state` | | `{"version", "rooms": {id: room}, "groups": {id: group}}` |
-| `POST /groups/{g}/play` `pause` `next` `previous` | | 204 |
-| `POST /groups/{g}/seek` | `{"position_s": 12}` | 204 |
-| `POST /groups/{g}/volume` | `{"volume": 30}` | 204 |
-| `POST /groups/{g}/play-mode` | `{"shuffle"?: bool, "repeat"?: "off"/"all"/"one"}` | 204 |
-| `POST /rooms/{r}/volume` | `{"volume": 25}` | 204 |
-| `POST /rooms/{r}/mute` | `{"muted": true}` | 204 |
-| `PUT /groups` | `{"coordinator_id", "member_ids": [...]}` | `{"group_id": "RINCON_A"}` |
-| `POST /rooms/{r}/ungroup` | | 204 |
-| `GET /groups/{g}/queue?offset&limit` | | `{"items": [{"position", "track"}], "total", "queue_version"}` |
-| `POST /groups/{g}/queue` | `{"uri", "metadata"?, "mode": "play_now"/"next"/"end"/"replace"}` | 202 `{"accepted": true}` |
-| `DELETE /groups/{g}/queue` | | 204 |
-| `DELETE /groups/{g}/queue/{pos}` | | 204 |
-| `POST /groups/{g}/queue/move` | `{"from_position", "to_position"}` | 204 |
-| `POST /groups/{g}/queue/{pos}/play` | | 204 |
-| `GET /music/search?q&kinds&limit` | | `{"sections": [{"kind", "items": [item]}]}` (kinds default `track,album,playlist`; unknown kind is 422) |
-| `GET /music/albums/{service}/{album_id}` | | `{"album": item, "tracks": [item]}` |
-| `GET /music/services` | | `[{"name", "kind": "smapi"/"catalogue", "linked"}]` |
-| `POST /music/services/{name}/link` | | `{"url": "..."}` |
-| `POST /music/services/{name}/link/complete` | | `{"linked": true}` |
-| `GET /media?sections&limit&room_id` | | `{"sections": [{"id", "title", "items": [media item], "error"?}]}` (see [Media lists for dashboards](#media-lists-for-dashboards)) |
-| `POST /groups/{g}/queue/items` | `{"ref", "mode"?: "play_now"/"next"/"end"/"replace"}` | 202 `{"accepted": true}` |
-| `GET /library/favorites` | | `{"items": [item]}` |
-| `GET /library/playlists` | | `{"items": [item]}` |
-| `POST /library/playlists` | `{"title"}` | 201 `{"id"}` |
-| `GET /library/playlists/{id}/items?offset&limit` | | `{"items": [item], "total"}` |
-| `POST /library/playlists/{id}/items` | `{"uri", "metadata"?}` or `{"group_id", "queue_position"}` | 204 |
-| `GET /scenes` | | `[scene]` |
-| `POST /scenes` | scene without `id` | 201 scene |
-| `PUT /scenes/{id}` | scene without `id` | scene |
-| `DELETE /scenes/{id}` | | 204 |
-| `POST /scenes/{id}/play` | | 202 `{"accepted": true}` |
-
-A scene (from `test_scene.py`):
-
-```json
-{"id": "evening-jazz", "name": "Evening Jazz", "coordinator_room_id": "RINCON_A",
- "rooms": [{"room_id": "RINCON_A", "volume": 20}], "source": null,
- "shuffle": false, "repeat": "off"}
-```
-
-`source` is a favourite or playlist item, or `null` to only group the rooms and set volumes.
-
-A room in `state` (from `test_media_player.py`):
-
-```json
-{"id": "RINCON_A", "name": "Living Room", "model": "One", "ip": "10.0.0.5", "available": true,
- "volume": 25, "muted": false, "group_id": "RINCON_A"}
-```
-
-A group:
-
-```json
-{"id": "RINCON_A", "coordinator_id": "RINCON_A", "member_ids": ["RINCON_A", "RINCON_B"],
- "name": "Living Room + 1", "playback": "playing", "volume": 30, "muted": false,
- "track": {"title": "Song", "artist": "Band", "album": "Record", "art_url": "http://10.0.0.5:1400/getaa?s=1&u=x-sonos-spotify%3atrack",
-           "duration_s": 200, "uri": "x-sonos-spotify:track", "service": "spotify"},
- "position_s": 12, "position_at": 1700000000.0, "queue_position": 0,
- "queue_version": 1, "shuffle": false, "repeat": "off"}
-```
-
-`playback` is `playing`, `paused`, `stopped` or `transitioning`; `track` is `null` when nothing is loaded.
+The server REST API and the websocket stream are documented in [api.md](api.md), with request and response shapes, field tables and error cases. The same API as a generated OpenAPI file is in [api/openapi.json](api/openapi.json).
 
 ## Minimal example card
 
