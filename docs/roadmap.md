@@ -50,7 +50,7 @@ One slice per session. Start it with: *"Continue roadmap item 8, slice 8.N. Foll
 - **Import Sonos alarms.** Deferred at the owner's request on 2026-11-25 (decision 88).
 
 8a. **Owner requests (2026-11-25).** These are four separate projects, each with its own brainstorm, spec and PR. Order agreed 2026-11-26: 8a.1 → 8a.2 → 8a.3 → 8a.4.
-   - **8a.1 Docs.** Full API reference, user guides and an HA integration guide, written for developers and AI agents (decision 83). From now on, docs are updated in the same PR as the change (rule in `CLAUDE.md`).
+   - ☑ **8a.1 Docs.** Full API reference, user guides and an HA integration guide, written for developers and AI agents (decision 83). From now on, docs are updated in the same PR as the change (rule in `CLAUDE.md`).
    - **8a.2 House HA dashboard.** Refine the dashboard linked to "House" (not origami). The Music page keeps the full panel (decision 62).
    - **8a.3 App refinement.** The owner finds the app unfinished: it looks odd on the iPhone Duo (both screens) and on desktop.
      - Layouts per device class: phone, iPhone Duo (open and closed), and desktop/wide.
