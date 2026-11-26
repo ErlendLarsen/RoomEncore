@@ -2251,6 +2251,79 @@ Response: `200` `{"token": "...", "guest": {"id": 1, "name": "Ann"}}`. The token
 
 Errors: `400 invalid_request` (bad name), `404 not_found` (no party or wrong code), `429 rate_limited`.
 
+### GET /api/v1/guest/party
+
+The party as a guest sees it. Needs a guest token (from [`POST /party/join`](#post-apiv1partyjoin)), not the API token. Guests poll this every 5 seconds.
+
+```bash
+curl -H "Authorization: Bearer $GUEST_TOKEN" $BASE/guest/party
+```
+
+```json
+{"room": "Living Room", "service": "spotify", "approval": true,
+ "limits": {"max_waiting": 3, "max_total": null},
+ "now_playing": {"title": "Africa", "artist": "Toto", "art": null},
+ "mine": [{"id": 7, "guest_id": 1, "ref": "spotify:track:abc", "title": "Song", "artist": "Band",
+           "art": null, "uri": "x-sonos-spotify:abc", "status": "pending", "created_at": 1790000000.0}],
+ "waiting": 1, "total": 1}
+```
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `room` | string | Name of the room the party plays in. |
+| `service` | string | The provider id guests search. |
+| `approval` | boolean | Requests wait for the host to approve. |
+| `limits` | object | `max_waiting` and `max_total` (`null` = no cap). |
+| `now_playing` | object or null | `title`, `artist`, `art` of the current track. `null` when nothing plays. |
+| `mine` | array | The guest's own requests, as in [`POST /guest/requests`](#post-apiv1guestrequests). |
+| `waiting` | integer | Pending requests plus queued ones still ahead in the queue. |
+| `total` | integer | Pending plus queued requests; this counts against `max_total`. |
+
+Errors: `401 unauthorized` (unknown token, or the party ended), `403 blocked`, `404 not_found` (no party).
+
+### GET /api/v1/guest/search
+
+Search tracks on the party's service only. Needs a guest token.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `q` | string (query) | yes | Search text, 1 to 200 characters. |
+| `limit` | integer (query) | no | 1 to 25. Default 10. |
+
+```bash
+curl -G -H "Authorization: Bearer $GUEST_TOKEN" --data-urlencode "q=africa" $BASE/guest/search
+```
+
+Response: `200` `{"items": [{"ref", "title", "artist", "album", "art"}]}`. `album` is `null` for now. A service that times out or fails gives an empty list.
+
+Errors: `401`, `403 blocked`, `404 not_found` (no party), `422` (`q` missing, `limit` over 25).
+
+### POST /api/v1/guest/requests
+
+Ask for a song. With approval on, the request is `pending` until the host approves it; with approval off the song goes to the end of the room's queue at once (`queued`). Sends `party_changed` to hosts. Needs a guest token.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `ref` | string (body) | yes | A track ref from [`GET /guest/search`](#get-apiv1guestsearch). Must belong to the party's service. |
+
+```bash
+curl -X POST -H "Authorization: Bearer $GUEST_TOKEN" -H "Content-Type: application/json" \
+  -d '{"ref": "spotify:track:abc"}' $BASE/guest/requests
+```
+
+Response: `201` with the request:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `id` | integer | Request id, used by the host routes. |
+| `guest_id` | integer | The requesting guest. |
+| `ref`, `title`, `artist`, `art` | string, string, string or null, string or null | The song. |
+| `uri` | string | The Sonos URI queued. |
+| `status` | string | `pending`, `queued`, `rejected` or `removed`. |
+| `created_at` | number | Unix time. |
+
+Errors: `400 invalid_request` (not a track, or not of the party's service), `401`, `403 blocked`, `404 not_found` (no party), `422 limit_waiting` and `422 limit_total` (`detail` names the limit, for example "You can have 3 songs waiting at once").
+
 ### PUT /api/v1/settings/public-url
 
 Set the base URL party join links are built on, or `null` to use the request's own address. Sends `settings_changed`.
