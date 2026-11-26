@@ -158,9 +158,11 @@ class RoomPlayer(MediaPlayerEntity):
         group, room = self._group, self._room
         seconds, at = group.get("sleep_timer_s"), group.get("sleep_timer_at")
         end = datetime.fromtimestamp(at + seconds, UTC).isoformat() if seconds and at else None
+        fmt = group.get("audio_format")  # badges only; None when the format is unknown
         return {"sleep_timer_end": end, "crossfade": group.get("crossfade"),
                 "bass": room.get("bass"), "treble": room.get("treble"),
-                "loudness": room.get("loudness")}
+                "loudness": room.get("loudness"),
+                "audio_format": list(fmt.get("badges") or []) if fmt else None}
 
     async def async_get_media_image(self) -> tuple[bytes | None, str | None]:
         url = self.media_image_url

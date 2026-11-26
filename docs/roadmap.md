@@ -54,7 +54,7 @@ One slice per session. Start it with: *"Continue roadmap item 8, slice 8.N. Foll
    - **8a.2 House HA dashboard.** Refine the dashboard linked to "House" (not origami). The Music page keeps the full panel (decision 62).
      - **8a.2a Layout and entities.** The panel pads by the measured dock, follows the card's width (wide from 700px), fills to the bottom edge on iPhone; the House card moves to RoomEncore entities; the Sonora view goes and the title becomes "House dashboard" (decisions 116–119).
      - ☑ **8a.2b Music features.** Suggestions; an easier EQ with sub (only when the system has one) and surround (music and TV levels); a playlist overview; a service picker in Search (decisions 120–123).
-     - **8a.2c Format badges.**
+     - ☑ **8a.2c Format badges.** Small text chips (Dolby Atmos, Dolby Digital, Multichannel PCM, Stereo PCM, Lossless, Hi-Res) on now playing and the house stage, from the TV input format and the track metadata; `audio_format` on the group state and as an HA attribute (decisions 124–127).
    - **8a.3 App refinement.** The owner finds the app unfinished: it looks odd on the iPhone Duo (both screens) and on desktop.
      - Layouts per device class: phone, iPhone Duo (open and closed), and desktop/wide.
      - An editable Home: choose which sections show, and from which provider. Today Home has only "Recently played" and suggestions, and those come only from Spotify.

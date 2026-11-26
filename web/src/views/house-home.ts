@@ -9,7 +9,7 @@ import { type QueueModel, startTimes } from "../queue-model";
 import { parts, shared } from "../shared";
 import { swipeHandlers } from "../swipe";
 import { Ticker } from "../ticker";
-import { cover, playButton } from "./bits";
+import { cover, formatBadges, playButton } from "./bits";
 import "./scenes-shelf";
 import "./shelf";
 import "./volume";
@@ -168,6 +168,7 @@ export class HouseHome extends LitElement {
           @pointerup=${this.coverSwipe.up} @pointercancel=${this.coverSwipe.cancel}>${cover(g?.track)}</div>
         <button class="title" aria-label="Open now playing" @click=${() => this.emit("expand")}>${g?.track?.title ?? "Nothing playing"}</button>
         <div class="artist" ?data-one=${!!g?.track}>${g?.track ? [g.track.artist, g.track.album].filter(Boolean).join(" · ") : g ? `${g.name} is quiet. Pick something in Search or Library.` : ""}</div>
+        ${formatBadges(g)}
         ${g?.track ? html`
           <div class="bar"><i style="width:${dur ? Math.min(100, (100 * pos) / dur) : 0}%"></i></div>
           <div class="times mono muted"><span>${clock(pos)}</span><span>${dur ? `−${clock(Math.max(0, dur - pos))}` : ""}</span></div>

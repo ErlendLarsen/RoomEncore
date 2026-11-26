@@ -5,6 +5,8 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass, is_dataclass
 from typing import Any, Literal
 
+from .audio_format import AudioFormat
+
 Playback = Literal["playing", "paused", "stopped", "transitioning"]
 Repeat = Literal["off", "all", "one"]
 MediaKind = Literal["track", "album", "playlist", "favorite", "station"]
@@ -75,6 +77,7 @@ class Group:
     crossfade: bool = False
     sleep_timer_s: int | None = None
     sleep_timer_at: float | None = None  # epoch seconds, like position_at
+    audio_format: AudioFormat | None = None  # format badges; None when nothing is known
 
 
 @dataclass(frozen=True)

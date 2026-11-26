@@ -40,6 +40,18 @@ export interface RoomEq {
   sub_gain?: number; surround_tv?: number; surround_music?: number;
 }
 
+/** What a group is playing, as format badges. Unknown is `null`; nothing is guessed. */
+export type FormatBadge = "Dolby Atmos" | "Dolby Digital" | "Multichannel PCM" | "Stereo PCM" | "Lossless" | "Hi-Res";
+export interface AudioFormat {
+  badges: FormatBadge[];
+  source: "tv" | "track";
+  codec: string | null;
+  bit_depth: number | null;
+  sample_rate: number | null;
+  /** The soundbar's own text for the TV input; null for tracks. */
+  input_format: string | null;
+}
+
 export interface Group {
   id: string;
   coordinator_id: string;
@@ -58,6 +70,8 @@ export interface Group {
   crossfade: boolean;
   sleep_timer_s: number | null; // seconds left when it was read
   sleep_timer_at: number | null; // epoch seconds when sleep_timer_s was read
+  /** null when the format is unknown; absent from an older server. */
+  audio_format?: AudioFormat | null;
 }
 
 export interface HouseholdState {

@@ -192,3 +192,24 @@ async def test_sub_and_surround_when_present():
             await backend.set_room_eq("A", **bad)
     backend.set_home_theatre("A", sub=False, surrounds=True)
     assert store.snapshot().rooms["A"].sub_gain is None
+
+
+async def test_audio_format_follows_the_current_track():
+    backend, store = await started()
+    assert store.snapshot().groups["A"].audio_format is None
+    await backend.enqueue("A", "x-file-cifs://nas/song.flac", None, "play_now")
+    fmt = store.snapshot().groups["A"].audio_format
+    assert fmt.badges == ("Lossless",) and fmt.codec == "flac"
+    await backend.enqueue("A", "x-sonos-spotify:track", None, "play_now")
+    assert store.snapshot().groups["A"].audio_format is None
+
+
+async def test_set_audio_format_overrides_and_clears():
+    from roomencore.audio_format import for_tv
+    backend, store = await started()
+    backend.set_audio_format("A", for_tv("Dolby Atmos"))
+    assert store.snapshot().groups["A"].audio_format.badges == ("Dolby Atmos",)
+    backend.set_audio_format("A", None)
+    assert store.snapshot().groups["A"].audio_format is None
+    with pytest.raises(NotFound):
+        backend.set_audio_format("Z", None)

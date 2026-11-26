@@ -141,3 +141,12 @@ def test_extras_require_token(tmp_path):
     assert c.post("/api/v1/groups/RINCON_A/crossfade", json={"on": True}).status_code == 401
     assert c.post("/api/v1/groups/RINCON_A/sleep-timer", json={"minutes": 5}).status_code == 401
     assert c.post("/api/v1/rooms/RINCON_A/eq", json={"bass": 1}).status_code == 401
+
+
+def test_state_carries_audio_format(client, fake):
+    from roomencore.audio_format import for_tv
+    assert state(client)["groups"]["RINCON_A"]["audio_format"] is None
+    fake.set_audio_format("RINCON_A", for_tv("Dolby Atmos (DD+)"))
+    assert state(client)["groups"]["RINCON_A"]["audio_format"] == {
+        "badges": ["Dolby Atmos"], "source": "tv", "codec": None, "bit_depth": None,
+        "sample_rate": None, "input_format": "Dolby Atmos (DD+)"}
