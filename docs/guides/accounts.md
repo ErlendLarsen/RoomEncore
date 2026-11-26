@@ -1,0 +1,54 @@
+# Connect music accounts
+
+You will be able to search and play from your music services in RoomEncore. Speakers always play straight from the service; RoomEncore never streams audio. Search also works with no account, over the Apple Music catalogue.
+
+Open **Library**, then **Music services**, to link a service. The **Music accounts** sheet lists Apple Music, Spotify and Sonos. Sonos favourites and playlists need no account.
+
+## Spotify
+
+The default way links Spotify through Sonos. It gives search and playback.
+
+1. In the Music accounts sheet, tap **Link via Sonos** under Spotify.
+2. Log in on the Sonos page that opens.
+3. Back in RoomEncore, tap **Done - I've logged in**.
+
+If it says "Not linked yet", finish logging in and tap again. The token is stored in `<data dir>/music-tokens.json` (file mode 600) and is never logged.
+
+To use your own Spotify developer app instead, open **Advanced: own developer app**, enter its **Client ID** and tap **Continue**. Sign in on the page that opens, then paste the whole address the browser ends up on into **Paste the address you landed on** and tap **Finish**. The Sonos route above is search only. The Client ID field only shows while Spotify is not connected.
+
+## Apple Music
+
+Today you paste a Music User Token.
+
+1. Sign in to music.apple.com in a desktop browser.
+2. Open the browser's developer tools, go to the cookies for music.apple.com and copy the value of `media-user-token`.
+3. In RoomEncore, paste it into **Paste Music User Token** under Apple Music and tap **Connect**.
+
+If the token expires, the sheet shows "needs reconnecting" and a **Reconnect** button; paste a fresh one. **Disconnect** deletes RoomEncore's stored sign-in; a link made in the Sonos app is left alone.
+
+A phone-friendly sign-in is planned (roadmap item 8a.4), so you will not need the browser tools.
+
+If a connected account shows "Save one ... favourite in the Sonos app", do that so speakers can play from your account; until then it plays through share links.
+
+## Other Sonos-linked services
+
+Other services that Sonos supports can be linked and searched too. In Music accounts tap **Other services on Sonos**, then **Link** next to a service. Log in on the Sonos page, then tap **Done - I've logged in**. Services marked "Built in" need nothing.
+
+The server searches the services named in `ROOMENCORE_SMAPI_SERVICES` (a comma list, default `Spotify`). "Apple Music" is skipped there, because that service does not work this way; use the Apple Music account above.
+
+## Library
+
+**Library** shows Sonos favourites and Sonos playlists, and a tab for each connected service. Add a track to a playlist from the three-dot menu (search, library, album, queue rows, now playing), or make one with **New playlist**.
+
+## Settings that matter
+
+- `ROOMENCORE_COUNTRY` (add-on option `country`) picks the Apple Music storefront. The server default is `us`; the add-on default is `no`. If neither is set the server asks Home Assistant, then uses `us`.
+- Apple Music catalogue search is cached for 10 minutes, because Apple allows about 20 requests a minute per IP.
+
+## Troubleshooting
+
+- **Apple rejects the token.** You get "invalid_request". Copy the whole value again, with no spaces.
+- **Spotify says the link did not work.** Copy the whole address, including everything after the `?`.
+- **A service shows "needs reconnecting".** Run its connect steps again.
+
+The routes behind these steps are in the API reference: [providers](../api.md#get-apiv1musicproviders), [connect](../api.md#post-apiv1musicaccountsproviderconnect), [complete](../api.md#post-apiv1musicaccountsprovidercomplete) and [services](../api.md#get-apiv1musicservices).

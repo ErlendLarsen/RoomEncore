@@ -1,0 +1,73 @@
+# Install RoomEncore
+
+You will have the RoomEncore server running on your network, with its web app on port 8584. Pick one way: the Home Assistant add-on, Docker, or a local run for development.
+
+Whichever you choose, the server must be on the same LAN as your Sonos speakers. It uses the host network to find them and to receive their events.
+
+## Home Assistant add-on
+
+1. In Home Assistant, open Settings, Apps, Install app. Open the menu (three dots), choose Repositories and add `https://github.com/ErlendLarsen/RoomEncore`.
+2. Install **RoomEncore** and start it.
+3. Open the app's **Log** tab and copy the API token. It is generated on first start and kept in the add-on's `/data`.
+4. Open `http://<ha-host>:8584` in a browser and paste the token when asked. `http://<ha-host>:8584/api/v1/health` answers without a token, which makes a quick check.
+
+Options (the app's Configuration tab):
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `country` | `no` | Two-letter code (`us`, `gb`, ...) for the Apple Music catalogue storefront that search uses. |
+| `certfile`, `keyfile` | empty | File names in Home Assistant's `/ssl` folder. When both files exist the app serves HTTPS only on port 8584. |
+
+HTTPS: put a certificate in `/ssl` (for example from the Let's Encrypt app), set `certfile` and `keyfile` (for example `fullchain.pem` and `privkey.pem`), and restart. Use the hostname the certificate names, not the LAN IP. HTTPS lets the web app cache itself for offline start. If a file is missing the app falls back to HTTP and logs `HTTPS off: certificate not found`.
+
+Local install without GitHub: copy `addon/roomencore` into the host's `local_apps` folder (with the Samba or SSH app), then App store, menu, Check for updates, **Local apps**, RoomEncore.
+
+To connect Home Assistant itself, see the [integration reference](../integration.md). With the add-on, Home Assistant shows the discovered server under Settings, Devices & services, and you confirm it.
+
+## Docker
+
+1. On a Linux host on the same LAN as the speakers, fetch the example compose file and start it:
+
+   ```bash
+   curl -O https://raw.githubusercontent.com/ErlendLarsen/RoomEncore/main/docker/compose.example.yml
+   docker compose -f compose.example.yml up -d
+   ```
+
+2. Read the API token from the log: `docker compose -f compose.example.yml logs`. It is also stored in `./data/token`. To choose your own, uncomment `ROOMENCORE_TOKEN` in the compose file.
+3. Open `http://<host>:8584` and paste the token.
+
+The example uses `network_mode: host`, which discovery needs, and keeps its data in `./data` (mounted at `/data`). The image is `ghcr.io/erlendlarsen/roomencore`.
+
+Settings come from environment variables. The ones most people use:
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `ROOMENCORE_TOKEN` | generated | The API token. |
+| `ROOMENCORE_PORT` | `8584` | Port. |
+| `ROOMENCORE_DATA_DIR` | `/data` | Where the token, scenes and settings live. |
+| `ROOMENCORE_COUNTRY` | `us` | Apple Music storefront (two-letter code). |
+| `ROOMENCORE_CERTFILE`, `ROOMENCORE_KEYFILE` | none | Serve HTTPS when both files exist. |
+
+## Local development
+
+You need [uv](https://docs.astral.sh/uv/). From `server/`:
+
+```bash
+uv run pytest -q          # tests (they use a fake backend, never real speakers)
+uv run ruff check         # lint
+ROOMENCORE_FAKE=1 ROOMENCORE_DATA_DIR=./.data uv run python -m roomencore
+```
+
+`ROOMENCORE_FAKE=1` starts three demo rooms, so you can try the API without speakers. The token is printed in the log and stored in `./.data/token`.
+
+The server serves the web app only when `ROOMENCORE_WEB_DIR` points at a built copy. For the web app during development, run `npm run dev` in `web/`; it proxies `/api` to `http://localhost:8584` (change it with `ROOMENCORE_DEV_API`).
+
+Checking against real speakers is manual: keep them muted or at low volume.
+
+## Troubleshooting
+
+- **No rooms appear.** The server and the speakers must be on the same network, and the server must use the host network (`network_mode: host` in Docker, already set for the add-on).
+- **Lost the token.** Read it from the log, or from the `token` file in the data folder.
+- **401 from the API.** Send `Authorization: Bearer <token>`. See [authentication](../api.md#authentication).
+- **Port 8584 is taken.** In Docker, set `ROOMENCORE_PORT`. The add-on's port is fixed.
+- **HTTPS is off although you set files.** Check the names in the add-on log; both files must exist in `/ssl`.
