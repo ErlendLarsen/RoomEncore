@@ -7,13 +7,11 @@ from roomencore.openapi_export import openapi_dict
 API_MD = Path(__file__).parents[2] / "docs" / "api.md"
 HEADING = re.compile(r"^### ([A-Z]+) (/\S+)\s*$", re.MULTILINE)
 
-# Path prefixes that a later section of api.md documents. Task 3 deletes this.
-NOT_YET = ("/api/v1/music", "/api/v1/library", "/api/v1/media", "/api/v1/scenes",
-           "/api/v1/automations", "/api/v1/history", "/api/v1/settings", "/api/v1/art")
-
-
-def _later(path: str) -> bool:
-    return any(path == x or path.startswith(x + "/") for x in NOT_YET)
+WS_TYPES = frozenset({
+    "state", "queue_changed", "error", "scenes_changed", "settings_changed", "automation_ran",
+    "automations_changed", "playlist_changed", "music_accounts_changed", "notice",
+    "source_changed", "track_changed", "pong"})
+WS_PY = Path(__file__).parents[1] / "src" / "roomencore" / "api" / "ws.py"
 
 
 def documented_routes() -> set[str]:
@@ -27,11 +25,25 @@ def app_routes(tmp_path: Path) -> set[str]:
 
 
 def test_every_route_has_a_section(tmp_path):
-    missing = {r for r in app_routes(tmp_path) - documented_routes()
-               if not _later(r.split(" ", 1)[1])}
+    missing = app_routes(tmp_path) - documented_routes()
     assert not missing, f"routes missing from docs/api.md: {sorted(missing)}"
 
 
 def test_no_stale_route_sections(tmp_path):
     stale = documented_routes() - app_routes(tmp_path)
     assert not stale, f"docs/api.md documents routes that do not exist: {sorted(stale)}"
+
+
+def test_ws_types_have_sections():
+    text = API_MD.read_text()
+    assert "\n## Websocket" in text, "docs/api.md has no '## Websocket' section"
+    ws = text.split("\n## Websocket", 1)[1]
+    headings = set(re.findall(r"^### (\S+)\s*$", ws, re.MULTILINE))
+    missing = WS_TYPES - headings
+    assert not missing, f"websocket types without a section: {sorted(missing)}"
+
+
+def test_ws_literals_are_listed():
+    literals = set(re.findall(r'"type": "([a-z_]+)"', WS_PY.read_text()))
+    unknown = literals - WS_TYPES
+    assert not unknown, f"ws.py sends types missing from WS_TYPES: {sorted(unknown)}"
