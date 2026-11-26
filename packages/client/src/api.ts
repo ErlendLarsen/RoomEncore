@@ -3,7 +3,7 @@ import type {
   SearchSection,
 } from "./types";
 import type {
-  ConnectStep, HistoryItem, MusicItem, MusicPage, MusicProvider, SearchGroup, Shelf, SuggestedItem,
+  ConnectStep, HistoryItem, HomeLayout, HomeSection, MusicItem, MusicPage, MusicProvider, SearchGroup, Shelf, SuggestedItem,
 } from "./music";
 import type { AppSettings, Automation, AutomationDraft, Catalog, Location, Run, TestResult } from "./automations";
 
@@ -149,6 +149,9 @@ export class ApiClient {
   setCountry(country: string | null) { return this.req<AppSettings>("PUT", "/settings/country", { country }); }
   setAwayMode(enabled: boolean) { return this.req<AppSettings>("PUT", "/settings/away", { enabled }); }
   setHistoryEnabled(enabled: boolean) { return this.req<AppSettings>("PUT", "/settings/history", { enabled }); }
+  homeLayout() { return this.req<HomeLayout>("GET", "/settings/home"); }
+  setHomeLayout(sections: HomeSection[]) { return this.req<HomeLayout>("PUT", "/settings/home", { sections }); }
+  resetHomeLayout() { return this.req<HomeLayout>("DELETE", "/settings/home"); }
   clearHistory() { return this.req<void>("DELETE", "/history"); }
   recent(opts: { limit?: number; roomId?: string } = {}) {
     return this.req<{ items: HistoryItem[] }>("GET", `/history/recent${listQuery(opts)}`);
