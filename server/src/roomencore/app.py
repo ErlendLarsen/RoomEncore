@@ -14,7 +14,19 @@ from fastapi.responses import FileResponse, JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from roomencore import __version__
-from roomencore.api import art, home_settings, library, music_v2, queue, rest, scenes, ws
+from roomencore.api import (
+    art,
+    guest,
+    home_settings,
+    library,
+    music_v2,
+    party,
+    party_public,
+    queue,
+    rest,
+    scenes,
+    ws,
+)
 from roomencore.api import automations as automations_api
 from roomencore.api import history as history_api
 from roomencore.api import media as media_api
@@ -35,6 +47,8 @@ from roomencore.music.playlist_edits import PlaylistEditor
 from roomencore.music.ref_registry import Registry
 from roomencore.music.registry import Music
 from roomencore.music.search import SearchCache
+from roomencore.party.ratelimit import SlidingLimiter
+from roomencore.party.store import PartyStore
 from roomencore.scenes.store import SceneStore
 from roomencore.settings.store import SettingsStore
 from roomencore.sonos.backend import SonosBackend
@@ -86,6 +100,9 @@ def create_app(settings: Settings, backend: SonosBackend | None = None,
     app.state.music = music if music is not None else Music([])
     app.state.scenes = SceneStore(db)
     app.state.settings_store = settings_store
+    app.state.party = PartyStore(db)
+    app.state.join_limiter = SlidingLimiter(10, 60)
+    app.state.guest_locks = {}
     app.state.automations = AutomationStore(db, automation_registry())
     engine = Engine(store, backend, app.state.scenes, app.state.automations, settings_store)
     app.state.engine = engine if backend is not None else None
@@ -135,8 +152,11 @@ def create_app(settings: Settings, backend: SonosBackend | None = None,
     protected.include_router(automations_api.router)
     protected.include_router(history_api.router)
     protected.include_router(media_api.router)
+    protected.include_router(party.router)
 
     public.include_router(art.router)
+    public.include_router(party_public.router)
+    public.include_router(guest.router)
     app.include_router(public)
     app.include_router(protected)
     app.include_router(ws.router)

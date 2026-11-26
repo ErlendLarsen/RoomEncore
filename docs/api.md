@@ -18,6 +18,7 @@ The REST API of the RoomEncore server. Every route sits under `/api/v1`. This fi
 - [Automations](#automations)
 - [History](#history)
 - [Settings](#settings)
+- [Party](#party)
 - [Art](#art)
 - [Websocket](#websocket)
 
@@ -73,17 +74,22 @@ A failure the server recognises returns a JSON body with a machine-readable `err
 | 400 | `invalid_request` | Well-formed, but not valid now: a position out of range, a bad ref, an unknown search kind. |
 | 400 | `not_supported` | The music provider cannot do this. |
 | 401 | `unauthorized` | Missing or wrong token. Body is `{"error": "unauthorized"}` with no `detail`. |
+| 403 | `blocked` | The party host blocked this guest. |
 | 403 | `not_editable` | The playlist cannot be edited by RoomEncore. |
 | 404 | `not_found` | Unknown room, group or route. For an unknown route `detail` is the request path. |
+| 409 | `conflict` | The request clashes with the current state, for example approving a request that is not pending. |
 | 409 | `needs_link` | A music service needs to be linked before use. |
 | 409 | `provider_not_connected` | The music provider is not connected. |
 | 409 | `provider_auth_expired` | The provider's sign-in has expired; reconnect it. |
 | 409 | `playlist_changed` | The playlist changed since it was read; reload and retry. |
+| 422 | `limit_waiting` | A party guest has as many songs waiting as the host allows. |
+| 422 | `limit_total` | A party guest has requested as many songs as the host allows in all. |
 | 422 | (none) | The request failed validation. Body is FastAPI's `{"detail": [...]}` list, see below. |
 | 502 | `speaker_error` | A speaker failed or could not be reached. |
 | 502 | `service_error` | The music service returned an error. |
 | 503 | `busy` | A music service is rate-limiting; try again later. |
 | 503 | `unavailable` | The server is not running something the feature needs, for example speakers. |
+| 429 | `rate_limited` | Too many attempts, for example party joins (10 a minute per client). |
 | 500 | `internal_error` | A RoomEncore error that has no code of its own. |
 
 A few routes, noted where they occur, return a plain `{"detail": "..."}` body instead. Otherwise two cases do not use this body. A wrong HTTP method on a known path gives `405` with FastAPI's default `{"detail": "Method Not Allowed"}`. An unexpected exception in a handler gives `500` with Starlette's plain-text body `Internal Server Error`, not JSON.
@@ -1938,6 +1944,7 @@ The settings object:
 | `country` | string or null | A lowercase two-letter country code, or `null`. |
 | `history_enabled` | boolean | Whether plays are recorded. Default `true`. |
 | `away_mode` | boolean | When `true`, no automation starts from a trigger. Default `false`. |
+| `public_url` | string or null | Base URL for party join links, set by `PUT /settings/public-url`. Default `null`. |
 
 ### GET /api/v1/settings
 
@@ -1953,7 +1960,7 @@ curl -H "Authorization: Bearer $TOKEN" $BASE/settings
 
 ```json
 {"location": {"lat": 59.9, "lon": 10.7, "tz": "Europe/Oslo", "source": "manual"},
- "country": null, "history_enabled": true, "away_mode": false}
+ "country": null, "history_enabled": true, "away_mode": false, "public_url": null}
 ```
 
 Errors: none besides `401`.
@@ -2142,6 +2149,225 @@ curl -H "Authorization: Bearer $TOKEN" $BASE/settings/timezones
 
 Errors: none besides `401`.
 
+## Party
+
+Party mode lets guests request songs from their phones. One party runs at a time, in one room, on one music service. The host routes below use the API token. A guest joins with the party code ([`POST /party/join`](#post-apiv1partyjoin)) and gets a guest token that only opens the [guest routes](#get-apiv1guestparty); it is never accepted on host routes, and the API token is not accepted on guest routes (both give `401`). Songs go into the normal Sonos queue; RoomEncore never streams audio. For the host's point of view see the [party guide](guides/party.md).
+
+How limits work. A guest's **waiting** songs are their pending requests plus their queued songs that are still ahead of the current track in the queue; when a song starts playing it stops counting. A song the guest requested more than once counts only as many times as it is still ahead in the queue. A guest's requests are handled one at a time, so sending several at once cannot get past a limit. `max_waiting` caps that number (default 3). `max_total` caps pending plus queued requests over the whole party (default none). Rejected and removed requests do not count.
+
+### GET /api/v1/party
+
+The running party, or `{"active": false}`.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" $BASE/party
+```
+
+```json
+{"active": true, "group_id": "RINCON_A", "service": "spotify", "code": "k3Jx9",
+ "approval": true, "max_waiting": 3, "max_total": null, "started_at": 1790000000.0,
+ "join_path": "/party#c=k3Jx9", "join_url": "http://192.168.1.5:8584/party#c=k3Jx9",
+ "guests": [{"id": 1, "name": "Ann", "blocked": false, "joined_at": 1790000100.0}],
+ "requests": [{"id": 7, "guest_id": 1, "ref": "spotify:track:abc", "title": "Africa",
+               "artist": "Toto", "art": null, "uri": "x-sonos-spotify:abc",
+               "status": "pending", "created_at": 1790000200.0}]}
+```
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `active` | boolean | `false` is the only field when no party runs. |
+| `group_id`, `service` | string | The room and the provider id guests search. |
+| `code` | string | The join code, the credential in the link. |
+| `approval` | boolean | Requests wait for approval. |
+| `max_waiting`, `max_total` | integer, integer or null | The per-guest limits. |
+| `started_at` | number | Unix time. |
+| `join_path` | string | `/party#c=<code>`; the code is in the fragment so it is never sent to a server. |
+| `join_url` | string | The full link for a QR code: the [`public_url`](#put-apiv1settingspublic-url) setting if set, else the address of this request. |
+| `guests` | array | Joined guests: `id`, `name`, `blocked`, `joined_at`. |
+| `requests` | array | The latest 100 requests, as in [`POST /guest/requests`](#post-apiv1guestrequests). |
+
+### PUT /api/v1/party
+
+Start a party, or change the running one (guests stay). Sends `party_changed`.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `group_id` | string (body) | yes | The room (group) the party plays in. `404 not_found` when unknown. |
+| `service` | string (body) | yes | The provider guests search, for example `spotify`. `400 invalid_request` when it is not connected or cannot search. |
+| `approval` | boolean (body) | no | Hold requests until approved. Default `true` on start. Omitted or `null` on an update: unchanged. |
+| `max_waiting` | integer (body) | no | Songs a guest may have waiting, 1 to 20. Default 3. Omitted or `null` on an update: unchanged. |
+| `max_total` | integer or null (body) | no | Songs a guest may request in all, 1 to 200, or `null` for no cap. |
+
+```bash
+curl -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"group_id": "RINCON_A", "service": "spotify"}' $BASE/party
+```
+
+Response: `200` with the party, as in `GET /party`.
+
+### DELETE /api/v1/party
+
+End the party and forget its guests and requests. Sends `party_changed`. Response `204`, also when none is running.
+
+```bash
+curl -X DELETE -H "Authorization: Bearer $TOKEN" $BASE/party
+```
+
+### POST /api/v1/party/code
+
+Replace the join code; joined guests stay. Sends `party_changed`. Response `200` with the party; `404 not_found` when none is running.
+
+```bash
+curl -X POST -H "Authorization: Bearer $TOKEN" $BASE/party/code
+```
+
+### POST /api/v1/party/requests/{request_id}/approve
+
+Queue a pending request at the end of the room's queue. Sends `party_changed`. Response `200` with the request (`status` `queued`). Errors: `404 not_found`, `409 conflict` when it is not pending.
+
+```bash
+curl -X POST -H "Authorization: Bearer $TOKEN" $BASE/party/requests/7/approve
+```
+
+### POST /api/v1/party/requests/{request_id}/reject
+
+Reject a pending request. Sends `party_changed`. Response `204`. Errors: `404 not_found`, `409 conflict` when it is not pending.
+
+```bash
+curl -X POST -H "Authorization: Bearer $TOKEN" $BASE/party/requests/7/reject
+```
+
+### DELETE /api/v1/party/requests/{request_id}
+
+Remove a request: a queued song still waiting in the queue (first match after the current track) is deleted from it, and the request becomes `removed`. Sends `party_changed`. Response `204`. Errors: `404 not_found`.
+
+```bash
+curl -X DELETE -H "Authorization: Bearer $TOKEN" $BASE/party/requests/7
+```
+
+### PUT /api/v1/party/guests/{guest_id}
+
+Block or unblock a guest. Blocking rejects their pending requests and makes their token return `403 blocked`. Sends `party_changed`.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `blocked` | boolean (body) | yes | `true` to block, `false` to unblock. |
+
+```bash
+curl -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"blocked": true}' $BASE/party/guests/3
+```
+
+Response: `200` with the guest `{"id", "name", "blocked", "joined_at"}`. Errors: `404 not_found`.
+
+### POST /api/v1/party/join
+
+Join the running party with its code. No API token needed. At most 10 attempts a minute per
+client address.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `code` | string (body) | yes | The party code from the join link. |
+| `name` | string (body) | yes | The guest's name, trimmed, 1 to 30 characters, no control characters (line breaks, text-direction marks). |
+
+```bash
+curl -X POST -H "Content-Type: application/json" -d '{"code": "abc", "name": "Ann"}' $BASE/party/join
+```
+
+Response: `200` `{"token": "...", "guest": {"id": 1, "name": "Ann"}}`. The token is the guest's bearer token.
+
+Errors: `400 invalid_request` (bad name), `404 not_found` (no party or wrong code), `429 rate_limited`.
+
+### GET /api/v1/guest/party
+
+The party as a guest sees it. Needs a guest token (from [`POST /party/join`](#post-apiv1partyjoin)), not the API token. Guests poll this every 5 seconds.
+
+```bash
+curl -H "Authorization: Bearer $GUEST_TOKEN" $BASE/guest/party
+```
+
+```json
+{"room": "Living Room", "service": "spotify", "approval": true,
+ "limits": {"max_waiting": 3, "max_total": null},
+ "now_playing": {"title": "Africa", "artist": "Toto", "art": null},
+ "mine": [{"id": 7, "guest_id": 1, "ref": "spotify:track:abc", "title": "Song", "artist": "Band",
+           "art": null, "uri": "x-sonos-spotify:abc", "status": "pending", "created_at": 1790000000.0}],
+ "waiting": 1, "total": 1}
+```
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `room` | string | Name of the room the party plays in. |
+| `service` | string | The provider id guests search. |
+| `approval` | boolean | Requests wait for the host to approve. |
+| `limits` | object | `max_waiting` and `max_total` (`null` = no cap). |
+| `now_playing` | object or null | `title`, `artist`, `art` of the current track. `null` when nothing plays. |
+| `mine` | array | The guest's own requests, as in [`POST /guest/requests`](#post-apiv1guestrequests). |
+| `waiting` | integer | Pending requests plus queued ones still ahead in the queue. |
+| `total` | integer | Pending plus queued requests; this counts against `max_total`. |
+
+Errors: `401 unauthorized` (unknown token, or the party ended), `403 blocked`, `404 not_found` (no party).
+
+### GET /api/v1/guest/search
+
+Search tracks on the party's service only. Needs a guest token.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `q` | string (query) | yes | Search text, 1 to 200 characters. |
+| `limit` | integer (query) | no | 1 to 25. Default 10. |
+
+```bash
+curl -G -H "Authorization: Bearer $GUEST_TOKEN" --data-urlencode "q=africa" $BASE/guest/search
+```
+
+Response: `200` `{"items": [{"ref", "title", "artist", "album", "art"}]}`. `album` is `null` for now. A service that times out or fails gives an empty list.
+
+Errors: `401`, `403 blocked`, `404 not_found` (no party), `422` (`q` missing, `limit` over 25).
+
+### POST /api/v1/guest/requests
+
+Ask for a song. With approval on, the request is `pending` until the host approves it; with approval off the song goes to the end of the room's queue at once (`queued`). Sends `party_changed` to hosts. Needs a guest token.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `ref` | string (body) | yes | A track ref from [`GET /guest/search`](#get-apiv1guestsearch). Must belong to the party's service. |
+
+```bash
+curl -X POST -H "Authorization: Bearer $GUEST_TOKEN" -H "Content-Type: application/json" \
+  -d '{"ref": "spotify:track:abc"}' $BASE/guest/requests
+```
+
+Response: `201` with the request:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `id` | integer | Request id, used by the host routes. |
+| `guest_id` | integer | The requesting guest. |
+| `ref`, `title`, `artist`, `art` | string, string, string or null, string or null | The song. |
+| `uri` | string | The Sonos URI queued. |
+| `status` | string | `pending`, `queued`, `rejected` or `removed`. |
+| `created_at` | number | Unix time. |
+
+Errors: `400 invalid_request` (not a track, or not of the party's service), `401`, `403 blocked`, `404 not_found` (no party), `422 limit_waiting` and `422 limit_total` (`detail` names the limit, for example "You can have 3 songs waiting at once").
+
+### PUT /api/v1/settings/public-url
+
+Set the base URL party join links are built on, or `null` to use the request's own address. Sends `settings_changed`.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `url` | string or null (body) | yes | An `http` or `https` origin with no path, query or fragment. A trailing `/` is dropped. |
+
+```bash
+curl -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"url": "https://music.example.com"}' $BASE/settings/public-url
+```
+
+Response: `200` with the same shape as [`GET /settings`](#get-apiv1settings).
+
+Errors: `400 invalid_request` when the URL is not an http(s) origin.
+
 ## Art
 
 ### GET /api/v1/art
@@ -2254,6 +2480,14 @@ A setting changed. Reload [`GET /settings`](#get-apiv1settings); when the [Home 
 
 ```json
 {"type": "settings_changed"}
+```
+
+### party_changed
+
+The party, its guests or its requests changed. Reload [`GET /party`](#get-apiv1party). No other fields.
+
+```json
+{"type": "party_changed"}
 ```
 
 ### automation_ran

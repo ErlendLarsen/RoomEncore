@@ -53,6 +53,27 @@ class Unavailable(RoomEncoreError):
     """The feature needs something this server is not running (e.g. speakers)."""
 
 
+class LimitReached(RoomEncoreError):
+    """A party guest hit their waiting or total request limit."""
+
+    def __init__(self, kind: str, limit: int) -> None:
+        self.code = f"limit_{kind}"
+        what = "waiting at once" if kind == "waiting" else "in total"
+        super().__init__(f"You can have {limit} songs {what}")
+
+
+class Blocked(RoomEncoreError):
+    """The party host blocked this guest."""
+
+
+class RateLimited(RoomEncoreError):
+    """Too many requests from this client."""
+
+
+class Conflict(RoomEncoreError):
+    """The request conflicts with the current state."""
+
+
 ERROR_CODES: dict[type[RoomEncoreError], tuple[int, str]] = {
     ProviderBusy: (503, "busy"),
     NotFound: (404, "not_found"),
@@ -66,6 +87,10 @@ ERROR_CODES: dict[type[RoomEncoreError], tuple[int, str]] = {
     PlaylistChanged: (409, "playlist_changed"),
     ServiceError: (502, "service_error"),
     Unavailable: (503, "unavailable"),
+    LimitReached: (422, "limit_waiting"),
+    Blocked: (403, "blocked"),
+    RateLimited: (429, "rate_limited"),
+    Conflict: (409, "conflict"),
 }
 
 
@@ -73,5 +98,5 @@ def error_code(exc: Exception) -> tuple[int, str]:
     """HTTP status and API error code for an exception."""
     for cls, code in ERROR_CODES.items():
         if isinstance(exc, cls):
-            return code
+            return code[0], getattr(exc, "code", code[1])
     return 500, "internal_error"

@@ -7,6 +7,7 @@ from roomencore.music.connect import ProviderFactory
 from roomencore.music.playlist_edits import PlaylistEditor
 from roomencore.music.ref_registry import Registry
 from roomencore.music.registry import Music
+from roomencore.party.store import PartyStore
 from roomencore.sonos.backend import SonosBackend
 from roomencore.state import StateStore
 
@@ -37,3 +38,7 @@ def get_editor(request: Request) -> PlaylistEditor:
 
 def get_factory(request: Request) -> ProviderFactory:
     return request.app.state.accounts_factory
+
+
+def get_party(request: Request) -> PartyStore:
+    return request.app.state.party

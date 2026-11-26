@@ -10,7 +10,7 @@ HEADING = re.compile(r"^### ([A-Z]+) (/\S+)\s*$", re.MULTILINE)
 WS_TYPES = frozenset({
     "state", "queue_changed", "error", "scenes_changed", "settings_changed", "automation_ran",
     "automations_changed", "playlist_changed", "music_accounts_changed", "notice",
-    "source_changed", "track_changed", "pong"})
+    "source_changed", "track_changed", "pong", "party_changed"})
 SRC = Path(__file__).parents[1] / "src" / "roomencore"
 WS_SOURCES = [SRC / "api" / "ws.py", SRC / "music" / "connect.py", SRC / "music" / "wiring.py",
               SRC / "music" / "playlist_edits.py", SRC / "automations" / "music_events.py"]

@@ -84,3 +84,10 @@ def test_music_events_forwarded_as_is(client):
         ws.receive_json()
         client.portal.call(store.music_event, {"type": "music_accounts_changed"})
         assert ws.receive_json() == {"type": "music_accounts_changed"}
+
+
+def test_party_changes_push_party_changed(client):
+    with client.websocket_connect(WS) as ws:
+        ws.receive_json()
+        client.app.state.store.party_changed()
+        assert ws.receive_json() == {"type": "party_changed"}
