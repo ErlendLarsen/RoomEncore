@@ -257,3 +257,10 @@ corrected later. Each entry says what I decided, why, and how to undo it.
 113. **A test requires a `### METHOD path` heading in `api.md` for every route, and a heading for every websocket message type**; stale headings fail too. Undo: delete `test_docs_api.py`.
 114. **Each fact has one home; the guides take over user content from `README.md`**, which keeps a pitch, a quick start and links. Undo: restore the old README.
 115. **`docs/integration.md` stays the HA reference; its REST summary becomes a link to `api.md`.** Undo: restore the summary list.
+
+## House dashboard (2026-11-26)
+
+116. **The panel pads its pages by the measured height of the dock (`--dock-h`), not a fixed guess**, so no dead space sits under the mini-player on any device. Undo: restore the fixed bottom padding.
+117. **The panel's layout follows its own width: a container query switches to the wide layout at 700px, sizes are fluid, and the page heading sits in the header row**, so headings no longer hide under the group pill and the same card works on phone, iPad and desktop; the host also pulls over HA's bottom safe-area padding so the page reaches the bottom edge on iPhone. Undo: go back to viewport media queries and the old height rule.
+118. **The House dashboard's Music card uses RoomEncore entities; TV sound stays on the Sonos entities**, since RoomEncore has no TV-audio controls yet. Undo: point the card back at the Sonos entities.
+119. **The Sonora view is removed and the dashboard title becomes "House dashboard"; the URL `/house-dashboard` stays**, so bookmarks and the HA app keep working. Undo: restore the view from the backup and the old title.
