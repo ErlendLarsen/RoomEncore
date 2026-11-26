@@ -157,7 +157,7 @@ class SpotifyWebProvider(ProviderBase):
         data = await self._do("get", "/v1/me/player/recently-played", params={"limit": 20})
         items = [to_item("track", row["track"]) for row in data.get("items") or []
                  if row.get("track")]
-        return [Shelf("Recently played", self.id, items)] if items else []
+        return [Shelf("Recently played", self.id, items, section="recent")] if items else []
 
     async def sonos_target(self, ref: str) -> PlayTarget:
         _, _, id_ = parse_ref(ref)

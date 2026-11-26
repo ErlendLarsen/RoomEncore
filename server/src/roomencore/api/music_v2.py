@@ -89,9 +89,9 @@ async def home(request: Request, registry: Reg) -> dict:
     except Exception:  # noqa: BLE001 - history trouble must not sink Home
         logger.exception("local history shelves failed")
         local = []
-    return {"shelves": [{"title": s.title, "provider": s.provider,
+    return {"shelves": [{"title": s.title, "provider": s.provider, "section": s.section,
                          "items": [i.to_json() for i in s.items]}
-                        for s in [*local, *await build_home(registry)]]}
+                        for s in await build_home(registry, None, local)]}
 
 
 @router.get("/music/items/{ref:path}/children")

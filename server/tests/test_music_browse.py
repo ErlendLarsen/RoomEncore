@@ -86,14 +86,14 @@ def test_old_services_route_still_works(v2):
 async def test_home_drops_empty_and_slow_and_failing_shelves():
     r = reg(EmptyHome("apple"), FakeProvider("spotify", delay_s=5),
             FakeProvider("fake", fail=RuntimeError("secret")))
-    shelves = await build_home(r, timeout_s=0.2)
+    shelves = await build_home(r, None, [], timeout_s=0.2)
     assert [s.title for s in shelves] == ["Picks"]
 
 
 async def test_home_skips_disconnected_and_unsupported():
     off = FakeProvider("apple")
     off.set_status("needs_reconnect")
-    shelves = await build_home(reg(off, FakeProvider("spotify", caps=set())))
+    shelves = await build_home(reg(off, FakeProvider("spotify", caps=set())), None, [])
     assert shelves == []
     assert off.calls["home"] == 0
 

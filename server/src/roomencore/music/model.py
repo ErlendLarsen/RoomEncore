@@ -54,6 +54,7 @@ class Shelf:
     title: str
     provider: str
     items: list[Item] = field(default_factory=list)
+    section: str = "suggestions"  # the Home section kind it belongs to
 
 
 @dataclass(frozen=True)

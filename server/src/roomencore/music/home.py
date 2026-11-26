@@ -1,27 +1,57 @@
-"""Home shelves: each connected provider's home(), time-boxed; empty or failed ones dropped."""
+"""Home shelves in layout order: one time-boxed home() per provider; empty or failed dropped."""
 from __future__ import annotations
 
 import asyncio
 import logging
+from collections.abc import Awaitable, Callable
 
-from .model import Capability, Shelf
+from .home_layout import HOME_KINDS, LOCAL, Section, default_layout, library_kind
+from .model import Shelf
 from .providers.base import Provider
 from .ref_registry import Registry
 
 log = logging.getLogger(__name__)
-HOME_CAPS = {Capability.RECOMMENDATIONS, Capability.RECENT}
+SHELF_LIMIT = 20
 
 
-async def _shelves(p: Provider, timeout_s: float) -> list[Shelf]:
+async def _guard(p: Provider, call: Callable[[], Awaitable[list[Shelf]]],
+                 timeout_s: float) -> list[Shelf]:
     try:
-        return await asyncio.wait_for(p.home(), timeout_s)
+        return await asyncio.wait_for(call(), timeout_s)
     except Exception as exc:  # noqa: BLE001 - one service failing must not sink Home
         log.warning("home failed for %s: %s", p.id, type(exc).__name__)
         return []
 
 
-async def build_home(registry: Registry, timeout_s: float = 5.0) -> list[Shelf]:
-    chosen = [p for p in registry.providers()
-              if p.status() == "connected" and HOME_CAPS & p.capabilities]
-    results = await asyncio.gather(*(_shelves(p, timeout_s) for p in chosen))
-    return [s for shelves in results for s in shelves if s.items]
+async def _library(p: Provider, s: Section) -> list[Shelf]:
+    page = await p.library(library_kind(p, s.kind) or "")
+    return [Shelf(f"{p.name} {s.kind}", p.id, page.items[:SHELF_LIMIT], s.kind)]
+
+
+def _connected(registry: Registry, id_: str) -> Provider | None:
+    p = registry.peek(id_)
+    return p if p is not None and p.status() == "connected" else None
+
+
+async def build_home(registry: Registry, sections: list[Section] | None,
+                     local: list[Shelf], timeout_s: float = 5.0) -> list[Shelf]:
+    sections = default_layout(registry) if sections is None else sections
+    live = {s: p for s in sections if s.provider != LOCAL
+            and (p := _connected(registry, s.provider)) is not None}
+    homes = {p.id: p for s, p in live.items() if s.kind in HOME_KINDS}
+    libs = [s for s in live if s.kind not in HOME_KINDS]
+    home_ids = list(homes)
+    results = await asyncio.gather(
+        *(_guard(homes[i], homes[i].home, timeout_s) for i in home_ids),
+        *(_guard(live[s], lambda s=s: _library(live[s], s), timeout_s) for s in libs))
+    by_home = dict(zip(home_ids, results[:len(home_ids)], strict=True))
+    by_lib = dict(zip(libs, results[len(home_ids):], strict=True))
+    out: list[Shelf] = []
+    for s in sections:
+        if s.provider == LOCAL:
+            out += [sh for sh in local if sh.section == s.kind]
+        elif s in by_lib:
+            out += by_lib[s]
+        elif s in live:
+            out += [sh for sh in by_home[s.provider] if sh.section == s.kind]
+    return [sh for sh in out if sh.items]
