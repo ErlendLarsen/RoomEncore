@@ -256,3 +256,53 @@ async def test_unlink_drops_token_so_service_shows_unlinked(make):
     assert svc.linked()
     await svc.unlink()
     assert not svc.linked()
+
+
+def container(cid, title):
+    return get_class("MediaCollectionContainer").from_music_service(Svc(), {
+        "id": cid, "itemType": "container", "title": title})
+
+
+def playlist(pid, title):
+    return get_class("MediaCollectionPlaylist").from_music_service(Svc(), {
+        "id": pid, "itemType": "playlist", "title": title})
+
+
+class Pager(StandIn):
+    def get_metadata(self, item="root", index=0, count=100):
+        self.calls.append(("meta", item, index, count))
+        return StandIn.metadata or [track()]
+
+
+async def test_browse_maps_known_kinds_and_reports_the_raw_count(make, tmp_path):
+    StandIn.metadata = [container("lib:x", "Folder"), playlist("spotify:playlist:P1", "Mix"),
+                        track()]
+    try:
+        tokens = TokenFile(tmp_path / "t2.json")
+        tokens.save_token_pair(9, "hh", ("t", "k"))
+        svc = SmapiService("Spotify", lambda: object(), tokens, factory=Pager)
+        items, raw = await svc.browse("lib:pl", 50, 25)
+    finally:
+        StandIn.metadata = None
+    assert raw == 3
+    assert [(i.kind, i.id) for i in items] == [("playlist", "spotify:playlist:P1"),
+                                               ("track", "spotify:track:1")]
+    assert items[0].uri.startswith("x-rincon-cpcontainer:1006206c")
+    assert StandIn.instances[-1].calls == [("meta", "lib:pl", 50, 25)]
+
+
+async def test_containers_lists_folders_only(make):
+    svc, tokens = make()
+    tokens.save_token_pair(9, "hh", ("t", "k"))
+    StandIn.metadata = [container("lib", "Your Library"), playlist("spotify:playlist:P1", "Mix"),
+                        track()]
+    try:
+        assert await svc.containers("root") == [("lib", "Your Library")]
+    finally:
+        StandIn.metadata = None
+
+
+async def test_browse_needs_a_link(make):
+    svc, _ = make()
+    with pytest.raises(NeedsLink):
+        await svc.browse("root", 0, 10)

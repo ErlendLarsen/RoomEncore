@@ -72,6 +72,10 @@ def spotify_ref_for_uri(uri: str, sid: int = SPOTIFY_SID) -> str | None:
 
 
 def spotify_uri_in(text: str) -> str | None:
-    """A ``spotify:<kind>:<id>`` uri found (possibly %-encoded) inside an SMAPI id or uri."""
-    m = re.search(r"spotify:(track|album|playlist):[A-Za-z0-9]+", unquote(text or ""))
-    return m[0] if m else None
+    """A ``spotify:<kind>:<id>`` uri found (possibly %-encoded) inside an SMAPI id or uri.
+
+    User-scoped playlist ids (``spotify:user:<u>:playlist:<id>``) become ``spotify:playlist:<id>``.
+    """
+    m = re.search(r"spotify:(?:user:[^:]+:)?(track|album|playlist):([A-Za-z0-9]+)",
+                  unquote(text or ""))
+    return f"spotify:{m[1]}:{m[2]}" if m else None

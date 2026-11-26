@@ -61,7 +61,7 @@ class SpotifySlot(ProviderBase):
 
     @property
     def library_kinds(self):  # type: ignore[override]
-        return self._active().library_kinds if self._active() is self.web else []
+        return self._active().library_kinds
 
     def ref_for_uri(self, uri: str) -> str | None:
         return self.smapi.ref_for_uri(uri) or self.web.ref_for_uri(uri)
