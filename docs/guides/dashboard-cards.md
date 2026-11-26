@@ -80,7 +80,7 @@ title: Party
 | `title` | `Party` | Heading. Must be text. |
 | `entry_id` | none | Integration entry, if you have more than one. |
 
-Starting a party needs a Home Assistant admin; for anyone else the card shows "Only Home Assistant admins can start a party." Approving and rejecting work for every user. A server refusal (for example the service is no longer connected) shows its reason under the card.
+Starting a party needs a Home Assistant admin: for anyone else the card hides **Start party** and says "A Home Assistant admin can start one." Approving and rejecting work for every user. A failed reload (for example the server is down) shows its reason under the card until the next reload works. A server refusal (for example the service is no longer connected) shows its reason under the card.
 
 ## Troubleshooting
 

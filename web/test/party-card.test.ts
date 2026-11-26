@@ -99,6 +99,26 @@ describe("roomencore-party", () => {
     expect(root(el).querySelector(".error")!.textContent).toContain("admin");
   });
 
+  it("hides Start party from a non-admin user", async () => {
+    const { f, el } = await mount({ active: false });
+    f.hass.user = { is_admin: false };
+    el.hass = f.hass;
+    await settle();
+    expect(root(el).querySelector(".start")).toBeNull();
+    expect(root(el).querySelector(".note")!.textContent).toContain("admin");
+  });
+
+  it("clears a failed load's error once the party loads again", async () => {
+    const { f, el } = await mount({ active: false }, {}, {
+      "GET /api/v1/party": { status: 503, body: { error: "unavailable", detail: "server busy" } } });
+    expect(root(el).querySelector(".error")!.textContent).toContain("server busy");
+    f.routes["GET /api/v1/party"] = { status: 200, body: ACTIVE };
+    f.push({ type: "party_changed" });
+    await settle();
+    expect(root(el).querySelector(".qr")).not.toBeNull();
+    expect(root(el).querySelector(".error")).toBeNull();
+  });
+
   it("says so when no service can search", async () => {
     const { f, el } = await mount({ active: false }, {}, {
       "GET /api/v1/music/providers": { status: 200, body: PROVIDERS.slice(0, 2) } });

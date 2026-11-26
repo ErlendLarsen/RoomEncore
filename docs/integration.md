@@ -514,7 +514,7 @@ Errors: a bad `sections` entry or a `limit` outside 1-50 is a validation error b
 
 ### Card `custom:roomencore-party`
 
-The running party's QR code, join link and room, with pending requests (Approve calls `POST /party/requests/{id}/approve`, Reject `.../reject`). With no party, **Start party** calls `GET /music/providers` and then `PUT /party` with `{"group_id": <first group in /state>, "service": <first provider with status other than not_connected and capability search>}`. It calls `GET /party` on load, on `party_changed`, and every 5 seconds while the socket is open. Options: `title` (default `Party`) and `entry_id`. Starting a party is admin-only under the [route policy](#route-policy): a non-admin gets "Only Home Assistant admins can start a party." Guide: [party card](guides/dashboard-cards.md#party-card).
+The running party's QR code, join link and room, with pending requests (Approve calls `POST /party/requests/{id}/approve`, Reject `.../reject`). With no party, **Start party** calls `GET /music/providers` and then `PUT /party` with `{"group_id": <first group in /state>, "service": <first provider with status other than not_connected and capability search>}`. It calls `GET /party` on load, on `party_changed`, and every 5 seconds while the socket is open. Options: `title` (default `Party`) and `entry_id`. Starting a party is admin-only under the [route policy](#route-policy): the card hides **Start party** when `hass.user.is_admin` is false, and if HA still refuses the call it shows "Only Home Assistant admins can start a party." Guide: [party card](guides/dashboard-cards.md#party-card).
 
 ```yaml
 type: custom:roomencore-party

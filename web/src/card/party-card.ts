@@ -39,7 +39,8 @@ function errorText(e: unknown, what: string): string {
  *  with no party, a button that starts one in the first room with the first service that can search. */
 export class RoomEncorePartyCard extends RoomEncoreCardBase {
   private party: HostParty | null = null;
-  private error = "";
+  private error = "";      // the last action's failure
+  private loadError = "";  // the last load's failure; cleared by the next good load
   private busy = false;
   private boundTo: CardSession | null = null;
   private unbind: Array<() => void> = [];
@@ -87,9 +88,10 @@ export class RoomEncorePartyCard extends RoomEncoreCardBase {
       const p = await session.api.party();
       if (n !== this.seq || session !== this.boundTo) return;
       this.party = p;
+      this.loadError = "";
     } catch (e) {
-      if (n !== this.seq) return;
-      this.error = errorText(e, "see the party");
+      if (n !== this.seq || session !== this.boundTo) return;
+      this.loadError = errorText(e, "see the party");
     }
     this.paint();
   }
@@ -128,10 +130,13 @@ export class RoomEncorePartyCard extends RoomEncoreCardBase {
     if (this.session) this.bind(this.session);
     const title = typeof this.config.title === "string" ? this.config.title : "Party";
     const p = this.party;
-    const error = this.error ? html`<div class="error" role="alert">${this.error}</div>` : null;
+    const shown = this.error || this.loadError;
+    const error = shown ? html`<div class="error" role="alert">${shown}</div>` : null;
     let body: TemplateResult;
     if (!p) body = html`<div class="note">Loading…</div>`;
-    else if (!p.active) {
+    else if (!p.active && this.hass?.user?.is_admin !== true) {
+      body = html`<div class="note">No party running. A Home Assistant admin can start one.</div>`;
+    } else if (!p.active) {
       body = html`<div class="note">No party running. Start one and guests can add songs from their phones.</div>
         <button class="start" ?disabled=${this.busy} @click=${() => this.startParty()}>Start party</button>`;
     } else {
