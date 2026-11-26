@@ -512,6 +512,15 @@ Keep trigger-based template attributes small (titles and covers, not DIDL), sinc
 
 Errors: a bad `sections` entry or a `limit` outside 1-50 is a validation error before anything is sent. An `entity_id` that is not a RoomEncore media player is a validation error. A section the server could not build comes back with `items: []` and `"error": "unavailable"`; check it before using `items`. A server older than 0.10.0 answers 404, shown as a RoomEncore server error.
 
+### Card `custom:roomencore-party`
+
+The running party's QR code, join link and room, with pending requests (Approve calls `POST /party/requests/{id}/approve`, Reject `.../reject`). With no party, **Start party** calls `GET /music/providers` and then `PUT /party` with `{"group_id": <first group in /state>, "service": <first provider with status other than not_connected and capability search>}`. It calls `GET /party` on load, on `party_changed`, and every 5 seconds while the socket is open. Options: `title` (default `Party`) and `entry_id`. Starting a party is admin-only under the [route policy](#route-policy): a non-admin gets "Only Home Assistant admins can start a party." Guide: [party card](guides/dashboard-cards.md#party-card).
+
+```yaml
+type: custom:roomencore-party
+title: Party
+```
+
 ### Card `custom:roomencore-media`
 
 A grid of cover tiles per section. Tap a tile to play it now in the card's room, by `ref` when it has one, otherwise by `uri`. Stations stay in the grid. It loads when the card appears and again when it is reconnected to the page, with no polling. Missing covers show an icon; an empty section shows "Nothing here yet" and a failed one "Couldn't load".

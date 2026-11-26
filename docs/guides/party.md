@@ -78,6 +78,11 @@ The numbers are the party's limits. When the party ends or the link is replaced,
 - **Songs waiting per guest** (`max_waiting`, 1 to 20, default 3): songs one guest may have waiting. A song stops counting when it starts playing, so a guest can add another then.
 - **Songs per guest in all** (`max_total`, 1 to 200, default none): songs one guest may add during the whole party.
 
+## In Home Assistant
+
+- The [party card](dashboard-cards.md#party-card) (`custom:roomencore-party`) shows the QR code, the link and the waiting songs with **Approve** and **Reject**, and can start a party. Starting one from the card needs a Home Assistant admin.
+- `switch.roomencore_party` is on while a party runs; turning it on starts one with the last settings, turning it off ends it. Its attributes `join_url`, `pending` and `guests` suit automations, such as a notification when songs wait. See [the switch](../integration.md#switchroomencore_party).
+
 ## With the API
 
 Everything above can also be done with the API ([reference](../api.md#party)). The examples use `$BASE` (for example `http://homeserver:8584/api/v1`) and `$TOKEN` (your API token).
