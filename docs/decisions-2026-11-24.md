@@ -252,3 +252,8 @@ corrected later. Each entry says what I decided, why, and how to undo it.
 108. **Presence-driven away mode is an HA blueprint, not server logic** (slice 8.5b). The blueprint watches a zone's person count and flips `switch.roomencore_away_mode`; the server stays presence-agnostic. Undo: delete `blueprints/automation/roomencore/`.
 109. **The blueprint keys on `zone.home`'s count (numeric_state), not on person entities**, so a person moving between other zones never resets the leave timer. Undo: switch to person state triggers with `match: any`.
 110. **Optional leave/arrive automations are run buttons (`roomencore.run_automation`)**, run before away mode turns on and after it turns off. Manual runs ignore away mode anyway (8.3), so the order only matters for the run log. Undo: drop the two inputs.
+111. **Docs are hybrid: a generated `docs/api/openapi.json` plus a hand-written `docs/api.md` and guides** (slice 8a.1). Generated alone lacks response shapes, examples and errors (decision 83); hand-written alone drifts. Undo: drop the export script and its test.
+112. **The OpenAPI freshness test ignores `info.version`**, so a release bump doesn't fail it. Undo: compare the whole dict.
+113. **A test requires a `### METHOD path` heading in `api.md` for every route, and a heading for every websocket message type**; stale headings fail too. Undo: delete `test_docs_api.py`.
+114. **Each fact has one home; the guides take over user content from `README.md`**, which keeps a pitch, a quick start and links. Undo: restore the old README.
+115. **`docs/integration.md` stays the HA reference; its REST summary becomes a link to `api.md`.** Undo: restore the summary list.

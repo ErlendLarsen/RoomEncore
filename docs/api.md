@@ -1,0 +1,2180 @@
+# RoomEncore API reference
+
+The REST API of the RoomEncore server. Every route sits under `/api/v1`. This file is checked against the running app by `server/tests/test_docs_api.py`: each route has exactly one `### METHOD /path` section. The machine-readable spec is [`docs/api/openapi.json`](api/openapi.json).
+
+## Contents
+
+- [Basics](#basics)
+- [Health and state](#health-and-state)
+- [Rooms](#rooms)
+- [Groups and playback](#groups-and-playback)
+- [Queue](#queue)
+- [Search](#search)
+- [Suggestions](#suggestions)
+- [Music](#music)
+- [Library](#library)
+- [Media](#media)
+- [Scenes](#scenes)
+- [Automations](#automations)
+- [History](#history)
+- [Settings](#settings)
+- [Art](#art)
+- [Websocket](#websocket)
+
+## Basics
+
+### Base URL
+
+```
+http://<host>:<port>/api/v1
+```
+
+The default port is `8584` (`ROOMENCORE_PORT`). When a certificate is configured the server speaks HTTPS on the same port. In the examples below, `$BASE` is `http://<host>:8584/api/v1` and `$TOKEN` is your API token.
+
+### Authentication
+
+Every route needs a bearer token, except `GET /health` (and the art route, see [Art](#art)).
+
+```
+Authorization: Bearer <token>
+```
+
+Where the token comes from:
+
+- `ROOMENCORE_TOKEN`, if set.
+- Otherwise the server creates a random token on first start and stores it in `<data dir>/token` (mode 600). It is also logged once, at warning level, when it is created.
+
+A missing or wrong token gives `401` with this body:
+
+```json
+{"error": "unauthorized"}
+```
+
+The WebSocket at `/api/v1/ws` takes the token as a `?token=` query parameter instead of a header.
+
+### Conventions
+
+- Queue positions are 0-based.
+- Volumes are integers from 0 to 100.
+- Request bodies are JSON (`Content-Type: application/json`). Responses are JSON, except `204` responses, which have no body.
+- A room id is the Sonos player uid (`RINCON_...`). A group id is the id of its coordinator room, so a group's id equals its `coordinator_id`. Take ids from [`GET /state`](#get-apiv1state).
+- Commands act on the speakers and the response returns once the speaker has accepted them. The new household state arrives on the WebSocket and in the next `GET /state`.
+
+### Errors
+
+A failure the server recognises returns a JSON body with a machine-readable `error` code and a human-readable `detail`:
+
+```json
+{"error": "not_found", "detail": "group nope not found"}
+```
+
+| Status | `error` | Meaning |
+| --- | --- | --- |
+| 400 | `invalid_request` | Well-formed, but not valid now: a position out of range, a bad ref, an unknown search kind. |
+| 400 | `not_supported` | The music provider cannot do this. |
+| 401 | `unauthorized` | Missing or wrong token. Body is `{"error": "unauthorized"}` with no `detail`. |
+| 403 | `not_editable` | The playlist cannot be edited by RoomEncore. |
+| 404 | `not_found` | Unknown room, group or route. For an unknown route `detail` is the request path. |
+| 409 | `needs_link` | A music service needs to be linked before use. |
+| 409 | `provider_not_connected` | The music provider is not connected. |
+| 409 | `provider_auth_expired` | The provider's sign-in has expired; reconnect it. |
+| 409 | `playlist_changed` | The playlist changed since it was read; reload and retry. |
+| 422 | (none) | The request failed validation. Body is FastAPI's `{"detail": [...]}` list, see below. |
+| 502 | `speaker_error` | A speaker failed or could not be reached. |
+| 502 | `service_error` | The music service returned an error. |
+| 503 | `busy` | A music service is rate-limiting; try again later. |
+| 503 | `unavailable` | The server is not running something the feature needs, for example speakers. |
+| 500 | `internal_error` | A RoomEncore error that has no code of its own. |
+
+A few routes, noted where they occur, return a plain `{"detail": "..."}` body instead. Otherwise two cases do not use this body. A wrong HTTP method on a known path gives `405` with FastAPI's default `{"detail": "Method Not Allowed"}`. An unexpected exception in a handler gives `500` with Starlette's plain-text body `Internal Server Error`, not JSON.
+
+Ids in paths should be URL-encoded (`RINCON_A:1` becomes `RINCON_A%3A1`); a `:` may also be left as it is.
+
+A `422` has no `error` code. Its `detail` is a list, one entry per bad field:
+
+```json
+{"detail": [{"type": "less_than_equal", "loc": ["body", "volume"],
+             "msg": "Input should be less than or equal to 100",
+             "input": 101, "ctx": {"le": 100}}]}
+```
+
+Each route below lists the errors it can return, beyond the `401` and `422` that apply to every route with parameters.
+
+## Health and state
+
+### GET /api/v1/health
+
+Liveness check. Needs no token.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| (none) | | | |
+
+```bash
+curl $BASE/health
+```
+
+```json
+{"status": "ok", "version": "0.11.0"}
+```
+
+Errors: none. (`HEAD /api/v1/health` also works and returns the headers only.)
+
+### GET /api/v1/state
+
+The whole household: every room and group, as a snapshot. This is the same object the WebSocket sends in its `state` message.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| (none) | | | |
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" $BASE/state
+```
+
+```json
+{
+  "version": 1,
+  "rooms": {
+    "RINCON_DEMO_A": {
+      "id": "RINCON_DEMO_A", "name": "Living Room", "model": "Fake", "ip": "127.0.0.1",
+      "available": true, "volume": 20, "muted": false, "group_id": "RINCON_DEMO_A",
+      "bass": 0, "treble": 0, "loudness": true, "eq_supported": true
+    }
+  },
+  "groups": {
+    "RINCON_DEMO_A": {
+      "id": "RINCON_DEMO_A", "coordinator_id": "RINCON_DEMO_A",
+      "member_ids": ["RINCON_DEMO_A"], "name": "Living Room", "playback": "stopped",
+      "volume": 20, "muted": false, "track": null, "position_s": null, "position_at": null,
+      "queue_position": null, "queue_version": 0, "shuffle": false, "repeat": "off",
+      "crossfade": false, "sleep_timer_s": null, "sleep_timer_at": null
+    }
+  }
+}
+```
+
+Top level:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `version` | integer | Counts up on every change to the snapshot. |
+| `rooms` | object | Rooms by id. |
+| `groups` | object | Groups by id. |
+
+Room:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `id` | string | Sonos player uid, `RINCON_...`. |
+| `name` | string | The room name set in Sonos. |
+| `model` | string | Speaker model. |
+| `ip` | string | Speaker IP address. |
+| `available` | boolean | `false` when the speaker is offline. |
+| `volume` | integer | 0-100. |
+| `muted` | boolean | |
+| `group_id` | string | The group this room belongs to. |
+| `bass`, `treble` | integer | -10 to 10. |
+| `loudness` | boolean | Loudness compensation. |
+| `eq_supported` | boolean | `false` when the speaker has no EQ. |
+
+Group:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `id` | string | Same as `coordinator_id`. |
+| `coordinator_id` | string | The room that leads the group. |
+| `member_ids` | string[] | All rooms in the group, coordinator included. |
+| `name` | string | The coordinator's name, plus ` + N` for N other members. |
+| `playback` | string | `playing`, `paused`, `stopped` or `transitioning`. |
+| `volume` | integer | Group volume, 0-100. |
+| `muted` | boolean | |
+| `track` | object or null | The current track, see below. |
+| `position_s` | integer or null | Playback position in seconds, as of `position_at`. |
+| `position_at` | number or null | Epoch seconds when `position_s` was read. Add the time since then while `playing`. |
+| `queue_position` | integer or null | 0-based position of the current track in the queue. |
+| `queue_version` | integer | Counts up whenever the queue changes. |
+| `shuffle` | boolean | |
+| `repeat` | string | `off`, `all` or `one`. |
+| `crossfade` | boolean | |
+| `sleep_timer_s` | integer or null | Seconds the sleep timer was set to, or `null`. |
+| `sleep_timer_at` | number or null | Epoch seconds when the timer was set, or `null`. |
+
+Track (also used in the queue):
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `title` | string | |
+| `artist`, `album` | string or null | |
+| `art_url` | string or null | |
+| `duration_s` | integer or null | |
+| `uri` | string or null | The Sonos URI. |
+| `service` | string or null | The music service, when known. |
+| `ref` | string | Added when a connected provider recognises the `uri`. |
+| `raw_ref` | string | Added when no provider does: `sonos:raw:` plus the URL-safe base64 of the `uri`. Accepted wherever a playlist item is added. |
+
+Errors: none beyond `401`.
+
+## Rooms
+
+### POST /api/v1/rooms/{room_id}/volume
+
+Set one room's volume.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `room_id` | string (path) | yes | Room id. |
+| `volume` | integer (body) | yes | 0-100. |
+
+```bash
+curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"volume": 25}' $BASE/rooms/RINCON_DEMO_A/volume
+```
+
+Response: `204`, no body.
+
+Errors: `404 not_found` (unknown room), `422` (volume outside 0-100), `502 speaker_error`.
+
+### POST /api/v1/rooms/{room_id}/mute
+
+Mute or unmute one room.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `room_id` | string (path) | yes | Room id. |
+| `muted` | boolean (body) | yes | `true` to mute. |
+
+```bash
+curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"muted": true}' $BASE/rooms/RINCON_DEMO_A/mute
+```
+
+Response: `204`, no body.
+
+Errors: `404 not_found`, `502 speaker_error`.
+
+### POST /api/v1/rooms/{room_id}/eq
+
+Set a room's bass, treble or loudness. Send at least one; fields you leave out stay as they are.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `room_id` | string (path) | yes | Room id. |
+| `bass` | integer (body) | no | -10 to 10. |
+| `treble` | integer (body) | no | -10 to 10. |
+| `loudness` | boolean (body) | no | Loudness compensation on or off. |
+
+```bash
+curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"bass": 3, "loudness": false}' $BASE/rooms/RINCON_DEMO_A/eq
+```
+
+Response: `204`, no body.
+
+Errors:
+
+- `400 invalid_request`: none of `bass`, `treble`, `loudness` was sent (`"eq needs bass, treble or loudness"`), or the room does not support EQ (`eq_supported` is `false` in the state).
+- `404 not_found`: unknown room.
+- `422`: `bass` or `treble` outside -10 to 10.
+- `502 speaker_error`.
+
+### POST /api/v1/rooms/{room_id}/ungroup
+
+Take a room out of its group. It becomes a group of its own.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `room_id` | string (path) | yes | Room id. |
+
+```bash
+curl -X POST -H "Authorization: Bearer $TOKEN" $BASE/rooms/RINCON_DEMO_B/ungroup
+```
+
+Response: `204`, no body.
+
+Errors: `404 not_found`, `502 speaker_error`.
+
+## Groups and playback
+
+A group id is its coordinator's room id.
+
+### PUT /api/v1/groups
+
+Set the membership of a group. The listed rooms end up together, led by `coordinator_id`; rooms that were in the coordinator's old group but are not listed are dropped from it. If the old leader is left out, the music is handed to the new coordinator rather than the group breaking up.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `coordinator_id` | string (body) | yes | Room that will lead the group. |
+| `member_ids` | string[] (body) | yes | The other rooms. The coordinator may be listed; it is ignored. An empty list makes the coordinator a group of its own. |
+
+```bash
+curl -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"coordinator_id": "RINCON_DEMO_A", "member_ids": ["RINCON_DEMO_B"]}' $BASE/groups
+```
+
+```json
+{"group_id": "RINCON_DEMO_A"}
+```
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `group_id` | string | The id of the resulting group (the coordinator's id). |
+
+Errors: `404 not_found` (a room id is unknown), `422` (a missing field), `502 speaker_error`.
+
+### POST /api/v1/groups/{group_id}/play
+
+Start or resume playback.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `group_id` | string (path) | yes | Group id. |
+
+```bash
+curl -X POST -H "Authorization: Bearer $TOKEN" $BASE/groups/RINCON_DEMO_A/play
+```
+
+Response: `204`, no body.
+
+Errors: `404 not_found` (unknown group), `502 speaker_error`.
+
+### POST /api/v1/groups/{group_id}/pause
+
+Pause playback.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `group_id` | string (path) | yes | Group id. |
+
+```bash
+curl -X POST -H "Authorization: Bearer $TOKEN" $BASE/groups/RINCON_DEMO_A/pause
+```
+
+Response: `204`, no body.
+
+Errors: `404 not_found`, `502 speaker_error`.
+
+### POST /api/v1/groups/{group_id}/next
+
+Skip to the next track in the queue.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `group_id` | string (path) | yes | Group id. |
+
+```bash
+curl -X POST -H "Authorization: Bearer $TOKEN" $BASE/groups/RINCON_DEMO_A/next
+```
+
+Response: `204`, no body.
+
+Errors: `404 not_found`, `502 speaker_error`.
+
+### POST /api/v1/groups/{group_id}/previous
+
+Go back to the previous track.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `group_id` | string (path) | yes | Group id. |
+
+```bash
+curl -X POST -H "Authorization: Bearer $TOKEN" $BASE/groups/RINCON_DEMO_A/previous
+```
+
+Response: `204`, no body.
+
+Errors: `404 not_found`, `502 speaker_error`.
+
+### POST /api/v1/groups/{group_id}/seek
+
+Jump to a position in the current track.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `group_id` | string (path) | yes | Group id. |
+| `position_s` | integer (body) | yes | Seconds from the start, 0 or more. |
+
+```bash
+curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"position_s": 42}' $BASE/groups/RINCON_DEMO_A/seek
+```
+
+Response: `204`, no body.
+
+Errors: `404 not_found`, `422` (negative `position_s`), `502 speaker_error`.
+
+### POST /api/v1/groups/{group_id}/volume
+
+Set the volume of every room in the group to the same value.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `group_id` | string (path) | yes | Group id. |
+| `volume` | integer (body) | yes | 0-100. |
+
+```bash
+curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"volume": 30}' $BASE/groups/RINCON_DEMO_A/volume
+```
+
+Response: `204`, no body.
+
+Errors: `404 not_found`, `422` (volume outside 0-100), `502 speaker_error`.
+
+### POST /api/v1/groups/{group_id}/play-mode
+
+Set shuffle and repeat. Send either or both; a field you leave out stays as it is.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `group_id` | string (path) | yes | Group id. |
+| `shuffle` | boolean (body) | no | Shuffle on or off. |
+| `repeat` | string (body) | no | `off`, `all` or `one`. |
+
+```bash
+curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"shuffle": true, "repeat": "all"}' $BASE/groups/RINCON_DEMO_A/play-mode
+```
+
+Response: `204`, no body.
+
+Errors: `404 not_found`, `422` (`repeat` is not one of the three values), `502 speaker_error`.
+
+### POST /api/v1/groups/{group_id}/crossfade
+
+Turn crossfade on or off.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `group_id` | string (path) | yes | Group id. |
+| `on` | boolean (body) | yes | `true` for crossfade. |
+
+```bash
+curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"on": true}' $BASE/groups/RINCON_DEMO_A/crossfade
+```
+
+Response: `204`, no body.
+
+Errors: `404 not_found`, `502 speaker_error`.
+
+### POST /api/v1/groups/{group_id}/sleep-timer
+
+Set or clear the sleep timer. The speakers pause when it runs out.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `group_id` | string (path) | yes | Group id. |
+| `minutes` | integer or null (body) | yes | 1 to 1439. `0` or `null` clears the timer. The field must be present. |
+
+```bash
+curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"minutes": 30}' $BASE/groups/RINCON_DEMO_A/sleep-timer
+```
+
+Response: `204`, no body. The group's `sleep_timer_s` in the state becomes `1800`.
+
+Errors: `404 not_found`, `422` (`minutes` missing, negative or above 1439), `502 speaker_error`.
+
+## Queue
+
+The queue is the Sonos queue of the group's coordinator. RoomEncore reads and edits it on the speakers and keeps no copy. Positions are 0-based. Whenever the queue changes, the group's `queue_version` goes up and the WebSocket sends a `queue_changed` message.
+
+### GET /api/v1/groups/{group_id}/queue
+
+List the queue, a page at a time.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `group_id` | string (path) | yes | Group id. |
+| `offset` | integer (query) | no | First position to return. Default `0`, minimum 0. |
+| `limit` | integer (query) | no | Page size. Default `100`, 1 to 500. |
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" "$BASE/groups/RINCON_DEMO_A/queue?offset=0&limit=1"
+```
+
+```json
+{
+  "items": [
+    {"position": 0,
+     "track": {"title": "Track 1", "artist": "Fake Artist", "album": null, "art_url": null,
+               "duration_s": 180, "uri": "demo:x1", "service": null,
+               "raw_ref": "sonos:raw:ZGVtbzp4MQ=="}}
+  ],
+  "total": 2,
+  "queue_version": 2
+}
+```
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `items` | object[] | The page. Each has `position` and a `track` (fields as in the [state](#get-apiv1state), with `ref` or `raw_ref`). |
+| `total` | integer | Length of the whole queue. |
+| `queue_version` | integer | The group's queue version when read. |
+
+Errors: `404 not_found`, `422` (`offset` or `limit` out of range), `502 speaker_error`.
+
+### POST /api/v1/groups/{group_id}/queue
+
+Add a Sonos URI to the queue. The speakers do the work in the background, so the response is `202` before the track is queued. A failure then arrives on the WebSocket as `{"type": "error", "group_id": ..., "error": <code>, "detail": ...}`.
+
+For anything from a music provider, prefer [`POST /groups/{group_id}/queue/items`](#post-apiv1groupsgroup_idqueueitems), which takes a ref.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `group_id` | string (path) | yes | Group id. |
+| `uri` | string (body) | yes | The Sonos URI, at least one character. |
+| `metadata` | string or null (body) | no | The DIDL-Lite metadata that goes with the URI. |
+| `mode` | string (body) | yes | `play_now`, `next`, `end` or `replace`, see below. |
+
+Modes:
+
+| Mode | Effect |
+| --- | --- |
+| `play_now` | Insert after the current track and start playing it. |
+| `next` | Insert after the current track. |
+| `end` | Append to the end. |
+| `replace` | Clear the queue, add this, and play it. |
+
+```bash
+curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"uri": "x-sonos-spotify:spotify%3atrack%3a123", "mode": "end"}' \
+  $BASE/groups/RINCON_DEMO_A/queue
+```
+
+```json
+{"accepted": true}
+```
+
+Errors: `404 not_found` is not returned here, because the call returns before the speakers are asked. `422` (missing `uri` or `mode`, unknown `mode`). Later failures (unknown group, a radio stream queued with a mode other than `play_now`, an unreachable speaker) arrive as WebSocket `error` messages with codes `not_found`, `invalid_request` or `speaker_error`.
+
+### POST /api/v1/groups/{group_id}/queue/items
+
+Play or queue an item by its ref (see [Music](#music)). The ref is checked straight away, so a bad ref fails here; the speaker work then runs in the background, as for the route above.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `group_id` | string (path) | yes | Group id. |
+| `ref` | string (body) | yes | `provider:kind:id`, 1 to 500 characters. |
+| `mode` | string (body) | no | `play_now` (default), `next`, `end` or `replace`. Same meanings as above. A station always plays now. |
+| `context` | string or null (body) | no | A ref for the album or playlist `ref` belongs to, up to 500 characters. With `play_now` or `replace`, the whole container is queued and playback jumps to the item. With `next` or `end` it is ignored. |
+| `start` | integer or null (body) | no | 0-based index of the track to start from inside the context. Needs `context`. |
+
+```bash
+curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"ref": "spotify:track:abc", "mode": "play_now", "context": "spotify:album:xyz", "start": 3}' \
+  $BASE/groups/RINCON_DEMO_A/queue/items
+```
+
+```json
+{"accepted": true}
+```
+
+Errors:
+
+- `400 invalid_request`: `ref` or `context` is not a valid ref (`"bad ref: 'bad'"`), or `start` was sent without `context`.
+- `400 not_supported`: the provider cannot play this item.
+- `409 provider_not_connected`, `409 provider_auth_expired`, `409 needs_link`: the ref's provider is not usable.
+- `422`: `ref` empty or too long, `start` negative, unknown `mode`.
+- Later, on the WebSocket: `error` messages for failures at the speaker.
+
+### DELETE /api/v1/groups/{group_id}/queue
+
+Empty the queue. Playback stops.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `group_id` | string (path) | yes | Group id. |
+
+```bash
+curl -X DELETE -H "Authorization: Bearer $TOKEN" $BASE/groups/RINCON_DEMO_A/queue
+```
+
+Response: `204`, no body.
+
+Errors: `404 not_found`, `502 speaker_error`.
+
+### DELETE /api/v1/groups/{group_id}/queue/{position}
+
+Remove one item. Later items move up by one.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `group_id` | string (path) | yes | Group id. |
+| `position` | integer (path) | yes | 0-based position. |
+
+```bash
+curl -X DELETE -H "Authorization: Bearer $TOKEN" $BASE/groups/RINCON_DEMO_A/queue/3
+```
+
+Response: `204`, no body.
+
+Errors: `400 invalid_request` (`"position 9 out of range (queue has 0)"`), `404 not_found`, `422` (`position` is not an integer), `502 speaker_error`.
+
+### POST /api/v1/groups/{group_id}/queue/move
+
+Move an item to another position.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `group_id` | string (path) | yes | Group id. |
+| `from_position` | integer (body) | yes | 0-based position of the item to move. |
+| `to_position` | integer (body) | yes | 0-based position it should end up at. |
+
+```bash
+curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"from_position": 4, "to_position": 0}' $BASE/groups/RINCON_DEMO_A/queue/move
+```
+
+Response: `204`, no body.
+
+Errors: `400 invalid_request` (either position out of range), `404 not_found`, `422` (negative or missing position), `502 speaker_error`.
+
+### POST /api/v1/groups/{group_id}/queue/{position}/play
+
+Jump to an item in the queue and play it.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `group_id` | string (path) | yes | Group id. |
+| `position` | integer (path) | yes | 0-based position. |
+
+```bash
+curl -X POST -H "Authorization: Bearer $TOKEN" $BASE/groups/RINCON_DEMO_A/queue/2/play
+```
+
+Response: `204`, no body.
+
+Errors: `400 invalid_request` (position out of range), `404 not_found`, `422`, `502 speaker_error`.
+
+## Search
+
+Search runs against every connected provider that can search, in parallel, each with a timeout of 2.5 seconds. One slow or failing provider does not sink the others: it shows up as its own group with a `status` other than `ok`. Identical queries are cached for 60 seconds per provider. Providers that are not connected are left out.
+
+### GET /api/v1/search
+
+Search all providers.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `q` | string (query) | yes | Search text, 1 to 200 characters. |
+| `kinds` | string (query) | no | Comma-separated kinds: `track`, `album`, `artist`, `playlist`, `station`, `shelf`. Default `track,album,artist,playlist,station`. |
+| `providers` | string (query) | no | Comma-separated provider ids to search, for example `spotify,apple`. Default: all. |
+| `limit` | integer (query) | no | Items per kind per provider. Default `10`, 1 to 50. |
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" "$BASE/search?q=radiohead&kinds=track,album&limit=5"
+```
+
+```json
+{
+  "groups": [
+    {
+      "provider": "fake",
+      "name": "Fake",
+      "status": "ok",
+      "sections": {
+        "track": [
+          {"ref": "fake:track:t1", "kind": "track", "title": "Track 1",
+           "subtitle": "Fake Artist", "art_url": null, "duration_s": 180, "playable": true,
+           "browsable": false, "editable": false, "provider": "fake"}
+        ],
+        "album": [
+          {"ref": "fake:album:a1", "kind": "album", "title": "Album 1",
+           "subtitle": "Fake Artist", "art_url": null, "duration_s": null, "playable": true,
+           "browsable": true, "editable": false, "provider": "fake"}
+        ]
+      },
+      "next": {}
+    }
+  ]
+}
+```
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `groups` | object[] | One per searched provider, in provider order. |
+| `groups[].provider` | string | Provider id. |
+| `groups[].name` | string | Display name. |
+| `groups[].status` | string | `ok`, `needs_reconnect` (the provider's status is anything but `connected`, for example an expired sign-in), `timeout` or `error`. Any other status has empty `sections`. |
+| `groups[].sections` | object | Items by kind. |
+| `groups[].next` | object | For each kind with more results, a cursor to pass to [`/search/more`](#get-apiv1searchmore). |
+
+Item:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `ref` | string | `provider:kind:id`. Pass it to the queue, playlist and library routes. |
+| `kind` | string | `track`, `album`, `artist`, `playlist`, `station` or `shelf`. |
+| `title` | string | |
+| `subtitle` | string or null | Usually the artist. |
+| `art_url` | string or null | |
+| `duration_s` | integer or null | Tracks only. |
+| `playable` | boolean | Can be sent to the queue. |
+| `browsable` | boolean | Has children, see `GET /music/items/{ref}/children`. |
+| `editable` | boolean | A playlist RoomEncore can edit. |
+| `provider` | string | Provider id. |
+| `entry_id` | string | Only on playlist entries; identifies one entry for removal. |
+
+Errors: `400 invalid_request` (`"unknown kind: foo"`), `422` (`q` missing, empty or too long; `limit` out of range).
+
+### GET /api/v1/search/more
+
+Fetch the next page of one kind from one provider, using a cursor from a search result.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `provider` | string (query) | yes | Provider id, or a ref of that provider. |
+| `kind` | string (query) | yes | One kind, for example `track`. |
+| `q` | string (query) | yes | The same search text, 1 to 200 characters. |
+| `cursor` | string (query) | no | The cursor from `groups[].next[kind]`. Leave out for the first page. |
+| `limit` | integer (query) | no | Page size. Default `50`, 1 to 50. |
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" \
+  "$BASE/search/more?provider=spotify&kind=track&q=radiohead&cursor=CURSOR"
+```
+
+```json
+{
+  "items": [
+    {"ref": "spotify:track:abc", "kind": "track", "title": "Creep",
+     "subtitle": "Radiohead", "art_url": null, "duration_s": 238, "playable": true,
+     "browsable": false, "editable": false, "provider": "spotify"}
+  ],
+  "next": "CURSOR2"
+}
+```
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `items` | object[] | The page, items as above. |
+| `next` | string or null | Cursor for the following page, `null` at the end. |
+
+Errors:
+
+- `400 invalid_request`: `kind` is a single unknown kind.
+- `500`: pass exactly one kind. Several kinds (`track,album`), or an empty `kind`, are not validated and currently fail with a plain-text `500 Internal Server Error`.
+- `400 not_supported`: the provider has no search, or cannot search that kind.
+- `409 provider_not_connected`: the provider is not connected.
+- `422`: `provider`, `kind` or `q` missing; `limit` out of range.
+
+## Suggestions
+
+### GET /api/v1/suggestions
+
+Things you usually play around this time of day. RoomEncore scores plays from the last 90 days by how close they were to the current time (within two hours) and whether they fell on the same kind of day, weekday or weekend, with more weight on recent plays. An item needs plays on at least two different dates, and what is playing now is left out. It uses the time zone from [settings](#settings). With no history the list is empty.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `limit` | integer (query) | no | Most items to return. Default `10`, 1 to 50. |
+| `room_id` | string (query) | no | Only count plays that included this room, and leave out what is playing in its group. |
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" "$BASE/suggestions?limit=5&room_id=RINCON_DEMO_A"
+```
+
+```json
+{
+  "items": [
+    {"ref": "spotify:playlist:morning", "kind": "playlist", "title": "Morning Coffee",
+     "subtitle": null, "art_url": null, "duration_s": null, "playable": true,
+     "browsable": false, "editable": false, "provider": "spotify", "score": 1.842}
+  ]
+}
+```
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `items` | object[] | Best first. Each is an item as in [search](#get-apiv1search) plus `score`. |
+| `items[].score` | number | Fit to the current time, rounded to 3 decimals. Higher is better; only the order is meaningful. |
+
+Errors: `422` (`limit` out of range).
+
+## Music
+
+The provider-based music routes. A music item is addressed by a **ref**, `provider:kind:id` (for example `spotify:album:abc`); the id part may itself contain colons. Provider ids are `apple`, `spotify` and `sonos`. Use refs from [search](#get-apiv1search), the home shelves and the browse routes below. Item objects have the fields listed under [search](#get-apiv1search). A page of items is `{"items": [...], "next": <cursor or null>}`; pass `next` back as `cursor` to get the following page.
+
+In the paths below a `{ref}` may contain `:` and `/`, so the examples leave it as is. A ref that is not `provider:kind:id` with a known kind gives `400 invalid_request` (`bad ref: 'x'`). A provider that is unknown or not connected gives `409 provider_not_connected`.
+
+The last five routes (`/music/search`, `/music/albums/...` and `/music/services/...`) belong to the first music implementation. They take no refs, and are kept for existing clients.
+
+### GET /api/v1/music/providers
+
+The providers, connected or not, so a client can show a Connect button.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| (none) | | | |
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" $BASE/music/providers
+```
+
+```json
+[
+  {"id": "apple", "name": "Apple Music", "status": "connected",
+   "capabilities": ["library", "playlist_edit", "recent", "save", "search"],
+   "library_kinds": ["playlist", "album", "track"], "sonos_account": true},
+  {"id": "sonos", "name": "Sonos", "status": "connected",
+   "capabilities": ["library", "search"], "library_kinds": ["playlist"], "sonos_account": null}
+]
+```
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `id` | string | Provider id. |
+| `name` | string | Display name. |
+| `status` | string | `connected`, `needs_reconnect` (sign-in expired) or `not_connected`. |
+| `capabilities` | string[] | Sorted subset of `library`, `playlist_edit`, `save`, `search`, `stations`, `recommendations`, `recent`. A route that needs a capability the provider lacks gives `400 not_supported`. |
+| `library_kinds` | string[] | The kinds `GET /music/{provider}/library/{kind}` accepts. |
+| `sonos_account` | boolean or null | Whether the matching service is linked in the Sonos app, so speakers can play it. `null` when that does not apply or the speakers could not be asked. |
+
+Errors: none besides `401`.
+
+### GET /api/v1/music/home
+
+The Home shelves: local shelves built from play history, followed by each provider's own shelves.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| (none) | | | |
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" $BASE/music/home
+```
+
+```json
+{
+  "shelves": [
+    {"title": "Fake picks", "provider": "fake",
+     "items": [{"ref": "fake:album:a1", "kind": "album", "title": "Album 1",
+                "subtitle": "Fake Artist", "art_url": null, "duration_s": null,
+                "playable": true, "browsable": true, "editable": false, "provider": "fake"}]}
+  ]
+}
+```
+
+`shelves[].title` is the shelf's English label, `provider` the provider id (`roomencore` for the two local shelves, "Usually played now" and "Recently played", built from play history) and `items` a list of items. A failing history lookup is left out, and a provider that fails or takes more than 5 seconds is skipped, as is an empty shelf, so the call returns `200` with what it has.
+
+Errors: none besides `401`.
+
+### GET /api/v1/music/items/{ref}
+
+One item.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `ref` | string (path) | yes | The item's ref. |
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" $BASE/music/items/spotify:album:abc
+```
+
+```json
+{"ref": "spotify:album:abc", "kind": "album", "title": "Kind of Blue",
+ "subtitle": "Miles Davis", "art_url": null, "duration_s": null, "playable": true,
+ "browsable": true, "editable": false, "provider": "spotify"}
+```
+
+Errors: `400 invalid_request` (bad ref), `400 not_supported`, `409 provider_not_connected`, `409 provider_auth_expired`, `409 needs_link`, `502 service_error`, `503 busy`.
+
+### GET /api/v1/music/items/{ref}/children
+
+The items inside an item: an album's tracks, a playlist's entries, an artist's albums. Playlist entries carry an `entry_id` for [removing](#delete-apiv1musicplaylistsrefitems) and [reordering](#put-apiv1musicplaylistsreforder).
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `ref` | string (path) | yes | The parent item's ref. |
+| `cursor` | string (query) | no | `next` from the previous page. Leave out for the first page. |
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" $BASE/music/items/fake:playlist:p1/children
+```
+
+```json
+{
+  "items": [
+    {"ref": "fake:track:t1", "kind": "track", "title": "Track 1", "subtitle": "Fake Artist",
+     "art_url": null, "duration_s": 180, "playable": true, "browsable": false,
+     "editable": false, "provider": "fake", "entry_id": "e1"}
+  ],
+  "next": null
+}
+```
+
+Errors: as for [`GET /music/items/{ref}`](#get-apiv1musicitemsref).
+
+### GET /api/v1/music/{provider}/library/{kind}
+
+The signed-in user's saved items of one kind.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `provider` | string (path) | yes | Provider id. |
+| `kind` | string (path) | yes | One of the provider's `library_kinds`, for example `playlist`, `album` or `track`. |
+| `cursor` | string (query) | no | `next` from the previous page. |
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" $BASE/music/apple/library/playlist
+```
+
+Response: a page, `{"items": [...], "next": ...}`, as for children.
+
+Errors: `400 not_supported` (the provider has no library, or none of that kind: `"Fake has no artist library"`), `409 provider_not_connected`, `409 provider_auth_expired`, `502 service_error`, `503 busy`.
+
+### PUT /api/v1/music/library/{ref}
+
+Save an item (album, playlist, track...) to the user's library.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `ref` | string (path) | yes | The item to save. |
+
+```bash
+curl -X PUT -H "Authorization: Bearer $TOKEN" $BASE/music/library/spotify:album:abc
+```
+
+Response: `204`, no body.
+
+Errors: `400 invalid_request` (bad ref), `400 not_supported` (the provider cannot save), `409 provider_not_connected`, `409 provider_auth_expired`, `502 service_error`, `503 busy`.
+
+### DELETE /api/v1/music/library/{ref}
+
+Remove an item from the user's library. Same parameters and errors as [`PUT /music/library/{ref}`](#put-apiv1musiclibraryref).
+
+```bash
+curl -X DELETE -H "Authorization: Bearer $TOKEN" $BASE/music/library/spotify:album:abc
+```
+
+Response: `204`, no body.
+
+### POST /api/v1/music/{provider}/playlists
+
+Create an empty playlist.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `provider` | string (path) | yes | Provider id. It must have the `playlist_edit` capability. |
+| `name` | string (body) | yes | 1 to 200 characters. |
+
+```bash
+curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"name": "Road trip"}' $BASE/music/spotify/playlists
+```
+
+Response: `201` with the new playlist as an item.
+
+```json
+{"ref": "spotify:playlist:xyz", "kind": "playlist", "title": "Road trip", "subtitle": null,
+ "art_url": null, "duration_s": null, "playable": true, "browsable": true, "editable": true,
+ "provider": "spotify"}
+```
+
+Errors: `400 not_supported`, `409 provider_not_connected`, `409 provider_auth_expired`, `422` (name missing, empty or too long), `502 service_error`, `503 busy`.
+
+### POST /api/v1/music/playlists/{ref}/items
+
+Add tracks to a playlist. A track already in the playlist is still added; it is reported in `duplicates` so the client can warn.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `ref` | string (path) | yes | The playlist's ref. |
+| `refs` | string[] (body) | yes | Track refs to add, 1 to 1000. |
+| `position` | integer or null (body) | no | 0-based position to insert at, 0 or more. Leave out to append. A position past the end appends. |
+
+```bash
+curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"refs": ["spotify:track:abc"], "position": 0}' \
+  $BASE/music/playlists/spotify:playlist:xyz/items
+```
+
+```json
+{"duplicates": ["spotify:track:abc"]}
+```
+
+`duplicates` lists the refs from the request that were in the playlist already, in request order, without repeats; it is empty if there are none. The server then sends a `playlist_changed` WebSocket message.
+
+Errors: `400 invalid_request` (a bad ref), `403 not_editable` (not a playlist, or not one RoomEncore can edit), `409 provider_not_connected`, `409 provider_auth_expired`, `422` (empty `refs`, more than 1000, negative `position`), `502 service_error`, `503 busy`.
+
+### DELETE /api/v1/music/playlists/{ref}/items
+
+Remove entries from a playlist. The request has a JSON body even though it is a `DELETE`.
+
+Entries are checked against the playlist as it is now. Anything that does not match, or an entry id that appears on more than one row, is refused rather than guessed at.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `ref` | string (path) | yes | The playlist's ref. |
+| `entries` | string[] (body) | yes | `entry_id`s from [`children`](#get-apiv1musicitemsrefchildren), 1 to 1000. |
+
+```bash
+curl -X DELETE -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"entries": ["e2"]}' $BASE/music/playlists/fake:playlist:p1/items
+```
+
+Response: `204`, no body. A `playlist_changed` WebSocket message follows.
+
+Errors: `403 not_editable`, `409 playlist_changed` (the playlist is not as the client saw it; reload and retry), `409 provider_not_connected`, `409 provider_auth_expired`, `422`, `502 service_error`, `503 busy`.
+
+### PUT /api/v1/music/playlists/{ref}/order
+
+Set a playlist's order.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `ref` | string (path) | yes | The playlist's ref. |
+| `entries` | string[] (body) | yes | Every `entry_id` of the playlist, exactly once, in the new order. 1 to 1000. |
+
+```bash
+curl -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"entries": ["e2", "e1", "e3"]}' $BASE/music/playlists/fake:playlist:p1/order
+```
+
+Response: `204`, no body. A `playlist_changed` WebSocket message follows.
+
+Errors: `403 not_editable`, `409 playlist_changed` (the list of entries does not match the playlist now), `409 provider_not_connected`, `409 provider_auth_expired`, `422`, `502 service_error`, `503 busy`.
+
+### PATCH /api/v1/music/playlists/{ref}
+
+Rename a playlist.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `ref` | string (path) | yes | The playlist's ref. |
+| `name` | string (body) | yes | New name, 1 to 200 characters. |
+
+```bash
+curl -X PATCH -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"name": "Road trip 2"}' $BASE/music/playlists/spotify:playlist:xyz
+```
+
+Response: `204`, no body. A `playlist_changed` WebSocket message follows.
+
+Errors: `403 not_editable`, `409 provider_not_connected`, `409 provider_auth_expired`, `422`, `502 service_error`, `503 busy`.
+
+### DELETE /api/v1/music/playlists/{ref}
+
+Delete a playlist.
+
+```bash
+curl -X DELETE -H "Authorization: Bearer $TOKEN" $BASE/music/playlists/spotify:playlist:xyz
+```
+
+Response: `204`, no body. A `playlist_changed` WebSocket message follows. Errors: as for rename, without the `422` on the body.
+
+### POST /api/v1/music/accounts/{provider}/connect
+
+Start connecting a provider account. The flow differs by provider, so the body and the reply do too. The reply always has a `step` that says what the client does next.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `provider` | string (path) | yes | `apple`, `spotify` or `sonos`. Anything else is `404 not_found` (`unknown provider: x`). |
+| body | object | yes | A JSON object. Contents depend on the provider, below. A body that is not a JSON object gives `400 invalid_request` (`body must be a JSON object`). It is read raw, so a rejected paste is never echoed back in an error. |
+
+| Provider | Body | Reply |
+| --- | --- | --- |
+| `apple` | `{"user_token": "<Music User Token>"}` | `{"step": "done", "storefront": "us"}`. Finished in one call. A token Apple does not accept gives `400 invalid_request`. |
+| `spotify` with `client_id` | `{"client_id": "<your Spotify app's client id>"}` | `{"step": "paste_url", "url": "https://accounts.spotify.com/authorize?..."}`. Open the URL, sign in, then send the address the browser ends up on to [`complete`](#post-apiv1musicaccountsprovidercomplete). |
+| `spotify` without `client_id` | `{}` | `{"step": "open_url", "url": "<Sonos link URL>"}`. Open it to link Spotify through Sonos (search only), then call `complete` with `{}`. |
+| `sonos` | | `400 not_supported`: nothing to connect. |
+
+```bash
+curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"client_id": "0123abcd"}' $BASE/music/accounts/spotify/connect
+```
+
+```json
+{"step": "paste_url", "url": "https://accounts.spotify.com/authorize?client_id=0123abcd&..."}
+```
+
+Errors: `400 invalid_request` (not a JSON object; `client_id` or `user_token` missing; Apple rejects the token), `400 not_supported`, `404 not_found` (unknown provider), `502 speaker_error` (the Sonos link could not be started), `502 service_error` or `503 busy` (the service could not be reached).
+
+### POST /api/v1/music/accounts/{provider}/complete
+
+Finish connecting. Same path and body rules as [`connect`](#post-apiv1musicaccountsproviderconnect).
+
+| Provider | Body | Reply |
+| --- | --- | --- |
+| `spotify` (after `paste_url`) | `{"redirect_url": "<the full address the browser ended up on>"}` | `{"step": "done"}` |
+| `spotify` (after `open_url`) | `{}` | `{"step": "done"}` |
+| `apple`, `sonos` | | `400 not_supported`: `apple` finishes in `connect`. |
+
+```bash
+curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"redirect_url": "http://127.0.0.1:8888/callback?code=AQD...&state=xyz"}' \
+  $BASE/music/accounts/spotify/complete
+```
+
+```json
+{"step": "done"}
+```
+
+On `done` the server sends a `music_accounts_changed` WebSocket message.
+
+Errors: `400 invalid_request` (not a JSON object; no sign-in started; the address is not from this sign-in, was not approved or has no code; Spotify did not accept the sign-in, so check the client id; the Sonos link was not finished), `400 not_supported`, `404 not_found`, `502 service_error` (Spotify unreachable).
+
+### DELETE /api/v1/music/accounts/{provider}
+
+Disconnect a provider: RoomEncore's stored sign-in is deleted. A Sonos-app link is left alone.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `provider` | string (path) | yes | Provider id. |
+| `which` | string (query) | no | Reserved, ignored by the built-in providers. |
+
+```bash
+curl -X DELETE -H "Authorization: Bearer $TOKEN" $BASE/music/accounts/spotify
+```
+
+Response: `204`, no body. A `music_accounts_changed` WebSocket message follows. Errors: `400 not_supported` (`sonos` has nothing to disconnect), `404 not_found` (unknown provider).
+
+### GET /api/v1/music/search
+
+The first music implementation's search, one section per service, without refs. Use [`GET /search`](#get-apiv1search) for new work. Items are Sonos media items, see [Library](#library).
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `q` | string (query) | yes | Search text, 1 to 200 characters. |
+| `kinds` | string (query) | no | Comma-separated: `track`, `album`, `playlist`, `favorite`, `station`. Default `track,album,playlist`. |
+| `limit` | integer (query) | no | Default `20`, 1 to 50. |
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" "$BASE/music/search?q=demo&kinds=album"
+```
+
+```json
+{"sections": [
+  {"service": "Spotify",
+   "items": [{"id": "demo-album", "title": "Demo Album", "subtitle": "Demo Artist",
+              "art_url": null, "kind": "album", "service": "Spotify", "uri": "demo:demo-album",
+              "metadata": null, "queueable": true}]},
+  {"service": "Apple Music", "items": [], "error": "relink"}
+]}
+```
+
+A section that failed has empty `items` and an `error`: `relink`, `busy`, `timeout` or `unavailable`.
+
+Errors: `422` (`q` missing or too long, `limit` out of range, an unknown kind: here the body is `{"detail": "unknown kind"}`).
+
+### GET /api/v1/music/albums/{service}/{album_id}
+
+An album and its tracks, from the first music implementation.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `service` | string (path) | yes | The service's display name, for example `Spotify` or `Apple%20Music`. |
+| `album_id` | string (path) | yes | The album's id, as in a search result's `id`. |
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" $BASE/music/albums/Spotify/demo-album
+```
+
+```json
+{"album": {"id": "demo-album", "title": "Demo Album", "subtitle": "Demo Artist",
+           "art_url": null, "kind": "album", "service": "Spotify", "uri": "demo:demo-album",
+           "metadata": null, "queueable": true},
+ "tracks": [{"id": "demo-t1", "title": "Demo Track 1", "subtitle": "Demo Artist",
+             "art_url": null, "kind": "track", "service": "Spotify", "uri": "demo:demo-t1",
+             "metadata": null, "queueable": true}]}
+```
+
+Errors: `404 not_found` (unknown service or album), `409 needs_link`, `502 speaker_error` (the service could not be reached), `503 busy`.
+
+### GET /api/v1/music/services
+
+The services of the first music implementation and whether each is linked.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| (none) | | | |
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" $BASE/music/services
+```
+
+```json
+[{"name": "Apple Music", "kind": "catalogue", "linked": true},
+ {"name": "Spotify", "kind": "smapi", "linked": false}]
+```
+
+`kind` is `smapi` for a service that is linked through Sonos (needs [`link`](#post-apiv1musicservicesnamelink)), `catalogue` for one that needs no linking (`linked` is then always `true`).
+
+Errors: none besides `401`.
+
+### POST /api/v1/music/services/{name}/link
+
+Start linking a Sonos-linked service. Returns a URL to open.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `name` | string (path) | yes | The service's display name from [`/music/services`](#get-apiv1musicservices). |
+
+```bash
+curl -X POST -H "Authorization: Bearer $TOKEN" $BASE/music/services/Spotify/link
+```
+
+```json
+{"url": "https://link.example/code"}
+```
+
+Errors: `400 invalid_request` (`Apple Music does not need linking`), `404 not_found` (unknown service), `502 speaker_error` (the link could not be started).
+
+### POST /api/v1/music/services/{name}/link/complete
+
+Finish linking after the user has opened the URL from [`link`](#post-apiv1musicservicesnamelink).
+
+```bash
+curl -X POST -H "Authorization: Bearer $TOKEN" $BASE/music/services/Spotify/link/complete
+```
+
+```json
+{"linked": true}
+```
+
+Errors: `400 invalid_request` (`Apple Music does not need linking`; or `link not pending or not finished yet`), `404 not_found` (unknown service), `502 speaker_error`.
+
+## Library
+
+Sonos favourites and Sonos playlists (the household's own, held by the speakers). These are plain Sonos items, without refs. For music-service playlists use [Music](#music).
+
+A Sonos item:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `id` | string | Sonos item id. |
+| `title` | string | |
+| `subtitle` | string or null | |
+| `art_url` | string or null | Often `http://<speaker>:1400/...`, which an https page cannot load; see [`GET /art`](#get-apiv1art). |
+| `kind` | string | `favorite`, `playlist`, `station`, `album` or `track`. |
+| `service` | string | Service name, for example `Sonos`. |
+| `uri` | string | Sonos URI. |
+| `metadata` | string or null | DIDL-Lite XML to send with `uri`. |
+| `queueable` | boolean | `false` for radio stations and similar: they can only be played with the `play_now` mode. |
+
+### GET /api/v1/library/favorites
+
+The Sonos favourites.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| (none) | | | |
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" $BASE/library/favorites
+```
+
+```json
+{"items": [{"id": "FV:2/1", "title": "Jazz FM", "subtitle": null,
+            "art_url": "http://192.168.1.20:1400/getaa?s=1&u=x-sonosapi-radio%3ajazz",
+            "kind": "favorite", "service": "Sonos", "uri": "x-sonosapi-radio:jazz",
+            "metadata": "<DIDL-Lite/>", "queueable": false}]}
+```
+
+Errors: `502 speaker_error`, `503 unavailable` (no speaker backend).
+
+### GET /api/v1/library/playlists
+
+The Sonos playlists.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" $BASE/library/playlists
+```
+
+```json
+{"items": [{"id": "SQ:1", "title": "Road", "subtitle": null, "art_url": null,
+            "kind": "playlist", "service": "Sonos", "uri": "SQ:1", "metadata": null,
+            "queueable": true}]}
+```
+
+Errors: as for favourites.
+
+### POST /api/v1/library/playlists
+
+Create an empty Sonos playlist.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `title` | string (body) | yes | Not blank; surrounding spaces are trimmed. |
+
+```bash
+curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"title": "Road"}' $BASE/library/playlists
+```
+
+Response: `201`.
+
+```json
+{"id": "SQ:1"}
+```
+
+Errors: `422` (`title` missing or blank), `502 speaker_error`.
+
+### GET /api/v1/library/playlists/{playlist_id}/items
+
+The items of a Sonos playlist, one page at a time, as Sonos items.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `playlist_id` | string (path) | yes | The playlist's `id`, for example `SQ:1`. |
+| `offset` | integer (query) | no | Index of the first item. Default `0`. |
+| `limit` | integer (query) | no | Default `100`, 1 to 500. |
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" "$BASE/library/playlists/SQ:1/items?limit=50"
+```
+
+```json
+{"items": [{"id": "SQ:1/0", "title": "Song", "subtitle": "Band", "art_url": null,
+            "kind": "track", "service": "Sonos", "uri": "x-file-cifs://nas/song.mp3",
+            "metadata": "<DIDL-Lite/>", "queueable": true}],
+ "total": 1}
+```
+
+`total` is the playlist's full length, whatever `offset` and `limit` are.
+
+Errors: `404 not_found` (unknown playlist), `422` (`offset` or `limit` out of range), `502 speaker_error`.
+
+### POST /api/v1/library/playlists/{playlist_id}/items
+
+Add one item to a Sonos playlist. Give either a `uri`, or a queue position to copy the item from.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `playlist_id` | string (path) | yes | The playlist's `id`. |
+| `uri` | string (body) | one form | The Sonos URI to add, at least one character. |
+| `metadata` | string or null (body) | no | DIDL-Lite for the `uri`. Only with `uri`. |
+| `group_id` | string (body) | other form | Group whose queue to copy from. Use with `queue_position`. |
+| `queue_position` | integer (body) | other form | 0-based queue position to copy, 0 or more. |
+
+Send `uri` (with optional `metadata`), or both `group_id` and `queue_position`. Any other mix is a `422`.
+
+```bash
+curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"group_id": "RINCON_DEMO_A", "queue_position": 2}' \
+  $BASE/library/playlists/SQ:1/items
+```
+
+Response: `204`, no body.
+
+Errors: `400 invalid_request` (`queue_position` past the end of the queue), `404 not_found` (unknown playlist or group), `422` (neither form, both forms, or half of the queue form), `502 speaker_error`.
+
+## Media
+
+### GET /api/v1/media
+
+Favourites, playlists, recent plays and suggestions in one call, each ready to play. It is the same data as the Home Assistant action `roomencore.get_media` and the `custom:roomencore-media` card. The query, the two item shapes and the error rules are in [Media lists for dashboards](integration.md#media-lists-for-dashboards); they are not repeated here.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `sections` | string (query) | no | Comma-separated: `favorites`, `playlists`, `recent`, `suggestions`. Default `favorites,playlists,recent`. |
+| `limit` | integer (query) | no | Items per section. Default `12`, 1 to 50. |
+| `room_id` | string (query) | no | Narrows `recent` and `suggestions` to plays that included this room. |
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" "$BASE/media?sections=favorites,recent&limit=6"
+```
+
+```json
+{"sections": [
+  {"id": "favorites", "title": "Favourites", "items": []},
+  {"id": "recent", "title": "Recently played", "items": []}
+]}
+```
+
+A section that fails or takes more than 5 seconds comes back as `{"id": ..., "title": ..., "items": [], "error": "unavailable"}` and does not fail the call.
+
+Errors: `422` (an unknown section name, with a plain body `{"detail": "unknown section: foo"}`; `limit` out of range).
+
+## Scenes
+
+A scene saves a set of rooms with volumes, optionally a source and play settings. Playing a scene groups the rooms, sets the volumes and starts the source. An id is made from the name (`Evening` gives `evening`, a second one `evening-2`).
+
+A scene:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `id` | string | Made by the server. |
+| `name` | string | Not blank. |
+| `rooms` | object[] | At least one. Each has `room_id` (string), `volume` (integer 0-100), and `bass`, `treble` (integers -10 to 10, or `null` to leave alone) and `loudness` (boolean or `null`). A room may appear once. |
+| `coordinator_room_id` | string | The room that leads the group. It must be one of `rooms`. |
+| `source` | object or null | What to play, or `null` to keep what is playing. See below. |
+| `shuffle` | boolean | Default `false`. |
+| `repeat` | string | `off` (default), `all` or `one`. |
+| `crossfade` | boolean or null | `null` leaves it alone. |
+| `sleep_timer_min` | integer or null | 1 to 1439 minutes. Set last, so the countdown starts when the scene has started. |
+
+Source: the item fields from [Library](#library) (`id`, `title`, `kind`, `service`, `uri`, required; `subtitle`, `art_url`, `metadata`, `queueable` optional), with `kind` one of `favorite`, `playlist` or `station`. Any other kind is `400 invalid_request`. Room ids are not checked when a scene is saved; rooms that are missing or unavailable are skipped when it plays.
+
+### GET /api/v1/scenes
+
+All scenes, ordered by name.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| (none) | | | |
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" $BASE/scenes
+```
+
+```json
+[{"id": "evening", "name": "Evening",
+  "rooms": [{"room_id": "RINCON_DEMO_A", "volume": 30, "bass": null, "treble": null,
+             "loudness": null}],
+  "coordinator_room_id": "RINCON_DEMO_A", "source": null, "shuffle": false,
+  "repeat": "off", "crossfade": null, "sleep_timer_min": null}]
+```
+
+Errors: none besides `401`.
+
+### POST /api/v1/scenes
+
+Create a scene. The body is a scene without `id`.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `name` | string | yes | |
+| `rooms` | object[] | yes | |
+| `coordinator_room_id` | string | yes | |
+| `source` | object or null | no | |
+| `shuffle` | boolean | no | Default `false`. |
+| `repeat` | string | no | Default `off`. |
+| `crossfade` | boolean or null | no | |
+| `sleep_timer_min` | integer or null | no | |
+
+```bash
+curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"name": "Evening", "rooms": [{"room_id": "RINCON_DEMO_A", "volume": 30}],
+       "coordinator_room_id": "RINCON_DEMO_A", "repeat": "all", "sleep_timer_min": 30}' \
+  $BASE/scenes
+```
+
+Response: `201` with the scene, as in the list. A `scenes_changed` WebSocket message follows.
+
+Errors: `400 invalid_request` (`scene name is empty`, `scene needs at least one room`, `volume must be 0-100`, `bass must be between -10 and 10`, `sleep timer must be 1-1439 minutes`, `scene lists a room twice`, `coordinator must be one of the scene rooms`, `scene source must be a favorite, playlist or station`), `422` (missing field, `repeat` not `off`, `all` or `one`).
+
+### PUT /api/v1/scenes/{scene_id}
+
+Replace a scene. The body is the same as for create, and every field is replaced: a field left out goes back to its default.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `scene_id` | string (path) | yes | |
+
+```bash
+curl -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"name": "Evening", "rooms": [{"room_id": "RINCON_DEMO_A", "volume": 25}],
+       "coordinator_room_id": "RINCON_DEMO_A"}' $BASE/scenes/evening
+```
+
+Response: `200` with the scene. The id does not change when the name does. A `scenes_changed` WebSocket message follows.
+
+Errors: `400 invalid_request` (as for create), `404 not_found` (`unknown scene x`), `422`.
+
+### DELETE /api/v1/scenes/{scene_id}
+
+Delete a scene.
+
+```bash
+curl -X DELETE -H "Authorization: Bearer $TOKEN" $BASE/scenes/evening
+```
+
+Response: `204`, no body. A `scenes_changed` WebSocket message follows. Errors: `404 not_found`.
+
+An automation that plays the deleted scene fails when it runs.
+
+### POST /api/v1/scenes/{scene_id}/play
+
+Play a scene. The response comes back at once and the speakers do the work in the background.
+
+```bash
+curl -X POST -H "Authorization: Bearer $TOKEN" $BASE/scenes/evening/play
+```
+
+Response: `202`.
+
+```json
+{"accepted": true}
+```
+
+If playing fails (none of the rooms is available, a speaker cannot be reached), the failure arrives on the WebSocket as an [`error`](#error) message for the scene's coordinator group. Volume, EQ, crossfade and sleep timer failures are skipped without an error; the rest of the scene still plays.
+
+Errors: `404 not_found` (unknown scene). Later failures arrive as WebSocket `error` messages.
+
+## Automations
+
+An automation is triggers (any one starts it), conditions (all must hold) and actions (run in order). The ids work like scene ids (`Morning` gives `morning`; `automation` if the name has no letters or digits).
+
+An automation:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `id` | string | Made by the server. |
+| `name` | string | Not blank. |
+| `enabled` | boolean | Default `true`. A disabled automation never fires from a trigger; it can still be run by hand. |
+| `cooldown_s` | integer | Seconds before a trigger can start it again. Default `60`, 0 or more. |
+| `triggers` | object[] | Each has a `type` and that type's fields. May be empty (run by hand only). |
+| `conditions` | object[] | Each has a `type` and fields. May be empty. |
+| `actions` | object[] | At least one. |
+| `last_run` | object or null | Only in responses: the latest real run, see [run log](#get-apiv1automationsaidruns). `null` when it never ran. Skips do not count. |
+
+The types and their fields are listed by [`GET /automations/catalog`](#get-apiv1automationscatalog). Each field has a `kind` that sets what value it takes:
+
+| `kind` | Value |
+| --- | --- |
+| `room` | A room id, non-empty string. |
+| `rooms` | A list of room ids. |
+| `scene` | A scene id. |
+| `playlist` | A playlist id or URI. |
+| `automation` | An automation id. |
+| `time` | `"HH:MM"`, 24-hour, in the server's [time zone](#get-apiv1settings). |
+| `weekdays` | A list of integers 0-6, Monday is 0. Empty or left out means every day for the `time` trigger. |
+| `number` | A number inside the field's `min` and `max`, if it has them. |
+| `enum` | One of the field's `options`. |
+| `text` | A string. |
+| `bool` | `true` or `false`. |
+| `source` | An object with at least a `uri` string; also `id`, `title`, `subtitle`, `art_url`, `kind`, `service`, `metadata`, `queueable`. |
+
+The built-in types:
+
+| Kind | `type` | What it does |
+| --- | --- | --- |
+| trigger | `time` | At `at`, on `weekdays`. |
+| trigger | `sun` | At `event` (`sunrise` or `sunset`) plus `offset_min` (-720 to 720). Needs a [location](#put-apiv1settingslocation). |
+| trigger | `playback` | A `room` `started` or `stopped` playing; with `for_min` (1-1440) only once it has been in that state that long. |
+| trigger | `volume_above` | A room's volume goes above `level` (0-100). |
+| trigger | `source` | A room switches to a source `kind`: `tv`, `line_in`, `radio` or `service`. |
+| trigger | `track` | A song starts whose `field` (`title`, `artist` or `album`) contains `match` (not blank). `room` is optional. |
+| trigger | `playlist` | A playlist (`playlist_id`) starts, in `room` if given. `playlist_title` is for display. |
+| trigger | `manual` | Never fires by itself. |
+| condition | `time_window` | The time is from `from` up to, not including, `to`. If `to` is before `from` the window crosses midnight. |
+| condition | `weekdays` | Today is in `days`. |
+| condition | `room_playing` | `room` is playing (`playing` true) or not (false). |
+| action | `play_scene` | Play `scene_id`. |
+| action | `play_source` | Group `rooms` and play `source`. |
+| action | `pause` | Pause `rooms`, or everything if left out. |
+| action | `set_volume` | Set `rooms` to `volume`, or change by `delta` (-100 to 100). Give exactly one of the two. `fade_s` (0-600) fades. |
+| action | `mute` | Mute or unmute `rooms` (`muted`). |
+| action | `group` | Make `members` join `coordinator`. |
+| action | `ungroup` | Take `rooms` out of their groups. If left out, every group member leaves; each group's main room stays. |
+| action | `restore_grouping` | Put the rooms back into the groups the most recent `ungroup` action broke up. The server remembers that one grouping, not one per run. |
+| action | `wait` | Wait `seconds` (0-3600). |
+| action | `run_automation` | Run `automation_id`. It cannot run itself (directly or through another), and may nest at most 3 levels deep. |
+| action | `sleep_timer` | Set `rooms` to `minutes` (0-1439; 0 clears). |
+
+Rooms that are missing or unavailable when an action runs are skipped. The run still counts as `ok`, and the skipped rooms are named in its `error`: `skipped unavailable rooms: RINCON_X`.
+
+How a trigger starts an automation (a run started by hand ignores all of this). A disabled automation is never looked at. Then, in this order: if it is already running, or finished less than 2 seconds ago, the trigger is dropped and nothing is recorded; if [away mode](#put-apiv1settingsaway) is on, it is skipped; if the cooldown has not passed, it is skipped; if a condition is not met, it is skipped. A **skip** is recorded in the [run log](#get-apiv1automationsaidruns) with its reason. Otherwise the actions run.
+
+### GET /api/v1/automations/catalog
+
+The trigger, condition and action types, so an editor can draw its forms.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| (none) | | | |
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" $BASE/automations/catalog
+```
+
+```json
+{
+  "triggers": [
+    {"type": "time", "label": "At a time", "needs_location": false,
+     "fields": [{"name": "at", "kind": "time", "required": true, "label": "Time"},
+                {"name": "weekdays", "kind": "weekdays", "required": false, "label": "Days"}]},
+    {"type": "sun", "label": "Sunrise or sunset", "needs_location": true,
+     "fields": [{"name": "event", "kind": "enum", "required": true, "label": "Event",
+                 "options": ["sunrise", "sunset"]},
+                {"name": "offset_min", "kind": "number", "required": false,
+                 "label": "Offset (minutes)", "min": -720, "max": 720}]}
+  ],
+  "conditions": [],
+  "actions": []
+}
+```
+
+(Shortened: the real answer lists every type.) A field has `name`, `kind` (see above), `required`, `label` and, when they apply, `options`, `min` and `max`. `needs_location` is `true` for types that only work once a location is set.
+
+Errors: none besides `401`.
+
+### GET /api/v1/automations
+
+All automations, ordered by name, each with `last_run`.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" $BASE/automations
+```
+
+```json
+[{"id": "morning", "name": "Morning", "enabled": true, "cooldown_s": 60,
+  "triggers": [{"type": "time", "at": "07:00", "weekdays": [0, 1, 2, 3, 4]}],
+  "conditions": [{"type": "time_window", "from": "06:00", "to": "09:00"}],
+  "actions": [{"type": "set_volume", "rooms": ["RINCON_DEMO_A"], "volume": 20}],
+  "last_run": {"at": 1795677374.295, "trigger": "manual", "ok": true, "error": null,
+               "skipped": null}}]
+```
+
+Errors: none besides `401`.
+
+### POST /api/v1/automations
+
+Create an automation. The body is an automation without `id` and `last_run`; its items are not checked against rooms, scenes or playlists, only for shape.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `name` | string | yes | Not blank. |
+| `triggers` | object[] | no | |
+| `conditions` | object[] | no | |
+| `actions` | object[] | yes | At least one. |
+| `enabled` | boolean | no | Default `true`. |
+| `cooldown_s` | integer | no | Default `60`. |
+
+```bash
+curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"name": "Morning",
+       "triggers": [{"type": "time", "at": "07:00", "weekdays": [0, 1, 2, 3, 4]}],
+       "actions": [{"type": "set_volume", "rooms": ["RINCON_DEMO_A"], "volume": 20}]}' \
+  $BASE/automations
+```
+
+Response: `201` with the automation, `last_run` `null`. An `automations_changed` WebSocket message follows.
+
+Errors: `400 invalid_request` with a `detail` that names the problem (`automation name is empty`, `automation needs at least one action`, `unknown action type nope`, `set_volume needs exactly one of volume or delta`, `time: missing field at`, `field at: invalid value`, `cooldown_s must be a whole number ≥ 0`, `enabled must be true or false`, `triggers must be a list`, `actions entry needs a type`), `422` (the body is not a JSON object).
+
+### GET /api/v1/automations/{aid}
+
+One automation, with `last_run`.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `aid` | string (path) | yes | Automation id. |
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" $BASE/automations/morning
+```
+
+Response: `200`, as one element of the list. Errors: `404 not_found` (`unknown automation x`).
+
+### PUT /api/v1/automations/{aid}
+
+Replace an automation. The body is as for create. The one difference: if `enabled` is left out, the stored value stays, where for create it would be `true`. Everything else that is left out goes back to its default.
+
+```bash
+curl -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"name": "Morning", "cooldown_s": 300,
+       "actions": [{"type": "set_volume", "rooms": ["RINCON_DEMO_A"], "volume": 20}]}' \
+  $BASE/automations/morning
+```
+
+Response: `200` with the automation. The id stays when the name changes. An `automations_changed` WebSocket message follows.
+
+Errors: `400 invalid_request` (as for create), `404 not_found`, `422`.
+
+### PUT /api/v1/automations/{aid}/enabled
+
+Turn an automation on or off, leaving the rest as it is.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `aid` | string (path) | yes | Automation id. |
+| `enabled` | boolean (body) | yes | |
+
+```bash
+curl -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"enabled": false}' $BASE/automations/morning/enabled
+```
+
+Response: `200` with the automation. An `automations_changed` WebSocket message follows.
+
+Errors: `404 not_found`, `422` (`enabled` missing or not a boolean).
+
+### POST /api/v1/automations/{aid}/duplicate
+
+Copy an automation. The copy is named `<name> copy` and is disabled.
+
+```bash
+curl -X POST -H "Authorization: Bearer $TOKEN" $BASE/automations/morning/duplicate
+```
+
+Response: `201` with the copy (`id` `morning-copy`, `enabled` `false`, `last_run` `null`). An `automations_changed` WebSocket message follows.
+
+Errors: `404 not_found`.
+
+### DELETE /api/v1/automations/{aid}
+
+Delete an automation and its run log.
+
+```bash
+curl -X DELETE -H "Authorization: Bearer $TOKEN" $BASE/automations/morning
+```
+
+Response: `204`, no body. An `automations_changed` WebSocket message follows. Errors: `404 not_found`.
+
+### POST /api/v1/automations/{aid}/run
+
+Run an automation now, in the background. It ignores `enabled`, away mode, cooldown and conditions. The run is logged with the trigger `manual` and an `automation_ran` WebSocket message follows when it ends.
+
+```bash
+curl -X POST -H "Authorization: Bearer $TOKEN" $BASE/automations/morning/run
+```
+
+Response: `202`.
+
+```json
+{"accepted": true}
+```
+
+Errors: `404 not_found`, `503 unavailable` (the server runs without the automation engine, which needs a speaker backend).
+
+### GET /api/v1/automations/{aid}/runs
+
+The run log, newest first. It keeps the latest 50 real runs and, separately, the latest 50 skips. The route returns the newest 50 of these, runs and skips together.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `aid` | string (path) | yes | Automation id. |
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" $BASE/automations/morning/runs
+```
+
+```json
+[
+  {"at": 1795677800.1, "trigger": "time", "ok": false, "error": null,
+   "skipped": "condition not met: Between times"},
+  {"at": 1795677374.3, "trigger": "manual", "ok": true, "error": null, "skipped": null}
+]
+```
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `at` | number | Unix time in seconds. |
+| `trigger` | string | The trigger type that started it, `manual` for [`/run`](#post-apiv1automationsaidrun). |
+| `ok` | boolean | `true` if every action finished. Always `false` on a skip. |
+| `error` | string or null | Why a run failed; or, for a run that went fine, the rooms it skipped. `null` on a skip. |
+| `skipped` | string or null | `null` for a real run. For a skip, why it did not run: `away mode`, `cooldown, 42 s left` or `condition not met: <label>`. |
+
+Errors: `404 not_found`.
+
+### POST /api/v1/automations/test
+
+Test an automation that is not saved yet (or the draft of a saved one). The body is as for create. The real actions run now, nothing is logged and no `automation_ran` message is sent. The conditions are only checked: the answer says what a trigger would have seen.
+
+If the body has an `id` that matches a saved automation, its run counts as that automation (so `run_automation` loop checks work); otherwise it runs as a draft.
+
+```bash
+curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"name": "Morning",
+       "conditions": [{"type": "time_window", "from": "06:00", "to": "09:00"}],
+       "actions": [{"type": "set_volume", "rooms": ["RINCON_DEMO_A"], "volume": 20}]}' \
+  $BASE/automations/test
+```
+
+```json
+{"done": true, "ok": true, "error": null,
+ "conditions": [{"type": "time_window", "label": "Between times", "met": true}],
+ "would_run": true}
+```
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `done` | boolean | `false` if the actions were still running after 8 seconds. They carry on in the background and `ok` and `error` are `null`. |
+| `ok` | boolean or null | Whether the actions succeeded. |
+| `error` | string or null | The failure, or the skipped rooms as in the run log. |
+| `conditions` | object[] | Each condition with its `type`, `label` and whether it is `met` now. |
+| `would_run` | boolean | `true` if every condition is met now. Cooldown, away mode and `enabled` are not part of it. |
+
+Errors: `400 invalid_request` (as for create), `422`, `503 unavailable`.
+
+### POST /api/v1/automations/{aid}/test
+
+Test a saved automation the same way, with no body. Same response as [`POST /automations/test`](#post-apiv1automationstest).
+
+```bash
+curl -X POST -H "Authorization: Bearer $TOKEN" $BASE/automations/morning/test
+```
+
+Errors: `404 not_found`, `503 unavailable`.
+
+## History
+
+RoomEncore records what is played, for Home shelves and [suggestions](#suggestions). It is on by default and can be turned off with [`PUT /settings/history`](#put-apiv1settingshistory). History is kept for 180 days, up to 20,000 plays.
+
+### GET /api/v1/history/recent
+
+Recent plays, newest first.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `limit` | integer (query) | no | Default `20`, 1 to 50. |
+| `room_id` | string (query) | no | Only plays that included this room. |
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" "$BASE/history/recent?limit=5"
+```
+
+```json
+{
+  "items": [
+    {"ref": "spotify:album:abc", "kind": "album", "title": "Kind of Blue",
+     "subtitle": "Miles Davis", "art_url": null, "duration_s": null, "playable": true,
+     "browsable": false, "editable": false, "provider": "spotify",
+     "played_at": "2026-11-26T08:15:30Z", "rooms": ["RINCON_DEMO_A"]}
+  ]
+}
+```
+
+Each item is an [item as in search](#get-apiv1search) plus:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `played_at` | string | When it started, UTC, ISO 8601 with a `Z`. |
+| `rooms` | string[] | Room ids the play was in. |
+
+Items are made from the stored play, not looked up at the provider, so plays from a provider that has since been removed still show, and `browsable` and `editable` are `false`.
+
+Errors: `422` (`limit` out of range).
+
+### DELETE /api/v1/history
+
+Delete all play history. This cannot be undone.
+
+```bash
+curl -X DELETE -H "Authorization: Bearer $TOKEN" $BASE/history
+```
+
+Response: `204`, no body. Errors: none besides `401`.
+
+## Settings
+
+Server-wide settings. All the `PUT` routes (except the location when it is refused) send a `settings_changed` WebSocket message.
+
+The settings object:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `location` | object or null | `lat` (number), `lon` (number), `tz` (an IANA time zone) and `source` (`manual`, `device` or `ha`). `null` until set. Used for sun triggers and the server's local time, including [suggestions](#get-apiv1suggestions) and time triggers. |
+| `country` | string or null | A lowercase two-letter country code, or `null`. |
+| `history_enabled` | boolean | Whether plays are recorded. Default `true`. |
+| `away_mode` | boolean | When `true`, no automation starts from a trigger. Default `false`. |
+
+### GET /api/v1/settings
+
+The settings.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| (none) | | | |
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" $BASE/settings
+```
+
+```json
+{"location": {"lat": 59.9, "lon": 10.7, "tz": "Europe/Oslo", "source": "manual"},
+ "country": null, "history_enabled": true, "away_mode": false}
+```
+
+Errors: none besides `401`.
+
+### PUT /api/v1/settings/location
+
+Set the location.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `lat` | number (body) | yes | -90 to 90. |
+| `lon` | number (body) | yes | -180 to 180. |
+| `tz` | string (body) | yes | An IANA time zone name, see [`/settings/timezones`](#get-apiv1settingstimezones). |
+| `source` | string (body) | no | `manual` (default), `device` or `ha`. |
+
+```bash
+curl -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"lat": 59.9, "lon": 10.7, "tz": "Europe/Oslo"}' $BASE/settings/location
+```
+
+```json
+{"accepted": true}
+```
+
+Home Assistant never overrides what a person chose: a request with `source` `ha` is refused (`{"accepted": false}`, still `200`, nothing changed and no message sent) when the stored location's `source` is `manual` or `device`. The reply is only `accepted`; read the result with [`GET /settings`](#get-apiv1settings).
+
+Errors: `400 invalid_request` (`unknown time zone: x`), `422` (`lat` or `lon` out of range, a missing field, an unknown `source`).
+
+### PUT /api/v1/settings/country
+
+Set or clear the country.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `country` | string or null (body) | no | Two letters, any case; stored lowercase. `null` or left out clears it. |
+
+```bash
+curl -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"country": "no"}' $BASE/settings/country
+```
+
+Response: `200` with the settings object.
+
+Errors: `422` (not two letters).
+
+### PUT /api/v1/settings/history
+
+Turn play history on or off. Turning it off keeps what was recorded; use [`DELETE /history`](#delete-apiv1history) to erase it.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `enabled` | boolean (body) | yes | Strictly `true` or `false`; `"yes"` or `1` are refused. |
+
+```bash
+curl -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"enabled": false}' $BASE/settings/history
+```
+
+Response: `200` with the settings object. Errors: `422`.
+
+### PUT /api/v1/settings/away
+
+Turn away mode on or off. While it is on, triggers do not start automations; each is recorded as a skip with the reason `away mode`. Running an automation by hand still works.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `enabled` | boolean (body) | yes | Strictly `true` or `false`. |
+
+```bash
+curl -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"enabled": true}' $BASE/settings/away
+```
+
+Response: `200` with the settings object. Errors: `422`.
+
+### GET /api/v1/settings/timezones
+
+All the IANA time zone names the server accepts, sorted.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| (none) | | | |
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" $BASE/settings/timezones
+```
+
+```json
+["Africa/Abidjan", "Africa/Accra", "...", "Europe/Oslo", "...", "Zulu"]
+```
+
+Errors: none besides `401`.
+
+## Art
+
+### GET /api/v1/art
+
+Speaker artwork through the server. Speakers serve covers over plain `http` on port 1400, which an `https` page may not load. An `<img>` tag cannot send a bearer header, so this is the one route that takes the token as a **query parameter** (`token`) instead. This is the same as the WebSocket. Because of that, the token ends up in URLs: put it only in image addresses, never in links people share.
+
+Only URLs of a known speaker are fetched: `http`, port 1400 and an IP that belongs to a room in [`/state`](#get-apiv1state). The server asks the speaker, and keeps the last 128 images in memory.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `u` | string (query) | yes | The artwork URL as the speaker gave it, URL-encoded. |
+| `token` | string (query) | yes | The API token. |
+
+```bash
+curl -G "$BASE/art" \
+  --data-urlencode "u=http://192.168.1.20:1400/getaa?s=1&u=x-sonosapi-radio%3ajazz" \
+  --data-urlencode "token=$TOKEN" -o cover.jpg
+```
+
+Response: `200` with the image bytes and the speaker's `Content-Type` (`image/jpeg` if it gave none), with `Cache-Control: private, max-age=86400`.
+
+Errors, here with the plain body `{"detail": "..."}` and no `error` code:
+
+| Status | Body | When |
+| --- | --- | --- |
+| 400 | `{"detail": "not a speaker artwork URL"}` | `u` is not `http` on port 1400 at a room's IP. |
+| 401 | `{"error": "unauthorized"}` | `token` missing or wrong. |
+| 422 | FastAPI's list | `u` missing. |
+| 502 | `{"detail": "speaker did not return the artwork"}` | The speaker failed or has no such image. |
+
+## Websocket
+
+### Connecting
+
+```
+ws://<host>:<port>/api/v1/ws?token=<token>
+```
+
+Use `wss://` when the server has a certificate. A browser cannot set headers on a WebSocket, so the token goes in the `token` query parameter, not the `Authorization` header. The route is not part of [`openapi.json`](api/openapi.json).
+
+The server accepts the connection first and then checks the token. A wrong or missing token gets a close with code `4401`, and nothing is sent first. That order is deliberate: a close before accept reaches a browser as the generic code `1006`, which cannot be told from a network failure.
+
+After a good connect the server sends one [`state`](#state) message straight away, then pushes the messages below as things happen. Every message is a JSON object with a `type`. A client should ignore types it does not know. There is no replay: after a reconnect, the first `state` is the catch-up, and a client that cares about the other events should reload what they changed (the queue, scenes, automations).
+
+What the connection does not do: it has no subscriptions, every client gets every message, and it takes no commands. Everything is changed through the REST routes.
+
+Throttling: `state` messages are sent at most once every 50 ms. If more changes come in during that time, the client gets one `state` with the latest. Other messages are not throttled.
+
+Client messages: the server reads JSON from the client for one thing, `{"type": "ping"}`, answered with [`pong`](#pong). Use it as a keep-alive. Any other message is ignored. A message that is not valid JSON closes the connection (code `1011`).
+
+```bash
+# websocat is one convenient client
+websocat "ws://localhost:8584/api/v1/ws?token=$TOKEN"
+```
+
+```js
+const ws = new WebSocket(`ws://${host}:8584/api/v1/ws?token=${token}`);
+ws.onmessage = (e) => {
+  const msg = JSON.parse(e.data);
+  if (msg.type === "state") render(msg.state);
+};
+ws.onclose = (e) => { if (e.code === 4401) console.error("bad token"); };
+```
+
+### state
+
+The whole household, sent on connect and again whenever a room or group changes (throttled, see above).
+
+```json
+{"type": "state",
+ "state": {"version": 12,
+           "rooms": {"RINCON_DEMO_A": {"id": "RINCON_DEMO_A", "name": "Living Room",
+                                       "volume": 20, "group_id": "RINCON_DEMO_A"}},
+           "groups": {"RINCON_DEMO_A": {"id": "RINCON_DEMO_A", "playback": "playing",
+                                        "queue_version": 3}}}}
+```
+
+(Shortened.) `state` is exactly the body of [`GET /state`](#get-apiv1state), with the full fields shown there. As in `GET /state`, a track that has a `uri` also carries a `ref` (when a music provider knows it) or a `raw_ref`.
+
+### queue_changed
+
+A group's queue changed. Reload it with [`GET /groups/{group_id}/queue`](#get-apiv1groupsgroup_idqueue). `queue_version` equals the same field of the group in `state`.
+
+```json
+{"type": "queue_changed", "group_id": "RINCON_DEMO_A", "queue_version": 4}
+```
+
+### error
+
+A command that returns before it finishes (queueing in the background, playing a scene) failed. `group_id` is the group it was for, `error` a code from the table under [Errors](#errors) and `detail` the text.
+
+```json
+{"type": "error", "group_id": "RINCON_DEMO_A", "error": "speaker_error",
+ "detail": "could not reach the speaker"}
+```
+
+Sent after [`POST /groups/{group_id}/queue`](#post-apiv1groupsgroup_idqueue) and [`POST /groups/{group_id}/queue/items`](#post-apiv1groupsgroup_idqueueitems) when the background work fails, and after a failed scene [play](#post-apiv1scenesscene_idplay).
+
+### scenes_changed
+
+A scene was created, changed or deleted, by any client. Reload [`GET /scenes`](#get-apiv1scenes). No other fields.
+
+```json
+{"type": "scenes_changed"}
+```
+
+### settings_changed
+
+A setting changed. Reload [`GET /settings`](#get-apiv1settings). No other fields.
+
+```json
+{"type": "settings_changed"}
+```
+
+### automation_ran
+
+A real automation run ended, started by a trigger or by [`/run`](#post-apiv1automationsaidrun). Not sent for a skip or for a test run.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `id` | string | Automation id. |
+| `name` | string | Its name. |
+| `ok` | boolean | Whether every action finished. |
+| `error` | string or null | The failure, or, when `ok`, the rooms that were skipped. |
+| `trigger` | string | The trigger type, or `manual`. |
+
+```json
+{"type": "automation_ran", "id": "morning", "name": "Morning", "ok": true,
+ "error": null, "trigger": "time"}
+```
+
+### automations_changed
+
+An automation was created, changed, enabled or disabled, duplicated or deleted. Reload [`GET /automations`](#get-apiv1automations). No other fields.
+
+```json
+{"type": "automations_changed"}
+```
+
+### playlist_changed
+
+A playlist was edited through RoomEncore (add, remove, reorder, rename or delete). Reload it. Edits made in the music service's own app do not send this.
+
+```json
+{"type": "playlist_changed", "ref": "spotify:playlist:xyz"}
+```
+
+### music_accounts_changed
+
+A provider account was connected or disconnected. Reload [`GET /music/providers`](#get-apiv1musicproviders). No other fields.
+
+```json
+{"type": "music_accounts_changed"}
+```
+
+### notice
+
+Something a person should be told. `code` says what.
+
+| `code` | Meaning |
+| --- | --- |
+| `spotify_fallback` | Spotify's own sign-in was revoked, and RoomEncore fell back to the Spotify account linked in the Sonos app. Search still works, the library does not. Reconnect Spotify to get it back. |
+
+```json
+{"type": "notice", "code": "spotify_fallback"}
+```
+
+### source_changed
+
+The automation engine saw a group start playing a different kind of source. It is sent only while the server runs the automation engine.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `group_id` | string | The group. |
+| `room_ids` | string[] | Its rooms. |
+| `kind` | string | `tv`, `line_in`, `radio` or `service`. |
+| `prev` | string or null | The kind before, `null` if nothing was playing. |
+
+```json
+{"type": "source_changed", "group_id": "RINCON_DEMO_A", "room_ids": ["RINCON_DEMO_A"],
+ "kind": "radio", "prev": "service"}
+```
+
+### track_changed
+
+The automation engine saw a group start a different track.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `group_id` | string | The group. |
+| `room_ids` | string[] | Its rooms. |
+| `title` | string | |
+| `artist` | string or null | |
+| `album` | string or null | |
+
+```json
+{"type": "track_changed", "group_id": "RINCON_DEMO_A", "room_ids": ["RINCON_DEMO_A"],
+ "title": "Creep", "artist": "Radiohead", "album": "Pablo Honey"}
+```
+
+### pong
+
+The answer to a client's `{"type": "ping"}`.
+
+```json
+{"type": "pong"}
+```
