@@ -122,7 +122,7 @@ curl $BASE/health
 ```
 
 ```json
-{"status": "ok", "version": "0.12.0-rc.1"}
+{"status": "ok", "version": "0.12.0"}
 ```
 
 Errors: none. (`HEAD /api/v1/health` also works and returns the headers only.)
