@@ -6,6 +6,7 @@ import type {
   ConnectStep, HistoryItem, HomeLayout, HomeSection, MusicItem, MusicPage, MusicProvider, SearchGroup, Shelf, SuggestedItem,
 } from "./music";
 import type { AppSettings, Automation, AutomationDraft, Catalog, Location, Run, TestResult } from "./automations";
+import type { HostParty, Party, PartyGuest, PartyRequest, PartySettings } from "./party";
 
 export class ApiError extends Error {
   constructor(public status: number, public code: string, message?: string) {
@@ -24,26 +25,30 @@ function listQuery(o: { limit?: number; roomId?: string }): string {
   return q ? `?${q}` : "";
 }
 
+/** One JSON call: bearer token when given, `ApiError(status, code, detail)` on failure. Shared with GuestApi. */
+export async function jsonRequest<T>(fetchFn: typeof fetch, url: string, method: string, token: string | null,
+                                     body?: unknown, signal?: AbortSignal): Promise<T> {
+  const headers: Record<string, string> = {};
+  if (token) headers.authorization = `Bearer ${token}`;
+  if (body !== undefined) headers["content-type"] = "application/json";
+  const res = await fetchFn(url, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal });
+  const text = await res.text();
+  let data: any;
+  try { data = text ? JSON.parse(text) : undefined; } catch {
+    if (!res.ok) throw new ApiError(res.status, "http_error"); // e.g. a plain-text 500
+    throw new ApiError(res.status, "bad_response");
+  }
+  if (!res.ok) throw new ApiError(res.status, data?.error ?? "http_error", data?.detail);
+  return data as T;
+}
+
 /** Typed calls for every /api/v1 route. Positions are 0-based, volumes 0–100. */
 export class ApiClient {
   constructor(private baseUrl: string, private token: string,
               private fetchFn: typeof fetch = (...a) => fetch(...a)) {}
 
-  private async req<T>(method: string, path: string, body?: unknown,
-                         signal?: AbortSignal): Promise<T> {
-    const headers: Record<string, string> = { authorization: `Bearer ${this.token}` };
-    if (body !== undefined) headers["content-type"] = "application/json";
-    const res = await this.fetchFn(`${this.baseUrl}/api/v1${path}`, {
-      method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal,
-    });
-    const text = await res.text();
-    let data: any;
-    try { data = text ? JSON.parse(text) : undefined; } catch {
-      if (!res.ok) throw new ApiError(res.status, "http_error"); // e.g. a plain-text 500
-      throw new ApiError(res.status, "bad_response");
-    }
-    if (!res.ok) throw new ApiError(res.status, data?.error ?? "http_error", data?.detail);
-    return data as T;
+  private req<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+    return jsonRequest<T>(this.fetchFn, `${this.baseUrl}/api/v1${path}`, method, this.token, body, signal);
   }
 
   health() { return this.req<{ status: string; version: string }>("GET", "/health"); }
@@ -178,6 +183,18 @@ export class ApiClient {
   updateScene(id: string, d: SceneDraft) { return this.req<Scene>("PUT", `/scenes/${enc(id)}`, d); }
   deleteScene(id: string) { return this.req<void>("DELETE", `/scenes/${enc(id)}`); }
   playScene(id: string) { return this.req<{ accepted: boolean }>("POST", `/scenes/${enc(id)}/play`); }
+
+  // -- party (M6): the host side; guests use GuestApi ------------------------------------
+  party() { return this.req<HostParty>("GET", "/party"); }
+  startParty(s: PartySettings) { return this.req<Party>("PUT", "/party", s); }
+  endParty() { return this.req<void>("DELETE", "/party"); }
+  rotatePartyCode() { return this.req<Party>("POST", "/party/code"); }
+  approveRequest(id: string) { return this.req<PartyRequest>("POST", `/party/requests/${enc(id)}/approve`); }
+  rejectRequest(id: string) { return this.req<void>("POST", `/party/requests/${enc(id)}/reject`); }
+  removeRequest(id: string) { return this.req<void>("DELETE", `/party/requests/${enc(id)}`); }
+  blockGuest(id: string, blocked: boolean) { return this.req<PartyGuest>("PUT", `/party/guests/${enc(id)}`, { blocked }); }
+  /** `null` clears it; the join link then uses the address the app was opened on. */
+  setPublicUrl(url: string | null) { return this.req<AppSettings>("PUT", "/settings/public-url", { url }); }
 
   // -- music providers (M3) --------------------------------------------------------------
   providers() { return this.req<MusicProvider[]>("GET", "/music/providers"); }

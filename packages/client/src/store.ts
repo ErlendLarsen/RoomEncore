@@ -9,6 +9,7 @@ export type StoreEvent =
   | { type: "auth_required" }
   | { type: "queue_changed"; group_id: string; queue_version: number }
   | { type: "scenes_changed" }
+  | { type: "party_changed" }
   | MusicEvent
   | AutomationMessage;
 
@@ -129,7 +130,7 @@ export class HouseholdStore {
     if (m.type === "state") this.setServer(m.state);
     else if (m.type === "queue_changed" || m.type === "scenes_changed" || m.type === "music_accounts_changed"
       || m.type === "playlist_changed" || m.type === "notice" || m.type === "automations_changed"
-      || m.type === "settings_changed" || m.type === "automation_ran") this.emit(m);
+      || m.type === "settings_changed" || m.type === "automation_ran" || m.type === "party_changed") this.emit(m);
     else if (m.type === "error") this.emit({ type: "error", error: m });
   }
 
