@@ -114,6 +114,13 @@ describe("<roomencore-panel> in the House dashboard", () => {
     expect(css).toMatch(/:host[^{]*\{[^}]*container-type:\s*inline-size/);
     expect(css).not.toMatch(/re-app\s*\{[^}]*container-type/);
   });
+
+  it("fills HA's view to the bottom edge: height leaves out the safe-top, margin covers the safe-bottom padding", async () => {
+    const { el } = await card({ type: "custom:roomencore-panel" }, fakeHass());
+    const host = el.shadowRoot!.querySelector("style")!.textContent!.match(/:host, :host\(:not\(\[dark\]\)\) \{([^}]*)\}/)![1]!;
+    expect(host).toMatch(/height:\s*calc\(100dvh - var\(--header-height, 56px\) - var\(--safe-area-inset-top, env\(safe-area-inset-top, 0px\)\)\)/);
+    expect(host).toMatch(/margin-bottom:\s*calc\(-1 \* var\(--safe-area-inset-bottom, env\(safe-area-inset-bottom, 0px\)\)\)/);
+  });
 });
 
 describe("<roomencore-panel>", () => {
