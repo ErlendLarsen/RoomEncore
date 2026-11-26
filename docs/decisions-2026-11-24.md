@@ -272,3 +272,11 @@ corrected later. Each entry says what I decided, why, and how to undo it.
 125. **Badges are a fixed set and nothing is guessed: TrueHD, DTS, ambiguous `audio/mp4`/`.m4a` and lossy codecs get no badge; lossless with unknown depth and rate is "Lossless"**, since a wrong "Hi-Res" is worse than none. Undo: widen the rules in `for_tv`/`for_track`.
 126. **The HA attribute `audio_format` is the badges list (`[]` when known with no badge, `null` when unknown), not the whole object**, so templates and conditions stay simple; the full object stays on `/state`. Undo: pass the object through.
 127. **Chips show only on now playing (the sheet the app, the card and the panel share) and the house stage, after the artist line; not in the mini player or room lists**, which have no room for them. Undo: call `formatBadges` in more views.
+
+## Device layouts (2026-11-26)
+
+128. **The app's layout is measured from its own width and visible height, never the user agent: wide from 1024px; split at 600–1023px with height 500px or more; compact under 360px, or under 600px when the height is below 1.6 × width; phone otherwise** (slice 8a.3a), so the iPhone Duo closed is compact, open is split, and a phone turned sideways stays phone. `re-app` reflects it as a `layout` attribute. Undo: delete `device-layout.ts` and `layout-styles.ts`.
+129. **The HA panel (House mode) keeps its own 700px container design and only gains compact sizing**, so the House dashboard look from 8a.2a is unchanged; a Duo open in the HA app gets the House phone layout. Undo: let `panes` ignore `house`.
+130. **Split and wide show Home on the left and the tab on the right (the queue inline on the Home tab), and hide the mini player**, since now playing is always in view. Undo: render the single pane for every layout.
+131. **Wide has a 200px side menu instead of the bottom tab bar, content capped at 1200px and gutters of `clamp(16px, 3vw, 40px)`**, so a large window doesn't stretch rows edge to edge. Undo: drop the wide block in `layout-styles.ts`.
+132. **The header height (`--head-h`) is measured in every mode, not only House**, so sticky columns and sheets sit under the real header. Undo: measure only in House mode again.
