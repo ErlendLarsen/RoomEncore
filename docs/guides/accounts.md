@@ -6,7 +6,7 @@ Open **Library**, then **Music services**, to link a service. The **Music accoun
 
 ## Spotify
 
-The default way links Spotify through Sonos. That gives search only. Linking your own Spotify developer app (below) also gives your library, playlist editing, saving items and recent plays.
+The default way links Spotify through Sonos. That gives search and a Spotify tab in Library (your playlists, saved albums and liked songs). Linking your own Spotify developer app (below) also gives playlist editing, saving items and recent plays, and RoomEncore then uses it for everything Spotify.
 
 1. In the Music accounts sheet, tap **Link via Sonos** under Spotify.
 2. Log in on the Sonos page that opens.
@@ -40,7 +40,7 @@ Which services are searched is set by `ROOMENCORE_SMAPI_SERVICES`, see [Settings
 
 ## Library
 
-**Library** shows Sonos favourites and Sonos playlists, and a tab for each connected service. Add a track to a playlist from the three-dot menu (search, library, album, queue rows, now playing), or make one with **New playlist**.
+**Library** shows Sonos favourites and Sonos playlists, and a tab for each connected service. The Spotify tab has **Playlists**, **Albums** and **Liked songs**, linked either way; tap a row to play it in the chosen room. Through the Sonos link, playlists and albums play whole (they can't be opened to their tracks yet), and if Sonos names its library folders differently a list may show "Nothing here yet." Add a track to a playlist from the three-dot menu (search, library, album, queue rows, now playing), or make one with **New playlist**.
 
 ## Settings that matter
 
