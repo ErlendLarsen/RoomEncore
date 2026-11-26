@@ -34,6 +34,15 @@ describe("<re-app>", () => {
     expect(toast.message).toContain("through Sonos");
   });
 
+  it("reloads the Home shelves when settings change", async () => {
+    const el = await mount();
+    const store = fakeStore();
+    el.attach(store as never);
+    const load = vi.spyOn(el as unknown as { loadShelves: () => Promise<void> }, "loadShelves").mockResolvedValue();
+    store.fire({ type: "settings_changed" } as StoreEvent);
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+
   it("shows pairing when there is no token", async () => {
     const el = await mount();
     expect(el.shadowRoot!.querySelector("re-pairing")).not.toBeNull();

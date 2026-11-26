@@ -31,3 +31,32 @@ The panel card keeps its own House design: one column below 700px of card width,
 - iPhone Duo open (669 × 951): split.
 - iPad 6 portrait (768 × 1024): split; landscape (1024 × 768): wide.
 - Laptop (1280 × 800) and desktop (1440 × 900): wide.
+
+## Home
+
+Home shows a list of sections. Each section is one kind of shelf from one source:
+
+| Section | Sources | Shows |
+| --- | --- | --- |
+| Recently played | Play history, or any service that reports it (Spotify, Apple Music) | What was played lately |
+| Suggestions | Play history, or any service with recommendations | Picks for you |
+| Playlists | Any service with a playlist library (Sonos, Spotify, Apple Music) | Up to 20 of your playlists |
+| Favourites | Sonos | Up to 20 Sonos favourites |
+
+"Play history" is RoomEncore's own record of what was played in the house (Settings › Play history).
+
+### Change it
+
+Open **Settings › Home**. Every change saves at once and applies to everyone in the house: other open apps and the HA panel reload Home on their own.
+
+- **Change the source:** pick another service in the section's dropdown. A service you have not connected is marked "(not connected)". You can still pick it, but the section stays empty until you connect it.
+- **Reorder:** use ↑ and ↓.
+- **Hide:** ✕ takes the section off Home.
+- **Add:** pick a hidden section from **Add a section…**.
+- **Reset to default:** shown once you have changed anything. It brings back the built-in layout: Play history suggestions and recently played, then each connected service's recently played and suggestions.
+
+Only users who can change settings can edit Home. Everyone else sees the list read-only. If you hide every section, Home shows no shelves at all.
+
+A section stays in your layout when its service is disconnected or removed. It shows nothing until the service is back. Sections that are empty right now are left out of Home.
+
+For scripts, the layout is `GET`/`PUT`/`DELETE /api/v1/settings/home` ([API](../api.md#get-apiv1settingshome)).

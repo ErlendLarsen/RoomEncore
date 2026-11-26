@@ -14,7 +14,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from roomencore import __version__
-from roomencore.api import art, library, music_v2, queue, rest, scenes, ws
+from roomencore.api import art, home_settings, library, music_v2, queue, rest, scenes, ws
 from roomencore.api import automations as automations_api
 from roomencore.api import history as history_api
 from roomencore.api import media as media_api
@@ -130,6 +130,7 @@ def create_app(settings: Settings, backend: SonosBackend | None = None,
     protected.include_router(library.router)
     protected.include_router(scenes.router)
     protected.include_router(music_v2.router)
+    protected.include_router(home_settings.router)
     protected.include_router(settings_api.router)
     protected.include_router(automations_api.router)
     protected.include_router(history_api.router)

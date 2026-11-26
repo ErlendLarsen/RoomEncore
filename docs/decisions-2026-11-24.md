@@ -280,3 +280,12 @@ corrected later. Each entry says what I decided, why, and how to undo it.
 130. **Split and wide show Home on the left and the tab on the right (the queue inline on the Home tab), and hide the mini player**, since now playing is always in view. Undo: render the single pane for every layout.
 131. **Wide has a 200px side menu instead of the bottom tab bar, content capped at 1200px and gutters of `clamp(16px, 3vw, 40px)`**, so a large window doesn't stretch rows edge to edge. Undo: drop the wide block in `layout-styles.ts`.
 132. **The header height (`--head-h`) is measured in every mode, not only House**, so sticky columns and sheets sit under the real header. Undo: measure only in House mode again.
+
+## Editable Home (2026-11-26)
+
+133. **A Home section is a kind (`recent`, `suggestions`, `playlists`, `favourites`) plus a provider. Play history is the pseudo-provider `roomencore` ("Play history")** (slice 8a.3b), so one list says both what shows and where it comes from. Undo: drop `home_layout.py` and build Home from every provider again.
+134. **Shelves carry a `section` tag, and Home filters each provider's existing `home()` by it.** No new provider methods; playlists and favourites come from `library()`, capped at 20 and titled "{Provider} {kind}". Undo: remove the tag and the library sections.
+135. **With nothing stored, the default layout is computed live and matches the old Home**: history suggestions and recent, then each provider's recent and suggestions in registry order. So a new service shows up on its own until the user customises. The one change is that Apple's "Recently played" now comes before its station. Undo: hard-code the old order.
+136. **The layout is one household-wide setting (`home_layout`), edited with `GET`/`PUT`/`DELETE /settings/home`. It holds at most 20 sections, an empty list hides everything, DELETE resets, and every change sends `settings_changed`**, the same as the other settings. Undo: delete the route and the key.
+137. **PUT rejects duplicates and kinds a provider doesn't offer (400). Stored sections whose provider is later disconnected or removed are kept and render nothing, and malformed stored entries are dropped on read**, so reconnecting a service brings its section back. Undo: prune on read.
+138. **The editor sits in Settings › Home and saves each change at once. On failure it shows an alert and reloads, and it is read-only without settings rights.** The startup page you pick is out of scope (roadmap backlog). Undo: remove `re-home-editor`.

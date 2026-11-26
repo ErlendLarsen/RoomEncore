@@ -15,6 +15,10 @@ function fakeApi() {
     setCountry: vi.fn(async () => ({ location: null, country: "NO" })),
     setHistoryEnabled: vi.fn(async (enabled: boolean) => ({ location: null, country: "NO", history_enabled: enabled })),
     clearHistory: vi.fn(async () => undefined),
+    homeLayout: vi.fn(async () => ({ sections: [{ kind: "recent", provider: "roomencore" }], custom: false,
+      options: [{ kind: "recent", provider: "roomencore", provider_name: "Play history", status: "connected" }] })),
+    setHomeLayout: vi.fn(),
+    resetHomeLayout: vi.fn(),
   };
 }
 
@@ -31,6 +35,17 @@ async function panel() {
 }
 
 describe("settings panel", () => {
+  it("embeds the Home editor and refreshes it with the panel", async () => {
+    const { el, api } = await panel();
+    const home = $(el, "re-home-editor");
+    expect(home).not.toBeNull();
+    await (home as unknown as { updateComplete: Promise<unknown> }).updateComplete;
+    expect(home.shadowRoot!.querySelectorAll("[data-section]").length).toBe(1);
+    const before = api.homeLayout.mock.calls.length;
+    await el.refresh();
+    expect(api.homeLayout.mock.calls.length).toBe(before + 1);
+  });
+
   it("shows the timezone dropdown with the current zone picked", async () => {
     const { el } = await panel();
     const sel = $(el, "select[name=tz]") as HTMLSelectElement;

@@ -13,6 +13,7 @@ from roomencore.errors import InvalidRequest, NotSupported
 from roomencore.history.shelves import local_shelves
 from roomencore.music.connect import ProviderFactory
 from roomencore.music.home import build_home
+from roomencore.music.home_layout import stored_layout
 from roomencore.music.model import KINDS, Capability, Page, parse_ref
 from roomencore.music.playlist_edits import PlaylistEditor
 from roomencore.music.ref_registry import Registry
@@ -89,9 +90,10 @@ async def home(request: Request, registry: Reg) -> dict:
     except Exception:  # noqa: BLE001 - history trouble must not sink Home
         logger.exception("local history shelves failed")
         local = []
-    return {"shelves": [{"title": s.title, "provider": s.provider,
+    layout = stored_layout(st.settings_store.home_layout())
+    return {"shelves": [{"title": s.title, "provider": s.provider, "section": s.section,
                          "items": [i.to_json() for i in s.items]}
-                        for s in [*local, *await build_home(registry)]]}
+                        for s in await build_home(registry, layout, local)]}
 
 
 @router.get("/music/items/{ref:path}/children")

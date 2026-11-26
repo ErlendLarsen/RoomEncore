@@ -205,6 +205,19 @@ describe("ApiClient", () => {
       expect(s.history_enabled).toBe(false);
     });
 
+    it("reads, saves and resets the Home layout", async () => {
+      const layout = { sections: [{ kind: "recent", provider: "apple" }], custom: true, options: [] };
+      const f = fakeFetch([{ status: 200, body: layout }, { status: 200, body: layout }, { status: 200, body: layout }]);
+      const api = new ApiClient("http://h", "t", f.fn);
+      expect((await api.homeLayout()).custom).toBe(true);
+      await api.setHomeLayout([{ kind: "recent", provider: "apple" }]);
+      await api.resetHomeLayout();
+      expect(f.calls.map((c) => [c.init.method ?? "GET", c.url])).toEqual([
+        ["GET", "http://h/api/v1/settings/home"], ["PUT", "http://h/api/v1/settings/home"],
+        ["DELETE", "http://h/api/v1/settings/home"]]);
+      expect(JSON.parse(String(f.calls[1]!.init.body))).toEqual({ sections: [{ kind: "recent", provider: "apple" }] });
+    });
+
     it("sets away mode and returns settings", async () => {
       const f = fakeFetch([{ status: 200, body: { location: null, country: null, history_enabled: true, away_mode: true } }]);
       const s = await new ApiClient("http://h", "t", f.fn).setAwayMode(true);

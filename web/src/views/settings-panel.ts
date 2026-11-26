@@ -3,14 +3,18 @@ import { customElement, property, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
 import type { ApiClient, AppSettings, Location } from "@roomencore/client";
 import { parts, shared } from "../shared";
+import "./home-editor";
+import type { HomeEditor } from "./home-editor";
 
-type Api = Pick<ApiClient, "settings" | "timezones" | "setLocation" | "setHistoryEnabled" | "clearHistory">;
+type Api = Pick<ApiClient, "settings" | "timezones" | "setLocation" | "setHistoryEnabled" | "clearHistory"
+  | "homeLayout" | "setHomeLayout" | "resetHomeLayout">;
 
 const SOURCE: Record<Location["source"], string> = {
   ha: "From Home Assistant", device: "From this device", manual: "Set by hand",
 };
 
-/** Settings: location and timezone (used by time and sun automations), and the way into Automations.
+/** Settings: the way into Automations, the Home layout, location and timezone (used by time and sun
+ *  automations) and play history.
  *  Fires `close` and `automations`. */
 @customElement("re-settings")
 export class SettingsPanel extends LitElement {
@@ -47,6 +51,7 @@ export class SettingsPanel extends LitElement {
   /** Reload (also called by the app on `settings_changed`). */
   async refresh() {
     if (!this.api) return;
+    void this.renderRoot.querySelector<HomeEditor>("re-home-editor")?.refresh();
     try {
       const [data, zones] = await Promise.all([this.api.settings(), this.zones.length ? this.zones : this.api.timezones()]);
       this.data = data; this.zones = zones;
@@ -126,6 +131,8 @@ export class SettingsPanel extends LitElement {
         <div class="head"><h2>Settings</h2><button class="close" @click=${this.close}>Close</button></div>
         <h3>Automations</h3>
         <button class="nav" data-automations @click=${() => this.emit("automations")}>Automations<span class="muted">›</span></button>
+        <h3>Home</h3>
+        <re-home-editor .api=${this.api} .canEdit=${this.canEdit}></re-home-editor>
         ${this.location()}
         ${this.history()}
       </div>
