@@ -118,6 +118,20 @@ def test_extras_unknown_ids_404(client):
     assert client.post("/api/v1/rooms/NOPE/eq", json={"bass": 1}).status_code == 404
 
 
+def test_eq_sub_and_surround(client, fake):
+    url = "/api/v1/rooms/RINCON_B/eq"
+    room = state(client)["rooms"]["RINCON_B"]
+    assert (room["sub_gain"], room["surround_tv"], room["surround_music"]) == (None, None, None)
+    assert client.post(url, json={"sub_gain": 1}).status_code == 400
+    fake.set_home_theatre("RINCON_B", sub=True, surrounds=True)
+    body = {"sub_gain": -5, "surround_tv": 3, "surround_music": 15}
+    assert client.post(url, json=body).status_code == 204
+    room = state(client)["rooms"]["RINCON_B"]
+    assert (room["sub_gain"], room["surround_tv"], room["surround_music"]) == (-5, 3, 15)
+    assert client.post(url, json={"sub_gain": 16}).status_code == 422
+    assert client.post(url, json={"surround_music": -16}).status_code == 422
+
+
 def test_extras_require_token(tmp_path):
     from fastapi.testclient import TestClient
 

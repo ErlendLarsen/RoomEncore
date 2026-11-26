@@ -139,7 +139,8 @@ curl -H "Authorization: Bearer $TOKEN" $BASE/state
     "RINCON_DEMO_A": {
       "id": "RINCON_DEMO_A", "name": "Living Room", "model": "Fake", "ip": "127.0.0.1",
       "available": true, "volume": 20, "muted": false, "group_id": "RINCON_DEMO_A",
-      "bass": 0, "treble": 0, "loudness": true, "eq_supported": true
+      "bass": 0, "treble": 0, "loudness": true, "eq_supported": true,
+      "sub_gain": null, "surround_tv": null, "surround_music": null
     }
   },
   "groups": {
@@ -177,6 +178,9 @@ Room:
 | `bass`, `treble` | integer | -10 to 10. |
 | `loudness` | boolean | Loudness compensation. |
 | `eq_supported` | boolean | `false` when the speaker has no EQ. |
+| `sub_gain` | integer or null | Sub level, -15 to 15. `null` when the room has no sub. |
+| `surround_tv` | integer or null | Surround level for TV sound, -15 to 15. `null` when the room has no surround speakers. |
+| `surround_music` | integer or null | Surround level for music, -15 to 15. `null` when the room has no surround speakers. |
 
 Group:
 
@@ -255,7 +259,9 @@ Errors: `404 not_found`, `502 speaker_error`.
 
 ### POST /api/v1/rooms/{room_id}/eq
 
-Set a room's bass, treble or loudness. Send at least one; fields you leave out stay as they are.
+Set a room's bass, treble, loudness, sub level or surround levels. Send at least one; fields you leave out stay as
+they are. The sub and surround levels only work on a room that has them: check that the field isn't `null` in the
+state first.
 
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
@@ -263,19 +269,31 @@ Set a room's bass, treble or loudness. Send at least one; fields you leave out s
 | `bass` | integer (body) | no | -10 to 10. |
 | `treble` | integer (body) | no | -10 to 10. |
 | `loudness` | boolean (body) | no | Loudness compensation on or off. |
+| `sub_gain` | integer (body) | no | Sub level, -15 to 15. Only for a room with a sub. |
+| `surround_tv` | integer (body) | no | Surround level for TV sound, -15 to 15. Only for a room with surround speakers. |
+| `surround_music` | integer (body) | no | Surround level for music, -15 to 15. Only for a room with surround speakers. |
 
 ```bash
 curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
   -d '{"bass": 3, "loudness": false}' $BASE/rooms/RINCON_DEMO_A/eq
+
+# a soundbar with a sub and surrounds
+curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"sub_gain": -3, "surround_tv": 2, "surround_music": 5}' $BASE/rooms/RINCON_DEMO_A/eq
 ```
 
 Response: `204`, no body.
 
 Errors:
 
-- `400 invalid_request`: none of `bass`, `treble`, `loudness` was sent (`"eq needs bass, treble or loudness"`), or the room does not support EQ (`eq_supported` is `false` in the state).
+- `400 invalid_request`:
+  - none of the fields was sent (`"eq needs bass, treble, loudness, sub_gain, surround_tv or surround_music"`);
+  - the room does not support EQ (`eq_supported` is `false` in the state);
+  - `sub_gain` sent to a room without a sub (`"Living Room has no sub"`);
+  - `surround_tv` or `surround_music` sent to a room without surround speakers
+    (`"Living Room has no surround speakers"`).
 - `404 not_found`: unknown room.
-- `422`: `bass` or `treble` outside -10 to 10.
+- `422`: `bass` or `treble` outside -10 to 10, or `sub_gain`, `surround_tv` or `surround_music` outside -15 to 15.
 - `502 speaker_error`.
 
 ### POST /api/v1/rooms/{room_id}/ungroup

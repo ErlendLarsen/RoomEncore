@@ -50,6 +50,10 @@ class Room:
     treble: int = 0
     loudness: bool = True
     eq_supported: bool = True
+    # Home theatre levels, -15..15; None when the room has no sub / no surround speakers.
+    sub_gain: int | None = None
+    surround_tv: int | None = None
+    surround_music: int | None = None
 
 
 @dataclass(frozen=True)

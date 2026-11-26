@@ -34,7 +34,8 @@ class SonosBackend(Protocol):
     async def set_sleep_timer(self, group_id: str, seconds: int | None) -> None: ...
     async def set_room_eq(
         self, room_id: str, bass: int | None = None, treble: int | None = None,
-        loudness: bool | None = None,
+        loudness: bool | None = None, sub_gain: int | None = None,
+        surround_tv: int | None = None, surround_music: int | None = None,
     ) -> None: ...
 
     async def regroup(self, coordinator_id: str, member_ids: list[str]) -> str: ...

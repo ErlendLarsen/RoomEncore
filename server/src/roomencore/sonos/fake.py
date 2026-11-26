@@ -18,7 +18,7 @@ from roomencore.model import (
 )
 from roomencore.music.streams import is_stream
 from roomencore.sonos.backend import EnqueueMode
-from roomencore.sonos.sound import check_eq, check_sleep
+from roomencore.sonos.sound import check_eq, check_ht, check_ht_present, check_sleep
 from roomencore.state import StateStore
 
 
@@ -33,6 +33,9 @@ class _Room:
     treble: int = 0
     loudness: bool = True
     eq_supported: bool = True
+    sub_gain: int | None = None  # None: no sub
+    surround_tv: int | None = None  # None: no surrounds
+    surround_music: int | None = None
 
 
 @dataclass
@@ -76,6 +79,14 @@ class FakeBackend:
 
     def set_eq_supported(self, room_id: str, supported: bool) -> None:
         self._room(room_id).eq_supported = supported
+        self._publish()
+
+    def set_home_theatre(self, room_id: str, sub: bool, surrounds: bool) -> None:
+        """Give a room a sub and/or surround speakers (levels start at 0), or take them away."""
+        r = self._room(room_id)
+        r.sub_gain = (r.sub_gain or 0) if sub else None
+        r.surround_tv = (r.surround_tv or 0) if surrounds else None
+        r.surround_music = (r.surround_music or 0) if surrounds else None
         self._publish()
 
     def external_queue_edit(self, group_id: str, tracks: list[Track]) -> None:
@@ -152,12 +163,23 @@ class FakeBackend:
         self._publish()
 
     async def set_room_eq(self, room_id: str, bass: int | None = None,
-                          treble: int | None = None, loudness: bool | None = None) -> None:
+                          treble: int | None = None, loudness: bool | None = None,
+                          sub_gain: int | None = None, surround_tv: int | None = None,
+                          surround_music: int | None = None) -> None:
         self._check_fail()
         r = self._room(room_id)
         check_eq(bass, treble)
+        check_ht(sub_gain, surround_tv, surround_music)
         if not r.eq_supported:
             raise InvalidRequest(f"{r.name} does not support EQ")
+        check_ht_present(r.name, r.sub_gain is not None, r.surround_tv is not None,
+                         sub_gain, surround_tv, surround_music)
+        if sub_gain is not None:
+            r.sub_gain = sub_gain
+        if surround_tv is not None:
+            r.surround_tv = surround_tv
+        if surround_music is not None:
+            r.surround_music = surround_music
         if bass is not None:
             r.bass = bass
         if treble is not None:
@@ -378,7 +400,8 @@ class FakeBackend:
             for rid in g.members:
                 r = self._rooms[rid]
                 rooms[rid] = Room(rid, r.name, "Fake", "127.0.0.1", r.available, r.volume,
-                                  r.muted, gid, r.bass, r.treble, r.loudness, r.eq_supported)
+                                  r.muted, gid, r.bass, r.treble, r.loudness, r.eq_supported,
+                                  r.sub_gain, r.surround_tv, r.surround_music)
             current = g.queue[g.queue_position] if g.queue_position is not None and \
                 g.queue_position < len(g.queue) else None
             vols = [self._rooms[m].volume for m in g.members]

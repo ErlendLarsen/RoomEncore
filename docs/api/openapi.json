@@ -208,6 +208,45 @@
             ],
             "title": "Loudness"
           },
+          "sub_gain": {
+            "anyOf": [
+              {
+                "maximum": 15.0,
+                "minimum": -15.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sub Gain"
+          },
+          "surround_music": {
+            "anyOf": [
+              {
+                "maximum": 15.0,
+                "minimum": -15.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Surround Music"
+          },
+          "surround_tv": {
+            "anyOf": [
+              {
+                "maximum": 15.0,
+                "minimum": -15.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Surround Tv"
+          },
           "treble": {
             "anyOf": [
               {
