@@ -297,3 +297,21 @@ corrected later. Each entry says what I decided, why, and how to undo it.
 141. **Sonos-link library pages are 50 items with the next index as the cursor; "a full page means there may be more"**, because SoCo drops the SMAPI total. The last page can be an empty extra request. Undo: read the raw response for `total`.
 142. **The `spotify` slot reports the active backend's `library_kinds` (it hid them for the Sonos link). With both linked, the developer app stays active for everything**, as it has the richer library and refs are equal. Undo: restore the `is self.web` check.
 143. **The web app labels the `tracks` kind "Liked songs"; other kinds stay capitalised**, since `tracks` is Spotify's saved tracks on both backends and Apple uses `songs`. Undo: remove `KIND_LABEL` in `library-view.ts`.
+
+## Party queue and phone pairing, M6 (2026-11-26)
+
+144. **One party at a time, stored in SQLite: a room, one music service guests search, a join code, approval on/off, `max_waiting` (default 3) and an optional `max_total` per guest.** Starting a new party replaces the old one and its guests; "new link" rotates only the code. Undo: drop `party/` and the routes.
+145. **Guests get their own bearer token from the public `POST /party/join {code, name}`; it works only on `/guest/*`, and the API token is never handed out.** Ending the party revokes every guest token (only a hash is stored). Undo: remove the guest dependency.
+146. **Guest songs are appended to the end of the room's Sonos queue, never play-next or replace.** Undo: add a mode to the party settings.
+147. **"Waiting" counts a guest's songs still ahead of the current track in the Sonos queue, plus pending ones; `max_total` counts everything queued or pending in the party.** Checked against the live queue at each add, so a song stops counting once it plays or the host removes it. Undo: count by status only.
+148. **Guests search tracks only, on the party's service, through the existing search.** No albums or playlists (one song at a time, as the design spec says). Undo: widen `kinds`.
+149. **Join is rate-limited to 10 per minute per client IP (429 `rate_limited`), and names are 1–30 characters.** Undo: drop the limiter.
+150. **Moderation is approve, reject, remove (also deletes it from the Sonos queue if still waiting) and block; blocking rejects that guest's pending songs and makes their token return 403 `blocked`.** Undo: drop the routes.
+151. **Guests poll `GET /guest/party` every 5 seconds; there is no guest websocket.** Keeps the guest surface tiny. Undo: add a guest ws later.
+152. **Hosts get a `party_changed` websocket event on any party, guest or request change.** Undo: poll instead.
+153. **QR codes are drawn in the browser from `qrcode-generator` (MIT, no deps) wrapped in one `qr.ts`, shared by the web app and the HA card.** The server makes no images. Undo: swap the helper.
+154. **Join links use the optional `public_url` setting, else the URL the host is using.** So a host on `localhost` or HA ingress can set the LAN address guests reach. Undo: always use the request URL.
+155. **Phone pairing: a signed-in device asks for a 6-digit code (5 minutes, single use, at most 5 live) and shows it with a QR of `<base>/#pair=<code>`; the new phone claims it at the public `POST /pairing/claim` and gets the API token.** Undo: remove the routes; pasting the token stays.
+156. **Claiming is limited to 5 failed tries per minute per IP, and 20 failed tries in total cancel all live codes.** A 6-digit code is guessable otherwise. Undo: relax the limits.
+157. **HA exposes the party routes through the integration: start, end and settings need admin; approve, reject, remove and block don't. Pairing routes are not exposed through HA.** Undo: edit `policy.py`.
+158. **The House dashboard gets the party QR from a `custom:roomencore-party` card, which needs the M6 server and integration on HA.** Undo: remove the card from the dashboard.

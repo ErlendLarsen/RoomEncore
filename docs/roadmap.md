@@ -63,11 +63,13 @@ One slice per session. Start it with: *"Continue roadmap item 8, slice 8.N. Foll
      - Options: (a) the owner's own Apple Developer MusicKit key, so we sign our own token and serve the same kind of page; (b) a spike: does the scraped token work with MusicKit JS from our origin; (c) the owner's idea, a hidden browser that logs in and copies the cookie. (c) is heavy: Chromium in the add-on, the Apple password and 2FA pass through us, and it breaks when Apple's page changes.
      - Spike (b) first, then (a).
 
-9. **M6, party queue**
-   - Guest link/QR.
-   - Limits per guest.
-   - Moderation.
-   - A pairing code/QR for adding a phone.
+9. **M6, party queue** ([spec](superpowers/specs/2026-11-26-m6-party-queue-design.md), decisions 144–158). One stacked PR per slice:
+   - 6.1 Server: one party at a time, guest join link with a guest token, limits per guest (waiting, total), approval, moderation (approve, reject, remove, block), `party_changed`.
+   - 6.2 Web: guest page `/party`, host party sheet with the QR and requests.
+   - 6.3 Phone pairing: a 6-digit code and QR from a signed-in device.
+   - 6.4 HA: policy rows, a party switch, the `custom:roomencore-party` card, and the party QR on the House dashboard.
+
+   Status: 6.1 ☐ · 6.2 ☐ · 6.3 ☐ · 6.4 ☐
 
 ## Known follow-ups
 
