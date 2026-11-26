@@ -49,11 +49,16 @@ One slice per session. Start it with: *"Continue roadmap item 8, slice 8.N. Foll
 
 - **Import Sonos alarms.** Deferred at the owner's request on 2026-11-25 (decision 88).
 
-8a. **Owner requests (2026-11-25)**
-   - Refine the House HA dashboard (not origami).
-   - Phone-friendly Apple Music sign-in.
-   - App extras and a design refinement.
-   - Full API docs, user guides and an HA integration guide, written for developers and AI agents.
+8a. **Owner requests (2026-11-25).** These are four separate projects, each with its own brainstorm, spec and PR. Order agreed 2026-11-26: 8a.1 → 8a.2 → 8a.3 → 8a.4.
+   - **8a.1 Docs.** Full API reference, user guides and an HA integration guide, written for developers and AI agents (decision 83). From now on, docs are updated in the same PR as the change (rule in `CLAUDE.md`).
+   - **8a.2 House HA dashboard.** Refine the dashboard linked to "House" (not origami). The Music page keeps the full panel (decision 62).
+   - **8a.3 App refinement.** The owner finds the app unfinished: it looks odd on the iPhone Duo (both screens) and on desktop.
+     - Layouts per device class: phone, iPhone Duo (open and closed), and desktop/wide.
+     - An editable Home: choose which sections show, and from which provider. Today Home has only "Recently played" and suggestions, and those come only from Spotify.
+     - Spotify in Search/Library. Library shows only Sonos and Apple Music today. Spotify over the Sonos link (`SmapiProvider`) has only `SEARCH`, so it gets no Library tab. `spotify_web` has `LIBRARY`.
+   - **8a.4 Apple Music sign-in, phone-friendly.** Music Assistant serves its own MusicKit JS page, which calls `music.authorize()` and POSTs `music-user-token` back to its server. That page uses a developer token MA has registered and bundles. We only have the scraped web-player token (`iss: AMPWebPlay`), which is probably limited to music.apple.com.
+     - Options: (a) the owner's own Apple Developer MusicKit key, so we sign our own token and serve the same kind of page; (b) a spike: does the scraped token work with MusicKit JS from our origin; (c) the owner's idea, a hidden browser that logs in and copies the cookie. (c) is heavy: Chromium in the add-on, the Apple password and 2FA pass through us, and it breaks when Apple's page changes.
+     - Spike (b) first, then (a).
 
 9. **M6, party queue**
    - Guest link/QR.
@@ -68,3 +73,25 @@ One slice per session. Start it with: *"Continue roadmap item 8, slice 8.N. Foll
 - On a real iPhone, check the sheets after the 17pt body change, and the landscape safe-area insets (`docs/backlog.md`).
 - Untested on hardware: the aarch64 add-on image.
 - Not yet checked: the HA card used by a real non-admin user.
+
+## Feature ideas (to brainstorm, after 9)
+
+Collected 2026-11-26 from Sonify, the Sonos app and Music Assistant. Not agreed yet: each one is brainstormed before it goes into Next. Items already shipped or planned are left out: crossfade, sleep timer, EQ, party queue, alarms import.
+
+| Idea | Seen in | Note |
+|---|---|---|
+| Like / save the current track to the service | Sonify | Spotify `PLAYLIST_EDIT` scope exists |
+| Group volume "sync" (match all rooms in one tap) | Sonify | |
+| Startup page you pick (any service's browse page) | Sonify | overlaps 8a.3 editable Home |
+| Swipe actions: play next / add to queue | Sonify | |
+| Queue mass edit (multi-select, remove, move) | Sonify | |
+| Playlist management: create, rename, delete, sort, search | Sonify | per provider capability |
+| Lock screen / Control Center control, hardware volume keys | Sonify | PWA: Media Session API only; volume keys likely impossible on the web |
+| Announcements / TTS that pause, speak and resume | Music Assistant | the most-loved MA feature in HA; we never stream, so via Sonos clip/`play_uri` + snapshot |
+| Transfer playback to another room (move the queue) | Music Assistant, Sonos app | |
+| "Don't stop the music" (refill the queue with similar tracks) | Music Assistant | Spotify recommendations |
+| Assist / voice: "play X in the kitchen" | Music Assistant | an HA intent or LLM tool on `roomencore.play` |
+| Household profiles (whose history, whose suggestions) | Music Assistant 2.7 | |
+| Volume limits per room / quiet hours | Sonos app | |
+| Line-in / TV source switch | Sonos app | |
+| Remote access without the HA tunnel | Music Assistant 2.7 (WebRTC) | |
