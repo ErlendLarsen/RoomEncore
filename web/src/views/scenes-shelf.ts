@@ -13,7 +13,7 @@ export class ScenesShelf extends LitElement {
     h2 { margin: var(--section-top, var(--s4)) 0 var(--s3); font-size: var(--section-title, 20px); font-weight: 600; letter-spacing: -.01em; }
     .row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(152px, 1fr); gap: var(--s2);
       overflow-x: auto; scroll-snap-type: x proximity; overscroll-behavior-x: contain; scrollbar-width: none;
-      margin: 0 calc(-1 * var(--s4)); padding: 0 var(--s4) var(--s1); scroll-padding: 0 var(--s4); }
+      margin: 0 calc(-1 * var(--bleed, var(--s4))); padding: 0 var(--bleed, var(--s4)) var(--s1); scroll-padding: 0 var(--bleed, var(--s4)); }
     .row::-webkit-scrollbar { display: none; }
     .tile { position: relative; scroll-snap-align: start; border-radius: var(--r-tile); min-height: 72px; display: flex; }
     .go { flex: 1; min-width: 0; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px;
@@ -24,6 +24,8 @@ export class ScenesShelf extends LitElement {
     .edit { position: absolute; top: 0; right: 0; --icon: 18px; color: var(--fg-2); }
     .new { scroll-snap-align: start; min-height: 72px; border-radius: var(--r-tile); background: var(--track);
       font-size: 15px; font-weight: 500; --icon: 20px; padding: 0 var(--s3); }
+    .new.quiet { min-height: 44px; margin-top: var(--s3); padding: 0 var(--s3) 0 var(--s2); border-radius: 999px;
+      background: none; color: var(--fg-2); font-size: 15px; --icon: 18px; gap: var(--s1); }
   `];
 
   @property({ attribute: false }) scenes: Scene[] = [];
@@ -40,7 +42,9 @@ export class ScenesShelf extends LitElement {
   }
 
   render() {
-    if (!this.scenes.length && !this.canEdit) return nothing;
+    if (!this.scenes.length) return this.canEdit
+      ? html`<button class="new quiet" data-new @click=${() => this.fire("new-scene")}>${icon("plus")}New scene</button>`
+      : nothing;
     return html`<h2>Scenes</h2>
       <div class="row">
         ${this.scenes.map((s) => html`<div class="tile glass">

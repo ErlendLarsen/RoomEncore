@@ -281,3 +281,11 @@ describe("Search service picker", () => {
     expect(el.shadowRoot!.querySelector("[aria-label='Service']")).toBeNull();
   });
 });
+
+describe("search chips", () => {
+  it("stay on one line each and don't shrink", async () => {
+    const { SearchView } = await import("../src/views/search-view");
+    const t = [SearchView.styles].flat(3).map((s) => (s as { cssText: string }).cssText).join(" ").replace(/\s+/g, " ");
+    expect(t).toMatch(/\.chips button \{[^}]*flex: none;[^}]*white-space: nowrap;/);
+  });
+});

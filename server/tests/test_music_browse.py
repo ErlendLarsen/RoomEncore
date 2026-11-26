@@ -115,3 +115,15 @@ def test_providers_report_whether_sonos_can_play_from_the_account(tmp_path, fake
         c.headers.update(AUTH)
         got = {p["id"]: p["sonos_account"] for p in c.get("/api/v1/music/providers").json()}
     assert got == {"fake": None, "apple": False, "spotify": None}
+
+
+def test_provider_home_is_that_service_only(v2):
+    body = v2.get("/api/v1/music/fake/home").json()
+    assert [s["provider"] for s in body["shelves"]] == ["fake"] * len(body["shelves"])
+    assert body["shelves"][0]["title"] == "Fake picks"
+    assert body["shelves"][0]["items"][0]["ref"] == "fake:album:a1"
+
+
+def test_provider_home_unknown_is_409(v2):
+    r = v2.get("/api/v1/music/nope/home")
+    assert r.status_code == 409 and r.json()["error"] == "provider_not_connected"

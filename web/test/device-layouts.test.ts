@@ -101,8 +101,12 @@ describe("layout styles", async () => {
     expect(text).toContain(":host([layout=compact][house]) nav button i");
     expect(text).toMatch(/:host\(\[layout=split\]:not\(\[house\]\)\)/);
     expect(text).toMatch(/:host\(\[layout=wide\]:not\(\[house\]\)\) nav \{ position: fixed/);
-    expect(text).toContain("max-width: 1200px");
+    expect(text).toContain("max-width: 1440px");
     expect(text).toContain("clamp(16px, 3vw, 40px)");
+  });
+  it("keeps wide content beside the nav and the side pane from scrolling sideways", () => {
+    expect(text).toMatch(/:host\(\[layout=wide\]:not\(\[house\]\)\) main \{[^}]*margin: 0;/);
+    expect(text).toMatch(/\.pane\.side \{[^}]*min-width: 0;[^}]*overflow-x: hidden;[^}]*--bleed: 0px/);
   });
 });
 

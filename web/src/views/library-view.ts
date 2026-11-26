@@ -1,11 +1,12 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import type { ApiClient, EnqueueMode, Group, MediaItem, MusicItem, MusicProvider } from "@roomencore/client";
+import type { ApiClient, EnqueueMode, Group, MediaItem, MusicItem, MusicProvider, Shelf } from "@roomencore/client";
 import type { Actions } from "../actions";
 import { icon } from "../icons";
 import { shared } from "../shared";
 import "./media-row";
 import "./playlist-grid";
+import "./shelf";
 
 type Seg = "favorites" | "playlists";
 const KEY = "roomencore.library.seg";
@@ -17,11 +18,13 @@ function savedSeg(): Seg {
 }
 
 const SONOS = "sonos";
+/** The first tab: every service's suggestions, then the Sonos favourites and playlists (which span services). */
+const ALL = "all";
 /** Library kind labels; `tracks` is Spotify's saved tracks on both backends. */
 const KIND_LABEL: Record<string, string> = { tracks: "Liked songs" };
 const cap = (k: string) => KIND_LABEL[k] ?? k.charAt(0).toUpperCase() + k.slice(1);
 
-/** The Library tab: Music services row, a tab per connected library provider (Sonos first), a kind switch, and rows.
+/** The Library tab: Music services row, an All tab then a tab per connected library provider, suggestion shelves, a kind switch, and rows.
  *  Fires `toast`, `services`, `open` (a playlist's chevron, or a browsable provider item) and `more`. Tapping a row plays it now.
  *  With `house`, the Sonos Playlists segment is a cover grid (decision 122); the card keeps rows. */
 @customElement("re-library")
@@ -49,7 +52,7 @@ export class LibraryView extends LitElement {
     .tabs button[aria-pressed=true] { background: var(--fg); color: var(--bg); }
   `];
 
-  @property({ attribute: false }) api: (Pick<ApiClient, "favorites" | "playlists"> & Partial<Pick<ApiClient, "providers" | "library">>) | null = null;
+  @property({ attribute: false }) api: (Pick<ApiClient, "favorites" | "playlists"> & Partial<Pick<ApiClient, "providers" | "library" | "home" | "providerHome">>) | null = null;
   @property({ attribute: false }) actions: Actions | null = null;
   @property({ attribute: false }) group: Group | null = null;
   /** Bumped by the owner after a service is linked. */
@@ -61,7 +64,10 @@ export class LibraryView extends LitElement {
   @state() private failed: Partial<Record<Seg, boolean>> = {};
   private asked = new Set<Seg>();
   /** Provider tabs: which tab is shown, the kind picked per provider, and loaded pages keyed `provider:kind`. */
-  @state() private tab = SONOS;
+  @state() private tab = ALL;
+  /** Suggestion shelves per tab id; a failed load stays empty. */
+  @state() private shelves: Record<string, Shelf[]> = {};
+  private sasked = new Set<string>();
   @state() private provs: MusicProvider[] = [];
   @state() private kind: Record<string, string> = {};
   @state() private pages: Record<string, { items: MusicItem[]; next: string | null }> = {};
@@ -70,9 +76,10 @@ export class LibraryView extends LitElement {
   private provsAsked = false;
 
   protected willUpdate(changed: Map<string, unknown>) {
-    if (changed.has("rev") && changed.get("rev") !== undefined) { this.asked.clear(); this.pasked.clear(); this.provsAsked = false; }
+    if (changed.has("rev") && changed.get("rev") !== undefined) { this.asked.clear(); this.pasked.clear(); this.sasked.clear(); this.provsAsked = false; }
     void this.loadProviders();
-    if (this.tab === SONOS) void this.load(this.seg);
+    void this.loadShelves(this.tab);
+    if (this.tab === ALL) void this.load(this.seg);
     else void this.loadPage(this.tab, this.kindOf(this.tab));
   }
 
@@ -83,7 +90,19 @@ export class LibraryView extends LitElement {
       this.provs = (await this.api.providers()).filter((p) => p.status === "connected" && p.capabilities.includes("library")
         && p.library_kinds.length > 0 && p.id !== SONOS); // the built-in Sonos tab already covers it
     } catch { /* the Sonos tab still works */ }
-    if (this.tab !== SONOS && !this.provs.some((p) => p.id === this.tab)) this.tab = SONOS;
+    if (this.tab !== ALL && !this.provs.some((p) => p.id === this.tab)) this.tab = ALL;
+  }
+
+  private async loadShelves(tab: string) {
+    const get = tab === ALL ? this.api?.home?.bind(this.api) : this.api?.providerHome && (() => this.api!.providerHome!(tab));
+    if (!get || this.sasked.has(tab)) return;
+    this.sasked.add(tab);
+    try { this.shelves = { ...this.shelves, [tab]: (await get()) ?? [] }; } catch { /* suggestions are extra: the library still shows */ }
+  }
+
+  private suggestions() {
+    return (this.shelves[this.tab] ?? []).map((sh) =>
+      html`<re-shelf .shelf=${sh} .groupId=${this.group?.id ?? null} .actions=${this.actions}></re-shelf>`);
   }
 
   private kindOf(id: string) { return this.kind[id] ?? this.provs.find((p) => p.id === id)?.library_kinds[0] ?? ""; }
@@ -153,7 +172,7 @@ export class LibraryView extends LitElement {
 
   private tabs() {
     if (!this.provs.length) return nothing;
-    const all: Array<[string, string]> = [[SONOS, "Sonos"], ...this.provs.map((p): [string, string] => [p.id, p.name])];
+    const all: Array<[string, string]> = [[ALL, "All"], ...this.provs.map((p): [string, string] => [p.id, p.name])];
     return html`<div class="tabs" role="group" aria-label="Source">
       ${all.map(([id, name]) => html`<button aria-pressed=${this.tab === id ? "true" : "false"} @click=${() => { this.tab = id; }}>${name}</button>`)}
     </div>`;
@@ -176,8 +195,8 @@ export class LibraryView extends LitElement {
   render() {
     const items = this.lists[this.seg];
     const head = html`<button class="services" @click=${() => this.fire("services")}><span>${icon("link")}Music services</span>
-        <span class="go">${icon("chevronLeft")}</span></button>${this.tabs()}`;
-    if (this.tab !== SONOS) return html`${head}${this.provider(this.tab)}`;
+        <span class="go">${icon("chevronLeft")}</span></button>${this.tabs()}${this.suggestions()}`;
+    if (this.tab !== ALL) return html`${head}${this.provider(this.tab)}`;
     return html`${head}
       <div class="seg" role="group" aria-label="Library">
         ${SEGS.map(([s, label]) => html`<button aria-pressed=${this.seg === s ? "true" : "false"} @click=${() => this.pick(s)}>${label}</button>`)}

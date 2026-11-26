@@ -205,6 +205,10 @@ export class ApiClient {
   async home(): Promise<Shelf[]> {
     return (await this.req<{ shelves: Shelf[] }>("GET", "/music/home")).shelves;
   }
+  /** One service's own shelves, for its Library page. */
+  async providerHome(provider: string): Promise<Shelf[]> {
+    return (await this.req<{ shelves: Shelf[] }>("GET", `/music/${enc(provider)}/home`)).shelves;
+  }
   async searchAll(q: string, opts: { kinds?: string[]; providers?: string[]; limit?: number } = {},
                   signal?: AbortSignal): Promise<SearchGroup[]> {
     let qs = `q=${enc(q)}`;

@@ -51,3 +51,14 @@ describe("<re-shelf>", () => {
     expect(toasts).toEqual(["Choose a room first"]);
   });
 });
+
+describe("shelf rows bleed", () => {
+  it("bleed by --bleed, so a pane can turn it off", async () => {
+    const { ShelfView } = await import("../src/views/shelf");
+    const { ScenesShelf } = await import("../src/views/scenes-shelf");
+    for (const C of [ShelfView, ScenesShelf]) {
+      const t = [C.styles].flat(3).map((s) => (s as { cssText: string }).cssText).join(" ");
+      expect(t).toContain("calc(-1 * var(--bleed, var(--s4)))");
+    }
+  });
+});
