@@ -5,6 +5,7 @@ import "./queue-card";
 import "./search-card";
 import "./playlist-card";
 import "./media-card";
+import "./party-card";
 import type { AppRoot } from "../app-root";
 import { acquireSession, storeView, type CardSession } from "./card-session";
 import type { HassLike } from "./ha-transport";

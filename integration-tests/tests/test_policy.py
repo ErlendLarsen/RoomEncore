@@ -77,6 +77,12 @@ ANYONE = [
     ("GET", "/api/v1/media"),
     ("GET", "/api/v1/media?sections=favorites&limit=3&room_id=r"),
     ("GET", "/api/v1/media?sections=favorites%2Crecent&limit=5"),
+    # party (M6.4): moderating is for anyone
+    ("GET", "/api/v1/party"),
+    ("POST", "/api/v1/party/requests/7/approve"),
+    ("POST", "/api/v1/party/requests/7/reject"),
+    ("DELETE", "/api/v1/party/requests/7"),
+    ("PUT", "/api/v1/party/guests/3"),
 ]
 
 ADMIN = [
@@ -99,6 +105,10 @@ ADMIN = [
     ("DELETE", "/api/v1/music/accounts/spotify"),
     ("DELETE", "/api/v1/music/accounts/spotify?which=web"),
     ("DELETE", f"/api/v1/music/playlists/{SP}"),
+    # party (M6.4): starting, changing, ending and a new code are admin
+    ("PUT", "/api/v1/party"),
+    ("DELETE", "/api/v1/party"),
+    ("POST", "/api/v1/party/code"),
 ]
 
 DENIED = [
@@ -175,6 +185,22 @@ DENIED = [
     ("POST", f"{G}/queue/items?x=1"),
     ("GET", f"/api/v1/music/playlists/{SP}"),
     ("DELETE", "/api/v1/music/accounts/spotify?which=web&x=1"),
+    # party: pairing and guest routes never go through HA (token leak paths)
+    ("POST", "/api/v1/pairing"),
+    ("POST", "/api/v1/pairing/claim"),
+    ("GET", "/api/v1/pairing"),
+    ("DELETE", "/api/v1/pairing/abc"),
+    ("POST", "/api/v1/party/join"),
+    ("GET", "/api/v1/guest/party"),
+    ("GET", "/api/v1/guest/search?q=x"),
+    ("POST", "/api/v1/guest/requests"),
+    ("GET", "/api/v1/party?x=1"),
+    ("POST", "/api/v1/party"),
+    ("GET", "/api/v1/party/code"),
+    ("POST", "/api/v1/party/requests/x/approve"),
+    ("GET", "/api/v1/party/requests/7"),
+    ("DELETE", "/api/v1/party/guests/3"),
+    ("POST", "/api/v1/party/requests/7/approve?x=1"),
 ]
 
 

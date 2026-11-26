@@ -64,6 +64,24 @@ sections: [favorites, recent]
 
 Options (`sections`, `limit`, `columns`, `title`) and the matching action and API route: [media lists](../integration.md#media-lists-for-dashboards) and [card `custom:roomencore-media`](../integration.md#card-customroomencore-media).
 
+## Party card
+
+`custom:roomencore-party` shows the running [party](party.md): its QR code on a white square (so it scans in dark mode too), the join link, the room it plays in, and the songs waiting for approval, oldest first, each with **Approve** and **Reject**. It reloads when the party changes, and every 5 seconds while connected.
+
+With no party it says "No party running" and shows **Start party**, which starts one in the first room with the first connected music service that can search, using the server's default limits. To choose the room, service or limits, start it from the web app (**Settings › Party mode**) or the API, or turn on `switch.roomencore_party`.
+
+```yaml
+type: custom:roomencore-party
+title: Party
+```
+
+| Option | Default | Meaning |
+|---|---|---|
+| `title` | `Party` | Heading. Must be text. |
+| `entry_id` | none | Integration entry, if you have more than one. |
+
+Starting a party needs a Home Assistant admin: for anyone else the card hides **Start party** and says "A Home Assistant admin can start one." Approving and rejecting work for every user. A failed reload (for example the server is down) shows its reason under the card until the next reload works. A server refusal (for example the service is no longer connected) shows its reason under the card.
+
 ## Troubleshooting
 
 - **The card says it is offline, with several servers.** Add `entry_id` to its config.

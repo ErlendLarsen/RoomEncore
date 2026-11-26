@@ -1,4 +1,4 @@
-"""One switch per server automation: on means enabled."""
+"""One switch per server automation (on means enabled), away mode and the party."""
 
 from __future__ import annotations
 
@@ -14,6 +14,7 @@ from homeassistant.util import slugify
 from . import RoomEncoreConfigEntry, RoomEncoreData
 from .automations import track_automations
 from .const import DOMAIN
+from .party_switch import PartySwitch
 from .rest import call, seg
 
 PARALLEL_UPDATES = 0
@@ -22,7 +23,8 @@ _LOGGER = logging.getLogger(__name__)
 
 async def async_setup_entry(hass: HomeAssistant, entry: RoomEncoreConfigEntry,
                             async_add_entities: AddConfigEntryEntitiesCallback) -> None:
-    async_add_entities([AwayModeSwitch(entry, entry.runtime_data)])
+    async_add_entities([AwayModeSwitch(entry, entry.runtime_data),
+                        PartySwitch(entry, entry.runtime_data)])
     await track_automations(hass, entry, async_add_entities,
                             lambda a: AutomationSwitch(entry.runtime_data, entry.entry_id, a),
                             "automation switches")
