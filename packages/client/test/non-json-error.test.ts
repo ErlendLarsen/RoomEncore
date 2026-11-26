@@ -9,3 +9,12 @@ describe("ApiClient non-JSON errors", () => {
     expect(err).toMatchObject({ status: 500, code: "http_error" });
   });
 });
+
+describe("ApiClient validation errors", () => {
+  it("keeps a 422 detail list out of the message", async () => {
+    const body = JSON.stringify({ detail: [{ type: "less_than_equal", loc: ["body", "max_waiting"], msg: "x" }] });
+    const fn = (async () => new Response(body, { status: 422 })) as typeof fetch;
+    const err = await new ApiClient("http://h", "t", fn).getState().catch((e) => e);
+    expect(err).toMatchObject({ status: 422, code: "http_error", message: "422 http_error" });
+  });
+});

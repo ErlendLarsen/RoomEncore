@@ -147,6 +147,7 @@ export type ServerMessage =
   | { type: "state"; state: HouseholdState }
   | { type: "queue_changed"; group_id: string; queue_version: number }
   | { type: "scenes_changed" }
+  | { type: "party_changed" }
   | MusicEvent
   | AutomationMessage
   | { type: "error"; group_id: string; error: string; detail: string }

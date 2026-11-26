@@ -15,7 +15,7 @@ const SOURCE: Record<Location["source"], string> = {
 
 /** Settings: the way into Automations, the Home layout, location and timezone (used by time and sun
  *  automations) and play history.
- *  Fires `close` and `automations`. */
+ *  Fires `close`, `automations` and `party`. */
 @customElement("re-settings")
 export class SettingsPanel extends LitElement {
   static styles = [shared, parts, css`
@@ -131,6 +131,8 @@ export class SettingsPanel extends LitElement {
         <div class="head"><h2>Settings</h2><button class="close" @click=${this.close}>Close</button></div>
         <h3>Automations</h3>
         <button class="nav" data-automations @click=${() => this.emit("automations")}>Automations<span class="muted">›</span></button>
+        <h3>Party</h3>
+        <button class="nav" data-party @click=${() => this.emit("party")}>Party mode<span class="muted">›</span></button>
         <h3>Home</h3>
         <re-home-editor .api=${this.api} .canEdit=${this.canEdit}></re-home-editor>
         ${this.location()}

@@ -1,73 +1,118 @@
 # Party
 
-Party mode lets guests add songs to a room from their own phones, without an account or the app. You will start a party, share its link, approve songs, set limits, block someone and end it.
+Party mode lets guests add songs to a room from their own phones, without an account or the app. You start a party, guests scan a QR code, and you approve their songs, set limits, block someone and end it. Songs go into the Sonos queue, so everything you already do with the queue still works.
 
-The web screens for this arrive in a later release (6.2). Until then, run the steps with the API ([reference](../api.md#party)); the examples use `$BASE` (for example `http://homeserver:8584/api/v1`) and `$TOKEN` (your API token).
+## Host: start a party
 
-## Start a party
+Open **Settings › Party mode**. With no party running you see the start form:
 
-Pick the room (group id from `GET /state`) and the music service guests will search; it must be connected and able to search.
+| Field | What it does |
+|---|---|
+| Room | The room the songs play in. Defaults to the room you have selected. |
+| Search in | The music service guests search. Only connected services that can search are listed. With none, connect one first. |
+| Approve each song | On (default): each request waits for you. Off: songs queue as soon as guests ask. |
+| Songs waiting per guest | 1 to 20, default 3. See [Limits](#limits). |
+| Songs per guest in all | 1 to 200. Leave empty for no limit. |
 
-```bash
-curl -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
-  -d '{"group_id": "RINCON_A", "service": "spotify"}' $BASE/party
-```
+Tap **Start party**. If the server refuses (for example the service is no longer connected), its reason shows under the form. Only one party runs at a time; starting another replaces it and signs the old guests out.
 
-Only one party runs at a time. Starting another replaces it and signs the old guests out. Songs are added to the Sonos queue, so everything you already do with the queue still works.
+Without edit rights the sheet is read-only: you can see the party but the buttons are disabled.
 
-## Share the link
+## Host: share the link
 
-The response has `join_url`. Show it as a QR code or send it; guests open it, type a name and can search and request songs. Anyone with the link can join, so use `POST /party/code` to make a new link when it leaks. Guests who already joined stay.
+A running party shows its QR code and the join link under it, with:
+
+- **Copy link** puts the link on the clipboard.
+- **New link** makes a new code. Use it when the link leaks; the old link stops working and guests who already joined stay.
+- **End party** asks once more ("Guests can't add songs after this. Songs already queued stay."). Tap **End party** again to end it, or **Keep going**.
 
 ### When the link says localhost
 
-`join_url` uses the address you called the API on. If that is `localhost`, or Home Assistant's ingress address, phones cannot reach it. Set the address phones should use:
+The link uses the address the app is open on. Phones can't open `localhost` (or Home Assistant's ingress address), and the sheet warns you when the link says localhost. Under **Public address**, type the address phones should use, such as `http://192.168.1.5:8584`, and tap **Save**. Use `http` or `https` with no path. Save it empty to go back to the automatic address.
+
+## Host: approve songs and manage guests
+
+The sheet updates by itself while open.
+
+- **Pending**: requests waiting for you, with **Approve** (adds to the end of the queue) and **Reject**. With approval off it says "Songs go straight to the queue."
+- **Recent**: the latest 20 handled requests, newest first. Queued songs have **Remove**, which takes them out of the queue before they play; the others show Declined or Removed.
+- **Guests**: everyone who joined, with **Block** or **Unblock**. Blocking rejects their waiting requests and stops new ones. Songs already in the queue stay unless you remove them.
+
+## Guest: join and add songs
+
+1. Scan the QR code (or open the link). No app or account is needed.
+2. Type a name (up to 30 characters) and tap **Join**. The phone remembers it, so reopening the page goes straight back to the party.
+3. The page shows what is playing in the room.
+4. Search the host's music service and tap **Add** on a song.
+5. **Your songs** lists what you added, each with a chip:
+
+| Chip | Meaning |
+|---|---|
+| Waiting for approval | The host hasn't decided yet. |
+| In the queue | Approved (or approval is off) and not played yet. |
+| Played | It has played. |
+| Declined | The host rejected it. |
+| Removed | The host took it out of the queue. |
+
+A line under the list shows your limits, for example "2 of 3 waiting · 4 of 10 in all" (the second part only when the party has a total limit).
+
+"Played" is worked out on the phone: the server reports how many of your songs still wait, so your oldest queued songs beyond that count have played.
+
+### What guests may see
+
+| Error code | Message |
+|---|---|
+| `not_found`, `unauthorized` | This party has ended |
+| `limit_waiting` | You have 3 songs waiting. Add more once one plays. |
+| `limit_total` | You have reached the limit of 10 songs for this party. |
+| `blocked` | The host has stopped your requests. |
+| `rate_limited` | Too many tries. Wait a minute and try again. |
+| `invalid_request` | Check what you typed and try again. |
+| no answer (network) | Can't reach the party. Check your Wi-Fi. |
+| anything else | Something went wrong. Try again. |
+
+The numbers are the party's limits. When the party ends or the link is replaced, the phone forgets the guest and shows "This party has ended".
+
+## Limits
+
+- **Songs waiting per guest** (`max_waiting`, 1 to 20, default 3): songs one guest may have waiting. A song stops counting when it starts playing, so a guest can add another then.
+- **Songs per guest in all** (`max_total`, 1 to 200, default none): songs one guest may add during the whole party.
+
+## With the API
+
+Everything above can also be done with the API ([reference](../api.md#party)). The examples use `$BASE` (for example `http://homeserver:8584/api/v1`) and `$TOKEN` (your API token).
+
+Start a party (group id from `GET /state`; changing settings on a running party keeps the guests):
 
 ```bash
 curl -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
-  -d '{"url": "http://192.168.1.5:8584"}' $BASE/settings/public-url
+  -d '{"group_id": "RINCON_A", "service": "spotify", "approval": true, "max_waiting": 3, "max_total": null}' $BASE/party
 ```
 
-Use an `http` or `https` address with no path. Send `{"url": null}` to go back to the automatic address.
+The response has `join_url`. Make a new link with `POST /party/code`. Set the public address:
 
-## Approve songs
+```bash
+curl -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"url": "http://192.168.1.5:8584"}' $BASE/settings/public-url   # {"url": null} to clear
+```
 
-By default each request waits for you (`approval: true`). List them with `GET /party` and then:
+Handle requests (ids from `GET /party`):
 
 ```bash
 curl -X POST -H "Authorization: Bearer $TOKEN" $BASE/party/requests/7/approve   # queue at the end
 curl -X POST -H "Authorization: Bearer $TOKEN" $BASE/party/requests/7/reject
+curl -X DELETE -H "Authorization: Bearer $TOKEN" $BASE/party/requests/7         # take a queued song back
 ```
 
-Turn approval off and songs queue as soon as guests ask:
-
-```bash
-curl -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
-  -d '{"group_id": "RINCON_A", "service": "spotify", "approval": false}' $BASE/party
-```
-
-Changing settings keeps the guests. To take a queued song back before it plays, `DELETE /party/requests/7`.
-
-## Limits
-
-- `max_waiting` (1 to 20, default 3): songs one guest may have waiting. A song stops counting when it starts playing, so a guest can add another then.
-- `max_total` (1 to 200, default none): songs one guest may add during the whole party.
-
-A guest over a limit sees a message such as "You can have 3 songs waiting at once".
-
-## Block a guest
+Block a guest (`false` to unblock):
 
 ```bash
 curl -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
   -d '{"blocked": true}' $BASE/party/guests/3
 ```
 
-Their waiting requests are rejected and they can no longer add songs. Send `false` to unblock. Songs already in the queue stay unless you remove them.
-
-## End the party
+End the party. Guests and requests are forgotten and their links stop working; the queue is not touched:
 
 ```bash
 curl -X DELETE -H "Authorization: Bearer $TOKEN" $BASE/party
 ```
-
-Guests and requests are forgotten and their links stop working. The queue is not touched.

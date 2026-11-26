@@ -27,7 +27,7 @@ async function panel() {
   const el = document.createElement("re-settings") as SettingsPanel;
   el.api = api as never;
   const events: string[] = [];
-  for (const n of ["close", "automations"]) el.addEventListener(n, () => events.push(n));
+  for (const n of ["close", "automations", "party"]) el.addEventListener(n, () => events.push(n));
   document.body.append(el);
   el.open = true;
   await el.updateComplete; await tick(); await el.updateComplete;
@@ -76,6 +76,11 @@ describe("settings panel", () => {
     const { el, events } = await panel();
     $(el, "[data-automations]").click();
     expect(events).toContain("automations");
+  });
+  it("opens party mode", async () => {
+    const { el, events } = await panel();
+    $(el, "[data-party]").click();
+    expect(events).toContain("party");
   });
   it("toggles remembering history", async () => {
     const { el, api } = await panel();

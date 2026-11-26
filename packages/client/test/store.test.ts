@@ -151,6 +151,12 @@ describe("HouseholdStore", () => {
     expect(events).toContainEqual({ type: "queue_changed", group_id: "A", queue_version: 4 });
   });
 
+  it("forwards party_changed", async () => {
+    const { store, events, push } = setup(); await store.start();
+    push({ type: "party_changed" });
+    expect(events).toContainEqual({ type: "party_changed" });
+  });
+
   it("forwards scenes_changed", async () => {
     const { store, events, push } = setup(); await store.start();
     push({ type: "scenes_changed" });
