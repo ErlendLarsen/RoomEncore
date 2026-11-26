@@ -27,6 +27,7 @@ from roomencore.model import Group, MediaItem, QueueItem, Repeat, Room, Track, g
 from roomencore.music.streams import is_stream
 from roomencore.sonos import library
 from roomencore.sonos.backend import EnqueueMode
+from roomencore.sonos.home_theatre import HT, NO_HT, SOCO_NAMES, read_ht
 from roomencore.sonos.mapping import (
     map_play_mode,
     map_playback,
@@ -45,7 +46,7 @@ from roomencore.sonos.queues import (
     remove_from_active_queue,
     reorder_active_queue,
 )
-from roomencore.sonos.sound import check_eq, check_sleep
+from roomencore.sonos.sound import check_eq, check_ht, check_ht_present, check_sleep
 from roomencore.state import StateStore
 
 log = logging.getLogger(__name__)
@@ -96,6 +97,7 @@ class SocoBackend:
         self._heard_from: set[str] = set()
         # Sound settings are read off the event path; events only merge these cached values.
         self._room_eq: dict[str, tuple[int, int, bool, bool]] = {}  # bass, treble, loudness, ok
+        self._room_ht: dict[str, HT] = {}  # sub/surround levels; missing: none
         self._coordinators: frozenset[str] = frozenset()
         self._group_sound: dict[str, tuple[bool, int | None, float]] = {}  # xfade, sleep, at
 
@@ -280,6 +282,8 @@ class SocoBackend:
                 bass, treble, loudness, ok = self._room_eq[uid]
                 rooms[uid] = replace(room, bass=bass, treble=treble, loudness=loudness,
                                      eq_supported=ok)
+            sub, tv, music = self._room_ht.get(uid, NO_HT)
+            rooms[uid] = replace(rooms[uid], sub_gain=sub, surround_tv=tv, surround_music=music)
         groups: dict[str, Group] = {}
         sizes: dict[str, int] = {}
         for gid, coord in coordinators.items():
@@ -301,6 +305,13 @@ class SocoBackend:
                 rooms[gid] = replace(rooms[gid], available=False)
         return rooms, groups, sizes
 
+    def _read_ht(self, uid: str, spk: Speaker) -> None:
+        """Sub/surround levels; a failure keeps what we had and never marks EQ unsupported."""
+        try:
+            self._room_ht[uid] = read_ht(spk)
+        except Exception as exc:  # noqa: BLE001 - optional levels must not break the EQ read
+            log.debug("Home theatre read failed for %s: %s", uid, exc)
+
     def _read_sound(self) -> None:
         """Read EQ per room and crossfade/sleep timer per coordinator into the caches.
         Blocking; call off the event loop. Never part of an event-driven refresh."""
@@ -314,6 +325,7 @@ class SocoBackend:
                 if old[3]:  # skip rooms already known not to have tone controls
                     self._room_eq[uid] = (int(spk.bass), int(spk.treble), bool(spk.loudness),
                                           True)
+                    self._read_ht(uid, spk)
             except SoCoUPnPException as exc:
                 if str(exc.error_code) in UPNP_UNSUPPORTED:
                     log.info("No EQ on %s (%s)", uid, exc)
@@ -458,15 +470,24 @@ class SocoBackend:
         await self._refresh()
 
     async def set_room_eq(self, room_id: str, bass: int | None = None,
-                          treble: int | None = None, loudness: bool | None = None) -> None:
+                          treble: int | None = None, loudness: bool | None = None,
+                          sub_gain: int | None = None, surround_tv: int | None = None,
+                          surround_music: int | None = None) -> None:
         speaker = self._room(room_id)
         check_eq(bass, treble)
+        check_ht(sub_gain, surround_tv, surround_music)
         cur = self._room_eq.get(room_id, (0, 0, True, True))
         if not cur[3]:
             raise InvalidRequest(f"{speaker.player_name} does not support EQ")
+        ht = self._room_ht.get(room_id, NO_HT)
+        check_ht_present(speaker.player_name, ht[0] is not None, ht[1] is not None,
+                         sub_gain, surround_tv, surround_music)
+        wanted = {"bass": bass, "treble": treble, "loudness": loudness,
+                  SOCO_NAMES["sub_gain"]: sub_gain, SOCO_NAMES["surround_tv"]: surround_tv,
+                  SOCO_NAMES["surround_music"]: surround_music}
 
         def apply() -> None:
-            for name, value in (("bass", bass), ("treble", treble), ("loudness", loudness)):
+            for name, value in wanted.items():
                 if value is not None:
                     setattr(speaker, name, value)
 
@@ -474,6 +495,9 @@ class SocoBackend:
         self._room_eq[room_id] = (cur[0] if bass is None else bass,
                                   cur[1] if treble is None else treble,
                                   cur[2] if loudness is None else loudness, True)
+        self._room_ht[room_id] = (ht[0] if sub_gain is None else sub_gain,
+                                  ht[1] if surround_tv is None else surround_tv,
+                                  ht[2] if surround_music is None else surround_music)
         await self._refresh()
 
     # ---------- grouping ----------

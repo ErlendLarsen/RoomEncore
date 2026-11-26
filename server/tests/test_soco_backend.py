@@ -670,6 +670,58 @@ async def test_set_room_eq_sets_only_given_values():
         await backend.stop()
 
 
+class TheatreSpeaker(SoundSpeaker):
+    """A soundbar with a sub and rear surrounds."""
+
+    is_soundbar = True
+    has_subwoofer = True
+    has_satellites = True
+    _ht_sat_chan_map = "RINCON_A:LF,RF;RINCON_S:SW;RINCON_L:LR;RINCON_R:RR"
+
+    def __init__(self, uid, name, ip):
+        super().__init__(uid, name, ip)
+        self._vals.update(sub_gain=2, surround_volume_tv=-3, surround_volume_music=4)
+
+    sub_gain = property(lambda s: s._get("sub_gain"), lambda s, v: s._set("sub_gain", v))
+    surround_volume_tv = property(lambda s: s._get("surround_volume_tv"),
+                                  lambda s, v: s._set("surround_volume_tv", v))
+    surround_volume_music = property(lambda s: s._get("surround_volume_music"),
+                                     lambda s, v: s._set("surround_volume_music", v))
+
+
+async def test_sub_and_surround_read_and_set():
+    a = TheatreSpeaker("A", "Living Room", "10.0.0.5")
+    b = SoundSpeaker("B", "Kitchen", "10.0.0.6")
+    backend, store = await start([a, b], poll=60)
+    try:
+        room = store.snapshot().rooms["A"]
+        assert (room.sub_gain, room.surround_tv, room.surround_music) == (2, -3, 4)
+        kitchen = store.snapshot().rooms["B"]
+        assert (kitchen.sub_gain, kitchen.surround_tv, kitchen.surround_music) == (None, None, None)
+        a.writes.clear()
+        await backend.set_room_eq("A", sub_gain=-6, surround_music=10)
+        assert a.writes == [("sub_gain", -6), ("surround_volume_music", 10)]
+        room = store.snapshot().rooms["A"]
+        assert (room.sub_gain, room.surround_tv, room.surround_music) == (-6, -3, 10)
+        with pytest.raises(InvalidRequest):
+            await backend.set_room_eq("B", sub_gain=1)
+        with pytest.raises(InvalidRequest):
+            await backend.set_room_eq("A", surround_tv=16)
+    finally:
+        await backend.stop()
+
+
+async def test_soundbar_without_rears_has_no_surround_levels():
+    a = TheatreSpeaker("A", "Living Room", "10.0.0.5")
+    a._ht_sat_chan_map = "RINCON_A:LF,RF;RINCON_S:SW"
+    backend, store = await start([a], poll=60)
+    try:
+        room = store.snapshot().rooms["A"]
+        assert (room.sub_gain, room.surround_tv, room.surround_music) == (2, None, None)
+    finally:
+        await backend.stop()
+
+
 async def test_sound_cache_merges_into_state():
     a = SoundSpeaker("A", "Living Room", "10.0.0.5")
     a._vals.update(bass=3, treble=-4, loudness=False, cross_fade=True)

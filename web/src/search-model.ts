@@ -1,19 +1,37 @@
-import type { ApiClient, SearchGroup } from "@roomencore/client";
+import type { ApiClient, MusicProvider, SearchGroup } from "@roomencore/client";
 
 const MIN_CHARS = 2;
 
-/** Search as you type: debounced, one request in flight, and only the newest answer is kept. */
+type SearchApi = Pick<ApiClient, "searchAll"> & Partial<Pick<ApiClient, "providers">>;
+
+/** Search as you type: debounced, one request in flight, and only the newest answer is kept. `provider` narrows the
+ *  search to one service ("all" by default, not remembered: decision 123); `services` are the ones to offer. */
 export class SearchModel {
   groups: SearchGroup[] = [];
   loading = false;
   failed = false;
   query = "";
   kind: string = "all";
+  provider: string = "all";
+  /** Connected providers that can search, for the service picker. */
+  services: MusicProvider[] = [];
+  /** Settles once `services` is loaded (or failed to load). */
+  readonly ready: Promise<void>;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private abort: AbortController | null = null;
   private seq = 0;
 
-  constructor(private api: Pick<ApiClient, "searchAll">, private onChange: () => void, private debounceMs = 250) {}
+  constructor(private api: SearchApi, private onChange: () => void, private debounceMs = 250) {
+    this.ready = this.loadServices();
+  }
+
+  private async loadServices() {
+    try {
+      const list = (await this.api.providers?.()) ?? [];
+      this.services = list.filter((p) => p.status === "connected" && p.capabilities.includes("search"));
+    } catch { this.services = []; }
+    this.onChange();
+  }
 
   setQuery(q: string) {
     this.query = q;
@@ -27,6 +45,14 @@ export class SearchModel {
   setKind(kind: string) {
     this.kind = kind;
     this.onChange(); // the chip answers the tap before any request does
+    if (this.query.trim().length < MIN_CHARS) return;
+    this.clear();
+    void this.run();
+  }
+
+  setProvider(id: string) {
+    this.provider = id;
+    this.onChange();
     if (this.query.trim().length < MIN_CHARS) return;
     this.clear();
     void this.run();
@@ -66,7 +92,8 @@ export class SearchModel {
     this.onChange();
     try {
       const groups = await this.api.searchAll(this.query.trim(),
-        { kinds: this.kind === "all" ? undefined : [this.kind], limit: 20 }, abort.signal);
+        { kinds: this.kind === "all" ? undefined : [this.kind],
+          providers: this.provider === "all" ? undefined : [this.provider], limit: 20 }, abort.signal);
       if (seq !== this.seq) return;
       this.groups = groups;
     } catch {

@@ -25,6 +25,13 @@ The integration loads the card file itself, so there is no dashboard resource to
 
 The pages leave room for the player bar at the bottom by measuring it, so nothing hides under it and no gap is left. The panel switches to the wide layout when the card is 700px or wider, whatever the screen size.
 
+What the panel's Music pages add in the house layout:
+
+- **Suggestions.** The home page shows the music home shelves (recent plays, your mixes) under the rooms. Tapping an item plays it in the group shown at the top.
+- **Easier EQ.** The volume panel's EQ has bass, treble and loudness. A **Sub** slider (-15 to 15) shows only when the room has a sub, and **Surround TV** and **Surround music** (-15 to 15) only when it has rear surrounds. **Reset** puts all of them back to 0 and loudness on.
+- **Playlist overview.** Library → Sonos playlists shows a grid of covers. Tap a cover to open the playlist, or its round play button to play it now.
+- **Service picker.** With two or more connected services that can search, Search shows a row of chips: **All services** or one service. The choice is not remembered between visits.
+
 Anyone can browse and play. Only Home Assistant admins can edit scenes and automations. Linking music accounts is done in the web app at `http://<host>:8584`; see [accounts](accounts.md).
 
 ## Small cards

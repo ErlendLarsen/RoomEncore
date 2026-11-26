@@ -5,6 +5,7 @@ import type { Actions } from "../actions";
 import { icon } from "../icons";
 import { shared } from "../shared";
 import "./media-row";
+import "./playlist-grid";
 
 type Seg = "favorites" | "playlists";
 const KEY = "roomencore.library.seg";
@@ -19,7 +20,8 @@ const SONOS = "sonos";
 const cap = (k: string) => k.charAt(0).toUpperCase() + k.slice(1);
 
 /** The Library tab: Music services row, a tab per connected library provider (Sonos first), a kind switch, and rows.
- *  Fires `toast`, `services`, `open` (a playlist's chevron, or a browsable provider item) and `more`. Tapping a row plays it now. */
+ *  Fires `toast`, `services`, `open` (a playlist's chevron, or a browsable provider item) and `more`. Tapping a row plays it now.
+ *  With `house`, the Sonos Playlists segment is a cover grid (decision 122); the card keeps rows. */
 @customElement("re-library")
 export class LibraryView extends LitElement {
   static styles = [shared, css`
@@ -50,6 +52,8 @@ export class LibraryView extends LitElement {
   @property({ attribute: false }) group: Group | null = null;
   /** Bumped by the owner after a service is linked. */
   @property({ type: Number }) rev = 0;
+  /** House mode: Sonos playlists as a cover grid. */
+  @property({ type: Boolean, reflect: true }) house = false;
   @state() private seg: Seg = savedSeg();
   @state() private lists: Partial<Record<Seg, MediaItem[]>> = {};
   @state() private failed: Partial<Record<Seg, boolean>> = {};
@@ -179,6 +183,8 @@ export class LibraryView extends LitElement {
       ${this.failed[this.seg]
         ? html`<div class="fail"><p class="note muted">Couldn't load this list.</p><button class="retry" @click=${() => this.retry()}>Try again</button></div>`
         : items && !items.length ? html`<p class="note muted">${EMPTY[this.seg]}</p>`
+        : items && this.house && this.seg === "playlists"
+          ? html`<re-playlist-grid .items=${items} @play=${(e: Event) => this.add(e, "play_now")}></re-playlist-grid>`
         : items ? items.map((it) => this.row(it)) : nothing}`;
   }
 }

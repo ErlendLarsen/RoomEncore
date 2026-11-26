@@ -180,3 +180,43 @@ describe("House header row (decision 117)", () => {
     expect(styles()).toContain("@container (min-width: 700px)");
   });
 });
+
+describe("House mode suggestions", () => {
+  const shelf = { id: "usual", title: "Usually played now", items: [
+    { ref: "fake:album:1", provider: "fake", kind: "album", title: "Blue", subtitle: null, art_url: null, playable: true },
+  ] } as never;
+
+  it("shows the music home shelves below the stage, tied to the shown group", async () => {
+    const el = document.createElement("re-house-home") as HouseHome;
+    const s = threeRooms();
+    el.state = s;
+    el.group = s.groups.LR!;
+    el.shelves = [shelf];
+    document.body.append(el);
+    await el.updateComplete;
+    const section = el.shadowRoot!.querySelector("section.suggest")!;
+    expect(section.getAttribute("aria-label")).toBe("Suggestions");
+    const sh = section.querySelector("re-shelf") as HTMLElement & { shelf: unknown; groupId: string | null };
+    expect(sh.shelf).toBe(shelf);
+    expect(sh.groupId).toBe("LR");
+  });
+
+  it("leaves the section out when there are no shelves", async () => {
+    const el = document.createElement("re-house-home") as HouseHome;
+    el.state = threeRooms();
+    document.body.append(el);
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector("section.suggest")).toBeNull();
+  });
+
+  it("app-root hands its shelves to the house home", async () => {
+    const el = document.createElement("re-app") as AppRoot;
+    el.house = true;
+    document.body.append(el);
+    el.attach(await storeWith(threeRooms()) as never);
+    (el as unknown as { shelves: unknown[] }).shelves = [shelf];
+    await el.updateComplete;
+    const home = el.shadowRoot!.querySelector("re-house-home") as HouseHome;
+    expect(home.shelves).toEqual([shelf]);
+  });
+});

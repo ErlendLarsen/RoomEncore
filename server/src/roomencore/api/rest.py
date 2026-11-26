@@ -48,6 +48,9 @@ class Eq(BaseModel):
     bass: int | None = Field(default=None, ge=-10, le=10)
     treble: int | None = Field(default=None, ge=-10, le=10)
     loudness: bool | None = None
+    sub_gain: int | None = Field(default=None, ge=-15, le=15)
+    surround_tv: int | None = Field(default=None, ge=-15, le=15)
+    surround_music: int | None = Field(default=None, ge=-15, le=15)
 
 
 class Regroup(BaseModel):
@@ -118,9 +121,11 @@ async def sleep_timer(group_id: str, body: SleepTimer, backend: Backend) -> Resp
 
 @router.post("/rooms/{room_id}/eq", status_code=204)
 async def room_eq(room_id: str, body: Eq, backend: Backend) -> Response:
-    if body.bass is None and body.treble is None and body.loudness is None:
-        raise InvalidRequest("eq needs bass, treble or loudness")
-    await backend.set_room_eq(room_id, body.bass, body.treble, body.loudness)
+    if all(v is None for v in body.model_dump().values()):
+        raise InvalidRequest(
+            "eq needs bass, treble, loudness, sub_gain, surround_tv or surround_music")
+    await backend.set_room_eq(room_id, body.bass, body.treble, body.loudness,
+                              body.sub_gain, body.surround_tv, body.surround_music)
     return Response(status_code=204)
 
 

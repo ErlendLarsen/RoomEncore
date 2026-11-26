@@ -167,3 +167,28 @@ async def test_eq_unsupported_room_rejects():
     assert store.snapshot().rooms["A"].eq_supported is False
     with pytest.raises(InvalidRequest):
         await backend.set_room_eq("A", bass=1)
+
+
+async def test_sub_and_surround_absent_by_default():
+    backend, store = await started()
+    r = store.snapshot().rooms["A"]
+    assert (r.sub_gain, r.surround_tv, r.surround_music) == (None, None, None)
+    with pytest.raises(InvalidRequest):
+        await backend.set_room_eq("A", sub_gain=2)
+    with pytest.raises(InvalidRequest):
+        await backend.set_room_eq("A", surround_tv=2)
+
+
+async def test_sub_and_surround_when_present():
+    backend, store = await started()
+    backend.set_home_theatre("A", sub=True, surrounds=True)
+    r = store.snapshot().rooms["A"]
+    assert (r.sub_gain, r.surround_tv, r.surround_music) == (0, 0, 0)
+    await backend.set_room_eq("A", sub_gain=-4, surround_music=7)
+    r = store.snapshot().rooms["A"]
+    assert (r.sub_gain, r.surround_tv, r.surround_music, r.bass) == (-4, 0, 7, 0)
+    for bad in ({"sub_gain": 16}, {"surround_tv": -16}):
+        with pytest.raises(InvalidRequest):
+            await backend.set_room_eq("A", **bad)
+    backend.set_home_theatre("A", sub=False, surrounds=True)
+    assert store.snapshot().rooms["A"].sub_gain is None

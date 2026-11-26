@@ -34,6 +34,8 @@ If a connected account shows "Save one Apple Music favourite in the Sonos app", 
 
 Other services that Sonos supports can be linked and searched too. In Music accounts tap **Other services on Sonos**, then **Link** next to a service. Log in on the Sonos page, then tap **Done - I've logged in**. Services marked "Built in" need nothing.
 
+In Search, the service chips (shown when two or more connected services can search) narrow a search to one service; **All services** searches them all.
+
 Which services are searched is set by `ROOMENCORE_SMAPI_SERVICES`, see [Settings that matter](#settings-that-matter).
 
 ## Library

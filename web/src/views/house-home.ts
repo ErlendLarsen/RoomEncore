@@ -1,6 +1,6 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
-import type { Group, HouseholdState, Room, Scene } from "@roomencore/client";
+import type { Group, HouseholdState, Room, Scene, Shelf } from "@roomencore/client";
 import type { Actions } from "../actions";
 import { groupRequest } from "../grouping";
 import { icon } from "../icons";
@@ -11,11 +11,12 @@ import { swipeHandlers } from "../swipe";
 import { Ticker } from "../ticker";
 import { cover, playButton } from "./bits";
 import "./scenes-shelf";
+import "./shelf";
 import "./volume";
 
 /** The card's home in the House dashboard's style: the playing group on a stage at the left, and glass panels at the
- *  right for every speaker (volume as the row's fill, link to join the shown group) and Up next. Stacks on a phone.
- *  Fires the same events as `re-home`. */
+ *  right for every speaker (volume as the row's fill, link to join the shown group) and Up next, then the music home
+ *  shelves as suggestions below (decision 120). Stacks on a phone. Fires the same events as `re-home`. */
 @customElement("re-house-home")
 export class HouseHome extends LitElement {
   static styles = [shared, parts, css`
@@ -77,6 +78,7 @@ export class HouseHome extends LitElement {
     .row small { font-size: 13px; color: var(--fg-2); }
     .side { display: grid; gap: var(--s4); min-width: 0; }
     .empty { padding: var(--s5); text-align: center; }
+    .suggest { margin-top: var(--s5); --section-top: var(--s4); }
   `];
 
   @property({ attribute: false }) state: HouseholdState | null = null;
@@ -86,6 +88,8 @@ export class HouseHome extends LitElement {
   @property({ type: Number }) rev = 0;
   @property({ attribute: false }) scenes: Scene[] = [];
   @property({ type: Boolean }) canEdit = true;
+  /** The `/music/home` shelves, shown as suggestions under the grid. */
+  @property({ attribute: false }) shelves: Shelf[] = [];
   constructor() { super(); new Ticker(this, () => this.group?.playback === "playing" && this.isConnected); }
 
   private emit(type: string, detail?: string) {
@@ -189,6 +193,9 @@ export class HouseHome extends LitElement {
         ${this.upNext(g, pos)}
         <re-scenes .scenes=${this.scenes} .canEdit=${this.canEdit}></re-scenes>
       </div>
-    </div>`;
+    </div>
+    ${this.shelves.length ? html`<section class="suggest" aria-label="Suggestions">
+      ${this.shelves.map((sh) => html`<re-shelf .shelf=${sh} .groupId=${g?.id ?? null} .actions=${this.actions}></re-shelf>`)}
+    </section>` : nothing}`;
   }
 }

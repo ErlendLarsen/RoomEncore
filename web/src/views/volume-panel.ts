@@ -1,6 +1,6 @@
 import { LitElement, css, html } from "lit";
 import { customElement, property } from "lit/decorators.js";
-import type { Group, Room } from "@roomencore/client";
+import type { Group, Room, RoomEq } from "@roomencore/client";
 import type { Actions } from "../actions";
 import { icon } from "../icons";
 import { parts, shared } from "../shared";
@@ -57,9 +57,19 @@ export class VolumePanel extends LitElement {
       <summary data-eq-toggle aria-label="EQ for ${r.name}">EQ</summary>
       <div class="eq">
         <re-eq-controls .bass=${r.bass} .treble=${r.treble} .loudness=${r.loudness} label=${r.name}
+          .sub_gain=${r.sub_gain ?? null} .surround_tv=${r.surround_tv ?? null} .surround_music=${r.surround_music ?? null}
           @eq=${(e: CustomEvent<EqChange>) => this.actions?.setRoomEq(r.id, e.detail)}></re-eq-controls>
         <button class="reset" data-eq-reset aria-label="Reset EQ for ${r.name}"
-          @click=${() => this.actions?.setRoomEq(r.id, { bass: 0, treble: 0, loudness: true })}>Reset</button>
+          @click=${() => this.actions?.setRoomEq(r.id, resetEq(r))}>Reset</button>
       </div></details>`;
   }
+}
+
+/** Flat EQ: bass and treble 0, loudness on, and any sub or surround level the room has back to 0. */
+function resetEq(r: Room): RoomEq {
+  const eq: RoomEq = { bass: 0, treble: 0, loudness: true };
+  if (r.sub_gain != null) eq.sub_gain = 0;
+  if (r.surround_tv != null) eq.surround_tv = 0;
+  if (r.surround_music != null) eq.surround_music = 0;
+  return eq;
 }

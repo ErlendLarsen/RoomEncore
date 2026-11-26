@@ -1,4 +1,4 @@
-import type { ApiClient, EnqueueMode, Group, HouseholdState, HouseholdStore, MediaItem, MusicItem, Repeat, Room } from "@roomencore/client";
+import type { ApiClient, EnqueueMode, Group, HouseholdState, HouseholdStore, MediaItem, MusicItem, Repeat, Room, RoomEq } from "@roomencore/client";
 import { type GroupRequest, regroupPatch } from "./grouping";
 import { progressAt } from "./progress";
 import { throttle } from "./throttle";
@@ -59,7 +59,7 @@ export class Actions {
     void this.store.act(withGroup(g, () => ({ repeat })), () => this.api.setPlayMode(g, { repeat }), `repeat:${g}`);
   }
 
-  setRoomEq(r: string, eq: { bass?: number; treble?: number; loudness?: boolean }) {
+  setRoomEq(r: string, eq: RoomEq) {
     const key = Object.keys(eq).sort().join(",");
     void this.store.act(withRoom(r, () => eq), () => this.api.setRoomEq(r, eq), `eq:${r}:${key}`);
   }

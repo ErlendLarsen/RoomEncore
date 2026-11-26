@@ -1,5 +1,6 @@
 import type {
-  EnqueueMode, HouseholdState, MediaItem, MediaListSection, MusicService, QueuePage, Repeat, Scene, SceneDraft, SearchSection,
+  EnqueueMode, HouseholdState, MediaItem, MediaListSection, MusicService, QueuePage, Repeat, RoomEq, Scene, SceneDraft,
+  SearchSection,
 } from "./types";
 import type {
   ConnectStep, HistoryItem, MusicItem, MusicPage, MusicProvider, SearchGroup, Shelf, SuggestedItem,
@@ -68,7 +69,7 @@ export class ApiClient {
   setSleepTimer(g: string, minutes: number | null) {
     return this.req<void>("POST", `/groups/${enc(g)}/sleep-timer`, { minutes });
   }
-  setRoomEq(r: string, eq: { bass?: number; treble?: number; loudness?: boolean }) {
+  setRoomEq(r: string, eq: RoomEq) {
     return this.req<void>("POST", `/rooms/${enc(r)}/eq`, eq);
   }
   setRoomVolume(r: string, volume: number) {

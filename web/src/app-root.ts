@@ -432,7 +432,8 @@ export class AppRoot extends LitElement {
           ${this.tab === "home" && this.house
             ? html`<re-house-home .state=${s} .group=${group} .actions=${this.actions}
                 .queue=${queue} .rev=${this.queueRev} @queue=${openQueue}
-                .scenes=${this.scenes} .canEdit=${this.canEdit}
+                .scenes=${this.scenes} .canEdit=${this.canEdit} .shelves=${this.shelves}
+                @toast=${(e: CustomEvent<string>) => this.say(e.detail)}
                 @play-scene=${(e: CustomEvent<string>) => this.playScene(e.detail)}
                 @edit-scene=${(e: CustomEvent<string>) => this.editScene(this.scenes.find((x) => x.id === e.detail) ?? null)}
                 @new-scene=${() => this.editScene(null)}
@@ -449,7 +450,7 @@ export class AppRoot extends LitElement {
             : this.tab === "search"
               ? html`<re-search .model=${this.searchModel()} .rev=${this.searchRev} .group=${group} .actions=${this.actions}
                   @toast=${(e: CustomEvent<string>) => this.say(e.detail)}></re-search>`
-              : html`<re-library .api=${this.api} .rev=${this.libraryRev} .group=${group} .actions=${this.actions}
+              : html`<re-library ?house=${this.house} .api=${this.api} .rev=${this.libraryRev} .group=${group} .actions=${this.actions}
                   @toast=${(e: CustomEvent<string>) => this.say(e.detail)}></re-library>`}
         </main>
       </div>
