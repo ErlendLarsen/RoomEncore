@@ -1,7 +1,7 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { ApiClient, HouseholdStore, StateSocket } from "@roomencore/client";
-import { TOKEN_KEY, readToken } from "./pairing";
+import { ApiClient, HouseholdStore, StateSocket, claimPairing } from "@roomencore/client";
+import { TOKEN_KEY, pairError, readPairCode, readToken } from "./pairing";
 import { icon } from "./icons";
 import { shared } from "./shared";
 import { Actions } from "./actions";
@@ -29,6 +29,7 @@ import "./views/settings-panel";
 import "./views/automations-view";
 import "./views/automation-editor";
 import "./views/party-sheet";
+import "./views/pair-phone-sheet";
 import type { PartySheet } from "./views/party-sheet";
 import "./party/guest-page";
 import type { AutomationsView } from "./views/automations-view";
@@ -143,7 +144,10 @@ export class AppRoot extends LitElement {
   @state() private offline = false;
   @state() private paired = false;
   @state() private refused = false;
-  @state() private sheet: "none" | "player" | "rooms" | "group" | "queue" | "services" | "accounts" | "settings" | "automations" | "party" = "none";
+  /** Why a `#pair=` code from the URL didn't work, for the pairing view. */
+  @state() private pairNote = "";
+  @state() private sheet: "none" | "player" | "rooms" | "group" | "queue" | "services" | "accounts" | "settings" | "automations" | "party"
+    | "pair-phone" = "none";
   /** The automation being edited (null: a new one). Kept while the editor animates out. */
   @state() private automation: Automation | null = null;
   /** A template prefilling the editor for a new automation. */
@@ -183,8 +187,23 @@ export class AppRoot extends LitElement {
     this.stopLayout ??= watchLayout(this, (l) => { this.layout = l; });
     if (this.embedded) return;
     if (location.pathname.endsWith("/party")) { this.guest = true; return; }
+    const code = readPairCode(location, history);
+    if (code) { void this.claimCode(code); return; }
     const token = readToken(location, localStorage, history);
     if (token) this.connect(token);
+  }
+
+  /** A pairing QR opened this page: swap the code for the token, saved like a pasted one. */
+  private async claimCode(code: string) {
+    try {
+      const token = await claimPairing(location.origin, code);
+      localStorage.setItem(TOKEN_KEY, token);
+      this.connect(token);
+    } catch (e) {
+      this.pairNote = pairError(e);
+      const saved = localStorage.getItem(TOKEN_KEY);
+      if (saved) this.connect(saved);
+    }
   }
 
   disconnectedCallback() {
@@ -458,7 +477,7 @@ export class AppRoot extends LitElement {
         ? "RoomEncore refused Home Assistant's connection. Check the RoomEncore integration." : "Connecting to RoomEncore…"}</p>`;
     }
     if (!this.paired || !this.store) {
-      return html`<div class="ambient"></div><re-pairing @paired=${(e: CustomEvent<string>) => this.connect(e.detail)}></re-pairing>`;
+      return html`<div class="ambient"></div><re-pairing .notice=${this.pairNote} @paired=${(e: CustomEvent<string>) => this.connect(e.detail)}></re-pairing>`;
     }
     const s = this.store.state;
     const id = this.store.selectedGroupId;
@@ -525,7 +544,9 @@ export class AppRoot extends LitElement {
         @services=${(e: Event) => { e.stopPropagation(); this.sheet = "services"; }}></re-accounts>
       <re-settings ?open=${this.sheet === "settings"} .api=${this.api} .canEdit=${this.canEdit} @close=${close}
         @automations=${(e: Event) => { e.stopPropagation(); this.sheet = "automations"; }}
-        @party=${(e: Event) => { e.stopPropagation(); this.sheet = "party"; }}></re-settings>
+        @party=${(e: Event) => { e.stopPropagation(); this.sheet = "party"; }} .pairing=${!this.embedded}
+        @pair-phone=${(e: Event) => { e.stopPropagation(); this.sheet = "pair-phone"; }}></re-settings>
+      <re-pair-phone ?open=${this.sheet === "pair-phone"} .api=${this.api} @close=${close}></re-pair-phone>
       <re-party-sheet ?open=${this.sheet === "party"} .api=${this.api} .canEdit=${this.canEdit} .selected=${id}
         .groups=${s ? Object.values(s.groups).sort((a, b) => a.name.localeCompare(b.name)) : []} @close=${close}></re-party-sheet>
       <re-automations ?open=${this.sheet === "automations"} .api=${this.api} .canEdit=${this.canEdit}

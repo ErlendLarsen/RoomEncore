@@ -27,7 +27,7 @@ async function panel() {
   const el = document.createElement("re-settings") as SettingsPanel;
   el.api = api as never;
   const events: string[] = [];
-  for (const n of ["close", "automations", "party"]) el.addEventListener(n, () => events.push(n));
+  for (const n of ["close", "automations", "party", "pair-phone"]) el.addEventListener(n, () => events.push(n));
   document.body.append(el);
   el.open = true;
   await el.updateComplete; await tick(); await el.updateComplete;
@@ -77,6 +77,19 @@ describe("settings panel", () => {
     $(el, "[data-automations]").click();
     expect(events).toContain("automations");
   });
+  it("opens Add a phone", async () => {
+    const { el, events } = await panel();
+    $(el, "[data-pair-phone]").click();
+    expect(events).toContain("pair-phone");
+  });
+
+  it("hides Add a phone when pairing is off (the HA card)", async () => {
+    const { el } = await panel();
+    el.pairing = false;
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector("[data-pair-phone]")).toBeNull();
+  });
+
   it("opens party mode", async () => {
     const { el, events } = await panel();
     $(el, "[data-party]").click();

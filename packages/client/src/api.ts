@@ -7,6 +7,7 @@ import type {
 } from "./music";
 import type { AppSettings, Automation, AutomationDraft, Catalog, Location, Run, TestResult } from "./automations";
 import type { HostParty, Party, PartyGuest, PartyRequest, PartySettings } from "./party";
+import type { PairingCode } from "./pairing";
 
 export class ApiError extends Error {
   constructor(public status: number, public code: string, message?: string) {
@@ -194,6 +195,8 @@ export class ApiClient {
   rejectRequest(id: number) { return this.req<void>("POST", `/party/requests/${id}/reject`); }
   removeRequest(id: number) { return this.req<void>("DELETE", `/party/requests/${id}`); }
   blockGuest(id: number, blocked: boolean) { return this.req<PartyGuest>("PUT", `/party/guests/${id}`, { blocked }); }
+  /** A 6-digit code a new phone claims for this token (5 minutes, one use). */
+  createPairingCode() { return this.req<PairingCode>("POST", "/pairing"); }
   /** `null` clears it; the join link then uses the address the app was opened on. */
   setPublicUrl(url: string | null) { return this.req<AppSettings>("PUT", "/settings/public-url", { url }); }
 

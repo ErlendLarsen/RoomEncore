@@ -15,7 +15,7 @@ const SOURCE: Record<Location["source"], string> = {
 
 /** Settings: the way into Automations, the Home layout, location and timezone (used by time and sun
  *  automations) and play history.
- *  Fires `close`, `automations` and `party`. */
+ *  Fires `close`, `automations`, `party` and `pair-phone`. */
 @customElement("re-settings")
 export class SettingsPanel extends LitElement {
   static styles = [shared, parts, css`
@@ -38,6 +38,8 @@ export class SettingsPanel extends LitElement {
 
   @property({ type: Boolean, reflect: true }) open = false;
   @property({ type: Boolean }) canEdit = true;
+  /** Offer "Add a phone"; off in the HA card, where phones use the HA app. */
+  @property({ type: Boolean }) pairing = true;
   @property({ attribute: false }) api: Api | null = null;
   @state() private data: AppSettings | null = null;
   @state() private zones: string[] = [];
@@ -133,6 +135,9 @@ export class SettingsPanel extends LitElement {
         <button class="nav" data-automations @click=${() => this.emit("automations")}>Automations<span class="muted">›</span></button>
         <h3>Party</h3>
         <button class="nav" data-party @click=${() => this.emit("party")}>Party mode<span class="muted">›</span></button>
+        ${this.pairing ? html`<h3>Phones</h3>
+          <button class="nav" data-pair-phone @click=${() => this.emit("pair-phone")}>Add a phone<span class="muted">›</span></button>`
+          : nothing}
         <h3>Home</h3>
         <re-home-editor .api=${this.api} .canEdit=${this.canEdit}></re-home-editor>
         ${this.location()}
