@@ -35,6 +35,7 @@ import type { PlaylistSource } from "./views/playlist-sheet";
 import type { Automation, AutomationDraft, Group, MediaItem, MusicItem, MusicProvider, Scene, Shelf } from "@roomencore/client";
 import { artSrc, setArtToken } from "./art";
 import { QueueModel } from "./queue-model";
+import { dockClearance, watchHeight } from "./measure";
 import { SearchModel } from "./search-model";
 
 const BANNER_DELAY_MS = 2000;
@@ -62,12 +63,12 @@ export class AppRoot extends LitElement {
     .dock[data-back] { opacity: 0; transition: opacity var(--t-sheet) var(--ease-out); }
     @media (prefers-reduced-motion: reduce) { .stage[data-back] { transform: none; } }
     .push { position: fixed; inset: 0; z-index: 12; overflow-y: auto; overscroll-behavior: contain; background: var(--bg);
-      padding: calc(var(--sa-t) + var(--s2)) calc(var(--sa-r) + var(--s4)) calc(190px + var(--sa-b)) calc(var(--sa-l) + var(--s4));
+      padding: calc(var(--sa-t) + var(--s2)) calc(var(--sa-r) + var(--s4)) calc(var(--dock-h, 0px) + 16px) calc(var(--sa-l) + var(--s4));
       animation: push-in var(--t-sheet) var(--ease-out); }
     @keyframes push-in { from { opacity: 0; transform: translateX(32px); } }
     @media (prefers-reduced-motion: reduce) { @keyframes push-in { from { opacity: 0; } } }
     .ambient img { width: 100%; height: 100%; object-fit: cover; opacity: .5; }
-    main { padding: 0 calc(var(--sa-r) + var(--s4)) calc(190px + var(--sa-b)) calc(var(--sa-l) + var(--s4)); }
+    main { padding: 0 calc(var(--sa-r) + var(--s4)) calc(var(--dock-h, 0px) + 16px) calc(var(--sa-l) + var(--s4)); }
     h1 { font-size: 34px; font-weight: 700; letter-spacing: -.02em; line-height: 1.15; margin: var(--s1) 0 var(--s4); }
     .dock { position: fixed; left: calc(var(--sa-l) + var(--s2)); right: calc(var(--sa-r) + var(--s2)); bottom: calc(var(--sa-b) + var(--s2));
       z-index: 20; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s2); }
@@ -86,8 +87,6 @@ export class AppRoot extends LitElement {
       background: radial-gradient(60% 55% at 22% 18%, rgb(var(--art) / .5) 0%, rgb(var(--art) / .14) 55%, transparent 100%); }
     :host([house]) .ambient img { display: none; }
     :host([house]) main { padding-top: var(--s3); }
-    /* House phone: the dock (mini player + rail with labels) is about 227px tall. */
-    :host([house]) main, :host([house]) .push { padding-bottom: calc(240px + var(--sa-b)); }
     :host([house]) .push { scrollbar-width: none; }
     :host([house]) .push::-webkit-scrollbar { display: none; }
     :host([house]) header { position: static; padding-top: calc(var(--sa-t) + 12px); }
@@ -106,9 +105,9 @@ export class AppRoot extends LitElement {
     @media (min-width: 700px) {
       /* Landscape iPhones land here too: the notch side adds its inset (0 on the iPad). */
       :host([house]) header { padding: calc(var(--sa-t) + 22px) calc(var(--sa-r) + 124px) 0 calc(var(--sa-l) + 32px); }
-      :host([house]) main { padding: 24px calc(var(--sa-r) + 124px) calc(170px + var(--sa-b)) calc(var(--sa-l) + 48px); }
+      :host([house]) main { padding: 24px calc(var(--sa-r) + 124px) calc(var(--dock-h, 0px) + 16px) calc(var(--sa-l) + 48px); }
       /* Album and playlist pages keep clear of the rail, like main. */
-      :host([house]) .push { padding: calc(var(--sa-t) + 22px) calc(var(--sa-r) + 124px) calc(170px + var(--sa-b)) calc(var(--sa-l) + 48px); }
+      :host([house]) .push { padding: calc(var(--sa-t) + 22px) calc(var(--sa-r) + 124px) calc(var(--dock-h, 0px) + 16px) calc(var(--sa-l) + 48px); }
       :host([house]) .dock { left: calc(var(--sa-l) + 48px); right: calc(var(--sa-r) + 124px); bottom: calc(var(--sa-b) + 16px); padding: 0; background: none; }
       :host([house]) nav { position: fixed; right: calc(var(--sa-r) + 30px); top: 50%; transform: translateY(-50%); flex-direction: column; gap: 16px; padding: 0; }
       :host([house]) nav button { font-size: 13px; }
@@ -174,6 +173,9 @@ export class AppRoot extends LitElement {
     this.removeEventListener("more", this.onMore);
     this.removeEventListener("playing-more", this.onPlayingMore);
     this.removeEventListener("playlist-add", this.onPlaylistAdd);
+    this.stopDock?.(); this.stopHead?.();
+    this.stopDock = this.stopHead = null;
+    this.dockEl = this.headEl = null;
     this.detach();
   }
 
@@ -358,9 +360,31 @@ export class AppRoot extends LitElement {
 
   private get over() { return this.sheet !== "none" || this.menuOpen || this.addOpen || this.editorOpen || this.automationOpen; }
   private wasOver = false;
+  private dockEl: Element | null = null;
+  private headEl: Element | null = null;
+  private stopDock: (() => void) | null = null;
+  private stopHead: (() => void) | null = null;
+
+  /** Keep --dock-h (and --head-h in house mode) in step with the measured dock and header (decision 116). */
+  private watchLayout() {
+    const root = this.shadowRoot;
+    const dock = root?.querySelector(".dock") ?? null;
+    if (dock !== this.dockEl) {
+      this.stopDock?.();
+      this.dockEl = dock;
+      this.stopDock = dock ? watchHeight(dock, this, "--dock-h", () => dockClearance(dock.getBoundingClientRect(), this.getBoundingClientRect().bottom)) : null;
+    }
+    const head = this.house ? root?.querySelector("header") ?? null : null;
+    if (head !== this.headEl) {
+      this.stopHead?.();
+      this.headEl = head;
+      this.stopHead = head ? watchHeight(head, this, "--head-h", () => Math.round(head.getBoundingClientRect().bottom - this.getBoundingClientRect().top)) : null;
+    }
+  }
 
   /** Tell a host (the HA card) when a sheet or layer opens or closes, so it can stop its own scrolling. */
   protected updated() {
+    this.watchLayout();
     const over = this.over;
     if (over === this.wasOver) return;
     this.wasOver = over;
