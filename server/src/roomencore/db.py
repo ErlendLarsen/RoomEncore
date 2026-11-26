@@ -15,6 +15,15 @@ MIGRATIONS: list[str] = [
     " origin TEXT NOT NULL, context TEXT)",
     "CREATE INDEX plays_at ON plays(at)",
     "ALTER TABLE automation_runs ADD COLUMN skipped TEXT",
+    "CREATE TABLE party (id INTEGER PRIMARY KEY CHECK (id = 1), group_id TEXT NOT NULL,"
+    " service TEXT NOT NULL, code TEXT NOT NULL, approval INTEGER NOT NULL,"
+    " max_waiting INTEGER NOT NULL, max_total INTEGER, started_at REAL NOT NULL)",
+    "CREATE TABLE party_guests (id INTEGER PRIMARY KEY, name TEXT NOT NULL,"
+    " token_hash TEXT NOT NULL UNIQUE, blocked INTEGER NOT NULL DEFAULT 0,"
+    " joined_at REAL NOT NULL)",
+    "CREATE TABLE party_requests (id INTEGER PRIMARY KEY, guest_id INTEGER NOT NULL,"
+    " ref TEXT NOT NULL, title TEXT NOT NULL, artist TEXT, art TEXT, uri TEXT NOT NULL,"
+    " status TEXT NOT NULL, created_at REAL NOT NULL)",
 ]
 
 
