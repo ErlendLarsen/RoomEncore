@@ -268,3 +268,15 @@ async def test_scene_extras_attributes(hass: HomeAssistant, fake_server: FakeSer
     assert (living["crossfade"], living["bass"], living["treble"], living["loudness"]) == (
         True, 4, -2, False)
     assert hass.states.get(KITCHEN).attributes["bass"] == 0
+
+
+async def test_audio_format_attribute(hass: HomeAssistant, fake_server: FakeServer,
+                                      loaded) -> None:
+    assert hass.states.get(LIVING).attributes["audio_format"] is None
+    fmt = {"badges": ["Dolby Atmos"], "source": "tv", "codec": None, "bit_depth": None,
+           "sample_rate": None, "input_format": "Dolby Atmos (DD+)"}
+    await push(hass, fake_server, household(audio_format=fmt))
+    assert hass.states.get(LIVING).attributes["audio_format"] == ["Dolby Atmos"]
+    assert hass.states.get(KITCHEN).attributes["audio_format"] == ["Dolby Atmos"]
+    await push(hass, fake_server, household(audio_format={**fmt, "badges": []}))
+    assert hass.states.get(LIVING).attributes["audio_format"] == []

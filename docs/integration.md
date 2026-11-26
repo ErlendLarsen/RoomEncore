@@ -35,6 +35,7 @@ Attributes (Kitchen is in the Living Room's group; example from `test_media_play
 | `group_members` | `["media_player.roomencore_living_room", "media_player.roomencore_kitchen"]` | room entities in the group |
 | `shuffle` | `false` | |
 | `repeat` | `off` | `off`, `all` or `one` |
+| `audio_format` | `["Dolby Atmos"]` | the group's format badges (`Dolby Atmos`, `Dolby Digital`, `Multichannel PCM`, `Stereo PCM`, `Lossless`, `Hi-Res`); `[]` when the format is known but has no badge; `null` when unknown. The full object is `audio_format` in [`GET /state`](api.md#get-apiv1state). |
 
 Supported features: play, pause, stop (same as pause), next, previous, seek, volume set, volume step, mute, shuffle, repeat, grouping (`media_player.join` / `unjoin`), play media, enqueue.
 
@@ -279,7 +280,7 @@ Five small dashboard cards ship in the same `roomencore-panel.js` resource as th
 | `room` | A room name, used when `entity` is not set. |
 | `entry_id` | The integration entry to use, if you have more than one. |
 
-Now playing (`roomencore-now-playing`): art, title, transport and volume. Tapping the card opens the full now-playing sheet; when nothing is playing it shows "Nothing playing in <room>".
+Now playing (`roomencore-now-playing`): art, title, transport and volume. Tapping the card opens the full now-playing sheet, which shows the format badges (such as "Dolby Atmos" or "Hi-Res") as small chips under the title when the format is known; when nothing is playing it shows "Nothing playing in <room>".
 
 ```yaml
 type: custom:roomencore-now-playing
