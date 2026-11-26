@@ -67,7 +67,7 @@ describe("guest page", () => {
 
   it("joins, saves the token for this code and shows the party", async () => {
     const s = fakeServer({
-      "POST /api/v1/party/join": { status: 200, body: { token: "gt", guest: { id: "g1", name: "Ada" } } },
+      "POST /api/v1/party/join": { status: 200, body: { token: "gt", guest: { id: 1, name: "Ada" } } },
       "GET /api/v1/guest/party": { status: 200, body: status({ waiting: 1 }) },
     });
     const el = await mount(s);
@@ -114,20 +114,37 @@ describe("guest page", () => {
     expect(text(el)).toContain("Scan the QR code");
   });
 
+  it("switches to a newly scanned code while the page is open", async () => {
+    localStorage.setItem(GUEST_KEY, JSON.stringify({ code: "code1", token: "gt" }));
+    const s = fakeServer({ "GET /api/v1/guest/party": { status: 200, body: status() } });
+    const el = await mount(s);
+    expect(text(el)).toContain("Song A");
+    history.replaceState(null, "", "/party#c=code2");
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+    await settle(el);
+    expect($(el, "input[name=name]")).not.toBeNull();
+    expect(text(el)).not.toContain("Song A");
+    expect(location.hash).toBe("");
+    s.routes["POST /api/v1/party/join"] = { status: 200, body: { token: "gt2", guest: { id: 2, name: "Ada" } } };
+    await join(el);
+    expect(s.calls.find((c) => c.method === "POST")!.body).toMatchObject({ code: "code2" });
+    expect(JSON.parse(localStorage.getItem(GUEST_KEY)!)).toMatchObject({ code: "code2", token: "gt2" });
+  });
+
   it("searches, adds a song and lists it with its status", async () => {
     localStorage.setItem(GUEST_KEY, JSON.stringify({ code: "code1", token: "gt" }));
     const s = fakeServer({
       "GET /api/v1/guest/party": { status: 200, body: status() },
       "GET /api/v1/guest/search": { status: 200, body: { items: [{ ref: "spotify:track:1", title: "Hit", artist: "X", album: null, art: null }] } },
-      "POST /api/v1/guest/requests": { status: 201, body: { id: "q1", status: "pending" } },
+      "POST /api/v1/guest/requests": { status: 201, body: { id: 7, status: "pending" } },
     });
     const el = await mount(s);
     await find(el, "hit");
     expect(s.calls.some((c) => c.url === "/api/v1/guest/search?q=hit&limit=20")).toBe(true);
     expect(text(el)).toContain("Hit");
     s.routes["GET /api/v1/guest/party"] = { status: 200, body: status({ waiting: 1, total: 1, mine: [
-      { id: "q1", guest_id: "g", ref: "spotify:track:1", title: "Hit", artist: "X", art: null, uri: "u", status: "pending",
-        created_at: "2026-11-26T10:00:00Z" }] }) };
+      { id: 7, guest_id: 1, ref: "spotify:track:1", title: "Hit", artist: "X", art: null, uri: "u", status: "pending",
+        created_at: 1790000000 }] }) };
     $$(el, "button.add")[0]!.click();
     await settle(el);
     expect(s.calls.find((c) => c.method === "POST")!.body).toEqual({ ref: "spotify:track:1" });

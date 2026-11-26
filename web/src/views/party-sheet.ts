@@ -42,6 +42,7 @@ export class PartySheet extends LitElement {
 
   async refresh() {
     try { this.party = (await this.api?.party()) ?? this.party; } catch { /* keep what we have */ }
+    if (!this.party?.active) this.confirming = false;
   }
 
   private close = () => this.dispatchEvent(new CustomEvent("close", { bubbles: true, composed: true }));

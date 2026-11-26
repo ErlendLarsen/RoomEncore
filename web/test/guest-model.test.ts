@@ -2,8 +2,9 @@ import { describe, expect, it } from "vitest";
 import { ApiError, type GuestParty, type PartyRequest } from "@roomencore/client";
 import { GUEST_KEY, errorCopy, forgetGuest, limitText, loadGuest, readCode, saveGuest, songStatus } from "../src/party/guest-model";
 
-const req = (id: string, status: PartyRequest["status"], created_at = `2026-11-26T10:0${id}:00Z`): PartyRequest =>
-  ({ id, guest_id: "g", ref: `r${id}`, title: `T${id}`, artist: null, art: null, uri: `u${id}`, status, created_at });
+// As the server sends it: integer ids, Unix-time numbers.
+const req = (id: number, status: PartyRequest["status"], created_at = 1790000000 + id): PartyRequest =>
+  ({ id, guest_id: 1, ref: `r${id}`, title: `T${id}`, artist: null, art: null, uri: `u${id}`, status, created_at });
 const party = (p: Partial<GuestParty> = {}): GuestParty => ({
   room: "Kitchen", service: "spotify", approval: true, limits: { max_waiting: 3, max_total: null },
   now_playing: null, mine: [], waiting: 0, total: 0, ...p });
@@ -40,13 +41,13 @@ describe("limitText", () => {
 
 describe("songStatus", () => {
   it("labels each status", () => {
-    const mine = [req("1", "pending"), req("2", "queued"), req("3", "rejected"), req("4", "removed")];
+    const mine = [req(1, "pending"), req(2, "queued"), req(3, "rejected"), req(4, "removed")];
     expect(mine.map((r) => songStatus(r, party({ mine, waiting: 2 })))).toEqual(
       ["Waiting for approval", "In the queue", "Declined", "Removed"]);
   });
 
   it("marks the oldest queued songs played when fewer are still upcoming", () => {
-    const mine = [req("1", "queued"), req("2", "queued"), req("3", "pending")];
+    const mine = [req(1, "queued"), req(2, "queued"), req(3, "pending")];
     const p = party({ mine, waiting: 2 }); // 1 pending + 1 queued upcoming: the older queued one played
     expect(mine.map((r) => songStatus(r, p))).toEqual(["Played", "In the queue", "Waiting for approval"]);
   });

@@ -13,11 +13,11 @@ export interface PartySettings {
   /** 1–200 requests per guest in all; null is no limit. */
   max_total?: number | null;
 }
-export interface Party extends Required<PartySettings> { code: string; started_at: string }
-export interface PartyGuest { id: string; name: string; blocked: boolean; joined_at: string }
+export interface Party extends Required<PartySettings> { code: string; started_at: number }
+export interface PartyGuest { id: number; name: string; blocked: boolean; joined_at: number }
 export interface PartyRequest {
-  id: string; guest_id: string; ref: string; title: string; artist: string | null; art: string | null; uri: string;
-  status: PartyRequestStatus; created_at: string;
+  id: number; guest_id: number; ref: string; title: string; artist: string | null; art: string | null; uri: string;
+  status: PartyRequestStatus; created_at: number;
 }
 /** GET /party: `join_url` is what the QR code encodes. */
 export type HostParty =
@@ -33,7 +33,7 @@ export interface GuestParty {
   waiting: number;
   total: number;
 }
-export interface JoinResult { token: string; guest: { id: string; name: string } }
+export interface JoinResult { token: string; guest: { id: number; name: string } }
 
 const enc = encodeURIComponent;
 

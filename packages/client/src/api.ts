@@ -38,7 +38,8 @@ export async function jsonRequest<T>(fetchFn: typeof fetch, url: string, method:
     if (!res.ok) throw new ApiError(res.status, "http_error"); // e.g. a plain-text 500
     throw new ApiError(res.status, "bad_response");
   }
-  if (!res.ok) throw new ApiError(res.status, data?.error ?? "http_error", data?.detail);
+  if (!res.ok) throw new ApiError(res.status, data?.error ?? "http_error",
+    typeof data?.detail === "string" ? data.detail : undefined);
   return data as T;
 }
 
@@ -189,10 +190,10 @@ export class ApiClient {
   startParty(s: PartySettings) { return this.req<Party>("PUT", "/party", s); }
   endParty() { return this.req<void>("DELETE", "/party"); }
   rotatePartyCode() { return this.req<Party>("POST", "/party/code"); }
-  approveRequest(id: string) { return this.req<PartyRequest>("POST", `/party/requests/${enc(id)}/approve`); }
-  rejectRequest(id: string) { return this.req<void>("POST", `/party/requests/${enc(id)}/reject`); }
-  removeRequest(id: string) { return this.req<void>("DELETE", `/party/requests/${enc(id)}`); }
-  blockGuest(id: string, blocked: boolean) { return this.req<PartyGuest>("PUT", `/party/guests/${enc(id)}`, { blocked }); }
+  approveRequest(id: number) { return this.req<PartyRequest>("POST", `/party/requests/${id}/approve`); }
+  rejectRequest(id: number) { return this.req<void>("POST", `/party/requests/${id}/reject`); }
+  removeRequest(id: number) { return this.req<void>("DELETE", `/party/requests/${id}`); }
+  blockGuest(id: number, blocked: boolean) { return this.req<PartyGuest>("PUT", `/party/guests/${id}`, { blocked }); }
   /** `null` clears it; the join link then uses the address the app was opened on. */
   setPublicUrl(url: string | null) { return this.req<AppSettings>("PUT", "/settings/public-url", { url }); }
 

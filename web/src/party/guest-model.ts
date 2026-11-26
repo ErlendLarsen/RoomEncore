@@ -53,7 +53,7 @@ export function songStatus(r: PartyRequest, p: GuestParty): string {
   if (r.status === "pending") return "Waiting for approval";
   if (r.status === "rejected") return "Declined";
   if (r.status === "removed") return "Removed";
-  const queued = p.mine.filter((m) => m.status === "queued").sort((a, b) => a.created_at.localeCompare(b.created_at));
+  const queued = p.mine.filter((m) => m.status === "queued").sort((a, b) => a.id - b.id);
   const pending = p.mine.filter((m) => m.status === "pending").length;
   const played = Math.max(0, queued.length - Math.max(0, p.waiting - pending));
   return queued.findIndex((m) => m.id === r.id) < played ? "Played" : "In the queue";

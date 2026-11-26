@@ -37,11 +37,13 @@ export class GuestPage extends LitElement {
     if (saved) this.begin(saved.token);
     else this.phase = this.code ? "join" : "nocode";
     document.addEventListener("visibilitychange", this.onVisible);
+    window.addEventListener("hashchange", this.onHash);
   }
 
   disconnectedCallback() {
     super.disconnectedCallback();
     document.removeEventListener("visibilitychange", this.onVisible);
+    window.removeEventListener("hashchange", this.onHash);
     this.stopPoll();
     if (this.debounce) clearTimeout(this.debounce);
     this.searching?.abort();
@@ -52,6 +54,20 @@ export class GuestPage extends LitElement {
     this.stopPoll();
     this.timer = setInterval(() => { if (document.visibilityState !== "hidden") void this.refresh(); }, this.pollMs);
   }
+
+  /** A new QR scanned while the page is open: drop the old session and start over for that code. */
+  private onHash = () => {
+    const code = readCode(location, history);
+    if (!code || code === this.code) return;
+    this.stopPoll();
+    this.searching?.abort();
+    this.api = null;
+    this.code = code;
+    this.party = null; this.results = []; this.error = ""; this.added = new Set();
+    const saved = loadGuest(localStorage, code);
+    if (saved) this.begin(saved.token);
+    else this.phase = "join";
+  };
 
   private stopPoll() { if (this.timer) clearInterval(this.timer); this.timer = null; }
   private onVisible = () => { if (document.visibilityState === "visible" && this.api) void this.refresh(); };
@@ -64,11 +80,14 @@ export class GuestPage extends LitElement {
   }
 
   private async refresh() {
-    if (!this.api) return;
+    const api = this.api;
+    if (!api) return;
     try {
-      this.party = await this.api.party();
+      const party = await api.party();
+      if (api !== this.api) return; // the session changed while this was in flight
+      this.party = party;
       if (this.error === errorCopy(new ApiError(403, "blocked"))) this.error = "";
-    } catch (e) { this.fail(e); }
+    } catch (e) { if (api === this.api) this.fail(e); }
   }
 
   /** 401 (unknown token or the party ended) drops the saved token; other errors show their copy. */

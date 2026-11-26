@@ -3,14 +3,15 @@ import type { AppSettings, Group, HostParty, MusicProvider, PartyRequest } from 
 import "../src/views/party-sheet";
 import type { PartySheet } from "../src/views/party-sheet";
 
-const req = (p: Partial<PartyRequest>): PartyRequest => ({ id: "r1", guest_id: "g1", ref: "x", title: "Hit", artist: "Band", art: null,
-  uri: "u", status: "pending", created_at: "2026-11-26T10:00:00Z", ...p });
+const req = (p: Partial<PartyRequest>): PartyRequest => ({ id: 1, guest_id: 1, ref: "x", title: "Hit", artist: "Band", art: null,
+  uri: "u", status: "pending", created_at: 1790000200, ...p });
 
 const active = (p: Partial<Extract<HostParty, { active: true }>> = {}): HostParty => ({
-  active: true, code: "abc", started_at: "2026-11-26T09:00:00Z", group_id: "G1", service: "spotify", approval: true,
+  active: true, code: "abc", started_at: 1790000000, group_id: "G1", service: "spotify", approval: true,
   max_waiting: 3, max_total: null, join_path: "/party#c=abc", join_url: "http://192.168.1.5:8584/party#c=abc",
-  guests: [{ id: "g1", name: "Ada", blocked: false, joined_at: "2026-11-26T09:01:00Z" }],
-  requests: [req({}), req({ id: "r2", title: "Old", status: "queued" }), req({ id: "r3", title: "Nope", status: "rejected" })], ...p });
+  guests: [{ id: 1, name: "Ada", blocked: false, joined_at: 1790000100 }],
+  // Newest first, as the server sends them.
+  requests: [req({ id: 3, title: "Nope", status: "rejected" }), req({ id: 2, title: "Old", status: "queued" }), req({})], ...p });
 
 const providers: MusicProvider[] = [
   { id: "spotify", name: "Spotify", status: "connected", capabilities: ["search"], library_kinds: [] },
@@ -96,13 +97,13 @@ describe("<re-party-sheet>", () => {
     const api = fakeApi(active());
     const el = await mount(api);
     await click(el, "button.approve");
-    expect(api.approveRequest).toHaveBeenCalledWith("r1");
+    expect(api.approveRequest).toHaveBeenCalledWith(1);
     await click(el, "button.reject");
-    expect(api.rejectRequest).toHaveBeenCalledWith("r1");
+    expect(api.rejectRequest).toHaveBeenCalledWith(1);
     await click(el, "button.remove");
-    expect(api.removeRequest).toHaveBeenCalledWith("r2");
+    expect(api.removeRequest).toHaveBeenCalledWith(2);
     await click(el, "button.block");
-    expect(api.blockGuest).toHaveBeenCalledWith("g1", true);
+    expect(api.blockGuest).toHaveBeenCalledWith(1, true);
     expect(api.party.mock.calls.length).toBeGreaterThan(4); // refreshed after each
   });
 
@@ -142,6 +143,46 @@ describe("<re-party-sheet>", () => {
     const el = await mount(api);
     await click(el, "button.start");
     expect($(el, "[role=alert]")!.textContent).toContain("not a connected service");
+  });
+
+  it("lists pending oldest first and recent newest first", async () => {
+    const requests = [5, 4, 3, 2, 1].map((id) => req({ id, title: `S${id}`, status: id % 2 ? "pending" : "queued" }));
+    const el = await mount(fakeApi(active({ requests })));
+    const titles = (h: string) => {
+      const ul = [...el.shadowRoot!.querySelectorAll("h3")].find((x) => x.textContent === h)!.nextElementSibling!;
+      return [...ul.querySelectorAll(".t")].map((t) => t.textContent);
+    };
+    expect(titles("Pending")).toEqual(["S1", "S3", "S5"]);
+    expect(titles("Recent")).toEqual(["S4", "S2"]);
+  });
+
+  it("shows the newest of many recent songs", async () => {
+    const requests = Array.from({ length: 30 }, (_, i) => req({ id: 30 - i, title: `S${30 - i}`, status: "queued" }));
+    const el = await mount(fakeApi(active({ requests })));
+    const shown = $$(el, "button.remove").map((b) => b.getAttribute("aria-label"));
+    expect(shown[0]).toBe("Remove S30");
+    expect(shown).not.toContain("Remove S1");
+  });
+
+  it("drops a half-finished end confirmation when the party ends elsewhere", async () => {
+    const api = fakeApi(active());
+    const el = await mount(api);
+    await click(el, "button.end");
+    api.party.mockResolvedValue({ active: false });
+    await el.refresh(); await el.updateComplete;
+    api.party.mockResolvedValue(active());
+    await el.refresh(); await el.updateComplete;
+    expect($(el, "button.confirm-end")).toBeNull();
+    expect($(el, "button.end")).not.toBeNull();
+  });
+
+  it("shows generic copy for a validation error", async () => {
+    const api = fakeApi();
+    const { ApiError } = await import("@roomencore/client");
+    api.startParty.mockRejectedValue(new ApiError(422, "http_error"));
+    const el = await mount(api);
+    await click(el, "button.start");
+    expect($(el, "[role=alert]")!.textContent).toBe("Something went wrong. Try again.");
   });
 
   it("is read-only without edit rights", async () => {

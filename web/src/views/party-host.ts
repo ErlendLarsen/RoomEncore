@@ -12,10 +12,10 @@ export interface HostActions {
   rotate(): void;
   end(): void;
   confirmEnd(yes: boolean): void;
-  approve(id: string): void;
-  reject(id: string): void;
-  remove(id: string): void;
-  block(id: string, blocked: boolean): void;
+  approve(id: number): void;
+  reject(id: number): void;
+  remove(id: number): void;
+  block(id: number, blocked: boolean): void;
 }
 
 const STATUS: Record<PartyRequest["status"], string> = { pending: "Pending", queued: "Queued", rejected: "Declined", removed: "Removed" };
@@ -29,8 +29,10 @@ export const isLocal = (url: string) => {
 /** The running party: QR and link, then pending requests, recent ones and guests. */
 export function hostView(p: Active, a: HostActions) {
   const name = new Map(p.guests.map((g) => [g.id, g.name]));
-  const pending = p.requests.filter((r) => r.status === "pending");
-  const recent = p.requests.filter((r) => r.status !== "pending").slice(-RECENT).reverse();
+  // The server sends newest first; ids grow with time. Pending reads oldest first, recent newest first.
+  const byAge = [...p.requests].sort((a, b) => a.id - b.id);
+  const pending = byAge.filter((r) => r.status === "pending");
+  const recent = byAge.filter((r) => r.status !== "pending").slice(-RECENT).reverse();
   const song = (r: PartyRequest) => html`<div class="meta"><span class="t">${r.title}</span>
     <span class="s">${[r.artist, name.get(r.guest_id)].filter(Boolean).join(" · ")}</span></div>`;
   return html`

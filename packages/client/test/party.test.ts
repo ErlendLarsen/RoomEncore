@@ -28,23 +28,23 @@ describe("party host calls", () => {
     expect(body(f, 2)).toEqual({ url: "https://music.example.com" });
   });
 
-  it("moderates requests and guests, encoding ids", async () => {
+  it("moderates requests and guests by id", async () => {
     const f = fakeFetch();
     const api = new ApiClient("http://h", "t", f.fn);
-    await api.approveRequest("r/1");
-    await api.rejectRequest("r2");
-    await api.removeRequest("r3");
-    await api.blockGuest("g1", true);
+    await api.approveRequest(1);
+    await api.rejectRequest(2);
+    await api.removeRequest(3);
+    await api.blockGuest(4, true);
     expect(f.calls.map((c) => `${c.init.method} ${c.url}`)).toEqual([
-      "POST http://h/api/v1/party/requests/r%2F1/approve", "POST http://h/api/v1/party/requests/r2/reject",
-      "DELETE http://h/api/v1/party/requests/r3", "PUT http://h/api/v1/party/guests/g1"]);
+      "POST http://h/api/v1/party/requests/1/approve", "POST http://h/api/v1/party/requests/2/reject",
+      "DELETE http://h/api/v1/party/requests/3", "PUT http://h/api/v1/party/guests/4"]);
     expect(body(f, 3)).toEqual({ blocked: true });
   });
 });
 
 describe("GuestApi", () => {
   it("joins without a token and returns the guest token", async () => {
-    const f = fakeFetch([{ status: 200, body: { token: "gt", guest: { id: "g", name: "Ada" } } }]);
+    const f = fakeFetch([{ status: 200, body: { token: "gt", guest: { id: 1, name: "Ada" } } }]);
     const r = await GuestApi.join("http://h", "code1", "Ada", f.fn);
     expect(r.token).toBe("gt");
     expect(f.calls[0]!.url).toBe("http://h/api/v1/party/join");

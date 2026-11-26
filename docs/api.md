@@ -2184,7 +2184,7 @@ curl -H "Authorization: Bearer $TOKEN" $BASE/party
 | `join_path` | string | `/party#c=<code>`; the code is in the fragment so it is never sent to a server. |
 | `join_url` | string | The full link for a QR code: the [`public_url`](#put-apiv1settingspublic-url) setting if set, else the address of this request. |
 | `guests` | array | Joined guests: `id`, `name`, `blocked`, `joined_at`. |
-| `requests` | array | The latest 100 requests, as in [`POST /guest/requests`](#post-apiv1guestrequests). |
+| `requests` | array | The latest 100 requests, newest first, as in [`POST /guest/requests`](#post-apiv1guestrequests). |
 
 ### PUT /api/v1/party
 
