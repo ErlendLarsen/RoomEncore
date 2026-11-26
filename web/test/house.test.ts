@@ -165,6 +165,16 @@ describe("House header row (decision 117)", () => {
     expect(styles()).toMatch(/:host\(\[house\]\) header\s*\{[^}]*flex-wrap:\s*wrap/);
   });
 
+  it("uses fluid gutters and heading size in the wide layout (plan Task 2)", () => {
+    const wide = styles().split("@container (min-width: 700px)")[1]!;
+    const gutter = String.raw`calc\(var\(--sa-l\) \+ clamp\(20px, 4cqi, 48px\)\)`;
+    for (const sel of ["header", "main", String.raw`\.push`]) {
+      expect(wide).toMatch(new RegExp(String.raw`:host\(\[house\]\) ${sel}\s*\{[^}]*` + gutter));
+    }
+    expect(wide).toMatch(/:host\(\[house\]\) \.dock\s*\{[^}]*left:\s*calc\(var\(--sa-l\) \+ clamp\(20px, 4cqi, 48px\)\)/);
+    expect(styles()).toContain("font-size: clamp(28px, 1.6cqi + 18px, 40px)");
+  });
+
   it("switches layout by the panel's width, not the screen's", () => {
     expect(styles()).not.toContain("@media (min-width: 700px)");
     expect(styles()).toContain("@container (min-width: 700px)");

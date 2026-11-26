@@ -93,7 +93,7 @@ export class AppRoot extends LitElement {
       flex-wrap: wrap; justify-content: flex-start; column-gap: 16px; row-gap: 8px; }
     /* The tab heading sits in the header row after the group pill, and wraps under it when the row runs out (decision 117). */
     :host([house]) .gear { margin-left: auto; }
-    :host([house]) header h1 { min-width: 0; margin: 0; font-size: clamp(26px, 1.6cqi + 18px, 40px); }
+    :host([house]) header h1 { min-width: 0; margin: 0; font-size: clamp(28px, 1.6cqi + 18px, 40px); }
     /* Pushed pages start below the header row, so Back never shares the pill's slot. */
     :host([house]) .push { padding-top: var(--head-h, calc(var(--sa-t) + 64px)); }
     :host([house]) .dock { left: 0; right: 0; bottom: 0;
@@ -111,11 +111,11 @@ export class AppRoot extends LitElement {
     /* Phone or wide by the width the panel gets (its host is the container), not the screen's (decision 117).
        Landscape iPhones land here too: the notch side adds its inset (0 on the iPad). */
     @container (min-width: 700px) {
-      :host([house]) header { padding: calc(var(--sa-t) + 22px) calc(var(--sa-r) + 124px) 0 calc(var(--sa-l) + 32px); }
-      :host([house]) main { padding: 24px calc(var(--sa-r) + 124px) calc(var(--dock-h, 0px) + 16px) calc(var(--sa-l) + 48px); }
+      :host([house]) header { padding: calc(var(--sa-t) + 22px) calc(var(--sa-r) + 124px) 0 calc(var(--sa-l) + clamp(20px, 4cqi, 48px)); }
+      :host([house]) main { padding: 24px calc(var(--sa-r) + 124px) calc(var(--dock-h, 0px) + 16px) calc(var(--sa-l) + clamp(20px, 4cqi, 48px)); }
       /* Album and playlist pages keep clear of the rail, like main. */
-      :host([house]) .push { padding: calc(var(--sa-t) + 22px) calc(var(--sa-r) + 124px) calc(var(--dock-h, 0px) + 16px) calc(var(--sa-l) + 48px); }
-      :host([house]) .dock { left: calc(var(--sa-l) + 48px); right: calc(var(--sa-r) + 124px); bottom: calc(var(--sa-b) + 16px); padding: 0; background: none; }
+      :host([house]) .push { padding: calc(var(--sa-t) + 22px) calc(var(--sa-r) + 124px) calc(var(--dock-h, 0px) + 16px) calc(var(--sa-l) + clamp(20px, 4cqi, 48px)); }
+      :host([house]) .dock { left: calc(var(--sa-l) + clamp(20px, 4cqi, 48px)); right: calc(var(--sa-r) + 124px); bottom: calc(var(--sa-b) + 16px); padding: 0; background: none; }
       :host([house]) nav { position: fixed; right: calc(var(--sa-r) + 30px); top: 50%; transform: translateY(-50%); flex-direction: column; gap: 16px; padding: 0; }
       :host([house]) nav button { font-size: 13px; }
       :host([house]) nav button i { width: 62px; height: 62px; --icon: 26px; }
@@ -379,13 +379,13 @@ export class AppRoot extends LitElement {
     if (dock !== this.dockEl) {
       this.stopDock?.();
       this.dockEl = dock;
-      this.stopDock = dock ? watchHeight(dock, this, "--dock-h", () => dockClearance(dock.getBoundingClientRect(), this.getBoundingClientRect().bottom)) : null;
+      this.stopDock = dock ? watchHeight(dock, this, "--dock-h", () => dockClearance(dock.getBoundingClientRect(), Math.min(this.getBoundingClientRect().bottom, window.innerHeight))) : null;
     }
     const head = this.house ? root?.querySelector("header") ?? null : null;
     if (head !== this.headEl) {
       this.stopHead?.();
       this.headEl = head;
-      this.stopHead = head ? watchHeight(head, this, "--head-h", () => Math.round(head.getBoundingClientRect().bottom - this.getBoundingClientRect().top)) : null;
+      this.stopHead = head ? watchHeight(head, this, "--head-h", () => Math.round(head.getBoundingClientRect().bottom - this.getBoundingClientRect().top + this.scrollTop)) : null;
     }
   }
 

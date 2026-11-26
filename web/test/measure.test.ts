@@ -58,19 +58,45 @@ describe("re-app dock padding", () => {
   }
 
   it("follows the dock when the mini-player mounts", async () => {
-    let dockTop = 700;
+    const vh = window.innerHeight;
+    let dockTop = vh - 144;
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
-      if (this.classList.contains("dock")) return rect(dockTop, 844 - dockTop);
-      if (this.localName === "re-app") return rect(0, 844);
+      if (this.classList.contains("dock")) return rect(dockTop, vh - dockTop);
+      if (this.localName === "re-app") return rect(0, vh);
       return rect(0, 0);
     });
     const el = await house();
     expect(el.style.getPropertyValue("--dock-h")).toBe("144px");
-    dockTop = 600;
+    dockTop = vh - 244;
     (el.shadowRoot!.querySelectorAll("nav button")[1] as HTMLElement).click();
     await el.updateComplete;
     for (const o of Fake.all) o.fire();
     expect(el.style.getPropertyValue("--dock-h")).toBe("244px");
+  });
+
+  it("measures the dock against the viewport when re-app is taller than it (standalone)", async () => {
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      if (this.classList.contains("dock")) return rect(window.innerHeight - 140, 140);
+      if (this.localName === "re-app") return rect(-500, window.innerHeight + 2000);
+      return rect(0, 0);
+    });
+    const el = await house();
+    expect(el.style.getPropertyValue("--dock-h")).toBe("140px");
+  });
+
+  it("measures the header from re-app's content top while scrolled", async () => {
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      if (this.localName === "header") return rect(-200, 80); // scrolled 300px: content top is at -300
+      if (this.localName === "re-app") return rect(100, 744);
+      return rect(0, 0);
+    });
+    const el = document.createElement("re-app") as AppRoot;
+    el.house = true;
+    document.body.append(el);
+    Object.defineProperty(el, "scrollTop", { value: 300, configurable: true });
+    el.attach(await storeWith(household()) as never);
+    await el.updateComplete;
+    expect(el.style.getPropertyValue("--head-h")).toBe("80px");
   });
 
   it("disconnects on removal", async () => {
