@@ -149,7 +149,8 @@ curl -H "Authorization: Bearer $TOKEN" $BASE/state
       "member_ids": ["RINCON_DEMO_A"], "name": "Living Room", "playback": "stopped",
       "volume": 20, "muted": false, "track": null, "position_s": null, "position_at": null,
       "queue_position": null, "queue_version": 0, "shuffle": false, "repeat": "off",
-      "crossfade": false, "sleep_timer_s": null, "sleep_timer_at": null
+      "crossfade": false, "sleep_timer_s": null, "sleep_timer_at": null,
+      "audio_format": null
     }
   }
 }
@@ -203,6 +204,7 @@ Group:
 | `crossfade` | boolean | |
 | `sleep_timer_s` | integer or null | Seconds the sleep timer was set to, or `null`. |
 | `sleep_timer_at` | number or null | Epoch seconds when the timer was set, or `null`. |
+| `audio_format` | object or null | What the group is playing, as format badges, see below. `null` when nothing is known. |
 
 Track (also used in the queue):
 
@@ -216,6 +218,44 @@ Track (also used in the queue):
 | `service` | string or null | The music service, when known. |
 | `ref` | string | Added when a connected provider recognises the `uri`. |
 | `raw_ref` | string | Added when no provider does: `sonos:raw:` plus the URL-safe base64 of the `uri`. Accepted wherever a playlist item is added. |
+
+Audio format (`group.audio_format`): read from the soundbar's input format while the group plays the TV input, otherwise from the current track's metadata (the DIDL `res` mime type, `bitsPerSample` and `sampleFrequency`) or, failing that, the URI's file extension. Nothing is guessed: when none of these says anything, the field is `null`, and a format that is known but has no badge (an MP3, Dolby TrueHD, DTS) has an empty `badges` list.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `badges` | string[] | Labels to show, in order. Each is one of `Dolby Atmos`, `Dolby Digital`, `Multichannel PCM`, `Stereo PCM`, `Lossless`, `Hi-Res`. Can be empty. |
+| `source` | string | `tv` (from the TV input) or `track` (from the track's metadata). |
+| `codec` | string or null | `flac`, `alac`, `wav`, `aiff`, `mp3`, `aac` or `ogg`; `null` for the TV and when unknown. |
+| `bit_depth` | integer or null | Bits per sample, when the track says. |
+| `sample_rate` | integer or null | Samples per second, when the track says. |
+| `input_format` | string or null | The soundbar's own text for the TV input, such as `Dolby Atmos (DD+)`; `null` for tracks. |
+
+Badges: `Lossless` is FLAC, ALAC, WAV or AIFF at up to 16-bit and 48 kHz (or when depth and rate are unknown); `Hi-Res` is the same codecs above 16-bit or above 48 kHz. On the TV input, `Dolby Atmos` is any Atmos stream, `Multichannel PCM` multichannel PCM, `Dolby Digital` other Dolby formats (Dolby Digital, Dolby Digital Plus), and `Stereo PCM` two-channel PCM.
+
+A soundbar playing Atmos from the TV:
+
+```json
+"audio_format": {
+  "badges": ["Dolby Atmos"], "source": "tv", "codec": null,
+  "bit_depth": null, "sample_rate": null, "input_format": "Dolby Atmos (DD+)"
+}
+```
+
+A 24-bit/96 kHz FLAC from a library share:
+
+```json
+"audio_format": {
+  "badges": ["Hi-Res"], "source": "track", "codec": "flac",
+  "bit_depth": 24, "sample_rate": 96000, "input_format": null
+}
+```
+
+A streaming service that does not say: `"audio_format": null`. The TV input format is re-read with the rest of the group, so a change of format on the TV can take until the next speaker event or poll to show.
+
+```bash
+curl -s -H "Authorization: Bearer $TOKEN" $BASE/state \
+  | jq '.groups[] | {name, audio_format}'
+```
 
 Errors: none beyond `401`.
 

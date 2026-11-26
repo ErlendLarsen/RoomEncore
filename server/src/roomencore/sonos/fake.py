@@ -5,6 +5,7 @@ from __future__ import annotations
 import time
 from dataclasses import dataclass, field
 
+from roomencore.audio_format import AudioFormat, for_track
 from roomencore.errors import InvalidRequest, NotFound, PlaylistChanged
 from roomencore.model import (
     Group,
@@ -50,6 +51,7 @@ class _Group:
     crossfade: bool = False
     sleep_timer_s: int | None = None
     sleep_timer_at: float | None = None
+    audio_format: AudioFormat | None = None  # test/demo override; else derived from the track
 
 
 def _track(uri: str) -> Track:
@@ -87,6 +89,11 @@ class FakeBackend:
         r.sub_gain = (r.sub_gain or 0) if sub else None
         r.surround_tv = (r.surround_tv or 0) if surrounds else None
         r.surround_music = (r.surround_music or 0) if surrounds else None
+        self._publish()
+
+    def set_audio_format(self, group_id: str, fmt: AudioFormat | None) -> None:
+        """Pretend the group plays this format (e.g. a TV input); None goes back to the track's."""
+        self._group(group_id).audio_format = fmt
         self._publish()
 
     def external_queue_edit(self, group_id: str, tracks: list[Track]) -> None:
@@ -415,5 +422,6 @@ class FakeBackend:
                 queue_position=g.queue_position,
                 queue_version=prev.queue_version if prev else 0,
                 shuffle=g.shuffle, repeat=g.repeat, crossfade=g.crossfade,
-                sleep_timer_s=g.sleep_timer_s, sleep_timer_at=g.sleep_timer_at)
+                sleep_timer_s=g.sleep_timer_s, sleep_timer_at=g.sleep_timer_at,
+                audio_format=g.audio_format or (for_track(current.uri, None) if current else None))
         self._store.replace(rooms, groups)

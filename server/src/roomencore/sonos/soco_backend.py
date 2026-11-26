@@ -27,6 +27,7 @@ from roomencore.model import Group, MediaItem, QueueItem, Repeat, Room, Track, g
 from roomencore.music.streams import is_stream
 from roomencore.sonos import library
 from roomencore.sonos.backend import EnqueueMode
+from roomencore.sonos.formats import read_audio_format
 from roomencore.sonos.home_theatre import HT, NO_HT, SOCO_NAMES, read_ht
 from roomencore.sonos.mapping import (
     map_play_mode,
@@ -363,7 +364,8 @@ class SocoBackend:
             position_s=parse_hms(info.get("position")), position_at=time.time(),
             queue_position=int(position) - 1 if str(position).isdigit() and int(position) > 0
             else None,
-            queue_version=0, shuffle=shuffle, repeat=repeat)
+            queue_version=0, shuffle=shuffle, repeat=repeat,
+            audio_format=read_audio_format(coord, info))
 
     # ---------- helpers ----------
 

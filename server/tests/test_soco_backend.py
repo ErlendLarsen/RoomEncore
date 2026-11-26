@@ -827,3 +827,69 @@ async def test_bad_sound_read_does_not_abort_discovery_or_other_rooms():
         assert store.snapshot().rooms["B"].bass == 7
     finally:
         await backend.stop()
+
+
+class FormatSpeaker(StubSpeaker):
+    """Reports a track URI/DIDL and, as a soundbar, an input format."""
+
+    def __init__(self, uri, metadata="", input_format=None):
+        super().__init__("A", "Living Room", "10.0.0.5")
+        self.uri, self.metadata, self.input_format = uri, metadata, input_format
+        self.format_reads = 0
+
+    def get_current_track_info(self):
+        self._check()
+        return {"title": "T", "uri": self.uri, "album_art": "", "duration": "",
+                "playlist_position": "1", "metadata": self.metadata}
+
+    @property
+    def soundbar_audio_input_format(self):
+        self.format_reads += 1
+        if isinstance(self.input_format, Exception):
+            raise self.input_format
+        return self.input_format
+
+
+async def test_tv_input_format_becomes_badges():
+    a = FormatSpeaker("x-sonos-htastream:A:spdif", input_format="Dolby Atmos (DD+)")
+    backend, store = await start([a], poll=60)
+    try:
+        fmt = store.snapshot().groups["A"].audio_format
+        assert fmt.badges == ("Dolby Atmos",) and fmt.source == "tv"
+        assert fmt.input_format == "Dolby Atmos (DD+)"
+    finally:
+        await backend.stop()
+
+
+async def test_tv_format_read_failure_is_unknown_not_unavailable():
+    a = FormatSpeaker("x-sonos-htastream:A:spdif", input_format=SoCoException("no"))
+    backend, store = await start([a], poll=60)
+    try:
+        state = store.snapshot()
+        assert state.groups["A"].audio_format is None
+        assert state.rooms["A"].available is True
+    finally:
+        await backend.stop()
+
+
+async def test_music_reads_the_track_and_never_asks_the_soundbar():
+    didl = ('<DIDL-Lite xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/"><item>'
+            '<res protocolInfo="http-get:*:audio/flac:*" bitsPerSample="24" '
+            'sampleFrequency="96000">u</res></item></DIDL-Lite>')
+    a = FormatSpeaker("x-file-cifs://nas/a.flac", metadata=didl, input_format="Dolby Atmos")
+    backend, store = await start([a], poll=60)
+    try:
+        fmt = store.snapshot().groups["A"].audio_format
+        assert fmt.badges == ("Hi-Res",) and (fmt.bit_depth, fmt.sample_rate) == (24, 96000)
+        assert a.format_reads == 0
+    finally:
+        await backend.stop()
+
+
+async def test_unknown_stream_has_no_audio_format():
+    a = FormatSpeaker("x-sonos-spotify:spotify%3atrack%3a1?sid=12")
+    backend, store = await start([a], poll=60)
+    try:
+        assert store.snapshot().groups["A"].audio_format is None
+    finally:
+        await backend.stop()
