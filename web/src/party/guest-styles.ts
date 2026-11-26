@@ -23,6 +23,7 @@ export const guestStyles = css`
   .meta { min-width: 0; display: grid; gap: 2px; }
   .title, .sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .sub { font-size: 13px; color: var(--fg-2); }
+  .note { font-size: 13px; color: var(--fg-2); margin: var(--s2) 0 0; }
   ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
   li { display: flex; align-items: center; gap: var(--s3); min-width: 0; }
   li .meta { flex: 1; }

@@ -170,7 +170,7 @@ export class GuestPage extends LitElement {
         ${this.art(r.art, true)}<div class="meta"><span class="title">${r.title}</span>
         ${r.artist ? html`<span class="sub">${r.artist}</span>` : nothing}</div>
         <span class="chip" data-s=${r.status}>${songStatus(r, p)}</span></li>`)}</ul>
-        ${p.approval ? html`<p class="sub">The host approves each song before it joins the queue.</p>` : nothing}</section>` : nothing}`;
+        ${p.approval ? html`<p class="note">The host approves each song before it joins the queue.</p>` : nothing}</section>` : nothing}`;
   }
 
   /** Cover art; http art can't load on an https page without the household token, so it shows the music icon instead. */
