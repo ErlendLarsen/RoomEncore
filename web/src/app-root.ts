@@ -37,6 +37,8 @@ import { artSrc, setArtToken } from "./art";
 import { QueueModel } from "./queue-model";
 import { dockClearance, watchHeight } from "./measure";
 import { SearchModel } from "./search-model";
+import { watchLayout, type Layout } from "./device-layout";
+import { layoutStyles } from "./layout-styles";
 
 const BANNER_DELAY_MS = 2000;
 const TABS = [["home", "Home"], ["search", "Search"], ["books", "Library"]] as const;
@@ -120,7 +122,7 @@ export class AppRoot extends LitElement {
       :host([house]) nav button { font-size: 13px; }
       :host([house]) nav button i { width: 62px; height: 62px; --icon: 26px; }
     }
-  `];
+  `, layoutStyles];
 
   /** False hides scene New/Edit (Task 7: non-admin Home Assistant users). */
   @property({ type: Boolean }) canEdit = true;
@@ -128,6 +130,9 @@ export class AppRoot extends LitElement {
   @property({ type: Boolean }) embedded = false;
   /** The House dashboard's look: stage view on the first tab ("Playing"), round rail, glow. Set by the HA card. */
   @property({ type: Boolean, reflect: true }) house = false;
+  /** The device class, measured from the app's own size (decision 128). Split and wide show two panes outside House mode. */
+  @property({ reflect: true }) layout: Layout = "phone";
+  private stopLayout: (() => void) | null = null;
   /** A room name (lower case) whose group to show once the state has it. */
   private pendingRoom: string | null = null;
   @state() private store: StoreLike | null = null;
@@ -170,6 +175,7 @@ export class AppRoot extends LitElement {
     this.addEventListener("more", this.onMore);
     this.addEventListener("playing-more", this.onPlayingMore);
     this.addEventListener("playlist-add", this.onPlaylistAdd);
+    this.stopLayout ??= watchLayout(this, (l) => { this.layout = l; });
     if (this.embedded) return;
     const token = readToken(location, localStorage, history);
     if (token) this.connect(token);
@@ -180,8 +186,8 @@ export class AppRoot extends LitElement {
     this.removeEventListener("more", this.onMore);
     this.removeEventListener("playing-more", this.onPlayingMore);
     this.removeEventListener("playlist-add", this.onPlaylistAdd);
-    this.stopDock?.(); this.stopHead?.();
-    this.stopDock = this.stopHead = null;
+    this.stopDock?.(); this.stopHead?.(); this.stopLayout?.();
+    this.stopDock = this.stopHead = this.stopLayout = null;
     this.dockEl = this.headEl = null;
     this.detach();
   }
@@ -372,7 +378,10 @@ export class AppRoot extends LitElement {
   private stopDock: (() => void) | null = null;
   private stopHead: (() => void) | null = null;
 
-  /** Keep --dock-h (and --head-h in house mode) in step with the measured dock and header (decision 116). */
+  /** Two panes: Home beside the tab (split and wide, outside House mode). */
+  private get panes() { return !this.house && (this.layout === "split" || this.layout === "wide"); }
+
+  /** Keep --dock-h and --head-h in step with the measured dock and header (decision 116). */
   private watchLayout() {
     const root = this.shadowRoot;
     const dock = root?.querySelector(".dock") ?? null;
@@ -381,7 +390,7 @@ export class AppRoot extends LitElement {
       this.dockEl = dock;
       this.stopDock = dock ? watchHeight(dock, this, "--dock-h", () => dockClearance(dock.getBoundingClientRect(), Math.min(this.getBoundingClientRect().bottom, window.innerHeight))) : null;
     }
-    const head = this.house ? root?.querySelector("header") ?? null : null;
+    const head = root?.querySelector("header") ?? null;
     if (head !== this.headEl) {
       this.stopHead?.();
       this.headEl = head;
@@ -396,6 +405,36 @@ export class AppRoot extends LitElement {
     if (over === this.wasOver) return;
     this.wasOver = over;
     this.dispatchEvent(new CustomEvent("roomencore-sheet", { detail: { open: over }, bubbles: true, composed: true }));
+  }
+
+  private houseHome(s: StoreLike["state"], group: Group | null, queue: QueueModel | null, openQueue: () => void) {
+    return html`<re-house-home .state=${s} .group=${group} .actions=${this.actions}
+      .queue=${queue} .rev=${this.queueRev} @queue=${openQueue}
+      .scenes=${this.scenes} .canEdit=${this.canEdit} .shelves=${this.shelves}
+      @toast=${(e: CustomEvent<string>) => this.say(e.detail)}
+      @play-scene=${(e: CustomEvent<string>) => this.playScene(e.detail)}
+      @edit-scene=${(e: CustomEvent<string>) => this.editScene(this.scenes.find((x) => x.id === e.detail) ?? null)}
+      @new-scene=${() => this.editScene(null)}
+      @expand=${() => { this.sheet = "player"; }}></re-house-home>`;
+  }
+
+  private homeView(s: StoreLike["state"], group: Group | null, queue: QueueModel | null, openQueue: () => void) {
+    return html`<re-home .state=${s} .group=${group} .actions=${this.actions}
+      .queue=${queue} .rev=${this.queueRev} @queue=${openQueue}
+      .scenes=${this.scenes} .canEdit=${this.canEdit} .shelves=${this.shelves}
+      @toast=${(e: CustomEvent<string>) => this.say(e.detail)}
+      @play-scene=${(e: CustomEvent<string>) => this.playScene(e.detail)}
+      @edit-scene=${(e: CustomEvent<string>) => this.editScene(this.scenes.find((x) => x.id === e.detail) ?? null)}
+      @new-scene=${() => this.editScene(null)}
+      @expand=${() => { this.sheet = "player"; }} @select=${(e: CustomEvent<string>) => this.store?.select(e.detail)}></re-home>`;
+  }
+
+  private tabView(group: Group | null) {
+    return this.tab === "search"
+      ? html`<re-search .model=${this.searchModel()} .rev=${this.searchRev} .group=${group} .actions=${this.actions}
+        @toast=${(e: CustomEvent<string>) => this.say(e.detail)}></re-search>`
+      : html`<re-library ?house=${this.house} .api=${this.api} .rev=${this.libraryRev} .group=${group} .actions=${this.actions}
+        @toast=${(e: CustomEvent<string>) => this.say(e.detail)}></re-library>`;
   }
 
   render() {
@@ -415,6 +454,7 @@ export class AppRoot extends LitElement {
     const queue = this.queueFor(id);
     const openQueue = () => { this.sheet = "queue"; };
     const over = this.over;
+    const label = TABS.find(([t]) => t === this.tab)![1];
     return html`
       <div class="ambient">${art ? html`<img src=${artSrc(art)} alt="" />` : nothing}</div>
       ${this.offline ? html`<div role="status" class="glass">${icon("wifiOff")} Reconnecting…</div>` : nothing}
@@ -422,36 +462,20 @@ export class AppRoot extends LitElement {
         <header>
           <button class="pill glass" aria-label="Choose room: ${group?.name ?? "none"}" @click=${() => { this.sheet = "rooms"; }}>
             ${icon("speaker")}<span>${group?.name ?? "No rooms"}</span>${icon("chevronDown")}</button>
-          ${this.house && this.tab !== "home" ? html`<h1>${TABS.find(([t]) => t === this.tab)![1]}</h1>` : nothing}
+          ${this.house && this.tab !== "home" ? html`<h1>${label}</h1>` : nothing}
           ${this.embedded ? nothing : html`<button class="gear glass" aria-label="Settings" @click=${() => { this.sheet = "settings"; }}>${icon("settings")}</button>`}
         </header>
         <main @open=${(e: CustomEvent<MediaItem | MusicItem>) => { this.pushed = "ref" in e.detail ? { kind: "music", item: e.detail }
           : { kind: e.detail.kind === "playlist" && e.detail.service === "Sonos" ? "playlist" : "album", item: e.detail }; }}
           @link-service=${() => { this.sheet = "accounts"; }} @services=${() => { this.sheet = "accounts"; }}>
-          ${this.house ? nothing : html`<h1>${TABS.find(([t]) => t === this.tab)![1]}</h1>`}
-          ${this.tab === "home" && this.house
-            ? html`<re-house-home .state=${s} .group=${group} .actions=${this.actions}
-                .queue=${queue} .rev=${this.queueRev} @queue=${openQueue}
-                .scenes=${this.scenes} .canEdit=${this.canEdit} .shelves=${this.shelves}
-                @toast=${(e: CustomEvent<string>) => this.say(e.detail)}
-                @play-scene=${(e: CustomEvent<string>) => this.playScene(e.detail)}
-                @edit-scene=${(e: CustomEvent<string>) => this.editScene(this.scenes.find((x) => x.id === e.detail) ?? null)}
-                @new-scene=${() => this.editScene(null)}
-                @expand=${() => { this.sheet = "player"; }}></re-house-home>`
-            : this.tab === "home"
-            ? html`<re-home .state=${s} .group=${group} .actions=${this.actions}
-                .queue=${queue} .rev=${this.queueRev} @queue=${openQueue}
-                .scenes=${this.scenes} .canEdit=${this.canEdit} .shelves=${this.shelves}
-                @toast=${(e: CustomEvent<string>) => this.say(e.detail)}
-                @play-scene=${(e: CustomEvent<string>) => this.playScene(e.detail)}
-                @edit-scene=${(e: CustomEvent<string>) => this.editScene(this.scenes.find((x) => x.id === e.detail) ?? null)}
-                @new-scene=${() => this.editScene(null)}
-                @expand=${() => { this.sheet = "player"; }} @select=${(e: CustomEvent<string>) => this.store?.select(e.detail)}></re-home>`
-            : this.tab === "search"
-              ? html`<re-search .model=${this.searchModel()} .rev=${this.searchRev} .group=${group} .actions=${this.actions}
-                  @toast=${(e: CustomEvent<string>) => this.say(e.detail)}></re-search>`
-              : html`<re-library ?house=${this.house} .api=${this.api} .rev=${this.libraryRev} .group=${group} .actions=${this.actions}
-                  @toast=${(e: CustomEvent<string>) => this.say(e.detail)}></re-library>`}
+          ${this.panes ? html`<div class="panes">
+              <section class="pane side">${this.homeView(s, group, queue, openQueue)}</section>
+              <section class="pane main">${this.tab === "home"
+                ? html`<re-queue inline open .group=${group} .model=${queue} .rev=${this.queueRev} .actions=${this.actions}></re-queue>`
+                : html`<h1>${label}</h1>${this.tabView(group)}`}</section></div>`
+            : html`${this.house ? nothing : html`<h1>${label}</h1>`}${this.tab === "home"
+              ? this.house ? this.houseHome(s, group, queue, openQueue) : this.homeView(s, group, queue, openQueue)
+              : this.tabView(group)}`}
         </main>
       </div>
       ${this.pushed ? html`<div class="push" ?inert=${over}>${this.pushed.kind === "music"
@@ -463,7 +487,7 @@ export class AppRoot extends LitElement {
         : html`<re-album .api=${this.api} .item=${this.pushed.item} .group=${group} .actions=${this.actions}
           @back=${() => { this.pushed = null; }} @toast=${(e: CustomEvent<string>) => this.say(e.detail)}></re-album>`}</div>` : nothing}
       <div class="dock" ?data-back=${this.sheet !== "none"} ?inert=${this.sheet !== "none"}>
-        ${this.tab !== "home" ? html`<re-mini-player .group=${group} .actions=${this.actions} ?house=${this.house}
+        ${this.tab !== "home" && !this.panes ? html`<re-mini-player .group=${group} .actions=${this.actions} ?house=${this.house}
           @queue=${openQueue} @group=${() => { this.sheet = "group"; }} @expand=${() => { this.sheet = "player"; }}></re-mini-player>` : nothing}
         <nav class="glass" aria-label="Main">
           ${TABS.map(([t, label]) => html`<button aria-current=${this.tab === t ? "page" : "false"} @click=${() => { this.tab = t; this.pushed = null; }}>${this.house ? html`<i>${icon(t)}</i>${HOUSE_LABELS[t] ?? label}` : html`${icon(t)}${label}`}</button>`)}
