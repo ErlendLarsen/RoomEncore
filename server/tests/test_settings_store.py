@@ -58,3 +58,12 @@ def test_away_mode_default_and_round_trip(tmp_path):
     assert s.away_mode() is False
     s.set_away_mode(True)
     assert SettingsStore(s._conn).away_mode() is True  # persisted
+
+
+def test_home_layout_round_trip(tmp_path):
+    store = _store(tmp_path)
+    assert store.home_layout() is None
+    store.set_home_layout([{"kind": "recent", "provider": "apple"}])
+    assert store.home_layout() == [{"kind": "recent", "provider": "apple"}]
+    store.set_home_layout(None)
+    assert store.home_layout() is None

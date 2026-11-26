@@ -103,3 +103,10 @@ async def test_build_skips_missing_disconnected_and_failing():
 async def test_build_without_layout_uses_default():
     shelves = await build_home(reg(Both("apple")), None, [])
     assert [s.title for s in shelves] == ["Recently played", "Station", "For you"]
+
+
+def test_stored_layout_parses_and_drops_malformed():
+    from roomencore.music.home_layout import stored_layout
+    assert stored_layout(None) is None
+    assert stored_layout([{"kind": "recent", "provider": "apple"}, {"kind": "x", "provider": "a"},
+                          "junk", {"kind": "recent"}]) == [Section("recent", "apple")]

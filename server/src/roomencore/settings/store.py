@@ -54,6 +54,14 @@ class SettingsStore:
     def set_away_mode(self, enabled: bool) -> None:
         self._put("away_mode", enabled)
 
+    def home_layout(self) -> list[dict] | None:
+        """The stored Home sections, or None for the default."""
+        value = self._get("home_layout")
+        return value if isinstance(value, list) else None
+
+    def set_home_layout(self, sections: list[dict] | None) -> None:
+        self._put("home_layout", sections)
+
     def _get(self, key: str) -> object:
         row = self._conn.execute("SELECT value FROM settings WHERE key = ?", (key,)).fetchone()
         return json.loads(row[0]) if row else None

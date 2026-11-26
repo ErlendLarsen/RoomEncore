@@ -57,6 +57,15 @@ def default_layout(registry: Registry) -> list[Section]:
     return out
 
 
+def stored_layout(raw: list[dict] | None) -> list[Section] | None:
+    """The stored setting as sections (None: use the default); malformed entries dropped."""
+    if raw is None:
+        return None
+    return [Section(d["kind"], d["provider"]) for d in raw
+            if isinstance(d, dict) and d.get("kind") in SECTION_KINDS
+            and isinstance(d.get("provider"), str)]
+
+
 def validate(sections: list[Section], registry: Registry) -> None:
     seen: set[Section] = set()
     for s in sections:

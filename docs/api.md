@@ -894,7 +894,7 @@ Errors: none besides `401`.
 
 ### GET /api/v1/music/home
 
-The Home shelves: local shelves built from play history, followed by each provider's own shelves.
+The Home shelves, in the order of the [Home layout](#get-apiv1settingshome): play history shelves and each provider's own shelves, as the layout picks them.
 
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
@@ -907,7 +907,7 @@ curl -H "Authorization: Bearer $TOKEN" $BASE/music/home
 ```json
 {
   "shelves": [
-    {"title": "Fake picks", "provider": "fake",
+    {"title": "Fake picks", "provider": "fake", "section": "suggestions",
      "items": [{"ref": "fake:album:a1", "kind": "album", "title": "Album 1",
                 "subtitle": "Fake Artist", "art_url": null, "duration_s": null,
                 "playable": true, "browsable": true, "editable": false, "provider": "fake"}]}
@@ -915,7 +915,7 @@ curl -H "Authorization: Bearer $TOKEN" $BASE/music/home
 }
 ```
 
-`shelves[].title` is the shelf's English label, `provider` the provider id (`roomencore` for the two local shelves, "Usually played now" and "Recently played", built from play history) and `items` a list of items. A failing history lookup is left out, and a provider that fails or takes more than 5 seconds is skipped, as is an empty shelf, so the call returns `200` with what it has.
+`shelves[].title` is the shelf's English label, `provider` the provider id (`roomencore` for the two local shelves, "Usually played now" and "Recently played", built from play history), `section` the layout kind it belongs to (`recent`, `suggestions`, `playlists` or `favourites`) and `items` a list of items. One section can give more than one shelf (Apple Music's suggestions are a station and recommendations); a `playlists` or `favourites` section gives one shelf titled with the provider's name, such as "Sonos favourites". A failing history lookup is left out, and a provider that fails or takes more than 5 seconds is skipped, as is an empty shelf, so the call returns `200` with what it has.
 
 Errors: none besides `401`.
 
@@ -1910,7 +1910,7 @@ Response: `204`, no body. Errors: none besides `401`.
 
 ## Settings
 
-Server-wide settings. All the `PUT` routes (except the location when it is refused) send a `settings_changed` WebSocket message.
+Server-wide settings. All the `PUT` and `DELETE` routes (except the location when it is refused) send a `settings_changed` WebSocket message.
 
 The settings object:
 
@@ -2010,6 +2010,101 @@ curl -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json
 ```
 
 Response: `200` with the settings object. Errors: `422`.
+
+### GET /api/v1/settings/home
+
+The Home layout: which sections Home shows, in what order and from which provider. A **section** is a `kind` plus a `provider`.
+
+| Kind | What it shows | Offered by |
+| --- | --- | --- |
+| `recent` | Recently played | `roomencore` (play history) and providers that can list recent plays (Apple Music, Spotify) |
+| `suggestions` | Suggestions | `roomencore` ("Usually played now") and providers with recommendations (Apple Music: your station and picks) |
+| `playlists` | The first 20 playlists in the provider's library | providers with a playlist library (Sonos, Apple Music, Spotify) |
+| `favourites` | The first 20 Sonos favourites | `sonos` |
+
+`roomencore` is not a music provider: it stands for RoomEncore's own play history.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| (none) | | | |
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" $BASE/settings/home
+```
+
+```json
+{
+  "sections": [
+    {"kind": "suggestions", "provider": "roomencore"},
+    {"kind": "recent", "provider": "roomencore"},
+    {"kind": "recent", "provider": "spotify"}
+  ],
+  "custom": false,
+  "options": [
+    {"kind": "recent", "provider": "roomencore", "provider_name": "Play history", "status": "connected"},
+    {"kind": "suggestions", "provider": "roomencore", "provider_name": "Play history", "status": "connected"},
+    {"kind": "recent", "provider": "spotify", "provider_name": "Spotify", "status": "connected"},
+    {"kind": "playlists", "provider": "spotify", "provider_name": "Spotify", "status": "connected"},
+    {"kind": "favourites", "provider": "sonos", "provider_name": "Sonos", "status": "connected"},
+    {"kind": "playlists", "provider": "sonos", "provider_name": "Sonos", "status": "connected"}
+  ]
+}
+```
+
+| Response field | Type | Meaning |
+| --- | --- | --- |
+| `sections` | list | The sections Home shows, top to bottom. A section not in the list is hidden. |
+| `sections[].kind` | string | `recent`, `suggestions`, `playlists` or `favourites`. |
+| `sections[].provider` | string | A provider id from [`/music/providers`](#get-apiv1musicproviders), or `roomencore`. |
+| `custom` | boolean | `false` while no layout is saved: `sections` is then the default, worked out from the providers there are now (play history suggestions and recent, then each provider's recent and suggestions). |
+| `options` | list | Every section that can be shown, one per kind a provider offers, in registry order. |
+| `options[].provider_name` | string | The provider's display name (`Play history` for `roomencore`). |
+| `options[].status` | string | The provider's [status](#get-apiv1musicproviders); a section from a provider that is not `connected` shows nothing until it is. |
+
+A saved section whose provider is later removed or disconnected stays in `sections` and shows nothing.
+
+Errors: none besides `401`.
+
+### PUT /api/v1/settings/home
+
+Save the Home layout. Sends `settings_changed`.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `sections` | list (body) | yes | 0 to 20 sections, top to bottom. An empty list hides every section. |
+| `sections[].kind` | string (body) | yes | `recent`, `suggestions`, `playlists` or `favourites`. |
+| `sections[].provider` | string (body) | yes | A provider that offers `kind` (see `options`), 1 to 64 characters. |
+
+```bash
+curl -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"sections": [{"kind": "recent", "provider": "apple"}, {"kind": "playlists", "provider": "sonos"}]}' \
+  $BASE/settings/home
+```
+
+Response: `200` with the same shape as [`GET /settings/home`](#get-apiv1settingshome), `custom` now `true`.
+
+Errors:
+
+| Status | Code | When |
+| --- | --- | --- |
+| `400` | `invalid_request` | A section is listed twice (`section recent/apple is listed twice`), or its provider is unknown or does not offer that kind (`sonos does not offer a recent section`). |
+| `422` | (none) | An unknown `kind`, a missing field, or more than 20 sections. |
+
+Nothing is saved when the request fails.
+
+### DELETE /api/v1/settings/home
+
+Forget the saved layout and go back to the default. Sends `settings_changed`.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| (none) | | | |
+
+```bash
+curl -X DELETE -H "Authorization: Bearer $TOKEN" $BASE/settings/home
+```
+
+Response: `200` with the same shape as [`GET /settings/home`](#get-apiv1settingshome), `custom` `false`. Errors: none besides `401`.
 
 ### GET /api/v1/settings/timezones
 
@@ -2137,7 +2232,7 @@ A scene was created, changed or deleted, by any client. Reload [`GET /scenes`](#
 
 ### settings_changed
 
-A setting changed. Reload [`GET /settings`](#get-apiv1settings). No other fields.
+A setting changed. Reload [`GET /settings`](#get-apiv1settings); when the [Home layout](#get-apiv1settingshome) changed, reload it and [`/music/home`](#get-apiv1musichome) too. No other fields.
 
 ```json
 {"type": "settings_changed"}

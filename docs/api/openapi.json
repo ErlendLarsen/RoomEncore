@@ -277,6 +277,23 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "HomeLayoutIn": {
+        "properties": {
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/SectionIn"
+            },
+            "maxItems": 20,
+            "title": "Sections",
+            "type": "array"
+          }
+        },
+        "required": [
+          "sections"
+        ],
+        "title": "HomeLayoutIn",
+        "type": "object"
+      },
       "LocationIn": {
         "properties": {
           "lat": {
@@ -601,6 +618,32 @@
           "volume"
         ],
         "title": "SceneRoomIn",
+        "type": "object"
+      },
+      "SectionIn": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "recent",
+              "suggestions",
+              "playlists",
+              "favourites"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "provider": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Provider",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "provider"
+        ],
+        "title": "SectionIn",
         "type": "object"
       },
       "Seek": {
@@ -3882,6 +3925,82 @@
           }
         },
         "summary": "Put History"
+      }
+    },
+    "/api/v1/settings/home": {
+      "delete": {
+        "operationId": "reset_home_layout_api_v1_settings_home_delete",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Reset Home Layout Api V1 Settings Home Delete",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Reset Home Layout"
+      },
+      "get": {
+        "operationId": "get_home_layout_api_v1_settings_home_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Home Layout Api V1 Settings Home Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Home Layout"
+      },
+      "put": {
+        "operationId": "put_home_layout_api_v1_settings_home_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HomeLayoutIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Put Home Layout Api V1 Settings Home Put",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Home Layout"
       }
     },
     "/api/v1/settings/location": {
