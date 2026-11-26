@@ -16,6 +16,8 @@ Each milestone goes brainstorm → spec → plan → TDD → review → release.
 | 6 | Small HA cards: now playing, queue, search, playlist | 0.9.0 | PRs #20, #21 |
 | 7 | Media list for dashboards: `GET /media`, `roomencore.get_media`, `custom:roomencore-media` | 0.10.0 | PR #23 |
 | 8 | Automation extras: skip reasons, duplicate + test run, away mode, TV ungroup/regroup, templates, presence blueprint | 0.11.0 | PRs #28–#33 (also history raw-ref fix, #26) |
+| 8a | Owner requests: House dashboard (8a.2a–c), app refinement (8a.3a–c); 8a.4 spike done | 0.12.0 | PRs #37–#39, #41–#43; spike #40 closed |
+| 9 | M6: party queue, guest page, phone pairing, HA party switch + card | 0.12.0 | PRs #44–#47 |
 
 ## Next
 
@@ -51,11 +53,11 @@ One slice per session. Start it with: *"Continue roadmap item 8, slice 8.N. Foll
 
 8a. **Owner requests (2026-11-25).** These are four separate projects, each with its own brainstorm, spec and PR. Order agreed 2026-11-26: 8a.1 → 8a.2 → 8a.3 → 8a.4.
    - ☑ **8a.1 Docs.** Full API reference, user guides and an HA integration guide, written for developers and AI agents (decision 83). From now on, docs are updated in the same PR as the change (rule in `CLAUDE.md`).
-   - **8a.2 House HA dashboard.** Refine the dashboard linked to "House" (not origami). The Music page keeps the full panel (decision 62).
-     - **8a.2a Layout and entities.** The panel pads by the measured dock, follows the card's width (wide from 700px), fills to the bottom edge on iPhone; the House card moves to RoomEncore entities; the Sonora view goes and the title becomes "House dashboard" (decisions 116–119).
+   - ☑ **8a.2 House HA dashboard.** Refine the dashboard linked to "House" (not origami). The Music page keeps the full panel (decision 62).
+     - ☑ **8a.2a Layout and entities.** The panel pads by the measured dock, follows the card's width (wide from 700px), fills to the bottom edge on iPhone; the House card moves to RoomEncore entities; the Sonora view goes and the title becomes "House dashboard" (decisions 116–119).
      - ☑ **8a.2b Music features.** Suggestions; an easier EQ with sub (only when the system has one) and surround (music and TV levels); a playlist overview; a service picker in Search (decisions 120–123).
      - ☑ **8a.2c Format badges.** Small text chips (Dolby Atmos, Dolby Digital, Multichannel PCM, Stereo PCM, Lossless, Hi-Res) on now playing and the house stage, from the TV input format and the track metadata; `audio_format` on the group state and as an HA attribute (decisions 124–127).
-   - **8a.3 App refinement.** The owner finds the app unfinished: it looks odd on the iPhone Duo (both screens) and on desktop.
+   - ☑ **8a.3 App refinement.** The owner finds the app unfinished: it looks odd on the iPhone Duo (both screens) and on desktop.
      - ☑ **8a.3a Device layouts.** Phone, compact (iPhone Duo closed), split (Duo open, iPad) and wide (desktop, side menu, capped content), picked by measured size, never the user agent ([guide](guides/web-app.md#layouts), decisions 128–132).
      - ☑ **8a.3b Editable Home.** Settings › Home picks which sections show (recently played, suggestions, playlists, favourites), from which provider or play history, and in what order; a household setting at `/settings/home` with a live default ([guide](guides/web-app.md#home), decisions 133–138).
      - ☑ **8a.3c Spotify in Search/Library.** Spotify linked through Sonos gets a Library tab (playlists, albums, liked songs) by browsing the service through Sonos, with the library folders found by name; the same kinds as the developer-app sign-in, which stays preferred when both are linked ([guide](guides/web-app.md#library), decisions 139–143).
@@ -69,7 +71,7 @@ One slice per session. Start it with: *"Continue roadmap item 8, slice 8.N. Foll
    - 6.3 Phone pairing: a 6-digit code and QR from a signed-in device.
    - 6.4 HA: policy rows, a party switch, the `custom:roomencore-party` card, and the party QR on the House dashboard.
 
-   Status: 6.1 ☑ · 6.2 ☑ · 6.3 ☑ · 6.4 ☑ (PRs #44–#47, stacked, open; pre-release 0.12.0-rc.1)
+   Status: 6.1 ☑ · 6.2 ☑ · 6.3 ☑ · 6.4 ☑ (PRs #44–#47, merged; released 0.12.0)
 
 ## Known follow-ups
 
