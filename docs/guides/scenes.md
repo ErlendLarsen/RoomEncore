@@ -23,6 +23,8 @@ Scenes are edited in the web app. Inside Home Assistant only admin users can cre
 
 The same two extras work outside scenes. In the now playing sheet, **Crossfade** toggles for the group and **Sleep timer** opens a list (Off, 15, 30, 45, 60, 90 min). The speakers pause when it runs out.
 
+Under the title, the now playing sheet (and the house page's stage) shows small format chips when the speaker reports the format: **Dolby Atmos**, **Dolby Digital**, **Multichannel PCM** or **Stereo PCM** for the TV input, **Lossless** or **Hi-Res** for a track. No chip means the format is unknown, which is normal for most streaming services. Details: [audio format](../api.md#get-apiv1state) (Audio format, under the state fields).
+
 ## Play a scene
 
 - In the web app, tap a scene's tile in the **Scenes** shelf.
