@@ -19,6 +19,7 @@ The REST API of the RoomEncore server. Every route sits under `/api/v1`. This fi
 - [History](#history)
 - [Settings](#settings)
 - [Party](#party)
+- [Pairing](#pairing)
 - [Art](#art)
 - [Websocket](#websocket)
 
@@ -34,7 +35,7 @@ The default port is `8584` (`ROOMENCORE_PORT`). When a certificate is configured
 
 ### Authentication
 
-Every route needs a bearer token, except `GET /health` (and the art route, see [Art](#art)).
+Every route needs a bearer token, except `GET /health`, `POST /pairing/claim` (see [Pairing](#pairing)), `POST /party/join` and the art route (see [Art](#art)). The guest routes take a guest token instead (see [Party](#party)).
 
 ```
 Authorization: Bearer <token>
@@ -89,7 +90,7 @@ A failure the server recognises returns a JSON body with a machine-readable `err
 | 502 | `service_error` | The music service returned an error. |
 | 503 | `busy` | A music service is rate-limiting; try again later. |
 | 503 | `unavailable` | The server is not running something the feature needs, for example speakers. |
-| 429 | `rate_limited` | Too many attempts, for example party joins (10 a minute per client). |
+| 429 | `rate_limited` | Too many attempts, for example party joins (10 a minute per client) or wrong pairing codes (5 a minute per client). |
 | 500 | `internal_error` | A RoomEncore error that has no code of its own. |
 
 A few routes, noted where they occur, return a plain `{"detail": "..."}` body instead. Otherwise two cases do not use this body. A wrong HTTP method on a known path gives `405` with FastAPI's default `{"detail": "Method Not Allowed"}`. An unexpected exception in a handler gives `500` with Starlette's plain-text body `Internal Server Error`, not JSON.
@@ -2367,6 +2368,54 @@ curl -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json
 Response: `200` with the same shape as [`GET /settings`](#get-apiv1settings).
 
 Errors: `400 invalid_request` when the URL is not an http(s) origin.
+
+## Pairing
+
+Pairing adds a phone without copying the API token by hand. A device that already has the token asks for a short code ([`POST /pairing`](#post-apiv1pairing)); the new phone trades the code for the token ([`POST /pairing/claim`](#post-apiv1pairingclaim)), which needs no token. The token a phone gets is the same API token, with full access. Codes live in memory only, so a restart cancels them. For the web app's side see [Adding a phone](guides/web-app.md#adding-a-phone).
+
+### POST /api/v1/pairing
+
+Make a pairing code. No body.
+
+```bash
+curl -X POST -H "Authorization: Bearer $TOKEN" $BASE/pairing
+```
+
+```json
+{"code": "042917", "expires_at": 1790000300.0,
+ "pair_url": "http://192.168.1.5:8584/#pair=042917"}
+```
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `code` | string | Six digits, leading zeros kept. Valid for 5 minutes and one claim. |
+| `expires_at` | number | Unix time when the code stops working. |
+| `pair_url` | string | A link for a QR code: the [`public_url`](#put-apiv1settingspublic-url) setting if set, else the address of this request, then `/#pair=<code>`. Opening it in the web app claims the code. |
+
+At most 5 codes are live at once; making a sixth cancels the oldest.
+
+### POST /api/v1/pairing/claim
+
+Trade a pairing code for the API token. Public: no `Authorization` header. The code is used up on success.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `code` | string (body) | yes | The six digits from `POST /pairing`, at most 20 characters. |
+
+```bash
+curl -X POST -H "Content-Type: application/json" \
+  -d '{"code": "042917"}' $BASE/pairing/claim
+```
+
+```json
+{"token": "3qX...the API token..."}
+```
+
+Errors:
+
+- `404 not_found`: the code is wrong, expired or already used.
+- `429 rate_limited`: 5 wrong codes from this client in the last minute. Try again a minute later.
+- After 20 wrong codes in total (from any client), every live code is cancelled and the count starts over; make a new code.
 
 ## Art
 

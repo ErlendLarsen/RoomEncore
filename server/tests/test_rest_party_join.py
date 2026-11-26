@@ -140,3 +140,13 @@ def test_limiter_forgets_idle_keys():
     now[0] = 61
     limiter.hit("late")
     assert len(limiter._hits) < 100
+
+
+def test_limiter_full_peeks_without_counting():
+    now = [0.0]
+    limiter = SlidingLimiter(1, 60, clock=lambda: now[0])
+    assert not limiter.full("a")
+    assert limiter.hit("a")
+    assert limiter.full("a") and limiter.full("a")
+    now[0] = 61
+    assert not limiter.full("a")

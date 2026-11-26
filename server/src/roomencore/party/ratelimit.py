@@ -29,6 +29,11 @@ class SlidingLimiter:
         hits.append(now)
         return True
 
+    def full(self, key: str) -> bool:
+        """True when `key` is at the limit right now; records nothing."""
+        now = self._clock()
+        return sum(1 for t in self._hits.get(key, ()) if now - t < self._per_s) >= self._max
+
     def _sweep(self, now: float) -> None:
         """Forget keys whose hits have all left the window, so memory stays bounded."""
         stale = [k for k, h in self._hits.items() if not h or now - h[-1] >= self._per_s]
