@@ -17,6 +17,7 @@ export interface PanelConfig { type?: string; entry_id?: string }
 const STYLES = `${themeCss.replaceAll(":root", ":host").replace(/html, body \{[^}]*\}/, "")}
 :host, :host(:not([dark])) {
   display: block; position: relative; overflow: hidden; transform: translateZ(0);
+  container-type: inline-size;
   height: calc(100dvh - var(--header-height, 56px));
   color-scheme: dark;
   --font: -apple-system, "SF Pro Text", system-ui, sans-serif;

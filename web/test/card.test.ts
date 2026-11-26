@@ -107,6 +107,13 @@ describe("<roomencore-panel> in the House dashboard", () => {
     el.showRoom("Kitchen");
     expect(show).toHaveBeenCalledWith("Kitchen");
   });
+
+  it("makes the panel host the layout container, not the scrolling re-app", async () => {
+    const { el } = await card({ type: "custom:roomencore-panel" }, fakeHass());
+    const css = el.shadowRoot!.querySelector("style")!.textContent!;
+    expect(css).toMatch(/:host[^{]*\{[^}]*container-type:\s*inline-size/);
+    expect(css).not.toMatch(/re-app\s*\{[^}]*container-type/);
+  });
 });
 
 describe("<roomencore-panel>", () => {

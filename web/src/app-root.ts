@@ -89,7 +89,13 @@ export class AppRoot extends LitElement {
     :host([house]) main { padding-top: var(--s3); }
     :host([house]) .push { scrollbar-width: none; }
     :host([house]) .push::-webkit-scrollbar { display: none; }
-    :host([house]) header { position: static; padding-top: calc(var(--sa-t) + 12px); }
+    :host([house]) header { position: static; padding-top: calc(var(--sa-t) + 12px);
+      flex-wrap: wrap; justify-content: flex-start; column-gap: 16px; row-gap: 8px; }
+    /* The tab heading sits in the header row after the group pill, and wraps under it when the row runs out (decision 117). */
+    :host([house]) .gear { margin-left: auto; }
+    :host([house]) header h1 { min-width: 0; margin: 0; font-size: clamp(26px, 1.6cqi + 18px, 40px); }
+    /* Pushed pages start below the header row, so Back never shares the pill's slot. */
+    :host([house]) .push { padding-top: var(--head-h, calc(var(--sa-t) + 64px)); }
     :host([house]) .dock { left: 0; right: 0; bottom: 0;
       padding: var(--s5) calc(var(--sa-r) + var(--s2)) calc(var(--sa-b) + var(--s2)) calc(var(--sa-l) + var(--s2));
       background: linear-gradient(rgb(14 17 24 / 0), var(--bg) 28px); }
@@ -102,8 +108,9 @@ export class AppRoot extends LitElement {
        right edge centred vertically (62px circles, 13px labels, 16px apart), text 48px from the left. */
     :host([house]) .pill { min-height: 38px; gap: 8px; padding: 0 15px; font-size: 15px; font-weight: 600; --icon: 18px;
       background: rgb(0 0 0 / .35); box-shadow: none; }
-    @media (min-width: 700px) {
-      /* Landscape iPhones land here too: the notch side adds its inset (0 on the iPad). */
+    /* Phone or wide by the width the panel gets (its host is the container), not the screen's (decision 117).
+       Landscape iPhones land here too: the notch side adds its inset (0 on the iPad). */
+    @container (min-width: 700px) {
       :host([house]) header { padding: calc(var(--sa-t) + 22px) calc(var(--sa-r) + 124px) 0 calc(var(--sa-l) + 32px); }
       :host([house]) main { padding: 24px calc(var(--sa-r) + 124px) calc(var(--dock-h, 0px) + 16px) calc(var(--sa-l) + 48px); }
       /* Album and playlist pages keep clear of the rail, like main. */
@@ -415,12 +422,13 @@ export class AppRoot extends LitElement {
         <header>
           <button class="pill glass" aria-label="Choose room: ${group?.name ?? "none"}" @click=${() => { this.sheet = "rooms"; }}>
             ${icon("speaker")}<span>${group?.name ?? "No rooms"}</span>${icon("chevronDown")}</button>
+          ${this.house && this.tab !== "home" ? html`<h1>${TABS.find(([t]) => t === this.tab)![1]}</h1>` : nothing}
           ${this.embedded ? nothing : html`<button class="gear glass" aria-label="Settings" @click=${() => { this.sheet = "settings"; }}>${icon("settings")}</button>`}
         </header>
         <main @open=${(e: CustomEvent<MediaItem | MusicItem>) => { this.pushed = "ref" in e.detail ? { kind: "music", item: e.detail }
           : { kind: e.detail.kind === "playlist" && e.detail.service === "Sonos" ? "playlist" : "album", item: e.detail }; }}
           @link-service=${() => { this.sheet = "accounts"; }} @services=${() => { this.sheet = "accounts"; }}>
-          ${this.house && this.tab === "home" ? nothing : html`<h1>${TABS.find(([t]) => t === this.tab)![1]}</h1>`}
+          ${this.house ? nothing : html`<h1>${TABS.find(([t]) => t === this.tab)![1]}</h1>`}
           ${this.tab === "home" && this.house
             ? html`<re-house-home .state=${s} .group=${group} .actions=${this.actions}
                 .queue=${queue} .rev=${this.queueRev} @queue=${openQueue}
