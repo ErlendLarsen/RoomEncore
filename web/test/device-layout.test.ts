@@ -1,0 +1,67 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { deviceLayout, watchLayout } from "../src/device-layout";
+
+class Fake {
+  static all: Fake[] = [];
+  disconnect = vi.fn();
+  constructor(public cb: ResizeObserverCallback) { Fake.all.push(this); }
+  observe() {}
+  unobserve() {}
+  fire() { this.cb([], this as unknown as ResizeObserver); }
+}
+
+beforeEach(() => { Fake.all = []; vi.stubGlobal("ResizeObserver", Fake); });
+afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+describe("deviceLayout", () => {
+  it.each([
+    [0, 0, "phone"], // not laid out yet
+    [402, 874, "phone"], // iPhone portrait
+    [440, 956, "phone"], // iPhone Pro Max
+    [874, 402, "phone"], // iPhone landscape: too short for two panes
+    [466, 678, "compact"], // iPhone Duo closed (simulator profile)
+    [466, 560, "compact"], // the same in Safari, under its toolbars
+    [340, 900, "compact"], // very narrow
+    [375, 590, "compact"], // a short phone (squat window)
+    [669, 951, "split"], // iPhone Duo open
+    [820, 1180, "split"], // iPad portrait
+    [600, 500, "split"],
+    [1023, 700, "split"],
+    [1024, 768, "wide"],
+    [1180, 820, "wide"], // iPad landscape
+    [1440, 900, "wide"],
+  ])("%i×%i is %s", (w, h, want) => { expect(deviceLayout(w, h)).toBe(want); });
+});
+
+describe("watchLayout", () => {
+  it("reports on start, on element and window resizes, only on change, and stops", () => {
+    const el = document.createElement("div");
+    let w = 402;
+    vi.spyOn(el, "getBoundingClientRect").mockImplementation(() => ({ width: w, height: 5000 }) as DOMRect);
+    vi.spyOn(window, "innerHeight", "get").mockReturnValue(874);
+    const seen: string[] = [];
+    const stop = watchLayout(el, (l) => seen.push(l));
+    expect(seen).toEqual(["phone"]);
+    Fake.all[0]!.fire();
+    expect(seen).toEqual(["phone"]);
+    w = 1280;
+    Fake.all[0]!.fire();
+    w = 669;
+    window.dispatchEvent(new Event("resize"));
+    expect(seen).toEqual(["phone", "wide", "split"]);
+    stop();
+    expect(Fake.all[0]!.disconnect).toHaveBeenCalled();
+    w = 402;
+    window.dispatchEvent(new Event("resize"));
+    expect(seen).toEqual(["phone", "wide", "split"]);
+  });
+
+  it("uses the visible height when the element is taller than the window", () => {
+    const el = document.createElement("div");
+    vi.spyOn(el, "getBoundingClientRect").mockReturnValue({ width: 466, height: 3000 } as DOMRect);
+    vi.spyOn(window, "innerHeight", "get").mockReturnValue(678);
+    const seen: string[] = [];
+    watchLayout(el, (l) => seen.push(l))();
+    expect(seen).toEqual(["compact"]);
+  });
+});
