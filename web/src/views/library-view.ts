@@ -17,7 +17,9 @@ function savedSeg(): Seg {
 }
 
 const SONOS = "sonos";
-const cap = (k: string) => k.charAt(0).toUpperCase() + k.slice(1);
+/** Library kind labels; `tracks` is Spotify's saved tracks on both backends. */
+const KIND_LABEL: Record<string, string> = { tracks: "Liked songs" };
+const cap = (k: string) => KIND_LABEL[k] ?? k.charAt(0).toUpperCase() + k.slice(1);
 
 /** The Library tab: Music services row, a tab per connected library provider (Sonos first), a kind switch, and rows.
  *  Fires `toast`, `services`, `open` (a playlist's chevron, or a browsable provider item) and `more`. Tapping a row plays it now.

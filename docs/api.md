@@ -981,7 +981,25 @@ curl -H "Authorization: Bearer $TOKEN" $BASE/music/apple/library/playlist
 
 Response: a page, `{"items": [...], "next": ...}`, as for children.
 
-Errors: `400 not_supported` (the provider has no library, or none of that kind: `"Fake has no artist library"`), `409 provider_not_connected`, `409 provider_auth_expired`, `502 service_error`, `503 busy`.
+Spotify has the kinds `playlists`, `albums` and `tracks` (liked songs) whichever way it is connected. With your own developer app they come from the Spotify Web API. With only the Sonos link they come from browsing the service through Sonos: the library folders are found by name, a kind with no matching folder is an empty page, `next` is the next index as a string (pages of 50) and only items with a Spotify URI are listed. The refs are the same either way, so items play the same.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" $BASE/music/spotify/library/playlists
+```
+
+```json
+{
+  "items": [
+    {"ref": "spotify:playlist:spotify:playlist:37i9dQZF1DXcBWIGoYBM5M", "kind": "playlist",
+     "title": "Today's Top Hits", "subtitle": null, "art_url": "https://i.scdn.co/image/ab67",
+     "duration_s": null, "playable": true, "browsable": false, "editable": false,
+     "provider": "spotify", "entry_id": null}
+  ],
+  "next": "50"
+}
+```
+
+Errors: `400 invalid_request` (a cursor that is not one this route gave), `400 not_supported` (the provider has no library, or none of that kind: `"Fake has no artist library"`), `409 provider_not_connected`, `409 provider_auth_expired`, `502 service_error`, `503 busy`.
 
 ### PUT /api/v1/music/library/{ref}
 

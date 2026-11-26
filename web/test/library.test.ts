@@ -98,6 +98,17 @@ describe("<re-library>", () => {
     expect(events).toContainEqual(["open", mItem]);
   });
 
+  it("labels Spotify's saved tracks Liked songs", async () => {
+    const api = { favorites: vi.fn(async () => [fav]), playlists: vi.fn(async () => []),
+      providers: vi.fn(async () => [{ id: "spotify", name: "Spotify", status: "connected", capabilities: ["library", "search"],
+        library_kinds: ["playlists", "albums", "tracks"] }]),
+      library: vi.fn(async () => ({ items: [], next: null })) };
+    const { el } = await library(api);
+    el.shadowRoot!.querySelectorAll<HTMLButtonElement>(".tabs button")[1]!.click(); await flush(el);
+    const segs = [...el.shadowRoot!.querySelectorAll<HTMLButtonElement>(".seg button")].map((b) => b.textContent!.trim());
+    expect(segs).toEqual(["Playlists", "Albums", "Liked songs"]);
+  });
+
   it("does not add a second Sonos tab when providers() lists the local Sonos library", async () => {
     const prov = (id: string, name: string, caps: string[], kinds: string[]) =>
       ({ id, name, status: "connected", capabilities: caps, library_kinds: kinds });

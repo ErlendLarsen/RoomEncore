@@ -3,6 +3,7 @@ from fastapi.testclient import TestClient
 
 from roomencore.app import create_app
 from roomencore.config import Settings
+from roomencore.model import MediaItem
 from roomencore.music.ref_registry import Registry
 from roomencore.music.wiring import real_build
 
@@ -10,13 +11,21 @@ from .conftest import AUTH, TOKEN
 
 
 class StubSmapi:
-    """Stands in for SmapiService: linked or not, nothing else."""
+    """Stands in for SmapiService: linked or not, and a one-playlist library."""
 
     def __init__(self, linked: bool) -> None:
         self._linked = linked
 
     def linked(self) -> bool:
         return self._linked
+
+    async def containers(self, cid):
+        return [("lib:pl", "Playlists")] if cid == "root" else []
+
+    async def browse(self, cid, index, count):
+        mix = MediaItem(id="spotify:playlist:P1", title="Mix", subtitle=None, art_url=None,
+                        kind="playlist", service="Spotify", uri="", metadata=None)
+        return ([mix], 1) if cid == "lib:pl" else ([], 0)
 
 
 def make(tmp_path, fake, music, linked=False, events=None):
@@ -44,7 +53,21 @@ def test_spotify_is_connected_through_the_sonos_link(tmp_path, fake, music):
     with c:
         assert statuses(c)["spotify"] == "connected"
         caps = {p["id"]: p["capabilities"] for p in c.get("/api/v1/music/providers").json()}
-        assert caps["spotify"] == ["search"]
+        assert caps["spotify"] == ["library", "search"]
+
+
+def test_the_sonos_link_has_a_spotify_library(tmp_path, fake, music):
+    c, _ = make(tmp_path, fake, music, linked=True)
+    with c:
+        [sp] = [p for p in c.get("/api/v1/music/providers").json() if p["id"] == "spotify"]
+        assert sp["library_kinds"] == ["playlists", "albums", "tracks"]
+        r = c.get("/api/v1/music/spotify/library/playlists")
+        assert r.status_code == 200
+        [item] = r.json()["items"]
+        assert (item["ref"], item["title"], item["kind"]) == (
+            "spotify:playlist:spotify:playlist:P1", "Mix", "playlist")
+        assert r.json()["next"] is None
+        assert c.get("/api/v1/music/spotify/library/albums").json() == {"items": [], "next": None}
 
 
 def test_spotify_uses_the_web_api_once_signed_in(tmp_path, fake, music):
@@ -72,5 +95,5 @@ def test_expired_web_sign_in_falls_back_to_the_sonos_link_with_a_notice(tmp_path
         slot.web._on_expired()
         assert statuses(c)["spotify"] == "connected"
         caps = {p["id"]: p["capabilities"] for p in c.get("/api/v1/music/providers").json()}
-        assert caps["spotify"] == ["search"]
+        assert caps["spotify"] == ["library", "search"]
         assert events == [{"type": "notice", "code": "spotify_fallback"}]

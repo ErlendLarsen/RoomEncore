@@ -146,3 +146,16 @@ class SmapiService:
             art_url=first.art_url if first else None, kind="album", service=self.name,
             uri="", metadata=None, queueable=False)
         return header, tracks
+
+    async def browse(self, item_id: str, index: int, count: int) -> tuple[list[MediaItem], int]:
+        """One getMetadata page: tracks, albums and playlists, plus how many SoCo returned."""
+        res = list(await self._call(
+            lambda s: s.get_metadata(item=item_id, index=index, count=count)))
+        return [self._item(r, r.metadata["item_type"]) for r in res
+                if r.metadata.get("item_type") in KIND_CATEGORY], len(res)
+
+    async def containers(self, item_id: str) -> list[tuple[str, str]]:
+        """(id, title) of the folders under a container, for finding the library."""
+        res = await self._call(lambda s: s.get_metadata(item=item_id, index=0, count=100))
+        return [(r.metadata.get("id") or r.item_id, r.metadata.get("title") or "") for r in res
+                if r.metadata.get("item_type") not in KIND_CATEGORY]

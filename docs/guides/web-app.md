@@ -60,3 +60,20 @@ Only users who can change settings can edit Home. Everyone else sees the list re
 A section stays in your layout when its service is disconnected or removed. It shows nothing until the service is back. Sections that are empty right now are left out of Home.
 
 For scripts, the layout is `GET`/`PUT`/`DELETE /api/v1/settings/home` ([API](../api.md#get-apiv1settingshome)).
+
+## Library
+
+**Library** has a tab for Sonos (favourites and playlists) and one for each connected service with a library. Each service tab has a switch for its lists; tap a row to play it in the chosen room, or use **Show more** at the bottom of a long list.
+
+| Service | Lists | Needs |
+| --- | --- | --- |
+| Spotify | Playlists, Albums, Liked songs | Spotify linked either way: through Sonos, or your own developer app ([Connect music accounts](accounts.md#spotify)) |
+| Apple Music | Playlists, Albums, Artists, Songs, Stations | The Apple Music account |
+
+Spotify through the Sonos link:
+
+- Playlists and albums play whole. Opening one to see its tracks needs the developer-app sign-in for now.
+- The lists come from the folders Sonos shows for your Spotify library, found by name. If a list says "Nothing here yet." while you know it isn't empty, the folder likely has a name RoomEncore doesn't recognise.
+- The same Spotify playlists can also be a Home section (Settings › Home › **Add a section…** › Playlists, source Spotify).
+
+Search finds Spotify both ways too; when both are linked, the developer app is used.
