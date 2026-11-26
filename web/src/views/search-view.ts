@@ -20,7 +20,7 @@ export class SearchView extends LitElement {
     input::placeholder { color: var(--fg-2); }
     input::-webkit-search-cancel-button { -webkit-appearance: none; }
     .chips { display: flex; gap: var(--s2); margin: var(--s2) 0 0; overflow-x: auto; scrollbar-width: none; }
-    .chips button { padding: 0 var(--s4); border-radius: 999px; font-size: 15px; background: var(--track); color: var(--fg-2);
+    .chips button { flex: none; white-space: nowrap; padding: 0 var(--s4); border-radius: 999px; font-size: 15px; background: var(--track); color: var(--fg-2);
       transition: background var(--t-state) var(--ease-out), color var(--t-state) var(--ease-out), transform var(--t-press) var(--ease-out); }
     .chips button[aria-pressed=true] { background: var(--fg); color: var(--bg); }
     h2 { margin: var(--s4) 0 var(--s1); font-size: 20px; font-weight: 600; letter-spacing: -.01em; }

@@ -111,8 +111,8 @@ export class HomeView extends LitElement {
         <div class="t">
           <div style="display:flex;gap:var(--s2);align-items:center"><b>${g.track?.title ?? "Nothing playing"}</b>
             <span class="chip">${g.name}</span></div>
-          <div class="s muted">${g.track?.artist ?? ""}</div>
-          <div class="bar"><i style="width:${dur ? (100 * pos) / dur : 0}%"></i></div>
+          <div class="s muted">${g.track ? g.track.artist ?? "" : "Pick something from Music or Search"}</div>
+          ${g.track ? html`<div class="bar"><i style="width:${dur ? (100 * pos) / dur : 0}%"></i></div>` : nothing}
         </div>
         ${g.track ? playButton(g, () => this.actions?.togglePlay(g.id), 44) : nothing}
       </button>` : nothing}

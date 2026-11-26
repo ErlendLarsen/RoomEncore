@@ -57,6 +57,9 @@ class Api:
                            "next": None},
                 "artists": {"items": [{"uri": "spotify:artist:ar", "name": "Band",
                                        "images": []}], "next": None}})
+        if p == "/v1/me/player/recently-played":
+            return web.json_response({"items": [{"track": {"uri": T1, "name": "Song",
+                                                           "artists": [], "album": {}}}]})
         if p == "/v1/me":
             return web.json_response({"id": "me"})
         if p == "/v1/me/playlists" and m == "POST":
@@ -300,3 +303,9 @@ async def test_sonos_linked_follows_the_sonos_account(api, accounts):
     assert await _prov(api, accounts).sonos_linked() is False
     linked = _prov(api, accounts, sonos=ServiceAccount(9, 2, "SA_X"))
     assert await linked.sonos_linked() is True
+
+
+async def test_home_names_the_service_on_recently_played(api, accounts):
+    [shelf] = await _prov(api, accounts).home()
+    assert (shelf.title, shelf.section) == ("Recently played on Spotify", "recent")
+    assert shelf.items[0].title == "Song"

@@ -169,7 +169,8 @@ class AppleProvider(ProviderBase):
         if items := to_items(personal.get("data") or []):
             shelves.append(Shelf("Your station", self.id, items))
         if items := to_items(recent.get("data") or []):
-            shelves.append(Shelf("Recently played", self.id, items, section="recent"))
+            shelves.append(Shelf(f"Recently played on {self.name}", self.id, items,
+                                 section="recent"))
         for rec in recs.get("data") or []:
             a = rec.get("attributes") or {}
             title = (a.get("title") or {}).get("stringForDisplay") or "For you"

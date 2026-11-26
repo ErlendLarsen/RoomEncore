@@ -259,7 +259,8 @@ async def test_home_fetches_shelves_in_parallel(prov, monkeypatch):
     t0 = time.monotonic()
     shelves = await prov.home()
     assert time.monotonic() - t0 < 0.4
-    assert [s.title for s in shelves] == ["Your station", "Recently played", "Made for you"]
+    assert [s.title for s in shelves] == ["Your station", "Recently played on Apple Music",
+                                         "Made for you"]
 
 
 async def test_home_one_shelf_failing_keeps_others(prov, monkeypatch):

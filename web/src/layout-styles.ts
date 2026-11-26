@@ -18,7 +18,7 @@ export const layoutStyles = css`
 
   /* Split and wide: Home (now playing, rooms) in a pane that stays in view, beside the tab or the live queue. */
   .panes { display: grid; grid-template-columns: minmax(280px, 5fr) minmax(0, 7fr); gap: var(--s5); align-items: start; }
-  .pane.side { position: sticky; top: var(--head-h, 52px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;
+  .pane.side { min-width: 0; overflow-x: hidden; --bleed: 0px; position: sticky; top: var(--head-h, 52px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;
     max-height: calc(100dvh - var(--head-h, 52px) - var(--dock-h, 0px) - var(--s4)); }
   .pane.side::-webkit-scrollbar { display: none; }
   .pane.main { min-width: 0; }
@@ -27,11 +27,11 @@ export const layoutStyles = css`
   :host([layout=split]:not([house])) main { padding-left: calc(var(--sa-l) + var(--s5)); padding-right: calc(var(--sa-r) + var(--s5)); }
   :host([layout=split]:not([house])) .dock { left: 50%; right: auto; width: min(560px, calc(100% - var(--s4))); transform: translateX(-50%); }
 
-  /* Wide: a persistent side navigation, content capped at 1200px with fluid gutters, and an empty dock. */
+  /* Wide: a persistent side navigation, content beside it, capped at 1440px with fluid gutters, and an empty dock. */
   :host([layout=wide]:not([house])) { --side-w: 200px; --gut: clamp(16px, 3vw, 40px); }
   :host([layout=wide]:not([house])) .stage { padding-left: calc(var(--sa-l) + var(--side-w)); }
   :host([layout=wide]:not([house])) header,
-  :host([layout=wide]:not([house])) main { box-sizing: border-box; max-width: 1200px; margin: 0 auto;
+  :host([layout=wide]:not([house])) main { box-sizing: border-box; max-width: 1440px; margin: 0;
     padding-left: var(--gut); padding-right: calc(var(--sa-r) + var(--gut)); }
   :host([layout=wide]:not([house])) header { padding-top: calc(var(--sa-t) + var(--s3)); }
   :host([layout=wide]:not([house])) .push { left: calc(var(--sa-l) + var(--side-w));

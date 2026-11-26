@@ -13,7 +13,7 @@ export class ShelfView extends LitElement {
     h2 { margin: var(--section-top, var(--s4)) 0 var(--s3); font-size: var(--section-title, 20px); font-weight: 600; letter-spacing: -.01em; }
     .row { display: grid; grid-auto-flow: column; grid-auto-columns: 136px; gap: var(--s3);
       overflow-x: auto; scroll-snap-type: x proximity; overscroll-behavior-x: contain; scrollbar-width: none;
-      margin: 0 calc(-1 * var(--s4)); padding: 0 var(--s4) var(--s1); scroll-padding: 0 var(--s4); }
+      margin: 0 calc(-1 * var(--bleed, var(--s4))); padding: 0 var(--bleed, var(--s4)) var(--s1); scroll-padding: 0 var(--bleed, var(--s4)); }
     .row::-webkit-scrollbar { display: none; }
     .tile { scroll-snap-align: start; display: grid; gap: var(--s1); align-content: start; text-align: left;
       padding: 0; min-width: 0; font-size: 15px; }
