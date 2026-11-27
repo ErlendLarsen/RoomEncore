@@ -50,6 +50,8 @@ One slice per session. Start it with: *"Continue roadmap item 8, slice 8.N. Foll
 
 ## Later
 
+- **Duo held sideways (stacked segments).** `vertical-viewport-segments: 2` is not handled; the layout spans the fold (decision 194).
+- **Pages and sheets off the hinge.** Pushed pages, sheets and pop-ups still span both screens on a dual-screen device (decision 194).
 - **Import Sonos alarms.** Deferred at the owner's request on 2026-11-25 (decision 88).
 
 8a. **Owner requests (2026-11-25).** These are four separate projects, each with its own brainstorm, spec and PR. Order agreed 2026-11-26: 8a.1 → 8a.2 → 8a.3 → 8a.4.
@@ -70,7 +72,7 @@ One slice per session. Start it with: *"Continue roadmap item 8, slice 8.N. Foll
      - ☑ **8a.3h Settings rows** (PR 07, decisions 174–179; [guide](guides/web-app.md#settings))
      - ☑ **8a.3i Player menu** (PR 08, decisions 180–184; [guide](guides/web-app.md#player))
      - ☑ **8a.3j Wide side column** (PR 9, decisions 185–190; [guide](guides/web-app.md#two-columns-split-and-wide))
-     - ☐ Duo hinge (10)
+     - ☑ **8a.3k Duo hinge** (PR 10, decisions 191–194; [guide](guides/web-app.md#two-columns-split-and-wide))
    - **8a.4 Apple Music sign-in, phone-friendly.** Music Assistant serves its own MusicKit JS page, which calls `music.authorize()` and POSTs `music-user-token` back to its server. That page uses a developer token MA has registered and bundles. We only have the scraped web-player token (`iss: AMPWebPlay`), which is probably limited to music.apple.com. **Spike 2026-11-26 (draft PR #40):** confirmed origin-locked to apple.com, so (b) is dead; (a) needs the owner's own MusicKit key.
      - Options: (a) the owner's own Apple Developer MusicKit key, so we sign our own token and serve the same kind of page; (b) a spike: does the scraped token work with MusicKit JS from our origin; (c) the owner's idea, a hidden browser that logs in and copies the cookie. (c) is heavy: Chromium in the add-on, the Apple password and 2FA pass through us, and it breaks when Apple's page changes.
      - Spike (b) first, then (a).

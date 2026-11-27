@@ -19,6 +19,7 @@ The app picks its layout from the space it has, its own width and the visible he
 - **Library, Discover, System and Search:** the house stays on the left, the page fills the right.
 - The mini player is a bar under the columns with previous, play, next, speakers, queue and volume. Tap the title to open the full player. The bar is absent while nothing is playing. On wide, the Home pane keeps its now-playing card while the bar shows.
 - Each column scrolls on its own.
+- On a dual-screen phone opened flat (iPhone Duo, Surface Duo), each column fills one screen and the player bar sits on the right screen, when the browser reports the two screens. Held sideways (screens stacked), and in pages or sheets that open over the app, the layout still spans the hinge.
 - On a wide window (1280px or more) a third column shows your Sonos favourites. Choose Radio (favourite stations, which play straight away and can't be queued) in Settings › Appearance › Side column; if you have no stations it shows Favourites. With no favourites the column is not shown. Saved on this device only.
 
 ### Search, Discover and System

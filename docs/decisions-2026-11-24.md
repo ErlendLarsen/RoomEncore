@@ -348,3 +348,7 @@ corrected later. Each entry says what I decided, why, and how to undo it.
 188. **Rows are `re-media-row` (art, title, swipe and "…" for queueable items), not a new row type**; stations get the play-only menu the "…" handler already gives them. Undo: write a dedicated row.
 189. **The Side column row shows only while the layout is wide**, so phones never see a setting with no effect. Undo: show it on every layout.
 190. **The choice travels in its own `side-change` event, not `appearance-change`**, whose handler reads `detail.background`. Undo: merge both into one event with the whole `Appearance` as detail.
+191. **On split with two side-by-side viewport segments, the panes and the bar follow the hinge (CSS `env(viewport-segment-*)` only)**, so nothing sits under the fold. Undo: remove `hingeStyles` from `re-app`.
+192. **CSS only, no `window.viewport.segments` JS**, because the `env()` values follow folding without a listener and unsupported browsers simply never match the media query. Undo: read the segments in `device-layout.ts` and set an attribute.
+193. **The split columns come from the segment widths, not `5fr / 7fr`**, so on a hinge each pane is one screen. Undo: delete the `.panes` rule in `hinge-styles.ts`.
+194. **Stacked segments (Duo held sideways) and pushed pages or sheets crossing the hinge are later work**, noted in the guide and the roadmap, to keep this PR to the main columns. Undo: n/a, add rules for `vertical-viewport-segments: 2` and the `.push` and sheet surfaces.
