@@ -67,7 +67,7 @@ One slice per session. Start it with: *"Continue roadmap item 8, slice 8.N. Foll
      - ☑ **8a.3f Status corner and mini player everywhere** (PR 03b, decisions 166–167)
      - ☐ Library chips (05)
      - ☑ **8a.3g Discover, System and Search page** (PR 06, decisions 169–173; [guide](guides/web-app.md#discover))
-     - ☐ Settings rows (07)
+     - ☑ **8a.3h Settings rows** (PR 07, decisions 174–179; [guide](guides/web-app.md#settings))
      - ☐ Player menu (08)
      - ☐ Wide spare column (09)
      - ☐ Duo hinge (10)

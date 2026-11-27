@@ -20,6 +20,7 @@ function fakeApi() {
       options: [{ kind: "recent", provider: "roomencore", provider_name: "Play history", status: "connected" }] })),
     setHomeLayout: vi.fn(),
     resetHomeLayout: vi.fn(),
+    health: vi.fn(async () => ({ status: "ok", version: "0.12.0" })),
   };
 }
 
@@ -173,12 +174,12 @@ describe("settings panel", () => {
   });
 
   // The Queue group lives inside <re-settings-queue>, so count that element as the "Queue" group.
-  const groups = (el: Element) => [...el.shadowRoot!.querySelectorAll("re-row-group, re-settings-queue")]
-    .map((g) => Object.assign(g, { heading: g.localName === "re-settings-queue" ? "Queue" : (g as unknown as { heading: string }).heading })) as unknown as { heading: string }[];
+  const groups = (el: Element) => [...el.shadowRoot!.querySelectorAll("re-row-group, re-settings-queue, re-settings-about")]
+    .map((g) => Object.assign(g, { heading: g.localName === "re-settings-queue" ? "Queue" : g.localName === "re-settings-about" ? "About" : (g as unknown as { heading: string }).heading })) as unknown as { heading: string }[];
 
   it("groups appear in order", async () => {
     const { el } = await panel();
-    expect(groups(el).map((g) => g.heading)).toEqual(["Appearance", "Home", "Location", "Play history", "Queue", "Party", "Phones", "Automations"]);
+    expect(groups(el).map((g) => g.heading)).toEqual(["Appearance", "Home", "Location", "Play history", "Queue", "Party", "Phones", "Automations", "About"]);
   });
 
   it("contains the queue group after Play history", async () => {

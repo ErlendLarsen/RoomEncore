@@ -7,11 +7,12 @@ import { rowControls } from "./row-group";
 import "./row-group";
 import { loadAppearance, saveAppearance, type Appearance, type Background } from "../appearance";
 import "./settings-queue";
+import "./settings-about";
 import "./home-editor";
 import type { HomeEditor } from "./home-editor";
 
 type Api = Pick<ApiClient, "settings" | "timezones" | "setLocation" | "setHistoryEnabled" | "clearHistory"
-  | "homeLayout" | "setHomeLayout" | "resetHomeLayout">;
+  | "health" | "homeLayout" | "setHomeLayout" | "resetHomeLayout">;
 
 const SOURCE: Record<Location["source"], string> = {
   ha: "From Home Assistant", device: "From this device", manual: "Set by hand",
@@ -175,6 +176,7 @@ export class SettingsPanel extends LitElement {
         <re-row-group heading="Automations" data-group="automations">
           <re-row label="Automations" chevron data-automations @click=${() => this.emit("automations")}></re-row>
         </re-row-group>
+        <re-settings-about .api=${this.api}></re-settings-about>
       </div>
     </div>`;
   }

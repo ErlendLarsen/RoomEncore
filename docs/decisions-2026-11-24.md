@@ -331,3 +331,9 @@ corrected later. Each entry says what I decided, why, and how to undo it.
 171. **`re-row-group` and `re-row` are the shared grouped-row primitives** (glass panel, 52px rows, hairline between). System uses them; Settings reuses them. Undo: style each page's rows by hand.
 172. **Search is a full-screen pushed page; an album opened from a result goes over it and Back returns to the results.** The Search button sets a flag, not a tab, so the tab underneath stays. The HA panel still has its Search tab. Undo: make Search a tab again.
 173. **Search keeps its last query when closed and reopened.** The model lives in `app-root`. Undo: discard the model on close.
+174. **Settings groups follow the spec's order: Appearance, Home, Location, Play history, Queue, Party, Phones, Automations, About.** The old order (Automations first) was an accident of history. Undo: reorder the render calls in `re-settings`.
+175. **Edit Home opens Settings scrolled to the Home group.** It sits last on Home, and is hidden in the HA card (no Settings there) and for people who cannot edit. Undo: remove the row and the `edit-home` handler.
+176. **The swipe pickers are built in Settings › Queue.** The earlier premise that they live in the queue sheet was wrong: nothing called `saveSwipeSettings`. The queue sheet re-reads them each time it opens. Undo: move the two rows into the queue sheet.
+177. **Automations, Party and Phones stay in Settings as one-row groups, as well as in System.** Both entry points work. Undo: delete the three groups.
+178. **The Location hint ("Not set. ...") and error text sit under the Location group,** not inside it, so the panel keeps only rows. Undo: put them in a row.
+179. **The Settings sheet scrolls and its header is sticky,** so nine groups fit a phone in landscape and Close stays reachable. Undo: drop `overflow-y` and `position: sticky` from `.panel` and `.head`.

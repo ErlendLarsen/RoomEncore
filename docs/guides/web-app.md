@@ -51,7 +51,7 @@ Home shows a list of sections. Each section is one kind of shelf from one source
 
 ### Change it
 
-Open **Settings › Home**. Every change saves at once and applies to everyone in the house: other open apps and the HA panel reload Home on their own.
+Open **Settings › Home**, or tap **Edit Home** at the end of Home, which opens Settings scrolled to the Home group (not shown in the Home Assistant card, or to people who can't change settings). Every change saves at once and applies to everyone in the house: other open apps and the HA panel reload Home on their own.
 
 - **Change the source:** pick another service in the section's dropdown. A service you have not connected is marked "(not connected)". You can still pick it, but the section stays empty until you connect it.
 - **Reorder:** use ↑ and ↓.
@@ -111,6 +111,24 @@ System lists the places you change the setup, in five groups. Each row opens a s
 | Automation | Party mode | Party sheet |
 | Phones | Add a phone | Pairing code and QR (not shown in the Home Assistant card) |
 | App | Settings | Settings sheet |
+
+## Settings
+
+Open Settings from **System › Settings** or the gear in the header. It is a sheet that scrolls; the title and **Close** stay at the top. Each group is a rounded panel of rows, in this order:
+
+| Group | Rows |
+|---|---|
+| Appearance | **Background**: Artwork or Plain ([details](#background)). Hidden in the Home Assistant panel. |
+| Home | The section editor ([above](#change-it)). |
+| Location | **Coordinates** ("Not set" until a location exists), **Source** (From Home Assistant, From this device, Set by hand), **Timezone** (a picker), **Use this device's location**. Sunrise and sunset automations use it. |
+| Play history | **Remember what's played** (a switch) and **Clear play history** (asks first). |
+| Queue | **Swipe right** and **Swipe left**: Play next or Remove from queue. Saved on this device. |
+| Party | **Party mode** opens the party sheet. |
+| Phones | **Add a phone**. Not shown in the Home Assistant card. |
+| Automations | **Automations** opens the list. |
+| About | **Version** (the server's, left out if it can't be read) and **Licence** (Apache-2.0). |
+
+Texts you may see under Location: "Not set. Sunrise and sunset automations need a location." (no location yet), "This browser can't share its location.", "Location permission was denied.", "Couldn't change the timezone." Under Play history: "Couldn't change play history." or "Couldn't clear play history." People who can't change settings see the pickers and switches disabled.
 
 ## Search
 
