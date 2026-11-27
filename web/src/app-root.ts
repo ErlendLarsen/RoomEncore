@@ -1,4 +1,5 @@
 import { LitElement, css, html, nothing } from "lit";
+import { setScrollLock } from "./scroll-lock";
 import { customElement, property, state } from "lit/decorators.js";
 import { ApiClient, HouseholdStore, StateSocket, claimPairing } from "@roomencore/client";
 import { TOKEN_KEY, pairError, readPairCode, readToken } from "./pairing";
@@ -208,6 +209,7 @@ export class AppRoot extends LitElement {
 
   disconnectedCallback() {
     super.disconnectedCallback();
+    if (this.wasLocked) { setScrollLock(false); this.wasLocked = false; }
     this.removeEventListener("more", this.onMore);
     this.removeEventListener("playing-more", this.onPlayingMore);
     this.removeEventListener("playlist-add", this.onPlaylistAdd);
@@ -403,6 +405,7 @@ export class AppRoot extends LitElement {
 
   private get over() { return this.sheet !== "none" || this.menuOpen || this.addOpen || this.editorOpen || this.automationOpen; }
   private wasOver = false;
+  private wasLocked = false;
   private dockEl: Element | null = null;
   private headEl: Element | null = null;
   private stopDock: (() => void) | null = null;
@@ -431,9 +434,14 @@ export class AppRoot extends LitElement {
     }
   }
 
-  /** Tell a host (the HA card) when a sheet or layer opens or closes, so it can stop its own scrolling. */
+  /**
+   * Standalone: lock the document scroll while a layer or pushed page is open, so the page behind can't move.
+   * Embedded: tell the host (the HA card) when a sheet or layer opens or closes, so it can stop its own scrolling.
+   */
   protected updated() {
     this.watchLayout();
+    const lock = !this.embedded && (this.over || !!this.pushed);
+    if (lock !== this.wasLocked) { this.wasLocked = lock; setScrollLock(lock); }
     const over = this.over;
     if (over === this.wasOver) return;
     this.wasOver = over;

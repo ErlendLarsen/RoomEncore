@@ -52,7 +52,8 @@ export const parts = css`
   .sheet .scrim { position: absolute; inset: 0; background: var(--scrim); opacity: 0;
     transition: opacity var(--t-sheet-out) var(--ease-in); }
   .sheet .panel { position: absolute; left: var(--sa-l); right: var(--sa-r); bottom: 0; transform: translateY(100%);
-    transition: transform var(--t-sheet-out) var(--ease-in); }
+    transition: transform var(--t-sheet-out) var(--ease-in);
+    max-height: calc(100dvh - var(--sa-t) - 24px); overflow-y: auto; overscroll-behavior: contain; }
   .sheet[open] { pointer-events: auto; }
   .sheet[open] .scrim { opacity: 1; transition: opacity var(--t-sheet) var(--ease-out); }
   .sheet[open] .panel { transform: none; transition: transform var(--t-sheet) var(--ease-out); }
