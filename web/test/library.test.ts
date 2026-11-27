@@ -61,7 +61,7 @@ describe("<re-library>", () => {
   it("Playlists segment loads playlists, remembers the choice, and the chevron opens the playlist", async () => {
     const api = { favorites: vi.fn(async () => [fav]), playlists: vi.fn(async () => [pl]) };
     const { el, events } = await library(api);
-    const seg = [...el.shadowRoot!.querySelectorAll<HTMLButtonElement>(".seg button")];
+    const seg = [...el.shadowRoot!.querySelectorAll<HTMLButtonElement>(".chips .chip")];
     seg[1]!.click(); await flush(el);
     expect(localStorage.getItem("roomencore.library.seg")).toBe("playlists");
     expect(rows(el).map((r) => r.item.title)).toEqual(["Mix"]);
@@ -69,7 +69,7 @@ describe("<re-library>", () => {
     expect(events).toContainEqual(["open", pl]);
     document.body.innerHTML = "";
     const again = await library(api);
-    expect(again.el.shadowRoot!.querySelector(".seg [aria-pressed=true]")!.textContent).toContain("Playlists");
+    expect(again.el.shadowRoot!.querySelector(".chips [aria-pressed=true]")!.textContent).toContain("Playlists");
   });
 
   it("the Music services row asks the owner to open the sheet", async () => {
@@ -88,10 +88,10 @@ describe("<re-library>", () => {
         prov("tunein", "TuneIn", "connected", ["search"], [])]),
       library: vi.fn(async () => ({ items: [mItem], next: null })) };
     const { el, events } = await library(api);
-    const tabs = [...el.shadowRoot!.querySelectorAll<HTMLButtonElement>(".tabs button")];
+    const tabs = [...el.shadowRoot!.querySelectorAll<HTMLButtonElement>("[role=tab]")];
     expect(tabs.map((b) => b.textContent!.trim())).toEqual(["All", "Spotify"]);
     tabs[1]!.click(); await flush(el);
-    const segs = [...el.shadowRoot!.querySelectorAll<HTMLButtonElement>(".seg button")].map((b) => b.textContent!.trim());
+    const segs = [...el.shadowRoot!.querySelectorAll<HTMLButtonElement>(".chips .chip")].map((b) => b.textContent!.trim());
     expect(segs).toEqual(["Playlists", "Albums"]);
     expect(api.library).toHaveBeenCalledWith("spotify", "playlists");
     rows(el)[0]!.dispatchEvent(new CustomEvent("open", { detail: mItem, bubbles: true, composed: true }));
@@ -104,8 +104,8 @@ describe("<re-library>", () => {
         library_kinds: ["playlists", "albums", "tracks"] }]),
       library: vi.fn(async () => ({ items: [], next: null })) };
     const { el } = await library(api);
-    el.shadowRoot!.querySelectorAll<HTMLButtonElement>(".tabs button")[1]!.click(); await flush(el);
-    const segs = [...el.shadowRoot!.querySelectorAll<HTMLButtonElement>(".seg button")].map((b) => b.textContent!.trim());
+    el.shadowRoot!.querySelectorAll<HTMLButtonElement>("[role=tab]")[1]!.click(); await flush(el);
+    const segs = [...el.shadowRoot!.querySelectorAll<HTMLButtonElement>(".chips .chip")].map((b) => b.textContent!.trim());
     expect(segs).toEqual(["Playlists", "Albums", "Liked songs"]);
   });
 
@@ -115,11 +115,11 @@ describe("<re-library>", () => {
     const sonos = prov("sonos", "Sonos", ["library", "playlist_edit"], ["favourites", "playlists"]);
     const base = { favorites: vi.fn(async () => [fav]), playlists: vi.fn(async () => []) };
     const { el } = await library({ ...base, providers: vi.fn(async () => [sonos, prov("spotify", "Spotify", ["library"], ["playlists"])]) });
-    const tabs = [...el.shadowRoot!.querySelectorAll<HTMLButtonElement>(".tabs button")];
+    const tabs = [...el.shadowRoot!.querySelectorAll<HTMLButtonElement>("[role=tab]")];
     expect(tabs.map((b) => b.textContent!.trim())).toEqual(["All", "Spotify"]);
     document.body.innerHTML = "";
     const only = await library({ ...base, providers: vi.fn(async () => [sonos]) });
-    expect(only.el.shadowRoot!.querySelector(".tabs")).toBeNull();
+    expect(only.el.shadowRoot!.querySelector("[role=tablist]")).toBeNull();
   });
 
   const shelf = (title: string, provider: string) =>
@@ -134,7 +134,7 @@ describe("<re-library>", () => {
       home: vi.fn(async () => [shelf("Usually played now", "roomencore"), shelf("Made for you", "spotify")]),
       providers: vi.fn(async () => [spotify]), providerHome: vi.fn(async () => []), library: vi.fn(async () => ({ items: [], next: null })) };
     const { el } = await library(api);
-    expect(el.shadowRoot!.querySelector(".tabs [aria-pressed=true]")!.textContent!.trim()).toBe("All");
+    expect(el.shadowRoot!.querySelector("[role=tab][aria-selected=true]")!.textContent!.trim()).toBe("All");
     expect(titles(el)).toEqual(["Usually played now", "Made for you"]);
     expect(rows(el).map((r) => r.item.title)).toEqual(["Fave"]);
     expect(api.providerHome).not.toHaveBeenCalled();
@@ -145,10 +145,85 @@ describe("<re-library>", () => {
       providers: vi.fn(async () => [spotify]), providerHome: vi.fn(async () => [shelf("Recently played on Spotify", "spotify")]),
       library: vi.fn(async () => ({ items: [], next: null })) };
     const { el } = await library(api);
-    el.shadowRoot!.querySelectorAll<HTMLButtonElement>(".tabs button")[1]!.click(); await flush(el);
+    el.shadowRoot!.querySelectorAll<HTMLButtonElement>("[role=tab]")[1]!.click(); await flush(el);
     expect(api.providerHome).toHaveBeenCalledWith("spotify");
     expect(titles(el)).toEqual(["Recently played on Spotify"]);
-    expect(el.shadowRoot!.querySelector(".seg")).not.toBeNull();
+    expect(el.shadowRoot!.querySelector(".chips")).not.toBeNull();
+  });
+
+  const prov = (id: string, name: string, kinds: string[]) =>
+    ({ id, name, status: "connected", capabilities: ["library", "search"], library_kinds: kinds });
+  const labels = (el: LibraryView, sel: string) => [...el.shadowRoot!.querySelectorAll(sel)].map((b) => b.textContent!.trim());
+  const pressed = (el: LibraryView) => el.shadowRoot!.querySelector(".chips [aria-pressed=true]")!.textContent!.trim();
+  const empty = { items: [], next: null };
+
+  it("All has Sonos chips and shelves first", async () => {
+    const api = { favorites: vi.fn(async () => [fav]), playlists: vi.fn(async () => []), home: vi.fn(async () => [shelf("Usually played now", "roomencore")]),
+      providers: vi.fn(async () => [spotify]), providerHome: vi.fn(async () => []), library: vi.fn(async () => empty) };
+    const { el } = await library(api);
+    expect(labels(el, "[role=tab]")).toEqual(["All", "Spotify"]);
+    expect(el.shadowRoot!.querySelector("[role=tab][aria-selected=true]")!.textContent!.trim()).toBe("All");
+    expect(labels(el, ".chips .chip")).toEqual(["Favourites", "Playlists"]);
+    expect(pressed(el)).toBe("Favourites");
+    const order = [...el.shadowRoot!.querySelectorAll("re-shelf, .chips, re-media-row")].map((n) => n.localName === "div" ? "chips" : n.localName);
+    expect(order).toEqual(["re-shelf", "chips", "re-media-row"]);
+  });
+
+  it("switching tab shows that service's kinds", async () => {
+    const api = { favorites: vi.fn(async () => []), playlists: vi.fn(async () => []),
+      providers: vi.fn(async () => [prov("spotify", "Spotify", ["playlists", "albums"]),
+        prov("apple", "Apple Music", ["playlists", "albums", "artists", "songs", "stations"])]),
+      library: vi.fn(async () => empty) };
+    const { el } = await library(api);
+    const tabs = () => [...el.shadowRoot!.querySelectorAll<HTMLButtonElement>("[role=tab]")];
+    tabs()[1]!.click(); await flush(el);
+    el.shadowRoot!.querySelectorAll<HTMLButtonElement>(".chips .chip")[1]!.click(); await flush(el);
+    expect(pressed(el)).toBe("Albums");
+    tabs()[2]!.click(); await flush(el);
+    expect(labels(el, ".chips .chip")).toEqual(["Playlists", "Albums", "Artists", "Songs", "Stations"]);
+    expect(pressed(el)).toBe("Playlists");
+    expect(api.library).toHaveBeenCalledWith("apple", "playlists");
+    tabs()[1]!.click(); await flush(el);
+    expect(pressed(el)).toBe("Albums");
+  });
+
+  it("falls back to All when the active service disappears", async () => {
+    let list = [spotify];
+    const api = { favorites: vi.fn(async () => [fav]), playlists: vi.fn(async () => []), providers: vi.fn(async () => list), library: vi.fn(async () => empty) };
+    const { el } = await library(api);
+    el.shadowRoot!.querySelectorAll<HTMLButtonElement>("[role=tab]")[1]!.click(); await flush(el);
+    list = [];
+    el.rev = 1; await flush(el); await flush(el);
+    expect(el.shadowRoot!.querySelector("[role=tablist]")).toBeNull();
+    expect(labels(el, ".chips .chip")).toEqual(["Favourites", "Playlists"]);
+    expect(rows(el).map((r) => r.item.title)).toEqual(["Fave"]);
+  });
+
+  it("failed page can retry", async () => {
+    const mItem = { ref: "spotify:playlist:p1", kind: "playlist", title: "Mine", playable: true, browsable: true, editable: true, provider: "spotify" };
+    const library_ = vi.fn().mockRejectedValueOnce(new Error("down")).mockResolvedValue({ items: [mItem], next: null });
+    const api = { favorites: vi.fn(async () => []), playlists: vi.fn(async () => []), providers: vi.fn(async () => [spotify]), library: library_ };
+    const { el } = await library(api);
+    el.shadowRoot!.querySelectorAll<HTMLButtonElement>("[role=tab]")[1]!.click(); await flush(el);
+    expect(el.shadowRoot!.textContent).toContain("Couldn't load this list.");
+    el.shadowRoot!.querySelector<HTMLButtonElement>(".retry")!.click(); await flush(el); await flush(el);
+    expect(rows(el)).toHaveLength(1);
+  });
+
+  it("no services linked: no tabs, but the Sonos chips and the services button stay", async () => {
+    const { el, events } = await library({ favorites: async () => [], playlists: async () => [] });
+    expect(el.shadowRoot!.querySelector("[role=tablist]")).toBeNull();
+    expect(el.shadowRoot!.querySelectorAll(".services")).toHaveLength(1);
+    expect(labels(el, ".chips .chip")).toEqual(["Favourites", "Playlists"]);
+    el.shadowRoot!.querySelector<HTMLButtonElement>(".services")!.click();
+    expect(events.map((e) => e[0])).toContain("services");
+  });
+
+  it("tabs are the first thing", async () => {
+    const api = { favorites: vi.fn(async () => [fav]), playlists: vi.fn(async () => []), providers: vi.fn(async () => [spotify]), library: vi.fn(async () => empty) };
+    const { el } = await library(api);
+    const order = [...el.shadowRoot!.querySelectorAll("[role=tablist], .chips, re-media-row")].map((n) => n.localName === "div" ? (n.getAttribute("role") === "tablist" ? "tablist" : "chips") : n.localName);
+    expect(order).toEqual(["tablist", "chips", "re-media-row"]);
   });
 
   it("a failing suggestions call leaves the library rows", async () => {
@@ -331,11 +406,11 @@ describe("<re-library house> playlist overview", () => {
 
   it("favourites stay rows in house mode, and the card keeps playlist rows", async () => {
     const { el } = await houseLibrary();
-    el.shadowRoot!.querySelector<HTMLElement>(".seg button")!.click();
+    el.shadowRoot!.querySelector<HTMLElement>(".chips .chip")!.click();
     await flush(el);
     expect(el.shadowRoot!.querySelector("re-playlist-grid")).toBeNull();
     const card = await library(api);
-    card.el.shadowRoot!.querySelectorAll<HTMLElement>(".seg button")[1]!.click();
+    card.el.shadowRoot!.querySelectorAll<HTMLElement>(".chips .chip")[1]!.click();
     await flush(card.el);
     expect(card.el.shadowRoot!.querySelector("re-playlist-grid")).toBeNull();
     expect(rows(card.el)).toHaveLength(2);

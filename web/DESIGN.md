@@ -61,6 +61,7 @@ When a sheet opens, the layer behind shrinks to ~0.94 and dims. Kiosk/low-power 
 
 - **Phone home**: compact now-playing card (art 64, title, group chip, progress with "Next:", play/pause), then a two-column grid of room tiles with inline volume, then Up next (2 rows with start times), then Recently played. It should fit on one screen without scrolling.
 - **Tablet landscape (≥ 900px wide)**: now playing on the left; rooms and the queue in glass panels on the right.
+- **Library**: service tabs across the top (underline, 44px), kind chips under them (pill 32px drawn, 44px hit area, radius 999).
 - **Now playing (phone)**: full art, title, artist · album, seek bar with elapsed and remaining time, controls, room volume at the bottom.
 
 ## Icons
