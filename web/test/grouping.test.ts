@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { HouseholdState } from "@roomencore/client";
-import { groupRequest, regroupPatch } from "../src/grouping";
+import { groupRequest, regroupPatch, tileGroupAction } from "../src/grouping";
 import { group, household } from "./fixtures";
 
 /** LR+K playing together; B (Bathroom) on its own, playing too. */
@@ -50,5 +50,43 @@ describe("regroupPatch", () => {
     expect(s.speakers.K!.group_id).toBe("K");
     expect(s.groups.K!.member_ids).toEqual(["K"]);
     expect(s.groups.K!.track).toBeNull();
+  });
+});
+
+describe("tileGroupAction", () => {
+  it("a speaker outside the group links, keeping the selected lead", () => {
+    const s = house();
+    expect(tileGroupAction(s.groups.LR!, "B", s)).toEqual({ kind: "link", leadId: "LR", memberIds: ["K", "B"] });
+  });
+
+  it("a speaker inside a group of two unlinks, keeping the other", () => {
+    const s = house();
+    expect(tileGroupAction(s.groups.LR!, "K", s)).toEqual({ kind: "unlink", speakerId: "K", keepId: "LR" });
+    expect(tileGroupAction(s.groups.LR!, "LR", s)).toEqual({ kind: "unlink", speakerId: "LR", keepId: "K" });
+  });
+
+  it("unlinking the lead of three keeps one of the other two", () => {
+    const s = house();
+    s.speakers.X = { ...s.speakers.B!, id: "X", name: "Study", group_id: "LR" };
+    s.groups.LR!.member_ids = ["LR", "K", "X"];
+    const a = tileGroupAction(s.groups.LR!, "LR", s);
+    expect(a).toMatchObject({ kind: "unlink", speakerId: "LR" });
+    expect(["K", "X"]).toContain((a as { keepId: string }).keepId);
+  });
+
+  it("a group of one gives null", () => {
+    const s = house();
+    expect(tileGroupAction(s.groups.B!, "B", s)).toBeNull();
+  });
+
+  it("an offline speaker gives null", () => {
+    const s = house();
+    s.speakers.B!.available = false;
+    expect(tileGroupAction(s.groups.LR!, "B", s)).toBeNull();
+  });
+
+  it("no selected group gives null", () => {
+    const s = house();
+    expect(tileGroupAction(null, "B", s)).toBeNull();
   });
 });
