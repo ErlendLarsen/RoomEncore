@@ -44,4 +44,4 @@ Tap the edit button on a scene's tile. Change anything and tap **Save**, or tap 
 - **"Save favourites or playlists in Sonos to play them from a scene."** The source list is empty. Save some in the Sonos app.
 - **The scene entity is `unavailable` in Home Assistant.** The server is down.
 
-API: [scene fields and routes](../api.md#scenes), [crossfade](../api.md#post-apiv1groupsgroup_idcrossfade), [sleep timer](../api.md#post-apiv1groupsgroup_idsleep-timer), [speaker EQ](../api.md#post-apiv1roomsroom_ideq).
+API: [scene fields and routes](../api.md#scenes), [crossfade](../api.md#post-apiv1groupsgroup_idcrossfade), [sleep timer](../api.md#post-apiv1groupsgroup_idsleep-timer), [speaker EQ](../api.md#post-apiv1speakersspeaker_ideq).

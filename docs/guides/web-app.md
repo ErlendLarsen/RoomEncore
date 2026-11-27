@@ -146,7 +146,7 @@ Tap the **…** button in the player's header (next to Queue) to open a menu. It
 |---|---|---|
 | Crossfade | On or Off | Toggles crossfade for the group ([API](../api.md#post-apiv1groupsgroup_idcrossfade)). |
 | Sleep timer | Off, or "23 min left" | Opens the picker (Off, 15, 30, 45, 60, 90 min) ([API](../api.md#post-apiv1groupsgroup_idsleep-timer)). |
-| EQ | | Opens the EQ sheet: bass, treble and loudness per speaker, plus sub and surround levels where a speaker has them, and a **Reset** button for each ([API](../api.md#post-apiv1roomsroom_ideq)). Only shown when a speaker in the group supports EQ. |
+| EQ | | Opens the EQ sheet: bass, treble and loudness per speaker, plus sub and surround levels where a speaker has them, and a **Reset** button for each ([API](../api.md#post-apiv1speakersspeaker_ideq)). Only shown when a speaker in the group supports EQ. |
 | Add to playlist | | Adds the current track to a playlist. Only shown for music playing from the queue, not for radio or TV. |
 
 Rows that do not apply are not shown, rather than greyed out. The rows show the live state: if someone else toggles crossfade while the menu is open, the row follows. EQ used to sit under each speaker's volume slider; it now lives only here.
