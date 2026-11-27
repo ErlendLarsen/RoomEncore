@@ -209,6 +209,10 @@ export class ApiClient {
   async providerHome(provider: string): Promise<Shelf[]> {
     return (await this.req<{ shelves: Shelf[] }>("GET", `/music/${enc(provider)}/home`)).shelves;
   }
+  /** One service's Discover shelves (empty when it has none or isn't connected). Rejects 409 when it needs relinking. */
+  async discover(provider: string): Promise<Shelf[]> {
+    return (await this.req<{ shelves: Shelf[] }>("GET", `/music/${enc(provider)}/discover`)).shelves;
+  }
   async searchAll(q: string, opts: { kinds?: string[]; providers?: string[]; limit?: number } = {},
                   signal?: AbortSignal): Promise<SearchGroup[]> {
     let qs = `q=${enc(q)}`;

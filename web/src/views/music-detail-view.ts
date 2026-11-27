@@ -55,7 +55,9 @@ export class MusicDetailView extends LitElement {
     if (!this.api) return;
     this.status = "loading";
     try {
-      const [head, page] = await Promise.all([this.api.item(ref), this.api.children(ref, undefined)]);
+      // A shelf (a genre tile) is only a container: the provider has no item for it, so it is its own header.
+      const [head, page] = await Promise.all([
+        this.item.kind === "shelf" ? this.item : this.api.item(ref), this.api.children(ref, undefined)]);
       if (id !== this.loadId) return;
       this.head = head; this.rows = page.items; this.status = "ready";
     } catch {
