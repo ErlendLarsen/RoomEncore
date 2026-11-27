@@ -43,4 +43,7 @@ export const layoutStyles = css`
     min-width: 0; min-height: 44px; padding: 0 var(--s3); border-radius: var(--r-tile); font-size: 15px; --icon: 20px; }
   :host([layout=wide]:not([house])) nav button[aria-current="page"] { background: color-mix(in srgb, var(--fg) 10%, transparent); }
   :host([layout=wide]:not([house])) nav .find { margin-bottom: var(--s3); }
+  /* Header: Search sits against the gear (or the right edge when embedded), not mid-row. */
+  header [data-open-search] { margin-left: auto; }
+  header [data-open-search] + .gear { margin-left: var(--s2); }
 `;

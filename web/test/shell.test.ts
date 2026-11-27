@@ -116,6 +116,7 @@ describe("search button", () => {
       expect(btn.getAttribute("aria-label")).toBe("Search");
       expect(btn.nextElementSibling!.classList.contains("gear")).toBe(true);
       expect($(el, "nav [data-open-search]")).toBeNull();
+      expect(getComputedStyle(btn).marginLeft, `${w}x${h}`).toBe("auto");
       document.body.innerHTML = "";
     }
   });
