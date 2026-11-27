@@ -8,6 +8,7 @@ import { type QueueModel, startTimes } from "../queue-model";
 import { parts, shared } from "../shared";
 import { Ticker } from "../ticker";
 import { cover, pct, playButton } from "./bits";
+import "./row-group";
 import "./scenes-shelf";
 import "./shelf";
 
@@ -42,15 +43,21 @@ export class HomeView extends LitElement {
     .next > div { display: flex; align-items: center; gap: var(--s3); min-height: 48px; }
     .next .art { width: 36px; height: 36px; --icon: 16px; }
     .next .at { font-size: 11px; }
+    .edit { margin: calc(var(--s5) - var(--s3)) 0 0; }
+    :host([nowcard]) .edit { margin-top: calc(var(--s6) - var(--s3)); }
   `];
 
   @property({ attribute: false }) state: HouseholdState | null = null;
   @property({ attribute: false }) group: Group | null = null;
   @property({ attribute: false }) actions: Actions | null = null;
+  /** The now-playing card; the mini player carries it except in the split/wide Home pane. */
+  @property({ type: Boolean, reflect: true }) nowCard = true;
   @property({ attribute: false }) queue: QueueModel | null = null;
   @property({ type: Number }) rev = 0;
   @property({ attribute: false }) scenes: Scene[] = [];
   @property({ type: Boolean }) canEdit = true;
+  /** Offer the Edit Home row (off in the HA card, which has no Settings). */
+  @property({ type: Boolean }) editable = false;
   /** Music shelves from the connected accounts, shown under the room content. */
   @property({ attribute: false }) shelves: Shelf[] = [];
   constructor() { super(); new Ticker(this, () => this.group?.playback === "playing" && this.isConnected); }
@@ -97,16 +104,22 @@ export class HomeView extends LitElement {
       </button>`;
   }
 
+  private editHome() {
+    if (!this.editable || !this.canEdit) return nothing;
+    return html`<re-row-group class="edit"><re-row label="Edit Home" chevron data-edit-home
+      @click=${() => this.emit("edit-home")}></re-row></re-row-group>`;
+  }
+
   render() {
     const s = this.state;
     if (!s) return html`<p class="empty muted">Loading rooms…</p>`;
     const rooms = Object.values(s.rooms).sort((a, b) => a.name.localeCompare(b.name));
-    if (!rooms.length) return html`<p class="empty muted">No speakers found yet. They show up here when the server finds them on the network.</p>`;
+    if (!rooms.length) return html`<p class="empty muted">No speakers found yet. They show up here when the server finds them on the network.</p>${this.editHome()}`;
     const g = this.group;
     const pos = g ? progressAt(g, Date.now()) ?? 0 : 0;
     const dur = g?.track?.duration_s ?? 0;
     return html`
-      ${g ? html`<button class="now glass" @click=${() => this.emit("expand")} aria-label="Open now playing">
+      ${g && this.nowCard ? html`<button class="now glass" @click=${() => this.emit("expand")} aria-label="Open now playing">
         ${cover(g.track)}
         <div class="t">
           <div style="display:flex;gap:var(--s2);align-items:center"><b>${g.track?.title ?? "Nothing playing"}</b>
@@ -120,6 +133,7 @@ export class HomeView extends LitElement {
       <h2>Rooms</h2>
       <div class="rooms">${rooms.map((r) => this.tile(r))}</div>
       ${this.upNext(g, pos)}
-      ${this.shelves.map((sh) => html`<re-shelf .shelf=${sh} .groupId=${g?.id ?? null} .actions=${this.actions}></re-shelf>`)}`;
+      ${this.shelves.map((sh) => html`<re-shelf .shelf=${sh} .groupId=${g?.id ?? null} .actions=${this.actions}></re-shelf>`)}
+      ${this.editHome()}`;
   }
 }

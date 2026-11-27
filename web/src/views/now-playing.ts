@@ -4,13 +4,15 @@ import type { Group, Room, Track } from "@roomencore/client";
 import type { Actions } from "../actions";
 import { artSrc } from "../art";
 import { icon } from "../icons";
-import { clock, progressAt, sleepLeftMin } from "../progress";
-import { isQueueUri } from "../queue-uri";
+import { playerMenuItems, type PlayerMenuId } from "../player-menu";
+import { clock, progressAt } from "../progress";
 import type { QueueModel } from "../queue-model";
 import { parts, shared } from "../shared";
 import { Ticker } from "../ticker";
 import { classifySwipe } from "../swipe";
 import { cover, formatBadges, pct, playButton } from "./bits";
+import "./eq-sheet";
+import "./player-menu";
 import "./sleep-sheet";
 import "./volume-panel";
 
@@ -45,9 +47,6 @@ export class NowPlaying extends LitElement {
     .ctl .mode { width: 44px; height: 44px; border-radius: 50%; --icon: 20px; color: var(--fg-2); }
     .ctl .mode[aria-pressed=true] { color: var(--fg); }
     .ctl .play { --icon: 28px; }
-    .extras { display: flex; justify-content: center; gap: var(--s2); margin: 0 0 var(--s4); }
-    .extras button { min-height: 36px; padding: 0 var(--s3); border-radius: 999px; font-size: 13px; color: var(--fg-2); }
-    .extras button[aria-pressed=true] { color: var(--fg); background: rgb(var(--art) / .3); }
     /* Free space splits above the title and above the volume, like the system player. */
     .deck { overflow-x: clip; overflow-y: visible; margin: 0 calc(-1 * var(--s5)) auto; padding: var(--s4) var(--s5) var(--s5); }
     .rail { position: relative; width: min(100%, 52vh); margin: 0 auto; touch-action: pan-y; --gap: ${GAP}px;
@@ -74,6 +73,8 @@ export class NowPlaying extends LitElement {
   @property({ type: Number }) rev = 0;
   @state() private artDx = 0;
   @state() private sleepOpen = false;
+  @state() private menuOpen = false;
+  @state() private eqOpen = false;
   @state() private still = false; // no transition: while the finger drives, or when re-centring
   /** The cover we slid to, shown until the speaker reports the new track. */
   @state() private pending: { track: Track; from: string | null | undefined } | null = null;
@@ -82,6 +83,17 @@ export class NowPlaying extends LitElement {
   constructor() { super(); new Ticker(this, () => this.open && this.group?.playback === "playing"); }
 
   private close = () => this.dispatchEvent(new CustomEvent("close", { bubbles: true, composed: true }));
+
+  private choose(id: PlayerMenuId) {
+    const g = this.group;
+    this.menuOpen = false;
+    if (!g) return;
+    if (id === "crossfade") this.actions?.setCrossfade(g.id, !g.crossfade);
+    else if (id === "sleep") this.sleepOpen = true;
+    else if (id === "eq") this.eqOpen = true;
+    else if (g.queue_position != null)
+      this.dispatchEvent(new CustomEvent("playlist-add", { detail: { group_id: g.id, queue_position: g.queue_position }, bubbles: true, composed: true }));
+  }
 
   disconnectedCallback() { super.disconnectedCallback(); this.timers.forEach(clearTimeout); }
 
@@ -136,7 +148,6 @@ export class NowPlaying extends LitElement {
     const cur = g?.queue_position;
     if (g && cur != null && this.queue?.groupId === g.id) this.queue.ensure(Math.max(0, cur - 1), cur + 2);
     const dur = t?.duration_s ?? 0;
-    const left = g ? sleepLeftMin(g, Date.now() / 1000) : null;
     const pos = this.dragging ?? (g ? progressAt(g, Date.now()) ?? 0 : 0);
     return html`<div class="sheet" ?open=${this.open} ?inert=${!this.open}>
       <div class="panel" role="dialog" aria-modal="true" aria-label="Now playing"
@@ -145,8 +156,8 @@ export class NowPlaying extends LitElement {
         <div class="top">
           <button aria-label="Close now playing" @click=${this.close}>${icon("chevronDown")}</button>
           <span class="muted">${g?.name ?? ""}</span>
-          <span class="acts">${cur != null && isQueueUri(g?.track?.uri) ? html`<button data-more aria-label="More for ${t?.title ?? "this track"}"
-            @click=${() => this.dispatchEvent(new CustomEvent("playing-more", { detail: { title: t?.title ?? "", group_id: g!.id, queue_position: cur }, bubbles: true, composed: true }))}>${icon("more")}</button>` : nothing}
+          <span class="acts">${g ? html`<button data-more aria-label="More for ${t?.title ?? "this track"}"
+            @click=${() => { this.menuOpen = true; }}>${icon("more")}</button>` : nothing}
           <button aria-label="Queue" @click=${() => this.dispatchEvent(new CustomEvent("queue", { bubbles: true, composed: true }))}>${icon("queue")}</button></span>
         </div>
         ${g ? html`
@@ -174,14 +185,15 @@ export class NowPlaying extends LitElement {
             <button class="mode" aria-label="Repeat: ${g.repeat}" aria-pressed=${g.repeat !== "off" ? "true" : "false"}
               @click=${() => this.actions?.cycleRepeat(g.id)}>${icon(g.repeat === "one" ? "repeatOne" : "repeat")}</button>
           </div>
-          <div class="extras">
-            <button data-sleep aria-pressed=${left !== null ? "true" : "false"} @click=${() => { this.sleepOpen = true; }}>${left !== null ? `${left} min` : "Sleep timer"}</button>
-            <button data-crossfade aria-pressed=${g.crossfade ? "true" : "false"}
-              @click=${() => this.actions?.setCrossfade(g.id, !g.crossfade)}>Crossfade</button>
-          </div>
           <re-volume-panel .group=${g} .rooms=${this.rooms} .actions=${this.actions}></re-volume-panel>
           <re-sleep-sheet ?open=${this.sleepOpen} .group=${g} .actions=${this.actions}
             @close=${(e: Event) => { e.stopPropagation(); this.sleepOpen = false; }}></re-sleep-sheet>
+          <re-player-menu ?open=${this.menuOpen} .heading=${t?.title ?? "this track"}
+            .items=${playerMenuItems(g, this.rooms, Date.now() / 1000)}
+            @choose=${(e: CustomEvent<PlayerMenuId>) => { e.stopPropagation(); this.choose(e.detail); }}
+            @close=${(e: Event) => { e.stopPropagation(); this.menuOpen = false; }}></re-player-menu>
+          <re-eq-sheet ?open=${this.eqOpen} .rooms=${this.rooms} .actions=${this.actions}
+            @close=${(e: Event) => { e.stopPropagation(); this.eqOpen = false; }}></re-eq-sheet>
         ` : nothing}
       </div>
     </div>`;

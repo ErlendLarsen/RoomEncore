@@ -259,9 +259,9 @@ describe("<re-app> item menu", () => {
     expect(($(el, "re-playlist-sheet") as PlaylistSheet).source).toEqual({ group_id: "LR", queue_position: 7 });
 
     const np = $(el, "re-now-playing");
-    ($(np, "[data-more]") as HTMLElement).click(); await el.updateComplete;
-    expect(labels(el)).toEqual(["Add to playlist"]);
-    $$($(el, "re-item-menu"), ".go")[0]!.click(); await el.updateComplete;
+    ($(np, "[data-more]") as HTMLElement).click(); await (np as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
+    ($(np, "re-player-menu") as HTMLElement).shadowRoot!.querySelector<HTMLElement>("[data-menu=playlist]")!.click();
+    await el.updateComplete;
     expect(($(el, "re-playlist-sheet") as PlaylistSheet).source).toEqual({ group_id: "LR", queue_position: 2 });
   });
 });

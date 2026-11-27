@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { deviceLayout, watchLayout } from "../src/device-layout";
+import { deviceLayout, hasSpare, watchLayout } from "../src/device-layout";
 
 class Fake {
   static all: Fake[] = [];
@@ -33,7 +33,25 @@ describe("deviceLayout", () => {
   ])("%i×%i is %s", (w, h, want) => { expect(deviceLayout(w, h)).toBe(want); });
 });
 
+describe("hasSpare", () => {
+  it.each([["wide", 1279, false], ["wide", 1280, true], ["split", 1300, false]] as const)(
+    "%s at %i is %s", (l, w, want) => { expect(hasSpare(l, w)).toBe(want); });
+});
+
 describe("watchLayout", () => {
+  it("spare flips at 1280 only on wide", () => {
+    const el = document.createElement("div");
+    let w = 1100;
+    vi.spyOn(el, "getBoundingClientRect").mockImplementation(() => ({ width: w, height: 5000 }) as DOMRect);
+    vi.spyOn(window, "innerHeight", "get").mockReturnValue(900);
+    const seen: string[] = [];
+    watchLayout(el, (l, s) => seen.push(`${l}:${s}`));
+    w = 1300; Fake.all[0]!.fire();
+    w = 1310; Fake.all[0]!.fire();
+    w = 900; Fake.all[0]!.fire();
+    expect(seen).toEqual(["wide:false", "wide:true", "split:false"]);
+  });
+
   it("reports on start, on element and window resizes, only on change, and stops", () => {
     const el = document.createElement("div");
     let w = 402;

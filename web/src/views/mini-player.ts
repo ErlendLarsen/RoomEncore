@@ -14,6 +14,15 @@ export class MiniPlayer extends LitElement {
     :host { display: block; }
     .bar { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s3); padding: var(--s3); border-radius: 18px; width: 100%; box-sizing: border-box; }
     :host([house]) .bar { background: rgb(26 31 43 / .92); -webkit-backdrop-filter: none; backdrop-filter: none; }
+    :host(:not([house]):not([bar])) .bar { border-radius: 999px; padding: var(--s2) var(--s3); }
+    :host(:not([house]):not([bar])) [data-prev], :host(:not([house]):not([bar])) [data-queue] { display: none; }
+    :host(:not([house]):not([bar])) .row2 { display: none; }
+    :host([bar]) .bar { display: flex; align-items: center; gap: var(--s3); border-radius: 16px; }
+    :host([bar]) .row { display: contents; }
+    :host([bar]) .open { flex: 1 1 0; }
+    :host([bar]) .vol { flex: 0 1 96px; min-width: 48px; }
+    :host([bar]) .t { min-width: 6em; }
+    @media (max-width: 1023px) { :host([bar]) .n { display: none; } }
     .row { display: flex; align-items: center; gap: var(--s3); }
     .open { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--s3); text-align: left; justify-content: flex-start; }
     .art { width: 44px; height: 44px; flex: none; --icon: 18px; }
@@ -28,6 +37,8 @@ export class MiniPlayer extends LitElement {
   `];
 
   @property({ type: Boolean, reflect: true }) house = false;
+  /** Split/wide look: one row with every control. Without it (and without `house`) the phone pill shows art, title, play and next only. */
+  @property({ type: Boolean, reflect: true }) bar = false;
   @property({ attribute: false }) group: Group | null = null;
   @property({ attribute: false }) actions: Actions | null = null;
 
@@ -43,12 +54,12 @@ export class MiniPlayer extends LitElement {
           ${cover(g.track)}
           <span class="t"><b>${g.track.title}</b><span class="muted">${g.track.artist ?? g.name}</span></span>
         </button>
-        <button class="ctl" aria-label="Previous" @click=${() => this.actions?.previous(g.id)}>${icon("prev")}</button>
+        <button class="ctl" data-prev aria-label="Previous" @click=${() => this.actions?.previous(g.id)}>${icon("prev")}</button>
         ${playButton(g, () => this.actions?.togglePlay(g.id), 40)}
         <button class="ctl" aria-label="Next" @click=${() => this.actions?.next(g.id)}>${icon("next")}</button>
-        <button class="ctl" aria-label="Queue" @click=${q}>${icon("queue")}</button>
+        <button class="ctl" data-queue aria-label="Queue" @click=${q}>${icon("queue")}</button>
       </div>
-      <div class="row">
+      <div class="row row2">
         <button class="spk" aria-label="Speakers" @click=${send("group")}>${icon("speaker")}${g.member_ids.length > 1 ? g.member_ids.length : nothing}</button>
         <re-volume class="vol" .value=${g.volume} label="Volume for ${g.name}"
           @volume=${(e: CustomEvent<number>) => this.actions?.setGroupVolume(g.id, e.detail)}></re-volume>

@@ -8,17 +8,23 @@ The app picks its layout from the space it has, its own width and the visible he
 
 | Layout | When | What you get |
 |---|---|---|
-| **Wide** | width 1024px or more | A side menu (Home, Search, Library) on the left, two columns, content up to 1440px wide beside the menu, gutters that grow with the window. |
-| **Split** | width 600–1023px and height 500px or more (iPhone Duo open, iPad, small windows) | Two columns, with the tab bar centred at the bottom. |
-| **Compact** | width under 360px, or under 600px with a short screen (height less than 1.6 × width), such as the iPhone Duo's closed outer screen | The phone layout with tighter margins, a smaller heading and a smaller tab bar. |
-| **Phone** | everything else, including phones turned sideways (height under 500px) | One column, the tab bar and the mini player at the bottom. |
+| **Wide** | width 1024px or more | A side menu on the right (Search, then Home, Library, Discover, System), two columns, content up to 1440px wide beside the menu, gutters that grow with the window. |
+| **Split** | width 600–1023px and height 500px or more (iPhone Duo open, iPad, small windows) | Two columns, with the tab bar (Home, Library, Discover, System) centred at the bottom; Search is the magnifier in the header. |
+| **Compact** | width under 360px, or under 600px with a short screen (height less than 1.6 × width), such as the iPhone Duo's closed outer screen | The phone layout with tighter margins, a smaller heading and a smaller tab bar (Home, Library, Discover, System); Search is the magnifier in the header. |
+| **Phone** | everything else, including phones turned sideways (height under 500px) | One column, the tab bar (Home, Library, Discover, System) and the mini player at the bottom, on every tab including Home; Search is the magnifier in the header. A "Reconnecting" or "Offline" note with a dot appears next to the room name when the connection drops; the dot is amber. |
 
 ### Two columns (split and wide)
 
 - **Home tab:** the house (now playing, scenes, rooms, picks) on the left, the group's queue on the right.
-- **Search and Library tabs:** the house stays on the left, Search or Library fills the right.
-- There is no mini player: now playing is always in view on the left. Tap it to open the full player.
+- **Library, Discover, System and Search:** the house stays on the left, the page fills the right.
+- The mini player is a bar under the columns with previous, play, next, speakers, queue and volume. Tap the title to open the full player. The bar is absent while nothing is playing. On wide, the Home pane keeps its now-playing card while the bar shows.
 - Each column scrolls on its own.
+- On a dual-screen phone opened flat (iPhone Duo, Surface Duo), each column fills one screen and the player bar sits on the right screen, when the browser reports the two screens. Held sideways (screens stacked), and in pages or sheets that open over the app, the layout still spans the hinge.
+- On a wide window (1280px or more) a third column shows your Sonos favourites. Choose Radio (favourite stations, which play straight away and can't be queued) in Settings › Appearance › Side column; if you have no stations it shows Favourites. With no favourites the column is not shown. Saved on this device only.
+
+### Search, Discover and System
+
+Search is a button (the magnifier in the header, or the first item of the wide side menu). Discover and System are destinations in the tab bar or side menu; the sections below describe each.
 
 ### In Home Assistant
 
@@ -47,7 +53,7 @@ Home shows a list of sections. Each section is one kind of shelf from one source
 
 ### Change it
 
-Open **Settings › Home**. Every change saves at once and applies to everyone in the house: other open apps and the HA panel reload Home on their own.
+Open **Settings › Home**, or tap **Edit Home** at the end of Home, which opens Settings scrolled to the Home group (not shown in the Home Assistant card, or to people who can't change settings). Every change saves at once and applies to everyone in the house: other open apps and the HA panel reload Home on their own.
 
 - **Change the source:** pick another service in the section's dropdown. A service you have not connected is marked "(not connected)". You can still pick it, but the section stays empty until you connect it.
 - **Reorder:** use ↑ and ↓.
@@ -63,14 +69,14 @@ For scripts, the layout is `GET`/`PUT`/`DELETE /api/v1/settings/home` ([API](../
 
 ## Library
 
-**Library** opens on **All**, then has a tab for each connected service with a library. Each tab starts with suggestion shelves, then the lists; tap a row to play it in the chosen room, or use **Show more** at the bottom of a long list.
+**Library** opens on **All**, then has a tab for each connected service with a library. The tabs run across the top (they scroll sideways when there are many) with a link button at their right end that opens **Music accounts**. Each tab starts with suggestion shelves, then a row of chips that choose which list to show (they scroll sideways on a phone); tap a row to play it in the chosen room, or use **Show more** at the bottom of a long list.
 
 | Tab | Suggestions | Lists |
 | --- | --- | --- |
-| **All** | The Home shelves from every service, plus what you played recently | Sonos favourites and playlists (they hold items from every service) |
-| A service, such as **Spotify** | Every shelf that service offers (recently played, made for you, picks), even ones your Home layout hides | That service's lists, with a switch between them |
+| **All** | The Home shelves from every service, plus what you played recently | Sonos favourites and playlists, as two chips (they hold items from every service) |
+| A service, such as **Spotify** | Every shelf that service offers (recently played, made for you, picks), even ones your Home layout hides | That service's lists, one chip each (Playlists, Albums, Liked songs) |
 
-A service whose suggestions fail or time out shows just its lists. The tabs only appear once a service with a library is connected; until then Library shows the Sonos lists alone.
+A service whose suggestions fail or time out shows just its lists. The tabs only appear once a service with a library is connected; until then Library shows the Sonos chips and the link button alone.
 
 | Service | Lists | Needs |
 | --- | --- | --- |
@@ -84,6 +90,82 @@ Spotify through the Sonos link:
 - The same Spotify playlists can also be a Home section (Settings › Home › **Add a section…** › Playlists, source Spotify).
 
 Search finds Spotify both ways too; when both are linked, the developer app is used.
+
+## Discover
+
+Discover shows what Home and Library's All tab do not:
+
+- **Radio:** your Sonos favourites that are stations. Tap one to play it now; a station can't be added to the queue, so it has no "add to queue".
+- **One shelf per linked music service** that offers stations, such as "Apple Music stations".
+- **Music services:** opens the list of services you can link.
+
+A section with nothing to show is hidden. With no stations and no service linked you see "Nothing to discover yet. Link a music service to see stations here." and a Music services button. If Discover can't load at all it says "Couldn't load Discover." with a Retry button. Suggestions stay on Home and in Library's All tab.
+
+## System
+
+System lists the places you change the setup, in five groups. Each row opens a sheet over the page.
+
+| Group | Row | Opens |
+|---|---|---|
+| Rooms | Rooms and grouping (shows "2 rooms", "Loading rooms…", or "No speakers found yet.") | Group sheet |
+| Music | Accounts | Linked music accounts |
+| Automation | Automations | Automation list |
+| Automation | Party mode | Party sheet |
+| Phones | Add a phone | Pairing code and QR (not shown in the Home Assistant card) |
+| App | Settings | Settings sheet |
+
+## Settings
+
+Open Settings from **System › Settings** or the gear in the header. It is a sheet that scrolls; the title and **Close** stay at the top. Each group is a rounded panel of rows, in this order:
+
+| Group | Rows |
+|---|---|
+| Appearance | **Background**: Artwork or Plain ([details](#background)). Hidden in the Home Assistant panel. |
+| Home | The section editor ([above](#change-it)). |
+| Location | **Coordinates** ("Not set" until a location exists), **Source** (From Home Assistant, From this device, Set by hand), **Timezone** (a picker), **Use this device's location**. Sunrise and sunset automations use it. |
+| Play history | **Remember what's played** (a switch) and **Clear play history** (asks first). |
+| Queue | **Swipe right** and **Swipe left**: Play next or Remove from queue. Saved on this device. |
+| Party | **Party mode** opens the party sheet. |
+| Phones | **Add a phone**. Not shown in the Home Assistant card. |
+| Automations | **Automations** opens the list. |
+| About | **Version** (the server's, left out if it can't be read) and **Licence** (Apache-2.0). |
+
+Texts you may see under Location: "Not set. Sunrise and sunset automations need a location." (no location yet), "This browser can't share its location.", "Location permission was denied.", "Couldn't change the timezone." Under Play history: "Couldn't change play history." or "Couldn't clear play history." People who can't change settings see the pickers and switches disabled.
+
+## Player
+
+Tap the **…** button in the player's header (next to Queue) to open a menu. It shows whenever a group is selected, and each row closes the menu when you pick it.
+
+| Row | Shows | Does |
+|---|---|---|
+| Crossfade | On or Off | Toggles crossfade for the group ([API](../api.md#post-apiv1groupsgroup_idcrossfade)). |
+| Sleep timer | Off, or "23 min left" | Opens the picker (Off, 15, 30, 45, 60, 90 min) ([API](../api.md#post-apiv1groupsgroup_idsleep-timer)). |
+| EQ | | Opens the EQ sheet: bass, treble and loudness per speaker, plus sub and surround levels where a speaker has them, and a **Reset** button for each ([API](../api.md#post-apiv1roomsroom_ideq)). Only shown when a speaker in the group supports EQ. |
+| Add to playlist | | Adds the current track to a playlist. Only shown for music playing from the queue, not for radio or TV. |
+
+Rows that do not apply are not shown, rather than greyed out. The rows show the live state: if someone else toggles crossfade while the menu is open, the row follows. EQ used to sit under each room's volume slider; it now lives only here.
+
+## Search
+
+The search button opens Search as a full page. Back returns to the page you were on, and the words you typed are still there if you open Search again. Open an album or playlist from a result and it appears over Search; Back from there returns to the results. Choosing a tab or a room closes Search.
+## Background
+
+Open **Settings** (the gear) › **Appearance** › **Background** to choose what sits behind the app.
+
+| Value | Look |
+|---|---|
+| `Artwork` (default) | The current track's art, blurred, tints the page. |
+| `Plain` | No blurred art; just a soft glow in the cover's colour. Lighter on older devices. |
+
+The choice is saved on this device only: each phone, tablet or browser keeps its own. It is not shown in the Home Assistant panel, which always uses Plain.
+
+It is stored in the browser's `localStorage` under `roomencore.appearance`, as JSON. To reset it by hand, delete that key.
+
+```json
+{"background": "artwork", "side": "favourites"}
+```
+
+`background` is `"artwork"` or `"plain"`; anything else counts as `"artwork"`. `side` is `"favourites"` or `"radio"`; anything else counts as `"favourites"`. Each key is checked on its own, so changing one never resets the other.
 
 ## Party
 

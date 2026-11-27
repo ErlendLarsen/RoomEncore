@@ -79,4 +79,46 @@ describe("<re-mini-player>", () => {
     v.dispatchEvent(new CustomEvent("volume", { detail: 55 }));
     expect(actions.setGroupVolume).toHaveBeenCalledWith("LR", 55);
   });
+
+  const css = () => {
+    const C = customElements.get("re-mini-player") as unknown as { styles: unknown };
+    return [C.styles].flat(Infinity).map((s) => (s as { cssText: string }).cssText).join("\n");
+  };
+
+  it("pill hides previous, queue and the speakers row", async () => {
+    const { q } = await mount();
+    const pill = ":host(:not([house]):not([bar]))";
+    for (const sel of ["[data-prev]", "[data-queue]", ".row2"]) {
+      expect(css()).toMatch(new RegExp(`${pill.replace(/[()[\]]/g, "\\$&")} ${sel.replace(/[[\].]/g, "\\$&")}[^{]*\\{[^}]*display:\\s*none`));
+    }
+    expect(css()).toMatch(/:host\(:not\(\[house\]\):not\(\[bar\]\)\) \.bar\s*\{[^}]*border-radius:\s*999px/);
+    expect(q("[data-prev]")).toBeTruthy();
+    expect(q("[data-queue]")).toBeTruthy();
+    expect(q(".row2")).toBeTruthy();
+  });
+
+  it("bar is one row with transport, speakers, queue and volume", async () => {
+    const { el, q } = await mount({ playback: "playing" });
+    el.bar = true;
+    await el.updateComplete;
+    expect(el.hasAttribute("bar")).toBe(true);
+    for (const s of ["[aria-label=Previous]", "[data-play]", "[aria-label=Next]", "[aria-label=Speakers]", "[aria-label=Queue]", "re-volume"]) {
+      expect(q(s)).toBeTruthy();
+    }
+    expect(css()).toMatch(/:host\(\[bar\]\) \.bar\s*\{[^}]*display:\s*(flex|grid)[^}]*border-radius:\s*16px/);
+  });
+
+  it("house look is unchanged", () => {
+    expect(css()).toMatch(/:host\(\[house\]\) \.bar\s*\{[^}]*background:\s*rgb\(26 31 43 \/ \.92\)/);
+  });
+});
+
+describe("<re-mini-player> bar CSS", () => {
+  it("keeps a non-zero min-width on the bar title so it stays readable", async () => {
+    const { el } = await mount();
+    const css = (el.constructor as unknown as { styles: { cssText?: string }[] }).styles.flat(Infinity as 1).map((s) => s.cssText ?? "").join("\n");
+    const m = css.match(/:host\(\[bar\]\) \.t\s*\{[^}]*min-width:\s*([\d.]+)(em|px|ch)/);
+    expect(m).not.toBeNull();
+    expect(parseFloat(m![1] ?? "0")).toBeGreaterThan(0);
+  });
 });
