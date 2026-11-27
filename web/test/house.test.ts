@@ -157,7 +157,7 @@ describe("House header row (decision 117)", () => {
 
   it("keeps the heading in main outside house mode", async () => {
     const root = await app(false);
-    expect(root.querySelector("main > h1")!.textContent).toBe("Search");
+    expect(root.querySelector("main > h1")!.textContent).toBe("Library");
     expect(root.querySelector("header h1")).toBeNull();
   });
 

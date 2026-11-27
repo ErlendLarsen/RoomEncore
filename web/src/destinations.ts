@@ -20,3 +20,7 @@ export const destinations = (house: boolean): readonly Destination[] => (house ?
 /** The heading for a tab. Search is a route in standalone, so it has a title but no destination. */
 export const titleOf = (tab: Tab, house: boolean): string =>
   destinations(house).find((d) => d.tab === tab)?.label ?? (tab === "search" ? "Search" : tab);
+
+/** The overlay sheet `re-app` has open, or "none". */
+export type SheetName = "none" | "player" | "rooms" | "group" | "queue" | "services" | "accounts" | "settings" | "automations" | "party"
+  | "pair-phone";

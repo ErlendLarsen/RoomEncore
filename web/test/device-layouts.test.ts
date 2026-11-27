@@ -67,10 +67,10 @@ describe("re-app device layouts", () => {
     expect($(el, ".pane.main re-queue[inline]")).not.toBeNull();
     await tab(el, 1);
     expect($(el, ".pane.side re-home")).not.toBeNull();
-    expect($(el, ".pane.main re-search")).not.toBeNull();
+    expect($(el, ".pane.main re-library")).not.toBeNull();
     expect($(el, "re-mini-player")).toBeNull();
     await tab(el, 2);
-    expect($(el, ".pane.main re-library")).not.toBeNull();
+    expect($(el, ".pane.main re-placeholder")).not.toBeNull();
   });
 
   it("wide: the same two panes", async () => {

@@ -15,6 +15,7 @@ import "./views/group-sheet";
 import "./views/queue-view";
 import "./views/search-view";
 import "./views/toast";
+import "./views/placeholder";
 import "./views/install-hint";
 import "./views/album-view";
 import "./views/music-detail-view";
@@ -43,11 +44,10 @@ import { dockClearance, watchHeight } from "./measure";
 import { SearchModel } from "./search-model";
 import { watchLayout, type Layout } from "./device-layout";
 import { layoutStyles } from "./layout-styles";
-import { titleOf, type Tab } from "./destinations";
+import { destinations, titleOf, type SheetName, type Tab } from "./destinations";
 
 const BANNER_DELAY_MS = 2000;
 // Until the shell lands (plan 03, Task 2) the app still shows these three tabs in both modes.
-const TABS: readonly Tab[] = ["home", "search", "books"];
 
 type StoreLike = Pick<HouseholdStore, "subscribe" | "stop" | "start" | "status" | "state" | "selectedGroupId" | "select">;
 
@@ -146,8 +146,7 @@ export class AppRoot extends LitElement {
   @state() private refused = false;
   /** Why a `#pair=` code from the URL didn't work, for the pairing view. */
   @state() private pairNote = "";
-  @state() private sheet: "none" | "player" | "rooms" | "group" | "queue" | "services" | "accounts" | "settings" | "automations" | "party"
-    | "pair-phone" = "none";
+  @state() private sheet: SheetName = "none";
   /** The automation being edited (null: a new one). Kept while the editor animates out. */
   @state() private automation: Automation | null = null;
   /** A template prefilling the editor for a new automation. */
@@ -466,6 +465,13 @@ export class AppRoot extends LitElement {
     return this.tab === "search"
       ? html`<re-search .model=${this.searchModel()} .rev=${this.searchRev} .group=${group} .actions=${this.actions}
         @toast=${(e: CustomEvent<string>) => this.say(e.detail)}></re-search>`
+      : this.tab === "discover"
+      ? html`<re-placeholder heading="Discover" text="Radio and service pages are coming here."
+        .links=${[{ label: "Music services", sheet: "services" }]}></re-placeholder>`
+      : this.tab === "system"
+      ? html`<re-placeholder heading="System" text="Rooms, accounts and settings in one place."
+        .links=${[{ label: "Rooms and grouping", sheet: "group" }, { label: "Accounts", sheet: "accounts" },
+          { label: "Automations", sheet: "automations" }, { label: "Settings", sheet: "settings" }]}></re-placeholder>`
       : html`<re-library ?house=${this.house} .api=${this.api} .rev=${this.libraryRev} .group=${group} .actions=${this.actions}
         @toast=${(e: CustomEvent<string>) => this.say(e.detail)}></re-library>`;
   }
@@ -501,6 +507,7 @@ export class AppRoot extends LitElement {
         </header>
         <main @open=${(e: CustomEvent<MediaItem | MusicItem>) => { this.pushed = "ref" in e.detail ? { kind: "music", item: e.detail }
           : { kind: e.detail.kind === "playlist" && e.detail.service === "Sonos" ? "playlist" : "album", item: e.detail }; }}
+          @open-sheet=${(e: CustomEvent<SheetName>) => { this.sheet = e.detail; }}
           @link-service=${() => { this.sheet = "accounts"; }} @services=${() => { this.sheet = "accounts"; }}>
           ${this.panes ? html`<div class="panes">
               <section class="pane side">${this.homeView(s, group, queue, openQueue)}</section>
@@ -524,7 +531,7 @@ export class AppRoot extends LitElement {
         ${this.tab !== "home" && !this.panes ? html`<re-mini-player .group=${group} .actions=${this.actions} ?house=${this.house}
           @queue=${openQueue} @group=${() => { this.sheet = "group"; }} @expand=${() => { this.sheet = "player"; }}></re-mini-player>` : nothing}
         <nav class="glass" aria-label="Main">
-          ${TABS.map((t) => html`<button aria-current=${this.tab === t ? "page" : "false"} @click=${() => { this.tab = t; this.pushed = null; }}>${this.house ? html`<i>${icon(t)}</i>${titleOf(t, true)}` : html`${icon(t)}${titleOf(t, false)}`}</button>`)}
+          ${destinations(this.house).map((d) => html`<button aria-current=${this.tab === d.tab ? "page" : "false"} @click=${() => { this.tab = d.tab; this.pushed = null; }}>${this.house ? html`<i>${icon(d.tab)}</i>${d.label}` : html`${icon(d.tab)}${d.label}`}</button>`)}
         </nav>
       </div>
       <re-toast .message=${this.toast.text} .seq=${this.toast.seq}></re-toast>
