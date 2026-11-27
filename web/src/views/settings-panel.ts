@@ -6,6 +6,7 @@ import { parts, shared } from "../shared";
 import { rowControls } from "./row-group";
 import "./row-group";
 import { loadAppearance, saveAppearance, type Appearance, type Background } from "../appearance";
+import "./settings-queue";
 import "./home-editor";
 import type { HomeEditor } from "./home-editor";
 
@@ -164,6 +165,7 @@ export class SettingsPanel extends LitElement {
         </re-row-group>
         ${this.location()}
         ${this.history()}
+        <re-settings-queue></re-settings-queue>
         <re-row-group heading="Party" data-group="party">
           <re-row label="Party mode" chevron data-party @click=${() => this.emit("party")}></re-row>
         </re-row-group>

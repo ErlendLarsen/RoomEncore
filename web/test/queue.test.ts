@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { QueueItem, Track } from "@roomencore/client";
 import { QueueModel, playNextTarget, startTimes } from "../src/queue-model";
 import { classifySwipe } from "../src/swipe";
@@ -118,6 +118,35 @@ describe("<re-queue>", () => {
     const rows = el.shadowRoot!.querySelectorAll("[data-row]").length;
     expect(rows).toBeGreaterThan(0);
     expect(rows).toBeLessThan(60);
+  });
+});
+
+describe("queue swipe settings on open", () => {
+  it("the queue re-reads settings on open", async () => {
+    localStorage.clear();
+    const m = new QueueModel(fakeQueueApi(5), "LR", () => {});
+    m.ensure(0, 5);
+    await flush();
+    const removeFromQueue = vi.fn(async () => undefined);
+    const el = document.createElement("re-queue") as QueueView;
+    el.group = group({ queue_position: 0 });
+    el.model = m;
+    el.actions = { removeFromQueue } as never;
+    document.body.append(el);
+    await el.updateComplete;
+    localStorage.setItem("roomencore.swipe", JSON.stringify({ swipeRight: "remove" }));
+    el.open = true;
+    await el.updateComplete;
+    const row = el.shadowRoot!.querySelectorAll<HTMLElement>(".row")[1]!;
+    const ev = (type: string, x: number, t: number) => {
+      const e = new PointerEvent(type, { clientX: x, clientY: 10, pointerId: 1, button: 0, bubbles: true });
+      Object.defineProperty(e, "timeStamp", { value: t });
+      row.dispatchEvent(e);
+    };
+    row.setPointerCapture = () => {};
+    ev("pointerdown", 10, 1000); ev("pointermove", 110, 1300); ev("pointerup", 110, 1400);
+    await vi.waitFor(() => expect(removeFromQueue).toHaveBeenCalledWith("LR", 1));
+    localStorage.clear();
   });
 });
 

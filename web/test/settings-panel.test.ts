@@ -172,11 +172,20 @@ describe("settings panel", () => {
     expect($(el, "[role=alert]").textContent).toContain("Couldn't change play history");
   });
 
-  const groups = (el: Element) => [...el.shadowRoot!.querySelectorAll("re-row-group")] as unknown as { heading: string }[];
+  // The Queue group lives inside <re-settings-queue>, so count that element as the "Queue" group.
+  const groups = (el: Element) => [...el.shadowRoot!.querySelectorAll("re-row-group, re-settings-queue")]
+    .map((g) => Object.assign(g, { heading: g.localName === "re-settings-queue" ? "Queue" : (g as unknown as { heading: string }).heading })) as unknown as { heading: string }[];
 
   it("groups appear in order", async () => {
     const { el } = await panel();
-    expect(groups(el).map((g) => g.heading)).toEqual(["Appearance", "Home", "Location", "Play history", "Party", "Phones", "Automations"]);
+    expect(groups(el).map((g) => g.heading)).toEqual(["Appearance", "Home", "Location", "Play history", "Queue", "Party", "Phones", "Automations"]);
+  });
+
+  it("contains the queue group after Play history", async () => {
+    const { el } = await panel();
+    const names = groups(el).map((g) => g.heading);
+    expect(names.indexOf("Queue")).toBe(names.indexOf("Play history") + 1);
+    expect($(el, "re-settings-queue").shadowRoot!.querySelector("[data-group=queue]")).not.toBeNull();
   });
 
   it("no Phones group when pairing is off", async () => {
