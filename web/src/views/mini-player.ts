@@ -20,7 +20,9 @@ export class MiniPlayer extends LitElement {
     :host([bar]) .bar { display: flex; align-items: center; gap: var(--s3); border-radius: 16px; }
     :host([bar]) .row { display: contents; }
     :host([bar]) .open { flex: 1 1 0; }
-    :host([bar]) .vol { flex: 0 1 160px; min-width: 80px; }
+    :host([bar]) .vol { flex: 0 1 96px; min-width: 48px; }
+    :host([bar]) .t { min-width: 6em; }
+    @media (max-width: 1023px) { :host([bar]) .n { display: none; } }
     .row { display: flex; align-items: center; gap: var(--s3); }
     .open { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--s3); text-align: left; justify-content: flex-start; }
     .art { width: 44px; height: 44px; flex: none; --icon: 18px; }

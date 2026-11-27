@@ -11,13 +11,13 @@ The app picks its layout from the space it has, its own width and the visible he
 | **Wide** | width 1024px or more | A side menu on the right (Search, then Home, Library, Discover, System), two columns, content up to 1440px wide beside the menu, gutters that grow with the window. |
 | **Split** | width 600–1023px and height 500px or more (iPhone Duo open, iPad, small windows) | Two columns, with the tab bar (Home, Library, Discover, System) centred at the bottom; Search is the magnifier in the header. |
 | **Compact** | width under 360px, or under 600px with a short screen (height less than 1.6 × width), such as the iPhone Duo's closed outer screen | The phone layout with tighter margins, a smaller heading and a smaller tab bar (Home, Library, Discover, System); Search is the magnifier in the header. |
-| **Phone** | everything else, including phones turned sideways (height under 500px) | One column, the tab bar (Home, Library, Discover, System) and the mini player at the bottom, on every tab including Home; Search is the magnifier in the header. A "Reconnecting" or "Offline" note with a dot appears next to the room name when the connection drops. |
+| **Phone** | everything else, including phones turned sideways (height under 500px) | One column, the tab bar (Home, Library, Discover, System) and the mini player at the bottom, on every tab including Home; Search is the magnifier in the header. A "Reconnecting" or "Offline" note with a dot appears next to the room name when the connection drops; the dot is amber. |
 
 ### Two columns (split and wide)
 
 - **Home tab:** the house (now playing, scenes, rooms, picks) on the left, the group's queue on the right.
 - **Library, Discover, System and Search:** the house stays on the left, the page fills the right.
-- The mini player is a bar under the columns with previous, play, next, speakers, queue and volume. Tap the title to open the full player.
+- The mini player is a bar under the columns with previous, play, next, speakers, queue and volume. Tap the title to open the full player. The bar is absent while nothing is playing. On wide, the Home pane keeps its now-playing card while the bar shows.
 - Each column scrolls on its own.
 
 ### Search, Discover and System

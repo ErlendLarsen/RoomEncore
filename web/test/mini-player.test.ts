@@ -112,3 +112,13 @@ describe("<re-mini-player>", () => {
     expect(css()).toMatch(/:host\(\[house\]\) \.bar\s*\{[^}]*background:\s*rgb\(26 31 43 \/ \.92\)/);
   });
 });
+
+describe("<re-mini-player> bar CSS", () => {
+  it("keeps a non-zero min-width on the bar title so it stays readable", async () => {
+    const { el } = await mount();
+    const css = (el.constructor as unknown as { styles: { cssText?: string }[] }).styles.flat(Infinity as 1).map((s) => s.cssText ?? "").join("\n");
+    const m = css.match(/:host\(\[bar\]\) \.t\s*\{[^}]*min-width:\s*([\d.]+)(em|px|ch)/);
+    expect(m).not.toBeNull();
+    expect(parseFloat(m![1] ?? "0")).toBeGreaterThan(0);
+  });
+});

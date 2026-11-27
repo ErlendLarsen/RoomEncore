@@ -5,7 +5,6 @@ import books from "@tabler/icons/outline/books.svg?raw";
 import speaker from "@tabler/icons/outline/speakerphone.svg?raw";
 import chevronLeft from "@tabler/icons/outline/chevron-left.svg?raw";
 import chevronDown from "@tabler/icons/outline/chevron-down.svg?raw";
-import wifiOff from "@tabler/icons/outline/wifi-off.svg?raw";
 import play from "@tabler/icons/filled/player-play.svg?raw";
 import pause from "@tabler/icons/filled/player-pause.svg?raw";
 import prev from "@tabler/icons/outline/player-skip-back.svg?raw";
@@ -31,7 +30,7 @@ import discover from "@tabler/icons/outline/compass.svg?raw";
 import system from "@tabler/icons/outline/adjustments.svg?raw";
 import close from "@tabler/icons/outline/x.svg?raw";
 
-const svgs = { close, home, search, books, speaker, chevronDown, chevronLeft, wifiOff, play, pause, prev, next, shuffle, repeat,
+const svgs = { close, home, search, books, speaker, chevronDown, chevronLeft, play, pause, prev, next, shuffle, repeat,
   repeatOne, volume, volumeOff, link, music, queue, more, playNext, remove, toTop, album, plus, edit, check, settings, discover, system };
 export type IconName = keyof typeof svgs;
 

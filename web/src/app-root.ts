@@ -47,7 +47,7 @@ import { watchLayout, type Layout } from "./device-layout";
 import { layoutStyles } from "./layout-styles";
 import { destinations, titleOf, type SheetName, type Tab } from "./destinations";
 
-const BANNER_DELAY_MS = 2000;
+const OFFLINE_DELAY_MS = 2000;
 
 type StoreLike = Pick<HouseholdStore, "subscribe" | "stop" | "start" | "status" | "state" | "selectedGroupId" | "select">;
 
@@ -81,7 +81,10 @@ export class AppRoot extends LitElement {
     nav { display: flex; justify-content: space-around; padding: var(--s1) 0; border-radius: 18px; }
     nav button { flex-direction: column; gap: 2px; font-size: 11px; color: var(--fg-2); min-width: 64px; }
     nav button[aria-current="page"] { color: var(--fg); }
-    .corner { display: inline-flex; align-items: center; gap: var(--s2); min-width: 0; }
+    .corner { display: inline-flex; align-items: center; gap: var(--s2); min-width: 0; flex: 0 1 auto; }
+    .pill > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .corner .pill { min-width: 0; }
+    .conn { flex: none; margin-right: var(--s2); }
     .conn { display: inline-flex; align-items: center; gap: var(--s2); font-size: 13px; color: var(--fg-2); }
     .conn .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--warn, currentColor); }
     .note { margin: 0; padding: var(--s5) var(--s4); color: var(--fg-2); }
@@ -176,7 +179,7 @@ export class AppRoot extends LitElement {
   private search: SearchModel | null = null;
   private actions: Actions | null = null;
   private unsubscribe: (() => void) | null = null;
-  private bannerTimer: ReturnType<typeof setTimeout> | null = null;
+  private offlineTimer: ReturnType<typeof setTimeout> | null = null;
 
   connectedCallback() {
     super.connectedCallback();
@@ -397,12 +400,12 @@ export class AppRoot extends LitElement {
   private onStatus() {
     const down = this.store?.status === "connecting" || this.store?.status === "closed";
     if (!down) return this.clearBanner();
-    this.bannerTimer ??= setTimeout(() => { this.offline = true; }, BANNER_DELAY_MS);
+    this.offlineTimer ??= setTimeout(() => { this.offline = true; }, OFFLINE_DELAY_MS);
   }
 
   private clearBanner() {
-    if (this.bannerTimer) clearTimeout(this.bannerTimer);
-    this.bannerTimer = null;
+    if (this.offlineTimer) clearTimeout(this.offlineTimer);
+    this.offlineTimer = null;
     this.offline = false;
   }
 

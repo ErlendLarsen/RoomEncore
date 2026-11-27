@@ -12,6 +12,7 @@
   --glass: rgb(18 28 37 / .72);
   --glass-edge: rgb(255 255 255 / .2);
   --danger: #D2604F;
+  --warn: #D9A441;
   --scrim: rgb(0 0 0 / .45);
 
   --blur: blur(20px) saturate(1.4);
@@ -36,6 +37,7 @@
     --glass: rgb(255 255 255 / .72);
     --glass-edge: rgb(255 255 255 / .9);
     --danger: #B4483C;
+    --warn: #A87412;
     --scrim: rgb(15 26 34 / .25);
     --shadow-art: 0 24px 48px -16px rgb(15 26 34 / .35);
     --shadow-glass: inset 0 .5px 0 var(--glass-edge), 0 1px 2px rgb(15 26 34 / .06), 0 10px 24px -12px rgb(15 26 34 / .18);

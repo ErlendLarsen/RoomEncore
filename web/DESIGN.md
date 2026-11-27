@@ -29,6 +29,7 @@ When a sheet opens, the layer behind shrinks to ~0.94 and dims. Kiosk/low-power 
 | `--glass-edge` | `rgb(255 255 255 / .2)` | `rgb(255 255 255 / .9)` |
 | `--track` | fg @ 16% | fg @ 14% |
 | `--danger` | `#D2604F` | `#B4483C` |
+| `--warn` | `#D9A441` | `#A87412` |
 
 ## Type
 
