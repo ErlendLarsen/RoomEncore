@@ -3,7 +3,7 @@ import "../src/views/home-view";
 import type { HomeView } from "../src/views/home-view";
 import "../src/views/scenes-shelf";
 import type { ScenesShelf } from "../src/views/scenes-shelf";
-import { group, household } from "./fixtures";
+import { group, household, multiHousehold } from "./fixtures";
 
 afterEach(() => { document.body.innerHTML = ""; });
 
@@ -80,5 +80,35 @@ describe("Edit Home row", () => {
   });
   it("no Edit Home for a viewer who cannot edit", async () => {
     expect((await mounted(true, false)).shadowRoot!.querySelector("[data-edit-home]")).toBeNull();
+  });
+});
+
+describe("tile group button", () => {
+  async function tiles(toggleGroup: (id: string) => Promise<void>) {
+    const s = multiHousehold();
+    const el = document.createElement("re-home") as HomeView;
+    el.state = s; el.group = s.groups.g2!;
+    el.actions = { toggleGroup } as never;
+    document.body.append(el);
+    await el.updateComplete;
+    return { el, r: el.shadowRoot! };
+  }
+  it("shows Add on a speaker outside the group and none on a group of one", async () => {
+    const { r } = await tiles(async () => {});
+    expect(r.querySelector('[aria-label="Add Study to group"]')).not.toBeNull();
+    expect(r.querySelector('[aria-label="Remove Kitchen from group"]')).toBeNull();
+    expect(r.querySelector('[aria-label="Add Kitchen to group"]')).toBeNull();
+  });
+  it("calls toggleGroup and is disabled until the request settles", async () => {
+    let done!: () => void;
+    const calls: string[] = [];
+    const { el, r } = await tiles((id) => { calls.push(id); return new Promise<void>((res) => { done = res; }); });
+    const btn = () => r.querySelector<HTMLButtonElement>('[aria-label="Add Study to group"]')!;
+    btn().click(); await el.updateComplete;
+    expect(btn().disabled).toBe(true);
+    btn().click();
+    expect(calls).toEqual(["r3"]);
+    done(); await new Promise((res) => setTimeout(res)); await el.updateComplete;
+    expect(btn().disabled).toBe(false);
   });
 });

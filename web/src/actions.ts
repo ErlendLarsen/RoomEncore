@@ -1,5 +1,5 @@
 import type { ApiClient, EnqueueMode, Group, HouseholdState, HouseholdStore, MediaItem, MusicItem, Repeat, Speaker, SpeakerEq } from "@roomencore/client";
-import { type GroupRequest, regroupPatch } from "./grouping";
+import { type GroupRequest, regroupPatch, tileGroupAction } from "./grouping";
 import { progressAt } from "./progress";
 import { throttle } from "./throttle";
 
@@ -21,7 +21,7 @@ export class Actions {
   private queueCalls = new Map<string, Promise<unknown>>();
   private edits = 0;
 
-  constructor(private store: Pick<HouseholdStore, "act" | "state" | "select">, private api: ApiClient) {}
+  constructor(private store: Pick<HouseholdStore, "act" | "state" | "select" | "selectedGroupId">, private api: ApiClient) {}
 
   private group(id: string) { return this.store.state?.groups[id]; }
 
@@ -91,6 +91,23 @@ export class Actions {
     void this.store.act(regroupPatch(req.coordinatorId, req.memberIds),
       () => this.api.regroup(req.coordinatorId, req.memberIds), "group");
     this.store.select(req.coordinatorId);
+  }
+
+  /** The tile's group button: link the speaker into the selected group, or unlink it. Resolves when the request settles. */
+  async toggleGroup(speakerId: string): Promise<void> {
+    const s = this.store.state;
+    const sel = this.store.selectedGroupId;
+    const todo = s && tileGroupAction(sel ? s.groups[sel] ?? null : null, speakerId, s);
+    if (!s || !todo) return;
+    if (todo.kind === "link") return this.store.act(regroupPatch(todo.leadId, todo.memberIds),
+      () => this.api.regroup(todo.leadId, todo.memberIds), "group");
+    const old = s.groups[sel!]!;
+    const lead = old.coordinator_id === speakerId ? todo.keepId : old.coordinator_id;
+    const rest = old.member_ids.filter((id) => id !== speakerId && id !== lead);
+    const done = this.store.act(regroupPatch(lead, rest), () => this.api.ungroup(speakerId), "group");
+    const keep = this.store.state?.speakers[todo.keepId]?.group_id; // the group the others stay in, as the patch shows it
+    if (keep) this.store.select(keep);
+    return done;
   }
 
   toggleMute(r: string) {
