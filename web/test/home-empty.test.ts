@@ -7,9 +7,10 @@ import { group, household } from "./fixtures";
 
 afterEach(() => { document.body.innerHTML = ""; });
 
-async function home(track: boolean) {
+async function home(track: boolean, nowCard = true) {
   const g = group(track ? {} : { track: null, playback: "stopped" });
   const el = document.createElement("re-home") as HomeView;
+  el.nowCard = nowCard;
   el.state = household(g); el.group = g;
   document.body.append(el);
   await el.updateComplete;
@@ -22,6 +23,10 @@ describe("Home with nothing playing", () => {
     expect(r.querySelector(".now")?.textContent).toContain("Nothing playing");
     expect(r.querySelector(".now .bar")).toBeNull();
     expect(r.querySelector(".now .play, .now [aria-label=Play], .now [aria-label=Pause]")).toBeNull();
+  });
+  it("renders no card when nowCard is off", async () => {
+    expect((await home(true, false)).querySelector(".now")).toBeNull();
+    expect((await home(true)).querySelector(".now")).not.toBeNull();
   });
   it("keeps the bar while a track plays", async () => {
     expect((await home(true)).querySelector(".now .bar")).not.toBeNull();

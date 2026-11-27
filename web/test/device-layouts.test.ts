@@ -54,29 +54,39 @@ describe("re-app device layouts", () => {
     expect(el.getAttribute("layout")).toBe("wide");
   });
 
-  it("phone: one pane, with the mini player off Home", async () => {
+  it("phone: the pill shows on Home too, and Home has no now-playing card", async () => {
     const el = await mount(402, 874);
     expect($(el, ".panes")).toBeNull();
+    expect($(el, "re-mini-player")).not.toBeNull();
+    expect($(el, "re-mini-player")!.hasAttribute("bar")).toBe(false);
+    await ($(el, "re-home") as HTMLElement & { updateComplete: Promise<boolean> }).updateComplete;
+    expect($(el, "re-home")!.shadowRoot!.querySelector(".now")).toBeNull();
     await tab(el, 1);
     expect($(el, "re-mini-player")).not.toBeNull();
   });
 
-  it("split: Home beside the inline queue, then beside the tab, and no mini player", async () => {
+  it("split: Home beside the inline queue, then beside the tab", async () => {
     const el = await mount(669, 951);
     expect($(el, ".pane.side re-home")).not.toBeNull();
     expect($(el, ".pane.main re-queue[inline]")).not.toBeNull();
     await tab(el, 1);
     expect($(el, ".pane.side re-home")).not.toBeNull();
     expect($(el, ".pane.main re-library")).not.toBeNull();
-    expect($(el, "re-mini-player")).toBeNull();
     await tab(el, 2);
     expect($(el, ".pane.main re-placeholder")).not.toBeNull();
   });
 
-  it("wide: the same two panes", async () => {
+  it("split: the bar shows under the panes", async () => {
+    const el = await mount(669, 951);
+    expect($(el, ".dock re-mini-player[bar]")).not.toBeNull();
+  });
+
+  it("wide: the bar shows; the Home pane keeps its card", async () => {
     const el = await mount(1440, 900);
     expect($(el, ".pane.side re-home")).not.toBeNull();
     expect($(el, ".pane.main re-queue[inline]")).not.toBeNull();
+    expect($(el, "re-mini-player[bar]")).not.toBeNull();
+    expect($(el, ".pane.side re-home")!.shadowRoot!.querySelector(".now")).not.toBeNull();
   });
 
   it("House mode keeps its own design at every width", async () => {
@@ -84,6 +94,7 @@ describe("re-app device layouts", () => {
     expect(el.getAttribute("layout")).toBe("wide");
     expect($(el, ".panes")).toBeNull();
     expect($(el, "re-house-home")).not.toBeNull();
+    expect($(el, "re-mini-player")).toBeNull();
   });
 
   it("stops watching on removal", async () => {
@@ -106,6 +117,9 @@ describe("layout styles", async () => {
     expect(text).not.toMatch(/\.stage\s*\{[^}]*padding-left:\s*calc\(var\(--sa-l\) \+ var\(--side-w\)\)/);
     expect(text).toContain("max-width: 1440px");
     expect(text).toContain("clamp(16px, 3vw, 40px)");
+  });
+  it("wide dock clears the right menu", () => {
+    expect(text).toMatch(/:host\(\[layout=wide\]:not\(\[house\]\)\) \.dock\s*\{[^}]*right:\s*calc\(var\(--sa-r\) \+ var\(--side-w\) \+ var\(--gut\)\)/);
   });
   it("keeps wide content beside the nav and the side pane from scrolling sideways", () => {
     expect(text).toMatch(/:host\(\[layout=wide\]:not\(\[house\]\)\) main \{[^}]*margin: 0;/);

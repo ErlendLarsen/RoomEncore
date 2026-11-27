@@ -73,7 +73,9 @@ No raw pixel values for spacing in view CSS; use the tokens or the gutter var.
 
 ## Layouts
 
-- **Phone home**: compact now-playing card (art 64, title, group chip, progress with "Next:", play/pause), then a two-column grid of room tiles with inline volume, then Up next (2 rows with start times), then Recently played. It should fit on one screen without scrolling.
+- **Phone home**: a two-column grid of room tiles with inline volume, then Up next (2 rows with start times), then Recently played. It should fit on one screen without scrolling.
+- **Mini player**: a glass pill (radius 999) above the tabs, inset 8px, with art, title, play and next, that opens now playing. On split and wide it is a bar (radius 16) with previous/play/next, speakers, queue and the group volume. It is hidden while a sheet is open, and absent when nothing plays.
+- **Status corner**: the room name opens the room switcher. A dot and "Reconnecting" or "Offline" appear when not connected.
 - **Shell**: destinations Home, Library, Discover, System; bottom tabs on compact, phone and split; on wide, a 200px side menu on the right edge with Search on top; on the other layouts, Search in the header before the gear.
 - **Now playing (phone)**: full art, title, artist · album, seek bar with elapsed and remaining time, controls, room volume at the bottom.
 

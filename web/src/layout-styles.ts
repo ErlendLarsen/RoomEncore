@@ -36,6 +36,8 @@ export const layoutStyles = css`
   :host([layout=wide]:not([house])) header { padding-top: calc(var(--sa-t) + var(--s3)); }
   :host([layout=wide]:not([house])) .push { left: 0; right: calc(var(--sa-r) + var(--side-w));
     padding-left: calc(var(--sa-l) + var(--gut)); padding-right: var(--gut); }
+  :host([layout=wide]:not([house])) .dock { left: calc(var(--sa-l) + var(--gut)); right: calc(var(--sa-r) + var(--side-w) + var(--gut));
+    max-width: calc(1440px - 2 * var(--gut)); }
   :host([layout=wide]:not([house])) nav { position: fixed; top: calc(var(--sa-t) + var(--s3)); right: calc(var(--sa-r) + var(--s3)); left: auto;
     width: calc(var(--side-w) - 2 * var(--s3)); box-sizing: border-box; flex-direction: column; justify-content: flex-start;
     gap: 2px; padding: var(--s2); }

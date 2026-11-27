@@ -459,7 +459,7 @@ export class AppRoot extends LitElement {
   private homeView(s: StoreLike["state"], group: Group | null, queue: QueueModel | null, openQueue: () => void) {
     return html`<re-home .state=${s} .group=${group} .actions=${this.actions}
       .queue=${queue} .rev=${this.queueRev} @queue=${openQueue}
-      .scenes=${this.scenes} .canEdit=${this.canEdit} .shelves=${this.shelves}
+      .scenes=${this.scenes} .canEdit=${this.canEdit} .shelves=${this.shelves} .nowCard=${this.panes}
       @toast=${(e: CustomEvent<string>) => this.say(e.detail)}
       @play-scene=${(e: CustomEvent<string>) => this.playScene(e.detail)}
       @edit-scene=${(e: CustomEvent<string>) => this.editScene(this.scenes.find((x) => x.id === e.detail) ?? null)}
@@ -533,7 +533,7 @@ export class AppRoot extends LitElement {
         : html`<re-album .api=${this.api} .item=${this.pushed.item} .group=${group} .actions=${this.actions}
           @back=${() => { this.pushed = null; }} @toast=${(e: CustomEvent<string>) => this.say(e.detail)}></re-album>`}</div>` : nothing}
       <div class="dock" ?data-back=${this.sheet !== "none"} ?inert=${this.sheet !== "none"}>
-        ${this.tab !== "home" && !this.panes ? html`<re-mini-player .group=${group} .actions=${this.actions} ?house=${this.house}
+        ${!this.house || this.tab !== "home" ? html`<re-mini-player .group=${group} .actions=${this.actions} ?house=${this.house} ?bar=${this.panes}
           @queue=${openQueue} @group=${() => { this.sheet = "group"; }} @expand=${() => { this.sheet = "player"; }}></re-mini-player>` : nothing}
         <nav class="glass" aria-label="Main">
           ${!this.house && this.layout === "wide" ? html`<button class="find" data-open-search aria-label="Search" aria-current=${this.tab === "search" ? "page" : "false"} @click=${() => this.openSearch()}>${icon("search")}Search</button>` : nothing}

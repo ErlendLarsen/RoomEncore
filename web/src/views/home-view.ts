@@ -47,6 +47,8 @@ export class HomeView extends LitElement {
   @property({ attribute: false }) state: HouseholdState | null = null;
   @property({ attribute: false }) group: Group | null = null;
   @property({ attribute: false }) actions: Actions | null = null;
+  /** The now-playing card; the mini player carries it except in the split/wide Home pane. */
+  @property({ type: Boolean }) nowCard = true;
   @property({ attribute: false }) queue: QueueModel | null = null;
   @property({ type: Number }) rev = 0;
   @property({ attribute: false }) scenes: Scene[] = [];
@@ -106,7 +108,7 @@ export class HomeView extends LitElement {
     const pos = g ? progressAt(g, Date.now()) ?? 0 : 0;
     const dur = g?.track?.duration_s ?? 0;
     return html`
-      ${g ? html`<button class="now glass" @click=${() => this.emit("expand")} aria-label="Open now playing">
+      ${g && this.nowCard ? html`<button class="now glass" @click=${() => this.emit("expand")} aria-label="Open now playing">
         ${cover(g.track)}
         <div class="t">
           <div style="display:flex;gap:var(--s2);align-items:center"><b>${g.track?.title ?? "Nothing playing"}</b>
