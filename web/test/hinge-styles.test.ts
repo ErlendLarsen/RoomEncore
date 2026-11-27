@@ -20,6 +20,12 @@ describe("hinge styles", () => {
   it("gap covers the hinge", () => {
     expect(text()).toMatch(/column-gap: [^;]*env\(viewport-segment-left 1 0, 50vw\)/);
   });
+  it("bar sits on the right segment", () => {
+    const m = text().match(/\.dock \{([^}]*)\}/);
+    expect(m).not.toBeNull();
+    expect(m![1]).toContain("env(viewport-segment-left 1 0, 50vw)");
+    expect(m![1]).toContain("transform: none");
+  });
   it("re-app uses it", () => {
     expect((customElements.get("re-app") as any).elementStyles).toContain(hingeStyles);
   });

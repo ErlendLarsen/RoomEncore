@@ -10,5 +10,9 @@ export const hingeStyles = css`
         minmax(0, 1fr);
       column-gap: calc(env(viewport-segment-left 1 0, 50vw) - env(viewport-segment-right 0 0, 50vw) + 2 * var(--s5));
     }
+    :host([layout=split]:not([house])) .dock {
+      left: calc(env(viewport-segment-left 1 0, 50vw) + var(--s2)); right: calc(var(--sa-r) + var(--s2));
+      width: auto; transform: none;
+    }
   }
 `;
