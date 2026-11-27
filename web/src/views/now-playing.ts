@@ -10,7 +10,7 @@ import type { QueueModel } from "../queue-model";
 import { parts, shared } from "../shared";
 import { Ticker } from "../ticker";
 import { classifySwipe } from "../swipe";
-import { cover, formatBadges, pct, playButton } from "./bits";
+import { cover, formatBadges, isTv, pct, playButton, shownTrack } from "./bits";
 import "./eq-sheet";
 import "./player-menu";
 import "./sleep-sheet";
@@ -29,7 +29,7 @@ export class NowPlaying extends LitElement {
       background: var(--bg); isolation: isolate;
       padding: calc(var(--sa-t) + var(--s2)) calc(var(--sa-r) + var(--s5)) calc(var(--sa-b) + var(--s4)) calc(var(--sa-l) + var(--s5)); }
     /* The blur needs room past the edges; clip it so it never makes the panel scrollable. */
-    .ambwrap { position: absolute; inset: 0; overflow: hidden; z-index: -1; pointer-events: none; }
+    .ambwrap { position: fixed; inset: 0; overflow: hidden; z-index: -1; pointer-events: none; }
     .amb { position: absolute; inset: -80px; filter: blur(50px) saturate(1.3); opacity: .9;
       background: radial-gradient(60% 45% at 50% 30%, rgb(var(--art)) 0%, rgb(var(--art) / .3) 60%, transparent 100%); }
     .amb img { width: 100%; height: 100%; object-fit: cover; opacity: .55; }
@@ -42,7 +42,9 @@ export class NowPlaying extends LitElement {
       box-shadow: var(--shadow-art); --icon: 48px; }
     h2 { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -.01em; line-height: 1.2; }
     .sub { font-size: 17px; margin: 2px 0 var(--s2); }
-    .times { display: flex; justify-content: space-between; font-size: 11px; margin-top: -4px; }
+    .badges { margin: var(--s2) 0 var(--s1); }
+    input[type=range] { margin: var(--s3) 0 var(--s2); }
+    .times { display: flex; justify-content: space-between; font-size: 11px; }
     .ctl { display: flex; justify-content: space-between; align-items: center; margin: var(--s3) 0 var(--s4); --icon: 26px; }
     .ctl .mode { width: 44px; height: 44px; border-radius: 50%; --icon: 20px; color: var(--fg-2); }
     .ctl .mode[aria-pressed=true] { color: var(--fg); }
@@ -144,7 +146,8 @@ export class NowPlaying extends LitElement {
 
   render() {
     const g = this.group;
-    const t = this.pending?.track ?? g?.track;
+    const tv = isTv(g);
+    const t = shownTrack(g, this.pending?.track ?? g?.track);
     const cur = g?.queue_position;
     if (g && cur != null && this.queue?.groupId === g.id) this.queue.ensure(Math.max(0, cur - 1), cur + 2);
     const dur = t?.duration_s ?? 0;
@@ -165,7 +168,7 @@ export class NowPlaying extends LitElement {
             style=${this.artDx ? `transform:translateX(${this.artDx}px)` : ""}
             @pointerdown=${this.artDown} @pointermove=${this.artMove} @pointerup=${this.artUp} @pointercancel=${this.artEnd}>
             <div data-slot="prev" aria-hidden="true">${cover(this.pending ? undefined : this.neighbour(-1), "big")}</div>
-            <div data-slot="cur">${cover(t, "big")}</div>
+            <div data-slot="cur">${cover(t, "big", tv ? "tv" : "music")}</div>
             <div data-slot="next" aria-hidden="true">${cover(this.pending ? undefined : this.neighbour(1), "big")}</div>
           </div></div>
           <h2>${t?.title ?? "Nothing playing"}</h2>

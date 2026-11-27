@@ -165,6 +165,8 @@ export class AppRoot extends LitElement {
   /** Why a `#pair=` code from the URL didn't work, for the pairing view. */
   @state() private pairNote = "";
   @state() private sheet: SheetName = "none";
+  /** The queue was opened from the player, so closing it goes back there. */
+  private queueBack = false;
   /** The automation being edited (null: a new one). Kept while the editor animates out. */
   @state() private automation: Automation | null = null;
   /** A template prefilling the editor for a new automation. */
@@ -558,6 +560,8 @@ export class AppRoot extends LitElement {
     const close = () => { this.sheet = "none"; };
     const queue = this.queueFor(id);
     const openQueue = () => { this.sheet = "queue"; };
+    const queueFromPlayer = () => { this.queueBack = true; this.sheet = "queue"; };
+    const closeQueue = () => { this.sheet = this.queueBack ? "player" : "none"; this.queueBack = false; };
     const over = this.over;
     const label = titleOf(this.tab, this.house);
     const spare = this.spareList;
@@ -617,9 +621,9 @@ export class AppRoot extends LitElement {
       <re-install-hint></re-install-hint>
       <re-now-playing ?house=${this.house} ?open=${this.sheet === "player"} .group=${group} .rooms=${rooms} .actions=${this.actions}
         .queue=${queue} .rev=${this.queueRev}
-        @close=${close} @queue=${openQueue}></re-now-playing>
+        @close=${close} @queue=${queueFromPlayer}></re-now-playing>
       <re-queue ?house=${this.house} ?open=${this.sheet === "queue"} .group=${group} .model=${queue} .rev=${this.queueRev} .actions=${this.actions}
-        @close=${close}></re-queue>
+        @close=${closeQueue}></re-queue>
       <re-room-switcher ?house=${this.house} ?open=${this.sheet === "rooms"} .groups=${s ? Object.values(s.groups).sort((a, b) => a.name.localeCompare(b.name)) : []}
         .selected=${id} @close=${close} @group=${() => { this.sheet = "group"; }}
         @select=${(e: CustomEvent<string>) => { this.store?.select(e.detail); close(); }}></re-room-switcher>

@@ -9,7 +9,7 @@ import { type QueueModel, startTimes } from "../queue-model";
 import { parts, shared } from "../shared";
 import { swipeHandlers } from "../swipe";
 import { Ticker } from "../ticker";
-import { cover, formatBadges, playButton } from "./bits";
+import { cover, formatBadges, isTv, playButton, shownTrack } from "./bits";
 import "./scenes-shelf";
 import "./shelf";
 import "./volume";
@@ -159,15 +159,16 @@ export class HouseHome extends LitElement {
     const rooms = Object.values(s.rooms).sort((a, b) => a.name.localeCompare(b.name));
     if (!rooms.length) return html`<p class="empty muted">No speakers found yet. They show up here when the server finds them on the network.</p>`;
     const g = this.group;
+    const t = shownTrack(g, g?.track);
     const pos = g ? progressAt(g, Date.now()) ?? 0 : 0;
     const dur = g?.track?.duration_s ?? 0;
     const playing = rooms.filter((r) => s.groups[r.group_id]?.playback === "playing").length;
     return html`<div class="grid">
       <section class="stage" aria-label="Now playing">
         <div class="coverwrap" data-cover @pointerdown=${this.coverSwipe.down} @pointermove=${this.coverSwipe.move}
-          @pointerup=${this.coverSwipe.up} @pointercancel=${this.coverSwipe.cancel}>${cover(g?.track)}</div>
-        <button class="title" aria-label="Open now playing" @click=${() => this.emit("expand")}>${g?.track?.title ?? "Nothing playing"}</button>
-        <div class="artist" ?data-one=${!!g?.track}>${g?.track ? [g.track.artist, g.track.album].filter(Boolean).join(" · ") : g ? `${g.name} is quiet. Pick something in Search or Library.` : ""}</div>
+          @pointerup=${this.coverSwipe.up} @pointercancel=${this.coverSwipe.cancel}>${cover(t, "", isTv(g) ? "tv" : "music")}</div>
+        <button class="title" aria-label="Open now playing" @click=${() => this.emit("expand")}>${t?.title ?? "Nothing playing"}</button>
+        <div class="artist" ?data-one=${!!t}>${t ? [t.artist, t.album].filter(Boolean).join(" · ") : g ? `${g.name} is quiet. Pick something in Search or Library.` : ""}</div>
         ${formatBadges(g)}
         ${g?.track ? html`
           <div class="bar"><i style="width:${dur ? Math.min(100, (100 * pos) / dur) : 0}%"></i></div>

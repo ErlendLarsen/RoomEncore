@@ -48,3 +48,14 @@ describe("format badges", () => {
     expect(chips(root)).toEqual(["Hi-Res", "Lossless"]);
   });
 });
+
+describe("TV on now playing", () => {
+  it("shows TV as the title, the input format as the artist and a TV icon as the art", async () => {
+    const root = await nowPlaying(group({ audio_format: tv }));
+    expect(root.querySelector("h2")!.textContent).toBe("TV");
+    expect(root.querySelector(".sub")!.textContent).toBe("Dolby Atmos (DD+)");
+    const art = root.querySelector("[data-slot=cur] .art")!;
+    expect(art.querySelector("svg")!.outerHTML).toContain("device-tv");
+    expect(art.querySelector("img")).toBeNull();
+  });
+});

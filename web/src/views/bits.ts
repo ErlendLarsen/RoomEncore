@@ -4,8 +4,14 @@ import type { Group, Track } from "@roomencore/client";
 import { artSrc } from "../art";
 import { icon } from "../icons";
 
-export const cover = (track: Track | null | undefined, cls = "") => html`<div class="art ${cls}">
-  ${icon("music")}${track?.art_url ? keyed(track.art_url, html`<img src=${artSrc(track.art_url)} alt="" decoding="async" data-fade
+export const isTv = (g: Group | null | undefined) => g?.audio_format?.source === "tv";
+
+/** On the TV input: "TV" as the title, the input format as the artist, no art. */
+export const shownTrack = (g: Group | null | undefined, t: Track | null | undefined): Track | null | undefined =>
+  isTv(g) ? { ...(t ?? {}), title: "TV", artist: g!.audio_format!.input_format, album: null, art_url: null } as Track : t;
+
+export const cover = (track: Track | null | undefined, cls = "", glyph: "music" | "tv" = "music") => html`<div class="art ${cls}">
+  ${icon(glyph)}${track?.art_url ? keyed(track.art_url, html`<img src=${artSrc(track.art_url)} alt="" decoding="async" data-fade
     @load=${(e: Event) => (e.target as HTMLElement).setAttribute("data-ready", "")} @error=${(e: Event) => (e.target as HTMLElement).remove()} />`) : ""}
 </div>`;
 
