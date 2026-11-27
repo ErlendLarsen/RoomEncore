@@ -37,10 +37,11 @@ export class HomeView extends LitElement {
     .name:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; border-radius: 6px; }
     .state { font-size: 13px; font-weight: 400; }
     .lk { display: flex; }
-    .gb { all: unset; cursor: pointer; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; --icon: 18px; }
+    .gb { all: unset; cursor: pointer; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; --icon: 18px; }
     .gb:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
     .gb[disabled] { opacity: .4; cursor: default; }
-    .vol { display: grid; grid-template-columns: 1fr 26px auto; align-items: center; gap: var(--s2); }
+    .vol { display: grid; grid-template-columns: 1fr 26px; align-items: center; gap: var(--s2); }
+    .vol:has(.gb) { grid-template-columns: 1fr 26px auto; }
     .vol .n { font-size: 13px; text-align: right; }
     .empty { padding: var(--s5); text-align: center; }
     .next { display: grid; gap: 0; padding: var(--s1) var(--s3); width: 100%; box-sizing: border-box; text-align: left; }
@@ -66,20 +67,21 @@ export class HomeView extends LitElement {
   @property({ attribute: false }) shelves: Shelf[] = [];
   constructor() { super(); new Ticker(this, () => this.group?.playback === "playing" && this.isConnected); }
 
-  @state() private pending = new Set<string>();
+  /** One group change at a time across all tiles, so regroup and ungroup calls never overlap. */
+  @state() private busy = false;
 
   private async toggleGroup(id: string) {
-    if (this.pending.has(id)) return;
-    this.pending = new Set(this.pending).add(id);
+    if (this.busy || this.actions?.groupPending?.()) return;
+    this.busy = true;
     try { await this.actions?.toggleGroup(id); }
-    finally { this.pending = new Set([...this.pending].filter((p) => p !== id)); }
+    finally { this.busy = false; }
   }
 
   private groupButton(r: Speaker) {
     const act = tileGroupAction(this.group, r.id, this.state!);
     if (!act) return nothing;
     const label = act.kind === "link" ? `Add ${r.name} to group` : `Remove ${r.name} from group`;
-    return html`<button class="gb" aria-label=${label} ?disabled=${this.pending.has(r.id)}
+    return html`<button class="gb" aria-label=${label} ?disabled=${this.busy || !!this.actions?.groupPending?.()}
       @click=${() => void this.toggleGroup(r.id)}>${icon(act.kind === "link" ? "plus" : "close")}</button>`;
   }
 

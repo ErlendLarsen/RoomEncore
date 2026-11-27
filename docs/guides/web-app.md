@@ -16,7 +16,6 @@ The app picks its layout from the space it has, its own width and the visible he
 ### Two columns (split and wide)
 
 - **Home tab:** the house (now playing, scenes, speakers, picks) on the left. The queue on the right shows only when you turn it on (see below).
-- **Group button:** each online speaker tile on Home has a **+** (add it to the selected group) or **x** (remove it from the group) at the right of its volume slider. It is hidden on a group of one and while a speaker is offline, and is disabled while the change is sent. After a remove, the app follows the speakers that stay in the group.
 - **Discover, System and Search:** the house stays on the left, the page fills the right. **Library** uses the full width, with no house beside it.
 - The mini player is a bar under the columns with previous, play, next, speakers, queue and volume. Tap the title to open the full player. The bar is absent while nothing is playing. On wide, the Home pane keeps its now-playing card while the bar shows.
 - Each column scrolls on its own.
@@ -44,6 +43,8 @@ The panel card keeps its own House design: one column below 700px of card width,
 - Laptop (1280 × 800) and desktop (1440 × 900): wide.
 
 ## Home
+
+The group button: each online speaker tile on Home has a **+** (add it to the selected group) or **x** (remove it from the group) at the right of its volume slider. It is hidden on a group of one and while a speaker is offline, and is disabled until the change has gone through (all tiles wait together). After a remove, the app follows the speakers that stay in the group.
 
 Home shows a list of sections. Each section is one kind of shelf from one source:
 

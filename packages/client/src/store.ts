@@ -62,6 +62,9 @@ export class HouseholdStore {
     return s;
   }
 
+  /** True while an optimistic overlay under this key is still shown (its call runs, or the server's state is awaited). */
+  isPending(key: string): boolean { return this.overlays.has(key); }
+
   get selectedGroupId(): string | null { return this.selected; }
 
   select(groupId: string): void {
