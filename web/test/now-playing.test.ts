@@ -1,7 +1,9 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import "../src/views/now-playing";
 import type { NowPlaying } from "../src/views/now-playing";
 import { group } from "./fixtures";
+
+afterEach(() => { document.body.replaceChildren(); }); // clears pending timers before teardown
 
 const art = (n: number) => ({ position: n, track: { ...group().track!, title: `t${n}`, art_url: `http://a/${n}.jpg`, uri: `u${n}` } });
 
