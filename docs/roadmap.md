@@ -19,6 +19,7 @@ Each milestone goes brainstorm → spec → plan → TDD → review → release.
 | 8a | Owner requests: House dashboard (8a.2a–c), app refinement (8a.3a–c); 8a.4 spike done | 0.12.0 | PRs #37–#39, #41–#43; spike #40 closed |
 | 9 | M6: party queue, guest page, phone pairing, HA party switch + card | 0.12.0 | PRs #44–#47 |
 | 8a.3d | Layout pass (side pane, wide cap, quiet empty states); Library All + per-service suggestions | 0.12.1 | PR #49 |
+| 8a.3 | PWA layout: shell with four destinations, mini player everywhere, Library chips, Discover/System/Search page, Settings rows, player menu, wide side column, Duo hinge, pop-up backdrop fix | 0.13.0 | PRs #51–#60 |
 
 ## Next
 
