@@ -2,6 +2,11 @@
 
 ## 0.14.0
 
+**New:**
+
+- Home: a link/unlink button on each speaker tile groups or ungroups it in one tap.
+- Discover: Spotify shelves (Made for you, Your mixes, Popular playlists, Charts, New releases, Genres and moods) from the Sonos-linked Spotify.
+
 **Breaking: rooms renamed to speakers.** Change these before updating:
 
 - API: every `/rooms` route is now `/speakers` (for example `POST /api/v1/speakers/{speaker_id}/volume`).
