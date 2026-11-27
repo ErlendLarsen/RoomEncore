@@ -26,7 +26,7 @@ from .sonos_accounts import SonosAccounts
 Notify = Callable[[dict], None]
 FALLBACK = {"type": "notice", "code": "spotify_fallback"}
 
-_DELEGATED = ("search", "library", "item", "children", "home", "discover", "sonos_target",
+_DELEGATED = ("search", "library", "item", "children", "home", "sonos_target",
               "create_playlist", "rename_playlist", "delete_playlist", "add_to_playlist",
               "remove_from_playlist", "reorder_playlist", "save", "unsave")
 
@@ -47,6 +47,13 @@ class SpotifySlot(ProviderBase):
         if self.smapi.status() != "not_connected":
             return self.smapi
         return self.web
+
+    def discover_status(self) -> ProviderStatus:
+        return self.smapi.status()
+
+    async def discover(self):
+        """Discover is Sonos-linked Spotify's only, whether or not the web API is signed in."""
+        return await self.smapi.discover()
 
     def _web_expired(self) -> None:
         if self.smapi.status() == "connected":

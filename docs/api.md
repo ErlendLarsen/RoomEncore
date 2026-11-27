@@ -955,7 +955,7 @@ Errors: `409 provider_not_connected` (unknown or not connected provider).
 
 ### GET /api/v1/music/{provider}/discover
 
-Spotify's own browse shelves for the Discover page: Made for you, Your mixes, Popular playlists, Charts, New releases and Genres and moods. They come from the Spotify account linked in the Sonos app, so they show only while that link is `connected`.
+Spotify's own browse shelves for the Discover page: Made for you, Your mixes, Popular playlists, Charts, New releases and Genres and moods. They come from the Spotify account linked in the Sonos app, so they come from that link even when the Spotify web API is signed in, and show only while it is `connected`.
 
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
@@ -969,7 +969,7 @@ curl -H "Authorization: Bearer $TOKEN" $BASE/music/spotify/discover
 {
   "shelves": [
     {"title": "Charts", "provider": "spotify", "section": "discover",
-     "items": [{"ref": "spotify:playlist:spotify:playlist:37i9dQZEVXbMDoHDwVN2tF", "kind": "playlist",
+     "items": [{"ref": "spotify:playlist:37i9dQZEVXbMDoHDwVN2tF", "kind": "playlist",
                 "title": "Top 50 - Global", "subtitle": "Spotify", "art_url": null,
                 "duration_s": null, "playable": true, "browsable": true, "editable": false,
                 "provider": "spotify"}]}
@@ -977,7 +977,7 @@ curl -H "Authorization: Bearer $TOKEN" $BASE/music/spotify/discover
 }
 ```
 
-The shelf shape is the same as in [`/music/{provider}/home`](#get-apiv1musicproviderhome); `section` is always `discover`. A "Genres and moods" shelf holds `shelf` items: open one with [`/music/items/{ref}/children`](#get-apiv1musicitemsrefchildren). A provider without Discover shelves, a link that is not connected, or a failing menu gives `{"shelves": []}` (a menu that fails is left out of the others).
+The shelf shape is the same as in [`/music/{provider}/home`](#get-apiv1musicproviderhome); `section` is always `discover`. A "Genres and moods" shelf holds `shelf` items: open one with [`/music/items/{ref}/children`](#get-apiv1musicitemsrefchildren). A provider without Discover shelves, a Sonos Spotify link that is not connected, or a root menu that fails gives `{"shelves": []}`; a single menu that fails is left out of the others.
 
 Errors: `409 provider_not_connected` (unknown or not connected provider), `409 provider_auth_expired` (the Sonos Spotify link needs relinking).
 

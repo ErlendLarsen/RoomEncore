@@ -110,9 +110,10 @@ async def service_discover(provider: str, registry: Reg) -> dict:
     fn = getattr(p, "discover", None)
     if fn is None:
         return _shelves([])
-    if p.status() == "needs_reconnect":
+    status = getattr(p, "discover_status", p.status)()
+    if status == "needs_reconnect":
         raise ProviderAuthExpired(f"relink {p.name} in RoomEncore")
-    if p.status() != "connected":
+    if status != "connected":
         return _shelves([])
     try:
         return _shelves([sh for sh in await fn() if sh.items])

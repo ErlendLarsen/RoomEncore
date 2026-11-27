@@ -82,7 +82,7 @@ class SmapiProvider(ProviderBase):
         except ProviderAuthExpired:
             raise
         except Exception:  # noqa: BLE001 - no menu at all is an empty page, not an error
-            log.warning("discover: root menu failed for %s", self.id)
+            log.warning("discover: root menu failed for %s", self.id, exc_info=True)
             return []
         out: list[Shelf] = []
         for title, build in (("Made for you", self._made_for_you), ("Your mixes", self._mixes),
@@ -96,7 +96,7 @@ class SmapiProvider(ProviderBase):
                 self._expired = True
                 raise ProviderAuthExpired(f"relink {self.name} in RoomEncore") from None
             except Exception:  # noqa: BLE001 - one broken menu must not sink the page
-                log.warning("discover: skipped %r shelf for %s", title, self.id)
+                log.warning("discover: skipped %r shelf for %s", title, self.id, exc_info=True)
                 continue
             if items:
                 out.append(Shelf(title, self.id, items[:SHELF], section="discover"))

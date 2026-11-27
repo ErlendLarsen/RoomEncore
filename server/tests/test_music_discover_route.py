@@ -45,6 +45,14 @@ def test_spotify_discover_reaches_smapi(tmp_path, fake, music):
     assert body["shelves"][0]["provider"] == "spotify"
 
 
+def test_discover_uses_smapi_even_when_web_connected(tmp_path, fake, music):
+    sl = slot(Svc())
+    sl.web.status = lambda: "connected"
+    with client(tmp_path, fake, music, sl) as c:
+        body = c.get("/api/v1/music/spotify/discover").json()
+    assert body["shelves"][0]["title"] == "Made for you"
+
+
 def test_provider_without_discover_is_empty(tmp_path, fake, music):
     with client(tmp_path, fake, music, FakeProvider("fake")) as c:
         assert c.get("/api/v1/music/fake/discover").json() == {"shelves": []}
