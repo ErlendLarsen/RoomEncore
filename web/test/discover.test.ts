@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { Group, MediaItem, MusicItem, MusicProvider } from "@roomencore/client";
+import type { Group, MediaItem, MusicItem, MusicProvider, Shelf } from "@roomencore/client";
 import "../src/views/discover-view";
 import type { DiscoverView } from "../src/views/discover-view";
 
@@ -19,6 +19,7 @@ function fake(over: Record<string, unknown> = {}) {
     favorites: vi.fn(async () => [station("1")]),
     providers: vi.fn(async () => [prov("apple", "Apple Music", ["playlists", "stations"])]),
     library: vi.fn(async () => ({ items: [mi("1")], next: null })),
+    discover: vi.fn(async () => []),
     ...over,
   };
 }
@@ -37,6 +38,48 @@ const headings = (el: DiscoverView) => [
 const text = (el: DiscoverView) => el.shadowRoot!.textContent!;
 
 afterEach(() => { document.body.innerHTML = ""; });
+
+const sp = (title: string): Shelf =>
+  ({ title, provider: "spotify", items: [{ ref: "spotify:playlist:x", kind: "playlist", title: "P", playable: true, browsable: true, editable: false, provider: "spotify" }] });
+
+describe("<re-discover> spotify shelves", () => {
+  const provs = vi.fn(async () => [prov("spotify", "Spotify", ["playlists"]), prov("apple", "Apple Music", ["stations"], "not_connected")]);
+
+  it("shows the discover shelves after Radio, in order", async () => {
+    const api = fake({ providers: provs, discover: vi.fn(async () => [sp("Made for you"), sp("Charts")]) });
+    const el = await mount(api);
+    expect(api.discover).toHaveBeenCalledWith("spotify");
+    expect(headings(el)).toEqual(["Radio", "Made for you", "Charts"]);
+  });
+
+  it("puts station shelves before discover shelves", async () => {
+    const api = fake({
+      providers: vi.fn(async () => [prov("spotify", "Spotify", ["playlists"]), prov("apple", "Apple Music", ["stations"])]),
+      discover: vi.fn(async (id: string) => (id === "spotify" ? [sp("Charts")] : [])),
+    });
+    const el = await mount(api);
+    expect(headings(el)).toEqual(["Radio", "Apple Music stations", "Charts"]);
+    const order = [...el.shadowRoot!.querySelectorAll("re-station-shelf, re-shelf")].map((n) => n.localName);
+    expect(order).toEqual(["re-station-shelf", "re-shelf", "re-shelf"]);
+  });
+
+  it("a rejected discover still shows Radio", async () => {
+    const el = await mount(fake({ providers: provs, discover: vi.fn(async () => { throw new Error("409"); }) }));
+    expect(headings(el)).toEqual(["Radio"]);
+    expect(text(el)).not.toContain("Couldn't load Discover");
+  });
+
+  it("does not ask a disconnected provider", async () => {
+    const api = fake({ providers: vi.fn(async () => [prov("spotify", "Spotify", [], "not_connected")]) });
+    await mount(api);
+    expect(api.discover).not.toHaveBeenCalled();
+  });
+
+  it("the empty state does not say radio only", async () => {
+    const el = await mount(fake({ favorites: vi.fn(async () => []), providers: vi.fn(async () => []) }));
+    expect(text(el)).toContain("Nothing to discover yet. Link a music service to see what's on it here.");
+  });
+});
 
 describe("<re-discover>", () => {
   it("shows radio and service stations in order", async () => {

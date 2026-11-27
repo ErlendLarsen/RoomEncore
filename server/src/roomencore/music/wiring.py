@@ -12,7 +12,7 @@ from typing import Any
 
 from .accounts import AccountStore
 from .connect import Build
-from .model import PlayTarget, ProviderStatus
+from .model import PlayTarget, ProviderStatus, parse_ref
 from .providers.apple.client import AppleClient
 from .providers.apple.devtoken import DevToken
 from .providers.apple.provider import AppleProvider
@@ -26,7 +26,7 @@ from .sonos_accounts import SonosAccounts
 Notify = Callable[[dict], None]
 FALLBACK = {"type": "notice", "code": "spotify_fallback"}
 
-_DELEGATED = ("search", "library", "item", "children", "home", "sonos_target",
+_DELEGATED = ("search", "library", "item", "home", "sonos_target",
               "create_playlist", "rename_playlist", "delete_playlist", "add_to_playlist",
               "remove_from_playlist", "reorder_playlist", "save", "unsave")
 
@@ -47,6 +47,18 @@ class SpotifySlot(ProviderBase):
         if self.smapi.status() != "not_connected":
             return self.smapi
         return self.web
+
+    async def children(self, ref: str, cursor: str | None = None):
+        """Discover's genre tiles (`shelf` refs) always browse the Sonos-linked Spotify."""
+        target = self.smapi if parse_ref(ref)[1] == "shelf" else self._active()
+        return await target.children(ref, cursor)
+
+    def discover_status(self) -> ProviderStatus:
+        return self.smapi.status()
+
+    async def discover(self):
+        """Discover is Sonos-linked Spotify's only, whether or not the web API is signed in."""
+        return await self.smapi.discover()
 
     def _web_expired(self) -> None:
         if self.smapi.status() == "connected":

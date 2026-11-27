@@ -953,6 +953,34 @@ The shelf fields are the same as in [`/music/home`](#get-apiv1musichome). A serv
 
 Errors: `409 provider_not_connected` (unknown or not connected provider).
 
+### GET /api/v1/music/{provider}/discover
+
+Spotify's own browse shelves for the Discover page: Made for you, Your mixes, Popular playlists, Charts, New releases and Genres and moods. They come from the Spotify account linked in the Sonos app, so they come from that link even when the Spotify web API is signed in, and show only while it is `connected`.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `provider` | string (path) | yes | Provider id, `spotify`. |
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" $BASE/music/spotify/discover
+```
+
+```json
+{
+  "shelves": [
+    {"title": "Charts", "provider": "spotify", "section": "discover",
+     "items": [{"ref": "spotify:playlist:spotify:playlist:37i9dQZEVXbMDoHDwVN2tF", "kind": "playlist",
+                "title": "Top 50 - Global", "subtitle": "Spotify", "art_url": null,
+                "duration_s": null, "playable": true, "browsable": true, "editable": false,
+                "provider": "spotify"}]}
+  ]
+}
+```
+
+The shelf shape is the same as in [`/music/{provider}/home`](#get-apiv1musicproviderhome); `section` is always `discover`. Refs from the Sonos link embed the full Spotify URI as their id, so they look like `spotify:playlist:spotify:playlist:<id>`. A "Genres and moods" shelf holds `shelf` items: open one with [`/music/items/{ref}/children`](#get-apiv1musicitemsrefchildren). A provider without Discover shelves, a Sonos Spotify link that is not connected, or a root menu that fails gives `{"shelves": []}`; a single menu that fails is left out of the others.
+
+Errors: `409 provider_not_connected` (unknown or not connected provider), `409 provider_auth_expired` (the Sonos Spotify link needs relinking).
+
 ### GET /api/v1/music/items/{ref}
 
 One item.
@@ -975,7 +1003,7 @@ Errors: `400 invalid_request` (bad ref), `400 not_supported`, `409 provider_not_
 
 ### GET /api/v1/music/items/{ref}/children
 
-The items inside an item: an album's tracks, a playlist's entries, an artist's albums. Playlist entries carry an `entry_id` for [removing](#delete-apiv1musicplaylistsrefitems) and [reordering](#put-apiv1musicplaylistsreforder).
+The items inside an item: an album's tracks, a playlist's entries, an artist's albums. Playlist entries carry an `entry_id` for [removing](#delete-apiv1musicplaylistsrefitems) and [reordering](#put-apiv1musicplaylistsreforder). `shelf` refs (the Genres and moods tiles on [Discover](#get-apiv1musicproviderdiscover)) are accepted too and always browse the Sonos-linked Spotify, even when the Spotify web API is signed in.
 
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |

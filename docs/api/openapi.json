@@ -3413,6 +3413,47 @@
         "summary": "Complete Link"
       }
     },
+    "/api/v1/music/{provider}/discover": {
+      "get": {
+        "operationId": "service_discover_api_v1_music__provider__discover_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "provider",
+            "required": true,
+            "schema": {
+              "title": "Provider",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Service Discover Api V1 Music  Provider  Discover Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Service Discover"
+      }
+    },
     "/api/v1/music/{provider}/home": {
       "get": {
         "operationId": "service_home_api_v1_music__provider__home_get",

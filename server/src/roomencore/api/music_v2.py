@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, Query, Request, Response
 from pydantic import BaseModel, Field
 
 from roomencore.api.deps import get_editor, get_factory, get_registry
-from roomencore.errors import InvalidRequest, NotSupported
+from roomencore.errors import InvalidRequest, NotSupported, ProviderAuthExpired
 from roomencore.history.shelves import local_shelves
 from roomencore.music.connect import ProviderFactory
 from roomencore.music.home import build_home, provider_home
@@ -102,6 +102,26 @@ def _shelves(shelves: list[Shelf]) -> dict:
 @router.get("/music/{provider}/home")
 async def service_home(provider: str, registry: Reg) -> dict:
     return _shelves(await provider_home(registry.get(provider)))
+
+
+@router.get("/music/{provider}/discover")
+async def service_discover(provider: str, registry: Reg) -> dict:
+    p = registry.get(provider)
+    fn = getattr(p, "discover", None)
+    if fn is None:
+        return _shelves([])
+    status = getattr(p, "discover_status", p.status)()
+    if status == "needs_reconnect":
+        raise ProviderAuthExpired(f"relink {p.name} in RoomEncore")
+    if status != "connected":
+        return _shelves([])
+    try:
+        return _shelves([sh for sh in await fn() if sh.items])
+    except ProviderAuthExpired:
+        raise
+    except Exception:  # noqa: BLE001 - discover is a bonus page, never a 500
+        logger.exception("discover failed for %s", provider)
+        return _shelves([])
 
 
 @router.get("/music/items/{ref:path}/children")

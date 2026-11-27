@@ -6,17 +6,21 @@ from the Sonos uri SoCo builds for it.
 """
 from __future__ import annotations
 
+import logging
 from typing import Any
 
-from ...errors import InvalidRequest, NeedsLink, ProviderAuthExpired
-from ..model import Capability, Item, Page, PlayTarget, ProviderStatus, make_ref, parse_ref
+from ...errors import InvalidRequest, NeedsLink, NotSupported, ProviderAuthExpired
+from ..model import Capability, Item, Page, PlayTarget, ProviderStatus, Shelf, make_ref, parse_ref
 from .base import ProviderBase
 from .smapi_library import LIBRARY_KINDS, library_root, match_library
 from .spotify_sonos import SPOTIFY_SID, spotify_ref_for_uri, spotify_target, spotify_uri_in
 
+log = logging.getLogger(__name__)
 _SEARCHABLE = ("track", "album", "playlist")
 _ITEM_KIND = {"playlists": "playlist", "albums": "album", "tracks": "track"}
 PAGE = 50
+SHELF = 20  # items per Discover shelf
+SPOTIFY_MADE = "37i9dQZ"  # playlist ids Spotify itself makes (mixes, Discover Weekly)
 
 
 class SmapiProvider(ProviderBase):
@@ -69,6 +73,86 @@ class SmapiProvider(ProviderBase):
             raise ProviderAuthExpired(f"relink {self.name} in RoomEncore") from None
         self._expired = False
         items = [i for i in map(self._item, found) if i and i.kind == _ITEM_KIND[kind]]
+        return Page(items, str(index + PAGE) if raw >= PAGE else None)
+
+    async def discover(self) -> list[Shelf]:
+        """Spotify's own shelves, each built on its own: a failing one is skipped."""
+        try:
+            root = {cid: cid for cid, _ in await self._guard(self.service.containers("root"))}
+        except ProviderAuthExpired:
+            raise
+        except Exception:  # noqa: BLE001 - no menu at all is an empty page, not an error
+            log.warning("discover: root menu failed for %s", self.id, exc_info=True)
+            return []
+        out: list[Shelf] = []
+        for title, build in (("Made for you", self._made_for_you), ("Your mixes", self._mixes),
+                             ("Popular playlists", lambda r: self._menu(r, "featured_pls")),
+                             ("Charts", lambda r: self._menu(r, "charts")),
+                             ("New releases", lambda r: self._menu(r, "new_releases")),
+                             ("Genres and moods", self._genres)):
+            try:
+                items = await build(root)
+            except NeedsLink:
+                self._expired = True
+                raise ProviderAuthExpired(f"relink {self.name} in RoomEncore") from None
+            except Exception:  # noqa: BLE001 - one broken menu must not sink the page
+                log.warning("discover: skipped %r shelf for %s", title, self.id, exc_info=True)
+                continue
+            if items:
+                out.append(Shelf(title, self.id, items[:SHELF], section="discover"))
+        self._expired = False
+        return out
+
+    async def _guard(self, call):
+        try:
+            return await call
+        except NeedsLink:
+            self._expired = True
+            raise ProviderAuthExpired(f"relink {self.name} in RoomEncore") from None
+
+    async def _items(self, cid: str, count: int = SHELF) -> list[Item]:
+        found, _ = await self.service.browse(cid, 0, count)
+        return [i for i in map(self._item, found) if i]
+
+    async def _menu(self, root: dict[str, str], key: str) -> list[Item]:
+        return await self._items(root[key]) if key in root else []
+
+    async def _genre_containers(self, root: dict[str, str]) -> list[tuple[str, str]]:
+        if "genres_and_moods" not in root:
+            return []
+        return await self.service.containers(root["genres_and_moods"])
+
+    async def _made_for_you(self, root: dict[str, str]) -> list[Item]:
+        for cid, title in await self._genre_containers(root):
+            if title.strip().lower() == "discover":
+                return await self._items(cid)
+        return []
+
+    async def _mixes(self, root: dict[str, str]) -> list[Item]:
+        if "yourmusic_root" not in root:
+            return []
+        for cid, title in await self.service.containers(root["yourmusic_root"]):
+            if cid == "playlists" or title.strip().lower() == "playlists":
+                mine = await self._items(cid, PAGE)
+                return [i for i in mine if i.ref.rsplit(":", 1)[-1].startswith(SPOTIFY_MADE)]
+        return []
+
+    async def _genres(self, root: dict[str, str]) -> list[Item]:
+        return [Item(ref=make_ref(self.id, "shelf", cid), kind="shelf", title=title,
+                     playable=False, browsable=True, provider=self.id)
+                for cid, title in await self._genre_containers(root)
+                if title.strip().lower() != "discover"]
+
+    async def children(self, ref: str, cursor: str | None = None) -> Page:
+        _, kind, cid = parse_ref(ref)
+        if kind != "shelf":
+            raise NotSupported(f"{self.name} {kind} has no children")
+        if cursor is not None and not cursor.isdigit():
+            raise InvalidRequest("bad cursor")
+        index = int(cursor or 0)
+        found, raw = await self._guard(self.service.browse(cid, index, PAGE))
+        self._expired = False
+        items = [i for i in map(self._item, found) if i]
         return Page(items, str(index + PAGE) if raw >= PAGE else None)
 
     async def _containers(self) -> dict[str, str]:

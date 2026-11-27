@@ -9,7 +9,7 @@ import "./row-group";
 import "./shelf";
 import "./station-shelf";
 
-/** Discover: radio stations and each linked service's stations, plus a way to the music services.
+/** Discover: radio stations, each linked service's stations and discover shelves, plus a way to the music services.
  *  Home's sections and Library All's shelves are not repeated here.
  *  Fires `browse-services`; shelves bubble `toast` and `open`. */
 @customElement("re-discover")
@@ -23,7 +23,7 @@ export class DiscoverView extends LitElement {
     .btn { padding: 0 var(--s4); border-radius: 999px; background: var(--glass); }
   `];
 
-  @property({ attribute: false }) api: Pick<ApiClient, "favorites" | "providers" | "library"> | null = null;
+  @property({ attribute: false }) api: Pick<ApiClient, "favorites" | "providers" | "library" | "discover"> | null = null;
   @property({ attribute: false }) group: Group | null = null;
   @property({ attribute: false }) actions: Pick<Actions, "playItem" | "playRef"> | null = null;
   @property({ type: Number }) rev = 0;
@@ -48,14 +48,20 @@ export class DiscoverView extends LitElement {
     const [fav, provs] = await Promise.allSettled([api.favorites(), api.providers()]);
     const stationProviders: MusicProvider[] = provs.status === "fulfilled"
       ? provs.value.filter((p) => p.status === "connected" && p.library_kinds.includes("stations")) : [];
-    const pages = await Promise.allSettled(stationProviders.map((p) => api.library(p.id, "stations")));
+    const connected = provs.status === "fulfilled" ? provs.value.filter((p) => p.status === "connected") : [];
+    const [pages, found] = await Promise.all([
+      Promise.allSettled(stationProviders.map((p) => api.library(p.id, "stations"))),
+      Promise.allSettled(connected.map((p) => api.discover(p.id)))]);
     if (mine !== this.seq || !this.isConnected) return;
     this.radio = fav.status === "fulfilled" ? splitFavourites(fav.value).stations : [];
-    this.shelves = stationProviders.flatMap((p, i): Shelf[] => {
+    const stations = stationProviders.flatMap((p, i): Shelf[] => {
       const page = pages[i]!;
       return page.status === "fulfilled" && page.value.items.length
         ? [{ title: `${p.name} stations`, provider: p.id, items: page.value.items }] : [];
     });
+    // A provider whose discover fails (e.g. needs relinking) just has no shelves; Radio and the rest stay.
+    const discovered = found.flatMap((r) => (r.status === "fulfilled" ? r.value.filter((s) => s.items.length) : []));
+    this.shelves = [...stations, ...discovered];
     this.failed = fav.status === "rejected" && provs.status === "rejected";
     this.loading = false;
   }
@@ -76,7 +82,7 @@ export class DiscoverView extends LitElement {
     }
     const g = this.group?.id ?? null;
     if (!this.radio.length && !this.shelves.length) {
-      return html`<div class="empty"><p>Nothing to discover yet. Link a music service to see stations here.</p>
+      return html`<div class="empty"><p>Nothing to discover yet. Link a music service to see what's on it here.</p>
         <button class="btn" @click=${() => this.browse()}>Music services</button></div>`;
     }
     return html`<div class="sections">

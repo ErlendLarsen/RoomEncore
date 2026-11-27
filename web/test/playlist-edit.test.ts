@@ -103,3 +103,29 @@ describe("<re-music-detail>", () => {
     expect(q(el, ".done")).toBeNull();
   });
 });
+
+describe("<re-music-detail> genre shelf", () => {
+  const genre: MusicItem = { ref: "spotify:shelf:pop", kind: "shelf", title: "Pop", playable: false, browsable: true, editable: false, provider: "spotify" };
+  const mount = async (a: Record<string, unknown>) => {
+    const el = document.createElement("re-music-detail") as MusicDetailView;
+    el.api = a as never; el.actions = { playRef: vi.fn() } as never; el.group = group; el.item = genre;
+    document.body.append(el);
+    await flush(el);
+    return el;
+  };
+
+  it("opens through children without asking item, which a shelf does not support", async () => {
+    const a = api({ item: vi.fn(async () => { throw new ApiError(501, "not_supported", "no"); }) });
+    const el = await mount(a);
+    expect(a.item).not.toHaveBeenCalled();
+    expect(a.children).toHaveBeenCalledWith("spotify:shelf:pop", undefined);
+    expect(qa(el, "re-media-row").length).toBe(3);
+    expect(el.shadowRoot!.textContent).toContain("Pop");
+    expect(q(el, ".primary")).toBeNull();
+  });
+
+  it("an empty category shows the empty state", async () => {
+    const el = await mount(api({ children: vi.fn(async () => ({ items: [], next: null })) }));
+    expect(el.shadowRoot!.textContent).toContain("Nothing here yet.");
+  });
+});

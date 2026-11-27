@@ -16,6 +16,13 @@ describe("music API", () => {
     expect(f.calls[0]!.url).toBe("http://h/api/v1/music/items/fake%3Aalbum%3Aa/children?cursor=50");
   });
 
+  it("loads one provider's discover shelves", async () => {
+    const shelves = [{ title: "Charts", provider: "spotify", items: [] }];
+    const f = fakeFetch([{ status: 200, body: { shelves } }]);
+    expect(await new ApiClient("http://h", "t", f.fn).discover("spotify")).toEqual(shelves);
+    expect(f.calls[0]!.url).toBe("http://h/api/v1/music/spotify/discover");
+  });
+
   it("plays a ref with context and start", async () => {
     const f = fakeFetch([{ status: 202, body: { accepted: true } }]);
     await new ApiClient("http://h", "t", f.fn)
