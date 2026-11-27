@@ -41,6 +41,7 @@ import { artSrc, setArtToken } from "./art";
 import { QueueModel } from "./queue-model";
 import { dockClearance, watchHeight } from "./measure";
 import { SearchModel } from "./search-model";
+import { loadAppearance, type Appearance, type Background } from "./appearance";
 import { watchLayout, type Layout } from "./device-layout";
 import { layoutStyles } from "./layout-styles";
 
@@ -89,9 +90,9 @@ export class AppRoot extends LitElement {
        round rail buttons, and only opacity/transform transitions (iPad 6). */
     /* No live blur anywhere in House mode: sheets and panels get a near-opaque fill (inherits into every view). */
     :host([house]) { --blur: none; --glass: rgb(22 28 38 / .97); }
-    :host([house]) .ambient { inset: 0; filter: none; transition: none;
+    :host([house]) .ambient, :host([backdrop="plain"]) .ambient { inset: 0; filter: none; transition: none;
       background: radial-gradient(60% 55% at 22% 18%, rgb(var(--art) / .5) 0%, rgb(var(--art) / .14) 55%, transparent 100%); }
-    :host([house]) .ambient img { display: none; }
+    :host([house]) .ambient img, :host([backdrop="plain"]) .ambient img { display: none; }
     :host([house]) main { padding-top: var(--s3); }
     :host([house]) .push { scrollbar-width: none; }
     :host([house]) .push::-webkit-scrollbar { display: none; }
@@ -134,6 +135,8 @@ export class AppRoot extends LitElement {
   @property({ type: Boolean }) embedded = false;
   /** The House dashboard's look: stage view on the first tab ("Playing"), round rail, glow. Set by the HA card. */
   @property({ type: Boolean, reflect: true }) house = false;
+  /** The per-device Background setting; null (no attribute) in House mode, which ignores it. */
+  @property({ reflect: true }) backdrop: Background | null = null;
   /** The device class, measured from the app's own size (decision 128). Split and wide show two panes outside House mode. */
   @property({ reflect: true }) layout: Layout = "phone";
   private stopLayout: (() => void) | null = null;
@@ -182,9 +185,11 @@ export class AppRoot extends LitElement {
   connectedCallback() {
     super.connectedCallback();
     this.addEventListener("more", this.onMore);
+    this.addEventListener("appearance-change", this.onAppearance);
     this.addEventListener("playing-more", this.onPlayingMore);
     this.addEventListener("playlist-add", this.onPlaylistAdd);
     this.stopLayout ??= watchLayout(this, (l) => { this.layout = l; });
+    this.backdrop = this.house ? null : loadAppearance().background;
     if (this.embedded) return;
     if (location.pathname.endsWith("/party")) { this.guest = true; return; }
     const code = readPairCode(location, history);
@@ -209,6 +214,7 @@ export class AppRoot extends LitElement {
   disconnectedCallback() {
     super.disconnectedCallback();
     this.removeEventListener("more", this.onMore);
+    this.removeEventListener("appearance-change", this.onAppearance);
     this.removeEventListener("playing-more", this.onPlayingMore);
     this.removeEventListener("playlist-add", this.onPlaylistAdd);
     this.stopDock?.(); this.stopHead?.(); this.stopLayout?.();
@@ -336,6 +342,10 @@ export class AppRoot extends LitElement {
   }
 
   private providersP: Promise<MusicProvider[]> | null = null;
+
+  private onAppearance = (e: Event) => {
+    if (!this.house) this.backdrop = (e as CustomEvent<Appearance>).detail.background;
+  };
 
   private onMore = (e: Event) => {
     const it = (e as CustomEvent<MediaItem | MusicItem>).detail;

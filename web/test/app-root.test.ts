@@ -3,6 +3,7 @@ import type { StoreEvent } from "@roomencore/client";
 import "../src/app-root";
 import type { AppRoot } from "../src/app-root";
 import { TOKEN_KEY } from "../src/pairing";
+import { APPEARANCE_KEY } from "../src/appearance";
 
 function fakeStore() {
   let listener: (e: StoreEvent) => void = () => {};
@@ -142,5 +143,51 @@ describe("<re-app>", () => {
     const view = el.shadowRoot!.querySelector("re-pairing") as HTMLElement & { notice: string };
     expect(view.notice).toContain("wrong or has expired");
     vi.unstubAllGlobals();
+  });
+});
+
+describe("<re-app> backdrop", () => {
+  const css = () => (customElements.get("re-app") as unknown as { styles: { cssText: string }[] }).styles.map((s) => s.cssText).join("\n");
+
+  it("reflects artwork by default and plain when stored", async () => {
+    expect((await mount()).getAttribute("backdrop")).toBe("artwork");
+    document.body.innerHTML = "";
+    localStorage.setItem(APPEARANCE_KEY, '{"background":"plain"}');
+    expect((await mount()).getAttribute("backdrop")).toBe("plain");
+  });
+
+  it("follows appearance-change from Settings", async () => {
+    const el = await mount();
+    el.dispatchEvent(new CustomEvent("appearance-change", { detail: { background: "plain" }, bubbles: true, composed: true }));
+    await el.updateComplete;
+    expect(el.getAttribute("backdrop")).toBe("plain");
+  });
+
+  it("the HA panel (house) ignores the setting", async () => {
+    localStorage.setItem(APPEARANCE_KEY, '{"background":"plain"}');
+    const el = document.createElement("re-app") as AppRoot;
+    el.embedded = true; el.house = true;
+    document.body.append(el); await el.updateComplete;
+    el.dispatchEvent(new CustomEvent("appearance-change", { detail: { background: "plain" } }));
+    await el.updateComplete;
+    expect(el.hasAttribute("backdrop")).toBe(false);
+  });
+
+  it("plain uses house's flat backdrop but keeps glass blur", () => {
+    expect(css()).toMatch(/:host\(\[backdrop="?plain"?\]\) \.ambient[^{]*\{[^}]*inset: 0;[^}]*filter: none/);
+    expect(css()).toMatch(/:host\(\[backdrop="?plain"?\]\) \.ambient img[^{]*\{[^}]*display: none/);
+    expect(css()).not.toMatch(/:host\(\[backdrop="?plain"?\]\)[^{.]*\{[^}]*--blur/);
+  });
+
+  it("plain keeps the backdrop a fixed child of the shadow root outside the stage while a sheet is open", async () => {
+    localStorage.setItem(APPEARANCE_KEY, '{"background":"plain"}');
+    localStorage.setItem(TOKEN_KEY, "t");
+    const el = await mount();
+    el.attach(fakeStore() as never);
+    (el as unknown as { sheet: string }).sheet = "player";
+    await el.updateComplete;
+    const amb = el.shadowRoot!.querySelector(".ambient")!;
+    expect(amb.parentNode).toBe(el.shadowRoot);
+    expect(amb.closest(".stage")).toBeNull();
   });
 });
