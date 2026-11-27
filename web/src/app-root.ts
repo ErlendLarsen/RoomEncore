@@ -151,6 +151,7 @@ export class AppRoot extends LitElement {
   private stopLayout: (() => void) | null = null;
   /** The wide layout has room for the third column (1280px or more). */
   @state() private spare = false;
+  @state() private queueOpen = false;
   @state() private side: Side = "favourites";
   @state() private favs: MediaItem[] = [];
   private favsState: "idle" | "loading" | "done" | "failed" = "idle";
@@ -207,6 +208,7 @@ export class AppRoot extends LitElement {
     this.stopLayout ??= watchLayout(this, (l, sp) => { this.layout = l; this.spare = sp; });
     this.backdrop = this.house ? null : loadAppearance().background;
     this.side = loadAppearance().side;
+    this.queueOpen = loadAppearance().queue;
     if (this.embedded) return;
     if (location.pathname.endsWith("/party")) { this.guest = true; return; }
     const code = readPairCode(location, history);
@@ -560,23 +562,29 @@ export class AppRoot extends LitElement {
     const label = titleOf(this.tab, this.house);
     const spare = this.spareList;
     const showSpare = this.panes && this.spare && spare.items.length > 0;
+    const home = this.tab === "home";
+    const solo = this.panes && (home ? !this.queueOpen : this.tab === "books");
+    const hasSearch = !this.house && this.layout !== "wide";
+    const hasToggle = this.panes && home;
+    const toggleQueue = () => { this.queueOpen = !this.queueOpen; saveAppearance({ queue: this.queueOpen }); };
     return html`
       <div class="ambient">${art ? html`<img src=${artSrc(art)} alt="" />` : nothing}</div>
       <div class="stage" ?data-back=${over} ?inert=${over || !!this.pushed || this.searching}>
         <header>
           ${statusCorner(group?.name, connState(this.offline), () => { this.sheet = "rooms"; })}
           ${this.house && this.tab !== "home" ? html`<h1>${label}</h1>` : nothing}
-          ${!this.house && this.layout !== "wide" ? html`<button class="gear glass" data-open-search aria-label="Search" @click=${() => this.openSearch()}>${icon("search")}</button>` : nothing}
-          ${this.embedded ? nothing : html`<button class="gear glass" aria-label="Settings" @click=${() => { this.sheet = "settings"; }}>${icon("settings")}</button>`}
+          ${hasSearch ? html`<button class="gear glass lead" data-open-search aria-label="Search" @click=${() => this.openSearch()}>${icon("search")}</button>` : nothing}
+          ${hasToggle ? html`<button class=${hasSearch ? "gear glass after" : "gear glass lead"} data-queue-toggle aria-label=${this.queueOpen ? "Hide queue" : "Show queue"} aria-pressed=${this.queueOpen ? "true" : "false"} @click=${toggleQueue}>${icon("queue")}</button>` : nothing}
+          ${this.embedded ? nothing : html`<button class=${this.house ? "gear glass" : hasSearch || hasToggle ? "gear glass after" : "gear glass lead"} aria-label="Settings" @click=${() => { this.sheet = "settings"; }}>${icon("settings")}</button>`}
         </header>
         <main @open=${this.onOpen} @browse-services=${() => { this.sheet = "services"; }}
           @open-sheet=${(e: CustomEvent<SheetName>) => { this.sheet = e.detail; }}
           @link-service=${() => { this.sheet = "accounts"; }} @services=${() => { this.sheet = "accounts"; }}>
-          ${this.panes ? html`<div class="panes" ?data-spare=${showSpare}>
-              <section class="pane side">${this.homeView(s, group, queue, openQueue)}</section>
-              <section class="pane main">${this.tab === "home"
+          ${this.panes ? html`<div class="panes" ?data-spare=${showSpare} ?data-solo=${solo}>
+              ${this.tab === "books" ? nothing : html`<section class="pane side">${this.homeView(s, group, queue, openQueue)}</section>`}
+              ${home && solo ? nothing : html`<section class="pane main">${home
                 ? html`<re-queue inline open .group=${group} .model=${queue} .rev=${this.queueRev} .actions=${this.actions}></re-queue>`
-                : html`<h1>${label}</h1>${this.tabView(group)}`}</section>
+                : html`<h1>${label}</h1>${this.tabView(group)}`}</section>`}
               ${showSpare ? html`<section class="pane spare" aria-label=${spare.title}>
                 <re-spare-column .heading=${spare.title} .items=${spare.items} .group=${group} .actions=${this.actions}
                   @toast=${(e: CustomEvent<string>) => this.say(e.detail)}></re-spare-column></section>` : nothing}</div>`

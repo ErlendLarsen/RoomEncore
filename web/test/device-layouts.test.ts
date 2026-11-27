@@ -3,7 +3,7 @@ import "../src/app-root";
 import type { AppRoot } from "../src/app-root";
 import type { MediaItem } from "@roomencore/client";
 import { layoutStyles } from "../src/layout-styles";
-import { loadAppearance } from "../src/appearance";
+import { loadAppearance, APPEARANCE_KEY } from "../src/appearance";
 import { household, storeWith } from "./fixtures";
 
 class Fake {
@@ -24,7 +24,7 @@ beforeEach(() => {
     return (this.localName === "re-app" ? { ...size, top: 0, bottom: size.height } : { width: 0, height: 0, top: 0, bottom: 0 }) as DOMRect;
   });
 });
-afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); document.body.innerHTML = ""; });
+afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); document.body.innerHTML = ""; localStorage.clear(); });
 
 async function mount(width: number, height: number, house = false, api: unknown = null) {
   size = { width, height };
@@ -39,7 +39,7 @@ async function mount(width: number, height: number, house = false, api: unknown 
 
 const $ = (el: AppRoot, s: string) => el.shadowRoot!.querySelector(s);
 const tab = async (el: AppRoot, i: number) => {
-  (el.shadowRoot!.querySelectorAll("nav button")[i] as HTMLElement).click();
+  (el.shadowRoot!.querySelectorAll("nav button:not([data-open-search])")[i] as HTMLElement).click();
   await el.updateComplete;
 };
 
@@ -69,14 +69,16 @@ describe("re-app device layouts", () => {
   });
 
   it("split: Home beside the inline queue, then beside the tab", async () => {
+    localStorage.setItem(APPEARANCE_KEY, '{"queue":true}');
     const el = await mount(669, 951);
     expect($(el, ".pane.side re-home")).not.toBeNull();
     expect($(el, ".pane.main re-queue[inline]")).not.toBeNull();
-    await tab(el, 1);
-    expect($(el, ".pane.side re-home")).not.toBeNull();
-    expect($(el, ".pane.main re-library")).not.toBeNull();
     await tab(el, 2);
+    expect($(el, ".pane.side re-home")).not.toBeNull();
     expect($(el, ".pane.main re-discover")).not.toBeNull();
+    await tab(el, 1);
+    expect($(el, ".pane.side")).toBeNull();
+    expect($(el, ".pane.main re-library")).not.toBeNull();
   });
 
   it("split: the bar shows under the panes", async () => {
@@ -85,6 +87,7 @@ describe("re-app device layouts", () => {
   });
 
   it("wide: the bar shows; the Home pane keeps its card", async () => {
+    localStorage.setItem(APPEARANCE_KEY, '{"queue":true}');
     const el = await mount(1440, 900);
     expect($(el, ".pane.side re-home")).not.toBeNull();
     expect($(el, ".pane.main re-queue[inline]")).not.toBeNull();
@@ -104,6 +107,76 @@ describe("re-app device layouts", () => {
     const el = await mount(669, 951);
     el.remove();
     for (const o of Fake.all) expect(o.disconnect).toHaveBeenCalled();
+  });
+});
+
+describe("queue toggle", () => {
+  afterEach(() => { localStorage.clear(); vi.restoreAllMocks(); });
+  const toggle = (el: AppRoot) => $(el, "header [data-queue-toggle]") as HTMLElement | null;
+  const click = async (el: AppRoot) => { toggle(el)!.click(); await el.updateComplete; };
+
+  it.each([[669, 951], [1440, 900]])("%i: Home hides the queue by default", async (w, h) => {
+    const el = await mount(w, h);
+    expect($(el, ".panes[data-solo]")).not.toBeNull();
+    expect($(el, "re-queue[inline]")).toBeNull();
+    expect($(el, ".pane.side")).not.toBeNull();
+    expect(toggle(el)!.getAttribute("aria-label")).toBe("Show queue");
+    expect(toggle(el)!.getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it.each([[669, 951], [1440, 900]])("%i: toggle sits before Settings and the first right-hand button has margin-left auto", async (w, h) => {
+    const el = await mount(w, h);
+    const btns = [...el.shadowRoot!.querySelectorAll<HTMLElement>("header button.gear")];
+    const names = btns.map((b) => b.hasAttribute("data-open-search") ? "search" : b.hasAttribute("data-queue-toggle") ? "queue" : "settings");
+    expect(names).toEqual(w < 1000 ? ["search", "queue", "settings"] : ["queue", "settings"]);
+    expect(getComputedStyle(btns[0]!).marginLeft).toBe("auto");
+    expect(getComputedStyle(btns[1]!).marginLeft).not.toBe("auto");
+  });
+
+  it("only on Home, and never in House mode or on phone", async () => {
+    const el = await mount(669, 951);
+    await tab(el, 1);
+    expect(toggle(el)).toBeNull();
+    document.body.innerHTML = "";
+    expect(toggle(await mount(402, 874))).toBeNull();
+    document.body.innerHTML = "";
+    expect(toggle(await mount(1440, 900, true))).toBeNull();
+  });
+
+  it("click shows the inline queue and remembers it", async () => {
+    const el = await mount(1440, 900);
+    await click(el);
+    expect($(el, "re-queue[inline]")).not.toBeNull();
+    expect($(el, ".panes[data-solo]")).toBeNull();
+    expect(toggle(el)!.getAttribute("aria-pressed")).toBe("true");
+    expect(loadAppearance().queue).toBe(true);
+    document.body.innerHTML = "";
+    expect($(await mount(1440, 900), "re-queue[inline]")).not.toBeNull();
+  });
+
+  it("Library is full width without the Home pane; Discover keeps it", async () => {
+    const el = await mount(1440, 900);
+    await tab(el, 1);
+    expect($(el, ".pane.side")).toBeNull();
+    expect($(el, ".panes[data-solo]")).not.toBeNull();
+    await tab(el, 2);
+    expect($(el, ".pane.side")).not.toBeNull();
+    expect($(el, ".panes[data-solo]")).toBeNull();
+  });
+
+  it("works when storage throws", async () => {
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => { throw new Error("denied"); });
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("denied"); });
+    const el = await mount(1440, 900);
+    expect($(el, "re-queue[inline]")).toBeNull();
+    await click(el);
+    expect($(el, "re-queue[inline]")).not.toBeNull();
+  });
+
+  it("styles the solo grid", () => {
+    const css = layoutStyles.cssText.replace(/\s+/g, " ");
+    expect(css).toMatch(/\.panes\[data-solo\]\s*\{[^}]*minmax\(0, 1fr\)/);
+    expect(css).toMatch(/\.panes\[data-solo\]\[data-spare\]\s*\{[^}]*minmax\(280px, 4fr\)/);
   });
 });
 

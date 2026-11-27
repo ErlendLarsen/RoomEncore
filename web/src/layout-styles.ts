@@ -19,6 +19,9 @@ export const layoutStyles = css`
   /* Split and wide: Home (now playing, rooms) in a pane that stays in view, beside the tab or the live queue. */
   .panes { display: grid; grid-template-columns: minmax(280px, 5fr) minmax(0, 7fr); gap: var(--s5); align-items: start; }
   .panes[data-spare] { grid-template-columns: minmax(280px, 5fr) minmax(280px, 7fr) minmax(280px, 4fr); }
+  /* One pane: Home without the queue, or the Library. */
+  .panes[data-solo] { grid-template-columns: minmax(0, 1fr); }
+  .panes[data-solo][data-spare] { grid-template-columns: minmax(0, 12fr) minmax(280px, 4fr); }
   .pane.side, .pane.spare { min-width: 0; overflow-x: hidden; --bleed: 0px; position: sticky; top: var(--head-h, 52px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;
     max-height: calc(100dvh - var(--head-h, 52px) - var(--dock-h, 0px) - var(--s4)); }
   .pane.side::-webkit-scrollbar, .pane.spare::-webkit-scrollbar { display: none; }
@@ -46,7 +49,8 @@ export const layoutStyles = css`
     min-width: 0; min-height: 44px; padding: 0 var(--s3); border-radius: var(--r-tile); font-size: 15px; --icon: 20px; }
   :host([layout=wide]:not([house])) nav button[aria-current="page"] { background: color-mix(in srgb, var(--fg) 10%, transparent); }
   :host([layout=wide]:not([house])) nav .find { margin-bottom: var(--s3); }
-  /* Header: Search sits against the gear (or the right edge when embedded), not mid-row. */
-  header [data-open-search] { margin-left: auto; }
-  header [data-open-search] + .gear { margin-left: var(--s2); }
+  /* Header: the first right-hand button takes the free space (lead), the rest sit against it (after). Classes, not sibling selectors,
+     so a Lit comment marker between buttons can't change the result. */
+  header .lead { margin-left: auto; }
+  header .after { margin-left: var(--s2); }
 `;
