@@ -106,6 +106,9 @@ export class Actions {
   removeFromQueue(g: string, position: number) {
     return this.queueEdit(g, (c) => (position < c ? c - 1 : c), () => this.api.removeFromQueue(g, position));
   }
+  clearQueue(g: string) {
+    return this.queueEdit(g, () => 0, () => this.api.clearQueue(g));
+  }
   moveInQueue(g: string, from: number, to: number) {
     const follow = (c: number) => from === c ? to : from < c && to >= c ? c - 1 : from > c && to <= c ? c + 1 : c;
     return this.queueEdit(g, follow, () => this.api.moveInQueue(g, from, to));

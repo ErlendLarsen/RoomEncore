@@ -26,3 +26,42 @@ describe("re-queue inline", () => {
     expect(el.shadowRoot!.querySelector('[aria-label="Close queue"]')).not.toBeNull();
   });
 });
+
+describe("re-queue clear", () => {
+  async function make(total: number, inline: boolean) {
+    const calls: string[] = [];
+    const el = document.createElement("re-queue") as QueueView;
+    el.inline = inline;
+    el.group = { id: "g1" } as never;
+    el.model = { total, item: () => null, ensure() {}, reload: async () => { calls.push("reload"); } } as never;
+    el.actions = { clearQueue: async (g: string) => { calls.push(`clear:${g}`); } } as never;
+    document.body.append(el);
+    await el.updateComplete;
+    return { el, calls, btn: () => el.shadowRoot!.querySelector<HTMLButtonElement>("[data-clear]") };
+  }
+
+  it("shows the button only when the queue has items, inline and in the sheet", async () => {
+    for (const inline of [true, false]) {
+      expect((await make(3, inline)).btn()?.textContent).toContain("Clear queue");
+      expect((await make(0, inline)).btn()).toBeNull();
+    }
+  });
+
+  it("clears then reloads after confirm", async () => {
+    const { calls, btn } = await make(3, true);
+    const orig = window.confirm; window.confirm = () => true;
+    btn()!.click();
+    await new Promise((r) => setTimeout(r, 0));
+    window.confirm = orig;
+    expect(calls).toEqual(["clear:g1", "reload"]);
+  });
+
+  it("does nothing when confirm is declined", async () => {
+    const { calls, btn } = await make(3, false);
+    const orig = window.confirm; window.confirm = () => false;
+    btn()!.click();
+    await new Promise((r) => setTimeout(r, 0));
+    window.confirm = orig;
+    expect(calls).toEqual([]);
+  });
+});

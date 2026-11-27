@@ -164,6 +164,12 @@ export class QueueView extends LitElement {
     void a.moveInQueue(g.id, pos, to).then(() => m.reload());
   }
 
+  private clear() {
+    const g = this.group, m = this.model, a = this.actions;
+    if (!g || !m || !a || !confirm("Clear the queue? This can't be undone.")) return;
+    void a.clearQueue(g.id).then(() => m.reload());
+  }
+
   private addToPlaylist(pos: number) {
     const g = this.group;
     this.menu = null;
@@ -282,6 +288,7 @@ export class QueueView extends LitElement {
         <div class="head" @pointerdown=${inline ? nothing : this.headDown} @pointermove=${inline ? nothing : this.headMove}
           @pointerup=${inline ? nothing : this.headUp} @pointercancel=${inline ? nothing : this.headUp}>
           <h2>Queue <span class="count num muted">${total}</span></h2>
+          ${total ? html`<button data-clear @click=${this.clear}>Clear queue</button>` : nothing}
           ${inline ? nothing : html`<button aria-label="Close queue" @click=${this.close}>${icon("chevronDown")}</button>`}
         </div>
         <div class="list" @scroll=${() => { this.top = this.list.scrollTop; }}>
