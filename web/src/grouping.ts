@@ -48,3 +48,23 @@ export const regroupPatch = (coordinatorId: string, memberIds: string[]) => (s: 
     name: nameFor(s, coordinatorId, members.length) };
   return { ...s, speakers, groups };
 };
+
+export type TileGroupAction =
+  | { kind: "link"; leadId: string; memberIds: string[] }
+  | { kind: "unlink"; speakerId: string; keepId: string };
+
+/**
+ * The one-tap group button on a speaker tile: link the speaker into the selected group,
+ * or unlink it from there. Null when nothing applies (no selection, offline, group of one).
+ * The selected group's lead stays lead on link; `keepId` is a remaining member to select after an unlink.
+ */
+export function tileGroupAction(selected: Group | null, speakerId: string, s: HouseholdState): TileGroupAction | null {
+  const speaker = s.speakers[speakerId];
+  if (!selected || !speaker || !speaker.available) return null;
+  if (!selected.member_ids.includes(speakerId)) {
+    const memberIds = [...selected.member_ids.filter((id) => id !== selected.coordinator_id), speakerId];
+    return { kind: "link", leadId: selected.coordinator_id, memberIds };
+  }
+  const keepId = selected.member_ids.find((id) => id !== speakerId);
+  return keepId ? { kind: "unlink", speakerId, keepId } : null;
+}

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Actions } from "../src/actions";
-import { group, hangingApi, household, storeWith } from "./fixtures";
+import { group, hangingApi, household, multiHousehold, storeWith } from "./fixtures";
 
 afterEach(() => vi.useRealTimers());
 
@@ -95,5 +95,52 @@ describe("Actions.playItem", () => {
     a.setSpeakerEq(speaker, { treble: -3 });
     expect(store.state!.speakers[speaker]!.bass).toBe(4);
     expect(store.state!.speakers[speaker]!.treble).toBe(-3);
+  });
+});
+
+describe("Actions.toggleGroup", () => {
+  it("toggleGroup links a speaker into the selected group, keeping its lead", async () => {
+    const store = await storeWith(multiHousehold());
+    store.select("g2");
+    const { api, calls } = hangingApi();
+    new Actions(store, api as never).toggleGroup("r3");
+    expect(calls).toEqual([["regroup", ["r2", ["r3"]]]]);
+    const st = store.state!;
+    expect(st.groups[st.speakers.r3!.group_id]!.member_ids).toEqual(["r2", "r3"]);
+  });
+
+  it("toggleGroup unlinks a speaker and selects the group that keeps the others", async () => {
+    const store = await storeWith(household());
+    store.select("LR");
+    const { api, calls } = hangingApi();
+    new Actions(store, api as never).toggleGroup("LR"); // the lead leaves
+    expect(calls).toEqual([["ungroup", ["LR"]]]);
+    const st = store.state!;
+    expect(st.groups[st.speakers.K!.group_id]!.member_ids).toEqual(["K"]);
+    expect(store.selectedGroupId).toBe(st.speakers.K!.group_id);
+    expect(st.speakers.LR!.group_id).toBe("LR");
+  });
+
+  it("toggleGroup does nothing for a group of one", async () => {
+    const store = await storeWith(multiHousehold());
+    store.select("g2");
+    const { api, calls } = hangingApi();
+    new Actions(store, api as never).toggleGroup("r2");
+    expect(calls).toEqual([]);
+  });
+
+  it("stays pending after the request resolves, until the server state or settle timeout", async () => {
+    vi.useFakeTimers();
+    const store = await storeWith(multiHousehold());
+    store.select("g2");
+    const calls: string[] = [];
+    const api = { regroup: (...a: unknown[]) => { calls.push(`regroup ${a[0]}`); return Promise.resolve(); } };
+    const a = new Actions(store, api as never);
+    await a.toggleGroup("r3");
+    expect(a.groupPending()).toBe(true);
+    await a.toggleGroup("r3"); // ignored while pending
+    expect(calls).toEqual(["regroup r2"]);
+    await vi.advanceTimersByTimeAsync(1100);
+    expect(a.groupPending()).toBe(false);
   });
 });
