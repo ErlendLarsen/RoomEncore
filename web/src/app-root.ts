@@ -5,6 +5,7 @@ import { TOKEN_KEY, pairError, readPairCode, readToken } from "./pairing";
 import { icon } from "./icons";
 import { shared } from "./shared";
 import { Actions } from "./actions";
+import { setScrollLock } from "./scroll-lock";
 import { connState, statusCorner } from "./views/status-corner";
 import "./views/pairing-view";
 import "./views/home-view";
@@ -201,6 +202,7 @@ export class AppRoot extends LitElement {
     this.addEventListener("more", this.onMore);
     this.addEventListener("appearance-change", this.onAppearance);
     this.addEventListener("playlist-add", this.onPlaylistAdd);
+    this.requestUpdate(); // a reconnect with a layer open must re-lock
     this.addEventListener("side-change", this.onSide);
     this.stopLayout ??= watchLayout(this, (l, sp) => { this.layout = l; this.spare = sp; });
     this.backdrop = this.house ? null : loadAppearance().background;
@@ -228,6 +230,7 @@ export class AppRoot extends LitElement {
 
   disconnectedCallback() {
     super.disconnectedCallback();
+    if (this.wasLocked) { setScrollLock(false); this.wasLocked = false; }
     this.removeEventListener("more", this.onMore);
     this.removeEventListener("appearance-change", this.onAppearance);
     this.removeEventListener("side-change", this.onSide);
@@ -358,6 +361,7 @@ export class AppRoot extends LitElement {
       this.dispatchEvent(new CustomEvent("refused")); // the card may try again later
     } else localStorage.removeItem(TOKEN_KEY);
     this.detach();
+    this.sheet = "none"; this.menuOpen = false; this.addOpen = false; this.automationOpen = false; // nothing reopens after re-pairing
     this.paired = false;
   }
 
@@ -449,6 +453,7 @@ export class AppRoot extends LitElement {
 
   private get over() { return this.sheet !== "none" || this.menuOpen || this.addOpen || this.editorOpen || this.automationOpen; }
   private wasOver = false;
+  private wasLocked = false;
   private dockEl: Element | null = null;
   private headEl: Element | null = null;
   private stopDock: (() => void) | null = null;
@@ -477,9 +482,14 @@ export class AppRoot extends LitElement {
     }
   }
 
-  /** Tell a host (the HA card) when a sheet or layer opens or closes, so it can stop its own scrolling. */
+  /**
+   * Standalone: lock the document scroll while a layer or pushed page is open, so the page behind can't move.
+   * Embedded: tell the host (the HA card) when a sheet or layer opens or closes, so it can stop its own scrolling.
+   */
   protected updated() {
     this.watchLayout();
+    const lock = !this.embedded && this.paired && !!this.store && (this.over || !!this.pushed || this.searching);
+    if (lock !== this.wasLocked) { this.wasLocked = lock; setScrollLock(lock); }
     this.loadFavs();
     const over = this.over;
     if (over === this.wasOver) return;

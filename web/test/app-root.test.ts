@@ -3,6 +3,7 @@ import type { StoreEvent } from "@roomencore/client";
 import "../src/app-root";
 import type { AppRoot } from "../src/app-root";
 import { TOKEN_KEY } from "../src/pairing";
+import { LOCK_ATTR } from "../src/scroll-lock";
 import { household, storeWith } from "./fixtures";
 import { APPEARANCE_KEY } from "../src/appearance";
 
@@ -23,7 +24,7 @@ async function mount(): Promise<AppRoot> {
   return el;
 }
 
-afterEach(() => { document.body.innerHTML = ""; localStorage.clear(); vi.useRealTimers(); });
+afterEach(() => { document.documentElement.removeAttribute(LOCK_ATTR); document.body.innerHTML = ""; localStorage.clear(); vi.useRealTimers(); });
 
 describe("<re-app>", () => {
   it("toasts when Spotify falls back to playing through Sonos", async () => {
@@ -74,6 +75,19 @@ describe("<re-app>", () => {
     expect(el.shadowRoot!.querySelector("re-pairing")).not.toBeNull();
     expect(store.stop).toHaveBeenCalled();
     expect(localStorage.getItem(TOKEN_KEY)).toBeNull();
+  });
+
+  it("drops the scroll lock and closes layers when the token is refused", async () => {
+    const el = await mount();
+    const store = fakeStore();
+    el.attach(store as never);
+    (el as unknown as { sheet: string }).sheet = "settings";
+    await el.updateComplete;
+    expect(document.documentElement.hasAttribute(LOCK_ATTR)).toBe(true);
+    store.fire({ type: "auth_required" });
+    await el.updateComplete;
+    expect(document.documentElement.hasAttribute(LOCK_ATTR)).toBe(false);
+    expect((el as unknown as { sheet: string }).sheet).toBe("none");
   });
 
   it("shows the connection banner only after 2 s offline", async () => {
@@ -144,6 +158,72 @@ describe("<re-app>", () => {
     const view = el.shadowRoot!.querySelector("re-pairing") as HTMLElement & { notice: string };
     expect(view.notice).toContain("wrong or has expired");
     vi.unstubAllGlobals();
+  });
+});
+
+const ALBUM = { kind: "album", item: { id: "A1", title: "A", subtitle: null, art_url: null, kind: "album", service: "sonos", uri: "x-rincon-playlist:1", metadata: null, queueable: true } };
+
+describe("<re-app> scroll lock (standalone)", () => {
+  const locked = () => document.documentElement.hasAttribute(LOCK_ATTR);
+  async function shell(setup?: (el: AppRoot) => void) {
+    const el = document.createElement("re-app") as AppRoot;
+    setup?.(el);
+    document.body.append(el);
+    localStorage.setItem(TOKEN_KEY, "t");
+    el.attach(fakeStore() as never);
+    await el.updateComplete;
+    return el as unknown as Omit<AppRoot, "sheet" | "pushed"> & { sheet: string; pushed: unknown };
+  }
+
+  it("locks the document while a sheet is open and unlocks on close", async () => {
+    const el = await shell();
+    expect(locked()).toBe(false);
+    el.sheet = "settings"; await el.updateComplete;
+    expect(locked()).toBe(true);
+    el.sheet = "none"; await el.updateComplete;
+    expect(locked()).toBe(false);
+  });
+
+  it("locks while a pushed page is open, and stays locked when a sheet over it closes", async () => {
+    const el = await shell();
+    el.pushed = ALBUM; await el.updateComplete;
+    expect(locked()).toBe(true);
+    el.sheet = "player"; await el.updateComplete;
+    el.sheet = "none"; await el.updateComplete;
+    expect(locked()).toBe(true);
+    el.pushed = null; await el.updateComplete;
+    expect(locked()).toBe(false);
+  });
+
+  it("locks while the full-screen Search page is open", async () => {
+    const el = await shell();
+    (el as unknown as { searching: boolean }).searching = true; await el.updateComplete;
+    expect(locked()).toBe(true);
+    (el as unknown as { searching: boolean }).searching = false; await el.updateComplete;
+    expect(locked()).toBe(false);
+  });
+
+  it("unlocks when removed with a sheet open", async () => {
+    const el = await shell();
+    el.sheet = "queue"; await el.updateComplete;
+    el.remove();
+    expect(locked()).toBe(false);
+  });
+
+  it("never locks the host page when embedded in Home Assistant", async () => {
+    const el = await shell((e) => { e.embedded = true; e.house = true; });
+    el.sheet = "player"; await el.updateComplete;
+    expect(locked()).toBe(false);
+  });
+
+  it.each([false, true])("keeps the backdrop a fixed child of the shadow root, outside the stage (house=%s)", async (house) => {
+    const el = await shell((e) => { e.house = house; });
+    el.sheet = "player"; await el.updateComplete;
+    const amb = el.shadowRoot!.querySelector(".ambient")!;
+    expect(amb.parentNode).toBe(el.shadowRoot);
+    expect(amb.closest(".stage")).toBeNull();
+    const css = (el.constructor as typeof AppRoot).styles.map((s) => (s as { cssText: string }).cssText).join("\n");
+    expect(css).toMatch(/\.ambient \{ position: fixed;/);
   });
 });
 

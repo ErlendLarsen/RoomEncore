@@ -12,7 +12,7 @@ Mode: Operate. Known patterns (bottom tabs, mini player, sheets) carry the inter
 
 The backdrop has two looks, chosen per device in Settings → Appearance → Background: **Artwork** (default; the art blurred at `blur(50px) saturate(1.3)`, .5 opacity, tinted by `--art`) and **Plain** (house mode's look: the cover image and blur are hidden, leaving the soft glow tinted by `--art`; `re-app[backdrop="plain"]`). Glass is the same in both. The HA panel always uses Plain via `[house]`.
 
-When a sheet opens, the layer behind shrinks to ~0.94 and dims. Kiosk/low-power mode can turn off `backdrop-filter`; the glass fill alone must still give text contrast.
+When a sheet opens, the layer behind shrinks to ~0.94 and dims. The backdrop is a fixed layer outside the page; while a sheet or pushed page is open the standalone app locks the document's scroll, so neither the backdrop nor the page behind moves when the layer scrolls or bounces. A tall sheet scrolls inside its own panel (a low-specificity fallback), in the HA panel too. The HA panel gets the `roomencore-sheet` event instead and locks its own scroller. Kiosk/low-power mode can turn off `backdrop-filter`; the glass fill alone must still give text contrast.
 
 ## Colour
 

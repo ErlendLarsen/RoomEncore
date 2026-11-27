@@ -26,7 +26,7 @@ export class QueueView extends LitElement {
   static styles = [shared, parts, css`
     :host([house]) * { scrollbar-width: none; }
     :host([house]) *::-webkit-scrollbar { display: none; }
-    .panel { top: calc(var(--sa-t) + 24px); display: flex; flex-direction: column;
+    .panel { top: calc(var(--sa-t) + 24px); max-height: none; display: flex; flex-direction: column;
       border-radius: var(--r-sheet) var(--r-sheet) 0 0; }
     .head { touch-action: none; display: flex; align-items: center; justify-content: space-between; padding: var(--s2) var(--s2) 0 var(--s4); }
     h2 { margin: 0; font-size: 17px; font-weight: 500; }
@@ -65,7 +65,7 @@ export class QueueView extends LitElement {
     .menuScrim { position: absolute; inset: 0; z-index: 1; background: var(--scrim); border-radius: inherit; animation: fade var(--t-state) var(--ease-out); }
     :host([inline]) { display: block; }
     :host([inline]) .sheet { position: relative; inset: auto; height: 100%; z-index: auto; pointer-events: auto; }
-    :host([inline]) .sheet .panel { position: relative; inset: auto; height: 100%; transform: none; opacity: 1;
+    :host([inline]) .sheet .panel { position: relative; inset: auto; height: 100%; max-height: none; transform: none; opacity: 1;
       transition: none; border-radius: var(--r-panel); }
     :host([inline]) .head { touch-action: auto; padding-bottom: var(--s2); }
     @keyframes fade { from { opacity: 0; } }

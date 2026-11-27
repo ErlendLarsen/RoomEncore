@@ -73,6 +73,7 @@ One slice per session. Start it with: *"Continue roadmap item 8, slice 8.N. Foll
      - ☑ **8a.3i Player menu** (PR 08, decisions 180–184; [guide](guides/web-app.md#player))
      - ☑ **8a.3j Wide side column** (PR 9, decisions 185–190; [guide](guides/web-app.md#two-columns-split-and-wide))
      - ☑ **8a.3k Duo hinge** (PR 10, decisions 191–194; [guide](guides/web-app.md#two-columns-split-and-wide))
+     - ☑ **Pop-up backdrop fix.** The page behind and the backdrop stay still while a sheet or pushed page scrolls (decision 195).
    - **8a.4 Apple Music sign-in, phone-friendly.** Music Assistant serves its own MusicKit JS page, which calls `music.authorize()` and POSTs `music-user-token` back to its server. That page uses a developer token MA has registered and bundles. We only have the scraped web-player token (`iss: AMPWebPlay`), which is probably limited to music.apple.com. **Spike 2026-11-26 (draft PR #40):** confirmed origin-locked to apple.com, so (b) is dead; (a) needs the owner's own MusicKit key.
      - Options: (a) the owner's own Apple Developer MusicKit key, so we sign our own token and serve the same kind of page; (b) a spike: does the scraped token work with MusicKit JS from our origin; (c) the owner's idea, a hidden browser that logs in and copies the cookie. (c) is heavy: Chromium in the add-on, the Apple password and 2FA pass through us, and it breaks when Apple's page changes.
      - Spike (b) first, then (a).
