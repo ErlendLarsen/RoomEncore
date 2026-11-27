@@ -39,7 +39,7 @@ async function panel({ house = false } = {}) {
 describe("settings panel", () => {
   it("shows Appearance → Background with Artwork picked by default", async () => {
     const { el } = await panel();
-    expect(el.shadowRoot!.textContent).toContain("Appearance");
+    expect(el.shadowRoot!.querySelector<HTMLElement & { heading: string }>("re-row-group")!.heading).toBe("Appearance");
     expect($(el, '[data-background="artwork"]').getAttribute("aria-pressed")).toBe("true");
     expect($(el, '[data-background="plain"]').getAttribute("aria-pressed")).toBe("false");
   });
@@ -176,7 +176,7 @@ describe("settings panel", () => {
 
   it("groups appear in order", async () => {
     const { el } = await panel();
-    expect(groups(el).map((g) => g.heading)).toEqual(["Home", "Location", "Play history", "Party", "Phones", "Automations"]);
+    expect(groups(el).map((g) => g.heading)).toEqual(["Appearance", "Home", "Location", "Play history", "Party", "Phones", "Automations"]);
   });
 
   it("no Phones group when pairing is off", async () => {
@@ -222,5 +222,20 @@ describe("settings panel", () => {
     expect(spy.mock.instances[0]).toBe($(el, "[data-group=home]"));
     await el.showGroup("nope");
     expect(spy).toHaveBeenCalledTimes(1);
+  });
+
+  it("puts Background in the Appearance group", async () => {
+    const { el } = await panel();
+    const g = groups(el)[0]! as unknown as HTMLElement & { heading: string };
+    expect(g.heading).toBe("Appearance");
+    const rows = g.querySelectorAll("re-row");
+    expect(rows.length).toBe(1);
+    expect((rows[0] as unknown as { label: string }).label).toBe("Background");
+    expect(rows[0]!.querySelectorAll("[data-background]").length).toBe(2);
+  });
+
+  it("no Appearance group in the HA panel", async () => {
+    const { el } = await panel({ house: true });
+    expect(el.shadowRoot!.querySelector("[data-group=appearance]")).toBeNull();
   });
 });

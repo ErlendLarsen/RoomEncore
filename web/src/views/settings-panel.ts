@@ -29,7 +29,6 @@ export class SettingsPanel extends LitElement {
       padding: var(--s2) 0; margin-bottom: var(--s3); background: var(--glass);
       -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
     h2 { margin: 0; font-size: 17px; font-weight: 500; }
-    h3 { margin: var(--s4) 0 var(--s2); font-size: 13px; font-weight: 500; color: var(--fg-2); text-transform: uppercase; letter-spacing: .04em; }
     .close { padding: 0 var(--s4); border-radius: 999px; background: var(--fg); color: var(--bg); font-weight: 500; }
     re-row-group { scroll-margin-top: var(--s7); }
     label { display: block; }
@@ -76,9 +75,9 @@ export class SettingsPanel extends LitElement {
   private appearance() {
     const btn = (b: Background, label: string) => html`<button data-background=${b} aria-pressed=${this.background === b}
       @click=${() => this.pick(b)}>${label}</button>`;
-    return html`<h3>Appearance</h3>
-      <div class="row"><span>Background</span>
-        <div class="seg" role="group" aria-label="Background">${btn("artwork", "Artwork")}${btn("plain", "Plain")}</div></div>`;
+    return html`<re-row-group heading="Appearance" data-group="appearance"><re-row label="Background">
+        <div class="seg" role="group" aria-label="Background">${btn("artwork", "Artwork")}${btn("plain", "Plain")}</div>
+      </re-row></re-row-group>`;
   }
 
   private close = () => this.emit("close");
