@@ -49,7 +49,7 @@ describe("settings panel", () => {
     const { el, events } = await panel();
     $(el, '[data-background="plain"]').click();
     await el.updateComplete;
-    expect(JSON.parse(localStorage.getItem(APPEARANCE_KEY)!)).toEqual({ background: "plain", side: "favourites" });
+    expect(JSON.parse(localStorage.getItem(APPEARANCE_KEY)!)).toEqual({ background: "plain", side: "favourites", queue: false });
     expect(events).toContain("appearance-change");
     expect($(el, '[data-background="plain"]').getAttribute("aria-pressed")).toBe("true");
   });
@@ -58,7 +58,7 @@ describe("settings panel", () => {
     localStorage.setItem(APPEARANCE_KEY, JSON.stringify({ background: "artwork", density: "tight" }));
     const { el } = await panel();
     $(el, '[data-background="plain"]').click();
-    expect(JSON.parse(localStorage.getItem(APPEARANCE_KEY)!)).toEqual({ background: "plain", side: "favourites", density: "tight" });
+    expect(JSON.parse(localStorage.getItem(APPEARANCE_KEY)!)).toEqual({ background: "plain", side: "favourites", density: "tight", queue: false });
   });
 
   it("side column row on wide", async () => {
