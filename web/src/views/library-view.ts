@@ -7,6 +7,7 @@ import { shared } from "../shared";
 import "./media-row";
 import "./playlist-grid";
 import "./shelf";
+import { kindChips, navStyles, sourceTabs, type NavItem } from "./library-nav";
 
 type Seg = "favorites" | "playlists";
 const KEY = "roomencore.library.seg";
@@ -24,32 +25,20 @@ const ALL = "all";
 const KIND_LABEL: Record<string, string> = { tracks: "Liked songs" };
 const cap = (k: string) => KIND_LABEL[k] ?? k.charAt(0).toUpperCase() + k.slice(1);
 
-/** The Library tab: Music services row, an All tab then a tab per connected library provider, suggestion shelves, a kind switch, and rows.
+/** The Library tab: an All tab then a tab per connected library provider (plus a Music services button), suggestion shelves, kind chips, and rows.
  *  Fires `toast`, `services`, `open` (a playlist's chevron, or a browsable provider item) and `more`. Tapping a row plays it now.
  *  With `house`, the Sonos Playlists segment is a cover grid (decision 122); the card keeps rows. */
 @customElement("re-library")
 export class LibraryView extends LitElement {
-  static styles = [shared, css`
+  static styles = [shared, navStyles, css`
     :host { display: block; }
-    .services { width: 100%; justify-content: space-between; min-height: 52px; padding: 0 var(--s2); font-size: 17px; font-weight: 500;
-      border-radius: var(--r-tile); --icon: 20px; }
-    .services span { display: flex; align-items: center; gap: var(--s3); }
-    .go { color: var(--fg-2); }
-    .go svg, .chev svg { transform: rotate(180deg); }
-    .seg { display: flex; padding: 2px; margin: var(--s2) 0 var(--s3); border-radius: 10px; background: var(--track); }
-    .seg button { flex: 1; min-height: 44px; border-radius: 8px; font-size: 15px; font-weight: 500; color: var(--fg-2);
-      transition: background var(--t-state) var(--ease-out), color var(--t-state) var(--ease-out), transform var(--t-press) var(--ease-out); }
-    .seg button[aria-pressed=true] { background: var(--fg); color: var(--bg); }
+    .chev svg { transform: rotate(180deg); }
     .item { display: flex; align-items: center; }
     .item re-media-row { flex: 1; min-width: 0; }
     .chev { color: var(--fg-2); --icon: 20px; }
     .note { margin: var(--s4) 0 var(--s2); font-size: 15px; text-align: center; }
     .retry { padding: 0 var(--s4); border-radius: 999px; font-size: 15px; font-weight: 500; background: var(--track); }
     .fail { text-align: center; }
-    .tabs { display: flex; gap: var(--s2); margin-top: var(--s2); overflow-x: auto; }
-    .tabs button { min-height: 36px; padding: 0 var(--s3); border-radius: 999px; font-size: 15px; font-weight: 500; color: var(--fg-2);
-      background: var(--track); white-space: nowrap; }
-    .tabs button[aria-pressed=true] { background: var(--fg); color: var(--bg); }
   `];
 
   @property({ attribute: false }) api: (Pick<ApiClient, "favorites" | "playlists"> & Partial<Pick<ApiClient, "providers" | "library" | "home" | "providerHome">>) | null = null;
@@ -171,19 +160,16 @@ export class LibraryView extends LitElement {
   }
 
   private tabs() {
-    if (!this.provs.length) return nothing;
-    const all: Array<[string, string]> = [[ALL, "All"], ...this.provs.map((p): [string, string] => [p.id, p.name])];
-    return html`<div class="tabs" role="group" aria-label="Source">
-      ${all.map(([id, name]) => html`<button aria-pressed=${this.tab === id ? "true" : "false"} @click=${() => { this.tab = id; }}>${name}</button>`)}
-    </div>`;
+    const items: NavItem[] = this.provs.length ? [{ id: ALL, label: "All" }, ...this.provs.map((p) => ({ id: p.id, label: p.name }))] : [];
+    const services = html`<button class="services" aria-label="Music services" @click=${() => this.fire("services")}>${icon("link")}</button>`;
+    return sourceTabs(items, this.tab, (id) => { this.tab = id; }, services);
   }
 
   private provider(id: string) {
     const kinds = this.provs.find((p) => p.id === id)?.library_kinds ?? [];
     const kind = this.kindOf(id), key = `${id}:${kind}`, page = this.pages[key];
-    return html`<div class="seg" role="group" aria-label="Library">
-        ${kinds.map((k) => html`<button aria-pressed=${kind === k ? "true" : "false"} @click=${() => { this.kind = { ...this.kind, [id]: k }; }}>${cap(k)}</button>`)}
-      </div>
+    const chips = kindChips(kinds.map((k): NavItem => ({ id: k, label: cap(k) })), kind, (k) => { this.kind = { ...this.kind, [id]: k }; });
+    return html`${chips}
       ${this.pfailed[key]
         ? html`<div class="fail"><p class="note muted">Couldn't load this list.</p><button class="retry" @click=${() => this.retryPage(key)}>Try again</button></div>`
         : page && !page.items.length ? html`<p class="note muted">Nothing here yet.</p>`
@@ -194,13 +180,12 @@ export class LibraryView extends LitElement {
 
   render() {
     const items = this.lists[this.seg];
-    const head = html`<button class="services" @click=${() => this.fire("services")}><span>${icon("link")}Music services</span>
-        <span class="go">${icon("chevronLeft")}</span></button>${this.tabs()}${this.suggestions()}`;
-    if (this.tab !== ALL) return html`${head}${this.provider(this.tab)}`;
-    return html`${head}
-      <div class="seg" role="group" aria-label="Library">
-        ${SEGS.map(([s, label]) => html`<button aria-pressed=${this.seg === s ? "true" : "false"} @click=${() => this.pick(s)}>${label}</button>`)}
-      </div>
+    return html`${this.tabs()}<div role="tabpanel" aria-label="Library">${this.tab === ALL ? this.all(items) : html`${this.suggestions()}${this.provider(this.tab)}`}</div>`;
+  }
+
+  private all(items: MediaItem[] | undefined) {
+    const chips = kindChips(SEGS.map(([id, label]): NavItem => ({ id, label })), this.seg, (id) => this.pick(id as Seg));
+    return html`${this.suggestions()}${chips}
       ${this.failed[this.seg]
         ? html`<div class="fail"><p class="note muted">Couldn't load this list.</p><button class="retry" @click=${() => this.retry()}>Try again</button></div>`
         : items && !items.length ? html`<p class="note muted">${EMPTY[this.seg]}</p>`

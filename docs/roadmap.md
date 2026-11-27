@@ -67,7 +67,7 @@ One slice per session. Start it with: *"Continue roadmap item 8, slice 8.N. Foll
      - ☑ **Background toggle.** Settings → Appearance → Background: Artwork / Plain, per device ([guide](guides/web-app.md#background), decision 159).
      - ☑ **8a.3e Shell.** Home, Library, Discover, System; Search button; side menu on the right (PR 03a)
      - ☑ **8a.3f Status corner and mini player everywhere** (PR 03b, decisions 166–167)
-     - ☐ Library chips (05)
+     - ☑ **8a.3 PR 5, Library chips.** Library: service tabs on top, kind chips under them (Music services is a button at the end of the tab row; decision 168).
      - ☑ **8a.3g Discover, System and Search page** (PR 06, decisions 169–173; [guide](guides/web-app.md#discover))
      - ☑ **8a.3h Settings rows** (PR 07, decisions 174–179; [guide](guides/web-app.md#settings))
      - ☑ **8a.3i Player menu** (PR 08, decisions 180–184; [guide](guides/web-app.md#player))

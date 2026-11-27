@@ -69,14 +69,14 @@ For scripts, the layout is `GET`/`PUT`/`DELETE /api/v1/settings/home` ([API](../
 
 ## Library
 
-**Library** opens on **All**, then has a tab for each connected service with a library. Each tab starts with suggestion shelves, then the lists; tap a row to play it in the chosen room, or use **Show more** at the bottom of a long list.
+**Library** opens on **All**, then has a tab for each connected service with a library. The tabs run across the top (they scroll sideways when there are many) with a link button at their right end that opens **Music accounts**. Each tab starts with suggestion shelves, then a row of chips that choose which list to show (they scroll sideways on a phone); tap a row to play it in the chosen room, or use **Show more** at the bottom of a long list.
 
 | Tab | Suggestions | Lists |
 | --- | --- | --- |
-| **All** | The Home shelves from every service, plus what you played recently | Sonos favourites and playlists (they hold items from every service) |
-| A service, such as **Spotify** | Every shelf that service offers (recently played, made for you, picks), even ones your Home layout hides | That service's lists, with a switch between them |
+| **All** | The Home shelves from every service, plus what you played recently | Sonos favourites and playlists, as two chips (they hold items from every service) |
+| A service, such as **Spotify** | Every shelf that service offers (recently played, made for you, picks), even ones your Home layout hides | That service's lists, one chip each (Playlists, Albums, Liked songs) |
 
-A service whose suggestions fail or time out shows just its lists. The tabs only appear once a service with a library is connected; until then Library shows the Sonos lists alone.
+A service whose suggestions fail or time out shows just its lists. The tabs only appear once a service with a library is connected; until then Library shows the Sonos chips and the link button alone.
 
 | Service | Lists | Needs |
 | --- | --- | --- |

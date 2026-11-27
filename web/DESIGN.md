@@ -83,6 +83,7 @@ No raw pixel values for spacing in view CSS; use the tokens or the gutter var.
 - **Wide third column**: from 1280px a third column (`.pane.spare`, `minmax(280px, 4fr)`) after Home and the tab, sticky with its own scroll, no glass; rows are `re-media-row`.
 - **Status corner**: the room name opens the room switcher. A dot and "Reconnecting" or "Offline" appear when not connected.
 - **Shell**: destinations Home, Library, Discover, System; bottom tabs on compact, phone and split; on wide, a 200px side menu on the right edge with Search on top; on the other layouts, Search in the header before the gear.
+- **Library**: service tabs across the top (underline, 44px), kind chips under them (pill 32px drawn, 44px hit area, radius 999).
 - **Now playing (phone)**: full art, title, artist · album, seek bar with elapsed and remaining time, controls, room volume at the bottom.
 
 ## Icons
