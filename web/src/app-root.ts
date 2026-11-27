@@ -17,7 +17,8 @@ import "./views/queue-view";
 import "./views/search-view";
 import "./views/search-page";
 import "./views/toast";
-import "./views/placeholder";
+import "./views/discover-view";
+import "./views/system-view";
 import "./views/install-hint";
 import "./views/album-view";
 import "./views/music-detail-view";
@@ -484,12 +485,10 @@ export class AppRoot extends LitElement {
       ? html`<re-search .model=${this.searchModel()} .rev=${this.searchRev} .group=${group} .actions=${this.actions}
         @toast=${(e: CustomEvent<string>) => this.say(e.detail)}></re-search>`
       : this.tab === "discover"
-      ? html`<re-placeholder heading="Discover" text="Radio and service pages are coming here."
-        .links=${[{ label: "Music services", sheet: "services" }]}></re-placeholder>`
+      ? html`<re-discover .api=${this.api} .group=${group} .actions=${this.actions} .rev=${this.libraryRev}
+        @toast=${(e: CustomEvent<string>) => this.say(e.detail)}></re-discover>`
       : this.tab === "system"
-      ? html`<re-placeholder heading="System" text="Rooms, accounts and settings in one place."
-        .links=${[{ label: "Rooms and grouping", sheet: "group" }, { label: "Accounts", sheet: "accounts" },
-          { label: "Automations", sheet: "automations" }, { label: "Settings", sheet: "settings" }]}></re-placeholder>`
+      ? html`<re-system .state=${this.store?.state ?? null} .pairing=${!this.embedded}></re-system>`
       : html`<re-library ?house=${this.house} .api=${this.api} .rev=${this.libraryRev} .group=${group} .actions=${this.actions}
         @toast=${(e: CustomEvent<string>) => this.say(e.detail)}></re-library>`;
   }
@@ -522,7 +521,7 @@ export class AppRoot extends LitElement {
           ${!this.house && this.layout !== "wide" ? html`<button class="gear glass" data-open-search aria-label="Search" @click=${() => this.openSearch()}>${icon("search")}</button>` : nothing}
           ${this.embedded ? nothing : html`<button class="gear glass" aria-label="Settings" @click=${() => { this.sheet = "settings"; }}>${icon("settings")}</button>`}
         </header>
-        <main @open=${this.onOpen}
+        <main @open=${this.onOpen} @browse-services=${() => { this.sheet = "services"; }}
           @open-sheet=${(e: CustomEvent<SheetName>) => { this.sheet = e.detail; }}
           @link-service=${() => { this.sheet = "accounts"; }} @services=${() => { this.sheet = "accounts"; }}>
           ${this.panes ? html`<div class="panes">

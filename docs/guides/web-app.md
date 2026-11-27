@@ -22,7 +22,7 @@ The app picks its layout from the space it has, its own width and the visible he
 
 ### Search, Discover and System
 
-Search is a button (the magnifier in the header, or the first item of the wide side menu). Discover and System are early pages: Discover links to Music services, and System links to Rooms and grouping, Accounts, Automations and Settings.
+Search is a button (the magnifier in the header, or the first item of the wide side menu). Discover and System are destinations in the tab bar or side menu; the sections below describe each.
 
 ### In Home Assistant
 
@@ -88,6 +88,33 @@ Spotify through the Sonos link:
 - The same Spotify playlists can also be a Home section (Settings › Home › **Add a section…** › Playlists, source Spotify).
 
 Search finds Spotify both ways too; when both are linked, the developer app is used.
+
+## Discover
+
+Discover shows what Home and Library's All tab do not:
+
+- **Radio:** your Sonos favourites that are stations. Tap one to play it now; a station can't be added to the queue, so it has no "add to queue".
+- **One shelf per linked music service** that offers stations, such as "Apple Music stations".
+- **Music services:** opens the list of services you can link.
+
+A section with nothing to show is hidden. With no stations and no service linked you see "Nothing to discover yet. Link a music service to see stations here." and a Music services button. If Discover can't load at all it says "Couldn't load Discover." with a Retry button. Suggestions stay on Home and in Library's All tab.
+
+## System
+
+System lists the places you change the setup, in five groups. Each row opens a sheet over the page.
+
+| Group | Row | Opens |
+|---|---|---|
+| Rooms | Rooms and grouping (shows "2 rooms", "Loading rooms…", or "No speakers found yet.") | Group sheet |
+| Music | Accounts | Linked music accounts |
+| Automation | Automations | Automation list |
+| Automation | Party mode | Party sheet |
+| Phones | Add a phone | Pairing code and QR (not shown in the Home Assistant card) |
+| App | Settings | Settings sheet |
+
+## Search
+
+The search button opens Search as a full page. Back returns to the page you were on, and the words you typed are still there if you open Search again. Open an album or playlist from a result and it appears over Search; Back from there returns to the results. Choosing a tab or a room closes Search.
 
 ## Party
 

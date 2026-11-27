@@ -55,6 +55,7 @@ When a sheet opens, the layer behind shrinks to ~0.94 and dims. Kiosk/low-power 
 No raw pixel values for spacing in view CSS; use the tokens or the gutter var.
 
 - Radius: 8 small art · 12 rows/tiles · 16 glass panels · 20 hero art · 24 sheets · pill 999.
+- Grouped rows (`re-row-group`, `re-row`): a glass panel (radius 16) under a 13px uppercase heading, rows 52px tall with a hairline (`--track`) between, and a trailing value or chevron. System and Settings use them.
 - Touch targets are at least 44×44px, even when the icon is drawn at 20–24px.
 - Safe areas: the tab bar and sheets pad with `env(safe-area-inset-*)`.
 

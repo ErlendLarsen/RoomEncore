@@ -65,7 +65,7 @@ One slice per session. Start it with: *"Continue roadmap item 8, slice 8.N. Foll
      - ☑ **8a.3e Shell.** Home, Library, Discover, System; Search button; side menu on the right (PR 03a)
      - ☑ **8a.3f Status corner and mini player everywhere** (PR 03b, decisions 166–167)
      - ☐ Library chips (05)
-     - ☐ Discover, System, Search page (06)
+     - ☑ **8a.3g Discover, System and Search page** (PR 06, decisions 169–173; [guide](guides/web-app.md#discover))
      - ☐ Settings rows (07)
      - ☐ Player menu (08)
      - ☐ Wide spare column (09)

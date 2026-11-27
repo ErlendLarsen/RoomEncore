@@ -213,3 +213,58 @@ describe("<re-app> full-screen search", () => {
     expect(layer(el)).toBeNull();
   });
 });
+
+describe("<re-app> Discover and System routes", () => {
+  async function mountStore() {
+    const el = await mount();
+    el.attach(await storeWith(household()) as never);
+    await el.updateComplete;
+    return el;
+  }
+  const $ = (el: AppRoot, s: string) => el.shadowRoot!.querySelector(s);
+  const go = async (el: AppRoot, label: string) => {
+    [...el.shadowRoot!.querySelectorAll<HTMLElement>("nav button")].find((b) => b.textContent!.trim() === label)!.click();
+    await el.updateComplete;
+  };
+
+  it("the Discover tab shows the Discover page", async () => {
+    const el = await mountStore();
+    await go(el, "Discover");
+    expect($(el, "re-discover")).not.toBeNull();
+    expect($(el, "re-placeholder")).toBeNull();
+  });
+
+  it("the System tab shows the System page", async () => {
+    const el = await mountStore();
+    await go(el, "System");
+    expect($(el, "re-system")).not.toBeNull();
+    expect($(el, "re-placeholder")).toBeNull();
+  });
+
+  it("System rows open the matching sheets", async () => {
+    const el = await mountStore();
+    await go(el, "System");
+    const sys = $(el, "re-system")!;
+    const tags: Record<string, string> = { accounts: "re-accounts", settings: "re-settings", automations: "re-automations",
+      party: "re-party-sheet", "pair-phone": "re-pair-phone", group: "re-group-sheet" };
+    for (const [detail, tag] of Object.entries(tags)) {
+      sys.dispatchEvent(new CustomEvent("open-sheet", { detail, bubbles: true, composed: true }));
+      await el.updateComplete;
+      expect(($(el, tag) as HTMLElement & { open: boolean }).open, detail).toBe(true);
+    }
+  });
+
+  it("Discover's services row opens the services sheet", async () => {
+    const el = await mountStore();
+    await go(el, "Discover");
+    $(el, "re-discover")!.dispatchEvent(new CustomEvent("browse-services", { bubbles: true, composed: true }));
+    await el.updateComplete;
+    expect(($(el, "re-services") as HTMLElement & { open: boolean }).open).toBe(true);
+  });
+
+  it("the tabs read Home, Library, Discover, System", async () => {
+    const el = await mountStore();
+    const names = [...el.shadowRoot!.querySelectorAll("nav button")].map((b) => b.textContent!.trim());
+    expect(names).toEqual(["Home", "Library", "Discover", "System"]);
+  });
+});

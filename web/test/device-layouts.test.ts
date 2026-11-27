@@ -73,7 +73,7 @@ describe("re-app device layouts", () => {
     expect($(el, ".pane.side re-home")).not.toBeNull();
     expect($(el, ".pane.main re-library")).not.toBeNull();
     await tab(el, 2);
-    expect($(el, ".pane.main re-placeholder")).not.toBeNull();
+    expect($(el, ".pane.main re-discover")).not.toBeNull();
   });
 
   it("split: the bar shows under the panes", async () => {

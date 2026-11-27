@@ -39,34 +39,10 @@ async function mount(house = false) {
   return el;
 }
 const navTexts = (el: AppRoot) => [...el.shadowRoot!.querySelectorAll("nav button")].map((b) => b.textContent!.trim());
-const go = async (el: AppRoot, i: number) => {
-  (el.shadowRoot!.querySelectorAll("nav button")[i] as HTMLElement).click();
-  await el.updateComplete;
-};
-const rows = (el: AppRoot) => [...el.shadowRoot!.querySelector("re-placeholder")!.shadowRoot!.querySelectorAll<HTMLButtonElement>("button")];
-const sheet = (el: AppRoot) => (el as unknown as { sheet: string }).sheet;
 
 describe("re-app destinations", () => {
   it("standalone nav shows Home, Library, Discover, System", async () => {
     expect(navTexts(await mount())).toEqual(["Home", "Library", "Discover", "System"]);
-  });
-  it("Discover is a placeholder linking to Music services", async () => {
-    const el = await mount();
-    await go(el, 2);
-    expect(el.shadowRoot!.querySelector("re-placeholder")).not.toBeNull();
-    const row = rows(el).find((b) => b.textContent!.includes("Music services"))!;
-    row.click();
-    await el.updateComplete;
-    expect(sheet(el)).toBe("services");
-  });
-  it("System links rooms, accounts, automations and settings", async () => {
-    const el = await mount();
-    await go(el, 3);
-    await el.shadowRoot!.querySelector<HTMLElement & { updateComplete: Promise<unknown> }>("re-placeholder")!.updateComplete;
-    expect(rows(el).map((b) => b.textContent!.trim())).toEqual(["Rooms and grouping", "Accounts", "Automations", "Settings"]);
-    rows(el)[0]!.click();
-    await el.updateComplete;
-    expect(sheet(el)).toBe("group");
   });
   it("house mode keeps Playing, Search, Library", async () => {
     const t = navTexts(await mount(true)).join(" ");

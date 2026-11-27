@@ -325,3 +325,8 @@ corrected later. Each entry says what I decided, why, and how to undo it.
 165. **Spacing gains `--s6` (32px) and `--s7` (48px).** The new pages need larger gaps than the old scale had. Undo: remove the two tokens.
 166. **The mini player shows on every tab: a pill on compact and phone, a bar with transport and volume on split and wide.** This supersedes the "hide the mini player" half of decision 130. Home's now-playing card shows only in the split/wide Home pane. Undo: restore `tab !== "home" && !panes` and the card on every Home.
 167. **The connection state lives in the status corner on the room pill, not in a banner.** Undo: restore the banner.
+169. **"Radio" is the Sonos favourites with `queueable: false`; the section hides when there are none.** The API has no radio listing, and favourites already carry stations. Undo: show the section always, with an empty note.
+170. **Discover repeats nothing from Home or Library's All tab: it shows Radio, one stations shelf per connected service that lists a `stations` kind, and Music services.** Suggestions and provider home shelves stay where they were. Undo: add the shelves back to `re-discover`.
+171. **`re-row-group` and `re-row` are the shared grouped-row primitives** (glass panel, 52px rows, hairline between). System uses them; Settings reuses them. Undo: style each page's rows by hand.
+172. **Search is a full-screen pushed page; an album opened from a result goes over it and Back returns to the results.** The Search button sets a flag, not a tab, so the tab underneath stays. The HA panel still has its Search tab. Undo: make Search a tab again.
+173. **Search keeps its last query when closed and reopened.** The model lives in `app-root`. Undo: discard the model on close.
