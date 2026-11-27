@@ -45,7 +45,7 @@ export const navStyles = css`
   .bar { display: flex; align-items: center; gap: var(--s2); }
   .stabs { flex: 1; min-width: 0; display: flex; gap: var(--s4); overflow-x: auto; scrollbar-width: none; }
   .stabs::-webkit-scrollbar, .chips::-webkit-scrollbar { display: none; }
-  .stabs button { flex: none; min-height: 44px; padding: 0 var(--s1); font-size: 15px; font-weight: 500; white-space: nowrap;
+  .stabs button { flex: none; min-height: 44px; min-width: 44px; justify-content: center; padding: 0 var(--s1); font-size: 15px; font-weight: 500; white-space: nowrap;
     color: var(--fg-2); border-bottom: 2px solid transparent; border-radius: 0; }
   .stabs button[aria-selected=true] { color: var(--fg); border-bottom-color: var(--fg); }
   .bar > .services { flex: none; width: 44px; min-height: 44px; justify-content: center; --icon: 20px; }

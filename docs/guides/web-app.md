@@ -63,7 +63,7 @@ For scripts, the layout is `GET`/`PUT`/`DELETE /api/v1/settings/home` ([API](../
 
 ## Library
 
-**Library** opens on **All**, then has a tab for each connected service with a library. The tabs run across the top (they scroll sideways when there are many) with a link button at their right end that opens **Music accounts**. Each tab starts with suggestion shelves, then a row of chips that choose which list to show (they scroll sideways on a phone, and sit above the list on wide screens too); tap a row to play it in the chosen room, or use **Show more** at the bottom of a long list.
+**Library** opens on **All**, then has a tab for each connected service with a library. The tabs run across the top (they scroll sideways when there are many) with a link button at their right end that opens **Music accounts**. Each tab starts with suggestion shelves, then a row of chips that choose which list to show (they scroll sideways on a phone); tap a row to play it in the chosen room, or use **Show more** at the bottom of a long list.
 
 | Tab | Suggestions | Lists |
 | --- | --- | --- |
