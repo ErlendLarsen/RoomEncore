@@ -3,6 +3,8 @@ import { customElement, property, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
 import type { ApiClient, AppSettings, Location } from "@roomencore/client";
 import { parts, shared } from "../shared";
+import { rowControls } from "./row-group";
+import "./row-group";
 import { loadAppearance, saveAppearance, type Appearance, type Background } from "../appearance";
 import "./home-editor";
 import type { HomeEditor } from "./home-editor";
@@ -19,26 +21,21 @@ const SOURCE: Record<Location["source"], string> = {
  *  Fires `close`, `automations`, `party`, `pair-phone` and `appearance-change`. */
 @customElement("re-settings")
 export class SettingsPanel extends LitElement {
-  static styles = [shared, parts, css`
-    .panel { border-radius: var(--r-sheet) var(--r-sheet) 0 0; padding: var(--s2) var(--s4) calc(var(--sa-b) + var(--s4)); }
+  static styles = [shared, parts, rowControls, css`
+    .panel { border-radius: var(--r-sheet) var(--r-sheet) 0 0; padding: var(--s2) var(--s4) calc(var(--sa-b) + var(--s4));
+      max-height: calc(100dvh - var(--sa-t) - var(--s5)); overflow-y: auto; overscroll-behavior: contain; }
     .grip { width: 36px; height: 4px; border-radius: 2px; background: var(--track); margin: 0 auto var(--s3); }
-    .head { display: flex; justify-content: space-between; align-items: center; }
+    .head { display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 1;
+      padding: var(--s2) 0; margin-bottom: var(--s3); background: var(--glass);
+      -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
     h2 { margin: 0; font-size: 17px; font-weight: 500; }
     h3 { margin: var(--s4) 0 var(--s2); font-size: 13px; font-weight: 500; color: var(--fg-2); text-transform: uppercase; letter-spacing: .04em; }
     .close { padding: 0 var(--s4); border-radius: 999px; background: var(--fg); color: var(--bg); font-weight: 500; }
-    .row { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); min-height: 44px; }
-    select { flex: 1; min-width: 0; min-height: 44px; padding: 0 var(--s3); border-radius: 12px; border: 0;
-      background: var(--track); color: var(--fg); font: inherit; font-size: 16px; }
-    .switch { width: 22px; height: 22px; accent-color: var(--fg); margin: 0; }
-    .act { padding: 0 var(--s4); border-radius: 999px; font-size: 15px; font-weight: 500; background: var(--track); white-space: nowrap; }
-    .nav { width: 100%; justify-content: space-between; display: flex; align-items: center; min-height: 52px;
-      padding: 0 var(--s3); border-radius: var(--r-tile); background: var(--track); font-size: 17px; }
-    .seg { display: flex; flex: none; padding: 2px; margin: 0; border-radius: 10px; background: var(--track); }
-    .seg button { min-height: 44px; padding: 0 var(--s4); border-radius: 8px; font-size: 15px; font-weight: 500; color: var(--fg-2);
-      transition: transform var(--t-press) var(--ease-out), background var(--t-state) var(--ease-out), color var(--t-state) var(--ease-out); }
-    .seg button[aria-pressed=true] { background: var(--fg); color: var(--bg); }
-    .hint { margin: var(--s1) 0 0; font-size: 13px; }
-    .err { margin: var(--s2) 0 0; font-size: 13px; color: var(--danger); }
+    re-row-group { scroll-margin-top: var(--s7); }
+    label { display: block; }
+    re-home-editor { display: block; padding: var(--s2) var(--s3); }
+    .hint { margin: calc(-1 * var(--s4)) var(--s3) var(--s5); font-size: 13px; }
+    .err { margin: calc(-1 * var(--s4)) var(--s3) var(--s5); font-size: 13px; color: var(--danger); }
   `];
 
   @property({ type: Boolean, reflect: true }) open = false;
@@ -111,17 +108,18 @@ export class SettingsPanel extends LitElement {
   private location() {
     const l = this.data?.location;
     const zones = l && !this.zones.includes(l.tz) ? [l.tz, ...this.zones] : this.zones;
-    return html`<h3>Location</h3>
-      ${l ? html`<div class="row"><span>${l.lat.toFixed(2)}, ${l.lon.toFixed(2)}</span>
-          <span class="muted" data-source>${SOURCE[l.source]}</span></div>`
-        : html`<p class="muted hint">Not set. Sunrise and sunset automations need a location.</p>`}
-      <div class="row"><select name="tz" aria-label="Timezone" ?disabled=${!l || !this.canEdit || this.busy}
+    return html`<re-row-group heading="Location" data-group="location">
+        <re-row label="Coordinates" value=${l ? `${l.lat.toFixed(2)}, ${l.lon.toFixed(2)}` : "Not set"}></re-row>
+        ${l ? html`<re-row label="Source" value=${SOURCE[l.source]} data-source></re-row>` : nothing}
+        <re-row label="Timezone"><select name="tz" aria-label="Timezone" ?disabled=${!l || !this.canEdit || this.busy}
           @change=${(e: Event) => this.setTz((e.target as HTMLSelectElement).value)}>
           ${l ? nothing : html`<option value="">Timezone</option>`}
           ${zones.map((z) => html`<option value=${z} ?selected=${z === l?.tz}>${z.replaceAll("_", " ")}</option>`)}
-        </select></div>
-      ${this.canEdit ? html`<div class="row"><button class="act" data-device ?disabled=${this.busy}
-          @click=${() => this.useDevice()}>Use this device's location</button></div>` : nothing}
+        </select></re-row>
+        ${this.canEdit ? html`<re-row label="Use this device's location" chevron data-device ?disabled=${this.busy}
+          @click=${() => this.useDevice()}></re-row>` : nothing}
+      </re-row-group>
+      ${l ? nothing : html`<p class="muted hint">Not set. Sunrise and sunset automations need a location.</p>`}
       ${this.error ? html`<p class="err" role="alert">${this.error}</p>` : nothing}`;
   }
 
@@ -139,12 +137,19 @@ export class SettingsPanel extends LitElement {
 
   private history() {
     const off = !this.canEdit || this.busy || !this.data;
-    return html`<h3>Play history</h3>
-      <label class="row"><span>Remember what's played</span>
+    return html`<re-row-group heading="Play history" data-group="history">
+      <label><re-row label="Remember what's played">
         <input type="checkbox" class="switch" name="history" .checked=${live(this.data?.history_enabled ?? true)}
-          ?disabled=${off} @change=${(e: Event) => void this.toggleHistory((e.target as HTMLInputElement).checked)}></label>
-      <div class="row"><button class="act" data-clear-history ?disabled=${off}
-          @click=${() => void this.clearHistory()}>Clear play history</button></div>`;
+          ?disabled=${off} @change=${(e: Event) => void this.toggleHistory((e.target as HTMLInputElement).checked)}></re-row></label>
+      <re-row label="Clear play history" chevron data-clear-history ?disabled=${off}
+        @click=${() => void this.clearHistory()}></re-row>
+    </re-row-group>`;
+  }
+
+  /** Scroll the sheet to a group, such as "home". */
+  async showGroup(name: string): Promise<void> {
+    await this.updateComplete;
+    this.renderRoot.querySelector(`[data-group="${name}"]`)?.scrollIntoView({ block: "start" });
   }
 
   render() {
@@ -155,17 +160,20 @@ export class SettingsPanel extends LitElement {
         <div class="grip"></div>
         <div class="head"><h2>Settings</h2><button class="close" @click=${this.close}>Close</button></div>
         ${this.house ? nothing : this.appearance()}
-        <h3>Automations</h3>
-        <button class="nav" data-automations @click=${() => this.emit("automations")}>Automations<span class="muted">›</span></button>
-        <h3>Party</h3>
-        <button class="nav" data-party @click=${() => this.emit("party")}>Party mode<span class="muted">›</span></button>
-        ${this.pairing ? html`<h3>Phones</h3>
-          <button class="nav" data-pair-phone @click=${() => this.emit("pair-phone")}>Add a phone<span class="muted">›</span></button>`
-          : nothing}
-        <h3>Home</h3>
-        <re-home-editor .api=${this.api} .canEdit=${this.canEdit}></re-home-editor>
+        <re-row-group heading="Home" data-group="home">
+          <re-home-editor .api=${this.api} .canEdit=${this.canEdit}></re-home-editor>
+        </re-row-group>
         ${this.location()}
         ${this.history()}
+        <re-row-group heading="Party" data-group="party">
+          <re-row label="Party mode" chevron data-party @click=${() => this.emit("party")}></re-row>
+        </re-row-group>
+        ${this.pairing ? html`<re-row-group heading="Phones" data-group="phones">
+          <re-row label="Add a phone" chevron data-pair-phone @click=${() => this.emit("pair-phone")}></re-row>
+        </re-row-group>` : nothing}
+        <re-row-group heading="Automations" data-group="automations">
+          <re-row label="Automations" chevron data-automations @click=${() => this.emit("automations")}></re-row>
+        </re-row-group>
       </div>
     </div>`;
   }

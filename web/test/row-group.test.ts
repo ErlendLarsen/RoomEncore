@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import "../src/views/row-group";
-import type { RowView } from "../src/views/row-group";
+import { rowControls, type RowView } from "../src/views/row-group";
 
 afterEach(() => { document.body.innerHTML = ""; });
 
@@ -60,5 +60,13 @@ describe("<re-row>", () => {
   it("disabled chevron row does not fire", async () => {
     const el = await row({ label: "Accounts", chevron: true, disabled: true });
     expect(el.shadowRoot!.querySelector("button")!.disabled).toBe(true);
+  });
+});
+
+describe("rowControls", () => {
+  it("exports rowControls", () => {
+    expect(rowControls.cssText).toContain(".act");
+    expect(rowControls.cssText).toContain(".seg");
+    expect(rowControls.cssText).toContain("select");
   });
 });

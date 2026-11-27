@@ -2,6 +2,19 @@ import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { shared } from "../shared";
 
+/** Styles for controls in a row's trailing slot; add to the consumer's own shadow styles. */
+export const rowControls = css`
+  select { flex: 1; min-width: 0; min-height: 44px; padding: 0 var(--s3); border-radius: 12px; border: 0;
+    background: var(--track); color: var(--fg); font: inherit; font-size: 16px; }
+  input.switch { width: 22px; height: 22px; accent-color: var(--fg); margin: 0; }
+  button.act { min-height: 44px; padding: 0 var(--s4); border-radius: 999px; font-size: 15px; font-weight: 500;
+    background: var(--track); white-space: nowrap; }
+  .seg { display: flex; flex: none; padding: 2px; margin: 0; border-radius: 10px; background: var(--track); }
+  .seg button { min-height: 44px; padding: 0 var(--s4); border-radius: 8px; font-size: 15px; font-weight: 500; color: var(--fg-2);
+    transition: transform var(--t-press) var(--ease-out), background var(--t-state) var(--ease-out), color var(--t-state) var(--ease-out); }
+  .seg button[aria-pressed=true] { background: var(--fg); color: var(--bg); }
+`;
+
 /** A titled glass panel holding rows (or any block, such as the Home editor). */
 @customElement("re-row-group")
 export class RowGroup extends LitElement {

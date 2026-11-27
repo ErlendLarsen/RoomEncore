@@ -89,7 +89,7 @@ describe("settings panel", () => {
     const sel = $(el, "select[name=tz]") as HTMLSelectElement;
     expect(sel.options.length).toBe(3);
     expect(sel.value).toBe("Europe/Oslo");
-    expect($(el, "[data-source]").textContent).toContain("Home Assistant");
+    expect(($(el, "[data-source]") as unknown as { value: string }).value).toContain("Home Assistant");
   });
 
   it("saves the device location", async () => {
@@ -170,5 +170,57 @@ describe("settings panel", () => {
     await tick(); await el.updateComplete; await tick(); await el.updateComplete;
     expect(($(el, "input[name=history]") as HTMLInputElement).checked).toBe(true);
     expect($(el, "[role=alert]").textContent).toContain("Couldn't change play history");
+  });
+
+  const groups = (el: Element) => [...el.shadowRoot!.querySelectorAll("re-row-group")] as unknown as { heading: string }[];
+
+  it("groups appear in order", async () => {
+    const { el } = await panel();
+    expect(groups(el).map((g) => g.heading)).toEqual(["Home", "Location", "Play history", "Party", "Phones", "Automations"]);
+  });
+
+  it("no Phones group when pairing is off", async () => {
+    const { el } = await panel();
+    el.pairing = false; await el.updateComplete;
+    expect(groups(el).map((g) => g.heading)).not.toContain("Phones");
+  });
+
+  it("the Home editor sits in the Home group", async () => {
+    const { el } = await panel();
+    expect($(el, "re-home-editor").parentElement).toBe($(el, "[data-group=home]"));
+  });
+
+  it("shows not set", async () => {
+    const { el, api } = await panel();
+    api.settings.mockResolvedValue({ location: null, country: "NO", history_enabled: true } as never);
+    await el.refresh(); await el.updateComplete;
+    const coords = [...el.shadowRoot!.querySelectorAll("re-row")].find((r) => (r as unknown as { label: string }).label === "Coordinates")!;
+    expect((coords as unknown as { value: string }).value).toBe("Not set");
+    expect(($(el, "select[name=tz]") as HTMLSelectElement).disabled).toBe(true);
+  });
+
+  it("the panel scrolls and its header stays put", async () => {
+    const css = (customElements.get("re-settings") as unknown as { styles: { cssText: string }[] }).styles
+      .map((s) => s.cssText).join("");
+    expect(css).toMatch(/\.panel \{[^}]*overflow-y: auto/);
+    expect(css).toMatch(/\.panel \{[^}]*max-height/);
+    expect(css).toMatch(/\.head \{[^}]*position: sticky/);
+  });
+
+  it("device location row only for editors", async () => {
+    const { el } = await panel();
+    el.canEdit = false; await el.updateComplete;
+    expect(el.shadowRoot!.querySelector("[data-device]")).toBeNull();
+  });
+
+  it("showGroup scrolls to a group", async () => {
+    const { el } = await panel();
+    const spy = vi.fn();
+    Element.prototype.scrollIntoView = spy;
+    await el.showGroup("home");
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(spy.mock.instances[0]).toBe($(el, "[data-group=home]"));
+    await el.showGroup("nope");
+    expect(spy).toHaveBeenCalledTimes(1);
   });
 });
