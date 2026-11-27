@@ -127,11 +127,11 @@ describe("search button", () => {
     expect($(el, "nav button:first-child")!.hasAttribute("data-open-search")).toBe(true);
     expect($(el, "header [data-open-search]")).toBeNull();
   });
-  it("search opens the search route and no destination is current", async () => {
+  it("search opens the full-screen page and no destination is current", async () => {
     for (const [w, h] of [[390, 844], [1280, 800]] as const) {
       const el = await mountAt(w, h);
       await click(el, "[data-open-search]");
-      expect($(el, "re-search"), `${w}x${h}`).not.toBeNull();
+      expect($(el, ".push[data-search] re-search-page"), `${w}x${h}`).not.toBeNull();
       const current = [...el.shadowRoot!.querySelectorAll("nav button[aria-current=page]")];
       if (w === 1280) {
         expect(current).toHaveLength(1);
@@ -149,7 +149,7 @@ describe("search button", () => {
       libraryButton(el).click();
       await el.updateComplete;
       expect($(el, "re-library"), `${w}x${h}`).not.toBeNull();
-      expect($(el, "re-search")).toBeNull();
+      expect($(el, ".push[data-search]")).toBeNull();
       document.body.innerHTML = "";
     }
   });

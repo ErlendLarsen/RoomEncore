@@ -3,6 +3,7 @@ import type { StoreEvent } from "@roomencore/client";
 import "../src/app-root";
 import type { AppRoot } from "../src/app-root";
 import { TOKEN_KEY } from "../src/pairing";
+import { household, storeWith } from "./fixtures";
 
 function fakeStore() {
   let listener: (e: StoreEvent) => void = () => {};
@@ -142,5 +143,73 @@ describe("<re-app>", () => {
     const view = el.shadowRoot!.querySelector("re-pairing") as HTMLElement & { notice: string };
     expect(view.notice).toContain("wrong or has expired");
     vi.unstubAllGlobals();
+  });
+});
+
+describe("<re-app> full-screen search", () => {
+  const album = { id: "a1", title: "Abbey Road", subtitle: "The Beatles", art_url: null, kind: "album", service: "Sonos", uri: "x-rincon-cpcontainer:1", metadata: null, queueable: true };
+  async function mountWithApi() {
+    const el = await mount();
+    const api = { searchAll: vi.fn(async () => []), providers: vi.fn(async () => []) };
+    el.attach(await storeWith(household()) as never, null, api as never);
+    await el.updateComplete;
+    return el;
+  }
+  const $ = (el: AppRoot, s: string) => el.shadowRoot!.querySelector(s);
+  const click = async (el: AppRoot, s: string) => { ($(el, s) as HTMLElement).click(); await el.updateComplete; };
+  const layer = (el: AppRoot) => $(el, ".push[data-search]") as HTMLElement | null;
+  const dest = (el: AppRoot, label: string) =>
+    [...el.shadowRoot!.querySelectorAll<HTMLElement>("nav button")].find((b) => b.textContent!.trim() === label)!;
+
+  it("the search button opens a full-screen page", async () => {
+    const el = await mountWithApi();
+    await click(el, "[data-open-search]");
+    expect(layer(el)).not.toBeNull();
+    expect(layer(el)!.querySelector("re-search-page")).not.toBeNull();
+  });
+
+  it("back closes it and returns to the same tab", async () => {
+    const el = await mountWithApi();
+    dest(el, "Library").click();
+    await el.updateComplete;
+    await click(el, "[data-open-search]");
+    layer(el)!.querySelector("re-search-page")!.dispatchEvent(new CustomEvent("back"));
+    await el.updateComplete;
+    expect(layer(el)).toBeNull();
+    expect(dest(el, "Library").getAttribute("aria-current")).toBe("page");
+  });
+
+  it("a result opens over search and back returns to it", async () => {
+    const el = await mountWithApi();
+    await click(el, "[data-open-search]");
+    const model = (el as unknown as { search: { query: string; setQuery(q: string): void } }).search;
+    model.setQuery("abbey");
+    layer(el)!.querySelector("re-search-page")!.shadowRoot!.querySelector("re-search")!
+      .dispatchEvent(new CustomEvent("open", { detail: album, bubbles: true, composed: true }));
+    await el.updateComplete;
+    expect(layer(el)).not.toBeNull();
+    expect($(el, "re-album")).not.toBeNull();
+    expect(layer(el)!.hasAttribute("inert")).toBe(true);
+    $(el, "re-album")!.dispatchEvent(new CustomEvent("back"));
+    await el.updateComplete;
+    expect($(el, "re-album")).toBeNull();
+    expect(layer(el)!.hasAttribute("inert")).toBe(false);
+    expect(model.query).toBe("abbey");
+  });
+
+  it("switching tab closes search", async () => {
+    const el = await mountWithApi();
+    await click(el, "[data-open-search]");
+    dest(el, "Library").click();
+    await el.updateComplete;
+    expect(layer(el)).toBeNull();
+  });
+
+  it("showRoom closes search", async () => {
+    const el = await mountWithApi();
+    await click(el, "[data-open-search]");
+    el.showRoom("Kitchen");
+    await el.updateComplete;
+    expect(layer(el)).toBeNull();
   });
 });

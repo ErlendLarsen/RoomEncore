@@ -15,6 +15,7 @@ import "./views/room-switcher";
 import "./views/group-sheet";
 import "./views/queue-view";
 import "./views/search-view";
+import "./views/search-page";
 import "./views/toast";
 import "./views/placeholder";
 import "./views/install-hint";
@@ -157,6 +158,8 @@ export class AppRoot extends LitElement {
   @state() private automationOpen = false;
   @state() private queueRev = 0;
   @state() private searchRev = 0;
+  /** The full-screen Search page is open over the current tab. */
+  @state() private searching = false;
   @state() private libraryRev = 0;
   @state() private toast = { text: "", seq: 0 };
   /** A detail view pushed over the current tab. The tab underneath stays mounted, so Back finds its scroll position. */
@@ -276,15 +279,21 @@ export class AppRoot extends LitElement {
     this.pendingRoom = name.trim().toLowerCase();
     this.tab = "home";
     this.pushed = null;
+    this.searching = false;
     this.sheet = "none";
     this.applyRoom();
   }
 
-  /** Standalone Search entry. Plan 06 changes this to push a page. */
+  /** Open Search as a full-screen page over the current tab. */
   openSearch() {
-    this.tab = "search";
     this.pushed = null;
+    this.searching = true;
   }
+
+  private onOpen = (e: CustomEvent<MediaItem | MusicItem>) => {
+    this.pushed = "ref" in e.detail ? { kind: "music", item: e.detail }
+      : { kind: e.detail.kind === "playlist" && e.detail.service === "Sonos" ? "playlist" : "album", item: e.detail };
+  };
 
   private applyRoom() {
     const s = this.store?.state;
@@ -506,15 +515,14 @@ export class AppRoot extends LitElement {
     const label = titleOf(this.tab, this.house);
     return html`
       <div class="ambient">${art ? html`<img src=${artSrc(art)} alt="" />` : nothing}</div>
-      <div class="stage" ?data-back=${over} ?inert=${over || !!this.pushed}>
+      <div class="stage" ?data-back=${over} ?inert=${over || !!this.pushed || this.searching}>
         <header>
           ${statusCorner(group?.name, connState(this.offline), () => { this.sheet = "rooms"; })}
           ${this.house && this.tab !== "home" ? html`<h1>${label}</h1>` : nothing}
           ${!this.house && this.layout !== "wide" ? html`<button class="gear glass" data-open-search aria-label="Search" @click=${() => this.openSearch()}>${icon("search")}</button>` : nothing}
           ${this.embedded ? nothing : html`<button class="gear glass" aria-label="Settings" @click=${() => { this.sheet = "settings"; }}>${icon("settings")}</button>`}
         </header>
-        <main @open=${(e: CustomEvent<MediaItem | MusicItem>) => { this.pushed = "ref" in e.detail ? { kind: "music", item: e.detail }
-          : { kind: e.detail.kind === "playlist" && e.detail.service === "Sonos" ? "playlist" : "album", item: e.detail }; }}
+        <main @open=${this.onOpen}
           @open-sheet=${(e: CustomEvent<SheetName>) => { this.sheet = e.detail; }}
           @link-service=${() => { this.sheet = "accounts"; }} @services=${() => { this.sheet = "accounts"; }}>
           ${this.panes ? html`<div class="panes">
@@ -527,6 +535,10 @@ export class AppRoot extends LitElement {
               : this.tabView(group)}`}
         </main>
       </div>
+      ${this.searching ? html`<div class="push" data-search ?inert=${over || !!this.pushed}
+        @open=${this.onOpen} @link-service=${() => { this.sheet = "accounts"; }} @toast=${(e: CustomEvent<string>) => this.say(e.detail)}>
+        <re-search-page .model=${this.searchModel()} .rev=${this.searchRev} .group=${group} .actions=${this.actions}
+          @back=${() => { this.searching = false; }}></re-search-page></div>` : nothing}
       ${this.pushed ? html`<div class="push" ?inert=${over}>${this.pushed.kind === "music"
         ? html`<re-music-detail .api=${this.api} .item=${this.pushed.item} .group=${group} .actions=${this.actions}
           @back=${() => { this.pushed = null; }} @toast=${(e: CustomEvent<string>) => this.say(e.detail)}></re-music-detail>`
@@ -539,8 +551,8 @@ export class AppRoot extends LitElement {
         ${!this.house || this.tab !== "home" ? html`<re-mini-player .group=${group} .actions=${this.actions} ?house=${this.house} ?bar=${this.panes}
           @queue=${openQueue} @group=${() => { this.sheet = "group"; }} @expand=${() => { this.sheet = "player"; }}></re-mini-player>` : nothing}
         <nav class="glass" aria-label="Main">
-          ${!this.house && this.layout === "wide" ? html`<button class="find" data-open-search aria-label="Search" aria-current=${this.tab === "search" ? "page" : "false"} @click=${() => this.openSearch()}>${icon("search")}Search</button>` : nothing}
-          ${destinations(this.house).map((d) => html`<button aria-current=${this.tab === d.tab ? "page" : "false"} @click=${() => { this.tab = d.tab; this.pushed = null; }}>${this.house ? html`<i>${icon(d.tab)}</i>${d.label}` : html`${icon(d.tab)}${d.label}`}</button>`)}
+          ${!this.house && this.layout === "wide" ? html`<button class="find" data-open-search aria-label="Search" aria-current=${this.searching ? "page" : "false"} @click=${() => this.openSearch()}>${icon("search")}Search</button>` : nothing}
+          ${destinations(this.house).map((d) => html`<button aria-current=${this.tab === d.tab && !this.searching ? "page" : "false"} @click=${() => { this.tab = d.tab; this.pushed = null; this.searching = false; }}>${this.house ? html`<i>${icon(d.tab)}</i>${d.label}` : html`${icon(d.tab)}${d.label}`}</button>`)}
         </nav>
       </div>
       <re-toast .message=${this.toast.text} .seq=${this.toast.seq}></re-toast>
