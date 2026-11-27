@@ -10,3 +10,5 @@
 - Guest page: the `/party` response key `room` is now `speaker`.
 - Home Assistant cards: the YAML option `room:` is now `speaker:`. Edit your dashboards.
 - The Home Assistant integration needs server 0.14.0 or newer. Entity ids are unchanged.
+- Update the add-on and the Home Assistant integration together: a 0.13 integration can't talk to a 0.14 server.
+- The upgrade migrates stored data one way; take a backup first if you may roll back.

@@ -125,10 +125,10 @@ async def test_new_state_updates_entities(hass: HomeAssistant, fake_server: Fake
 async def test_speakers_added_later_get_entities(hass: HomeAssistant, fake_server: FakeServer,
                                               loaded) -> None:
     state = household()
-    state["speakers"]["RINCON_C"] = speaker("RINCON_C", "Bathspeaker", "RINCON_C")
+    state["speakers"]["RINCON_C"] = speaker("RINCON_C", "Bathroom", "RINCON_C")
     state["groups"]["RINCON_C"] = group("RINCON_C", ["RINCON_C"], playback="stopped")
     await push(hass, fake_server, state)
-    assert hass.states.get("media_player.roomencore_bathspeaker").state == "idle"
+    assert hass.states.get("media_player.roomencore_bathroom").state == "idle"
 
 
 async def test_unavailable_while_server_closed(hass: HomeAssistant, fake_server: FakeServer,
@@ -174,10 +174,10 @@ async def test_volume_mute_and_modes(hass: HomeAssistant, fake_server: FakeServe
 
 async def test_join_and_unjoin(hass: HomeAssistant, fake_server: FakeServer, loaded) -> None:
     state = household()
-    state["speakers"]["RINCON_C"] = speaker("RINCON_C", "Bathspeaker", "RINCON_C")
+    state["speakers"]["RINCON_C"] = speaker("RINCON_C", "Bathroom", "RINCON_C")
     state["groups"]["RINCON_C"] = group("RINCON_C", ["RINCON_C"], playback="stopped")
     await push(hass, fake_server, state)
-    await call(hass, "join", LIVING, group_members=["media_player.roomencore_bathspeaker"])
+    await call(hass, "join", LIVING, group_members=["media_player.roomencore_bathroom"])
     await call(hass, "unjoin", KITCHEN)
     assert posted(fake_server) == [
         ("PUT", "/api/v1/groups",
