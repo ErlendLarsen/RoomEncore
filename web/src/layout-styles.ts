@@ -42,4 +42,5 @@ export const layoutStyles = css`
   :host([layout=wide]:not([house])) nav button { flex-direction: row; justify-content: flex-start; gap: var(--s3);
     min-width: 0; min-height: 44px; padding: 0 var(--s3); border-radius: var(--r-tile); font-size: 15px; --icon: 20px; }
   :host([layout=wide]:not([house])) nav button[aria-current="page"] { background: color-mix(in srgb, var(--fg) 10%, transparent); }
+  :host([layout=wide]:not([house])) nav .find { margin-bottom: var(--s3); }
 `;

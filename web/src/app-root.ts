@@ -47,7 +47,6 @@ import { layoutStyles } from "./layout-styles";
 import { destinations, titleOf, type SheetName, type Tab } from "./destinations";
 
 const BANNER_DELAY_MS = 2000;
-// Until the shell lands (plan 03, Task 2) the app still shows these three tabs in both modes.
 
 type StoreLike = Pick<HouseholdStore, "subscribe" | "stop" | "start" | "status" | "state" | "selectedGroupId" | "select">;
 
@@ -277,6 +276,12 @@ export class AppRoot extends LitElement {
     this.applyRoom();
   }
 
+  /** Standalone Search entry. Plan 06 changes this to push a page. */
+  openSearch() {
+    this.tab = "search";
+    this.pushed = null;
+  }
+
   private applyRoom() {
     const s = this.store?.state;
     if (!this.pendingRoom || !s) return;
@@ -503,6 +508,7 @@ export class AppRoot extends LitElement {
           <button class="pill glass" aria-label="Choose room: ${group?.name ?? "none"}" @click=${() => { this.sheet = "rooms"; }}>
             ${icon("speaker")}<span>${group?.name ?? "No rooms"}</span>${icon("chevronDown")}</button>
           ${this.house && this.tab !== "home" ? html`<h1>${label}</h1>` : nothing}
+          ${!this.house && this.layout !== "wide" ? html`<button class="gear glass" data-open-search aria-label="Search" @click=${() => this.openSearch()}>${icon("search")}</button>` : nothing}
           ${this.embedded ? nothing : html`<button class="gear glass" aria-label="Settings" @click=${() => { this.sheet = "settings"; }}>${icon("settings")}</button>`}
         </header>
         <main @open=${(e: CustomEvent<MediaItem | MusicItem>) => { this.pushed = "ref" in e.detail ? { kind: "music", item: e.detail }
@@ -531,6 +537,7 @@ export class AppRoot extends LitElement {
         ${this.tab !== "home" && !this.panes ? html`<re-mini-player .group=${group} .actions=${this.actions} ?house=${this.house}
           @queue=${openQueue} @group=${() => { this.sheet = "group"; }} @expand=${() => { this.sheet = "player"; }}></re-mini-player>` : nothing}
         <nav class="glass" aria-label="Main">
+          ${!this.house && this.layout === "wide" ? html`<button class="find" data-open-search aria-label="Search" aria-current=${this.tab === "search" ? "page" : "false"} @click=${() => this.openSearch()}>${icon("search")}Search</button>` : nothing}
           ${destinations(this.house).map((d) => html`<button aria-current=${this.tab === d.tab ? "page" : "false"} @click=${() => { this.tab = d.tab; this.pushed = null; }}>${this.house ? html`<i>${icon(d.tab)}</i>${d.label}` : html`${icon(d.tab)}${d.label}`}</button>`)}
         </nav>
       </div>

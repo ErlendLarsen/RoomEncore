@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "../src/app-root";
 import type { AppRoot } from "../src/app-root";
 import { household, storeWith } from "./fixtures";
@@ -72,5 +72,86 @@ describe("re-app destinations", () => {
     expect(t).toContain("Search");
     expect(t).toContain("Library");
     expect(t).not.toContain("Discover");
+  });
+});
+
+class FakeRO {
+  constructor(public cb: ResizeObserverCallback) {}
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+
+describe("search button", () => {
+  let size = { width: 402, height: 874 };
+  beforeEach(() => {
+    vi.stubGlobal("ResizeObserver", FakeRO);
+    vi.spyOn(window, "innerHeight", "get").mockImplementation(() => size.height);
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      return (this.localName === "re-app" ? { ...size, top: 0, bottom: size.height } : { width: 0, height: 0, top: 0, bottom: 0 }) as DOMRect;
+    });
+  });
+  afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+  async function mountAt(width: number, height: number, house = false) {
+    size = { width, height };
+    const el = document.createElement("re-app") as AppRoot;
+    el.house = house;
+    document.body.append(el);
+    el.attach(await storeWith(household()) as never);
+    await el.updateComplete;
+    await el.updateComplete;
+    return el;
+  }
+  const $ = (el: AppRoot, s: string) => el.shadowRoot!.querySelector(s);
+  const click = async (el: AppRoot, s: string) => { ($(el, s) as HTMLElement).click(); await el.updateComplete; };
+  const libraryButton = (el: AppRoot) =>
+    [...el.shadowRoot!.querySelectorAll<HTMLElement>("nav button")].find((b) => b.textContent!.trim() === "Library")!;
+
+  it("phone, compact and split: search button in the header before the gear", async () => {
+    for (const [w, h] of [[390, 844], [340, 600], [800, 1000]] as const) {
+      const el = await mountAt(w, h);
+      const btn = $(el, "header [data-open-search]")!;
+      expect(btn, `${w}x${h}`).not.toBeNull();
+      expect(btn.getAttribute("aria-label")).toBe("Search");
+      expect(btn.nextElementSibling!.classList.contains("gear")).toBe(true);
+      expect($(el, "nav [data-open-search]")).toBeNull();
+      document.body.innerHTML = "";
+    }
+  });
+  it("wide: Search is the first side-menu item", async () => {
+    const el = await mountAt(1280, 800);
+    expect($(el, "nav button:first-child")!.hasAttribute("data-open-search")).toBe(true);
+    expect($(el, "header [data-open-search]")).toBeNull();
+  });
+  it("search opens the search route and no destination is current", async () => {
+    for (const [w, h] of [[390, 844], [1280, 800]] as const) {
+      const el = await mountAt(w, h);
+      await click(el, "[data-open-search]");
+      expect($(el, "re-search"), `${w}x${h}`).not.toBeNull();
+      const current = [...el.shadowRoot!.querySelectorAll("nav button[aria-current=page]")];
+      if (w === 1280) {
+        expect(current).toHaveLength(1);
+        expect(current[0]!.hasAttribute("data-open-search")).toBe(true);
+      } else {
+        expect(current).toHaveLength(0);
+      }
+      document.body.innerHTML = "";
+    }
+  });
+  it("a destination leaves search", async () => {
+    for (const [w, h] of [[390, 844], [1280, 800]] as const) {
+      const el = await mountAt(w, h);
+      await click(el, "[data-open-search]");
+      libraryButton(el).click();
+      await el.updateComplete;
+      expect($(el, "re-library"), `${w}x${h}`).not.toBeNull();
+      expect($(el, "re-search")).toBeNull();
+      document.body.innerHTML = "";
+    }
+  });
+  it("house mode has no search button", async () => {
+    const el = await mountAt(390, 844, true);
+    expect($(el, "[data-open-search]")).toBeNull();
   });
 });
