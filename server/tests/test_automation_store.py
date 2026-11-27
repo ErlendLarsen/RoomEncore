@@ -13,8 +13,8 @@ def registry():
     reg = Registry()
     reg.add("triggers", TypeSpec("time", "Time", [
         Field("at", "time"), Field("weekdays", "weekdays", required=False)]))
-    reg.add("conditions", TypeSpec("room_playing", "Room playing", [
-        Field("room", "room"), Field("playing", "bool")]))
+    reg.add("conditions", TypeSpec("speaker_playing", "Speaker playing", [
+        Field("speaker", "speaker"), Field("playing", "bool")]))
     reg.add("actions", TypeSpec("wait", "Wait", [Field("seconds", "number", min=0, max=3600)]))
     return reg
 
@@ -23,7 +23,7 @@ def draft(name="Morning kitchen", **kw):
     base = {
         "name": name,
         "triggers": [{"type": "time", "at": "07:00", "weekdays": [0, 1]}],
-        "conditions": [{"type": "room_playing", "room": "RINCON_B", "playing": False}],
+        "conditions": [{"type": "speaker_playing", "speaker": "RINCON_B", "playing": False}],
         "actions": [{"type": "wait", "seconds": 5}],
     }
     base.update(kw)
@@ -79,7 +79,7 @@ def test_wait_over_limit_rejected(store):
     {"triggers": [{"type": "time", "at": "25:00"}]},
     {"triggers": [{"type": "time", "at": "07:00", "weekdays": [7]}]},
     {"triggers": [{"type": "time"}]},
-    {"conditions": [{"type": "room_playing", "room": "", "playing": True}]},
+    {"conditions": [{"type": "speaker_playing", "speaker": "", "playing": True}]},
 ])
 def test_field_validation(store, bad):
     with pytest.raises(InvalidRequest):

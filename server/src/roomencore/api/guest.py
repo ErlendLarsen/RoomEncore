@@ -62,7 +62,7 @@ async def party_status(me: Me, parties: Parties, store: Store, backend: Backend)
     mine = parties.guest_requests(me.id)
     uris = await upcoming_uris(backend, store, party.group_id)
     return {
-        "room": group.name if group else "",
+        "speaker": group.name if group else "",
         "service": party.service,
         "approval": party.approval,
         "limits": {"max_waiting": party.max_waiting, "max_total": party.max_total},

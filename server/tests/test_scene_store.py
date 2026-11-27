@@ -3,7 +3,7 @@ import pytest
 from roomencore.db import open_db
 from roomencore.errors import InvalidRequest, NotFound
 from roomencore.model import MediaItem
-from roomencore.scenes.model import SceneDraft, SceneRoom
+from roomencore.scenes.model import SceneDraft, SceneSpeaker
 from roomencore.scenes.store import SceneStore
 
 
@@ -17,8 +17,8 @@ def source(kind="favorite"):
 def draft(name="Dinner", **kw):
     base = dict(
         name=name,
-        rooms=(SceneRoom("RINCON_A", 30), SceneRoom("RINCON_B", 40)),
-        coordinator_room_id="RINCON_A",
+        speakers=(SceneSpeaker("RINCON_A", 30), SceneSpeaker("RINCON_B", 40)),
+        coordinator_speaker_id="RINCON_A",
         source=source(),
         shuffle=True,
         repeat="all",
@@ -78,10 +78,10 @@ def test_delete(store):
 @pytest.mark.parametrize(
     "kw",
     [
-        dict(rooms=()),
-        dict(rooms=(SceneRoom("RINCON_A", 101),), coordinator_room_id="RINCON_A"),
-        dict(rooms=(SceneRoom("RINCON_A", -1),), coordinator_room_id="RINCON_A"),
-        dict(coordinator_room_id="RINCON_Z"),
+        dict(speakers=()),
+        dict(speakers=(SceneSpeaker("RINCON_A", 101),), coordinator_speaker_id="RINCON_A"),
+        dict(speakers=(SceneSpeaker("RINCON_A", -1),), coordinator_speaker_id="RINCON_A"),
+        dict(coordinator_speaker_id="RINCON_Z"),
         dict(source=source("track")),
         dict(name="  "),
     ],
@@ -102,12 +102,12 @@ def test_from_dict():
     d = SceneDraft.from_dict(
         {
             "name": "X",
-            "rooms": [{"room_id": "A", "volume": 5}],
-            "coordinator_room_id": "A",
+            "speakers": [{"speaker_id": "A", "volume": 5}],
+            "coordinator_speaker_id": "A",
             "source": None,
         }
     )
-    assert d.rooms == (SceneRoom("A", 5),) and d.repeat == "off" and d.shuffle is False
+    assert d.speakers == (SceneSpeaker("A", 5),) and d.repeat == "off" and d.shuffle is False
 
 
 def test_get_missing_raises_not_found(store):
@@ -115,29 +115,29 @@ def test_get_missing_raises_not_found(store):
         store.get("nope")
 
 
-def test_duplicate_room_ids_rejected(store):
-    rooms = (SceneRoom("RINCON_A", 30), SceneRoom("RINCON_A", 40))
+def test_duplicate_speaker_ids_rejected(store):
+    speakers = (SceneSpeaker("RINCON_A", 30), SceneSpeaker("RINCON_A", 40))
     with pytest.raises(InvalidRequest):
-        store.create(draft(rooms=rooms))
+        store.create(draft(speakers=speakers))
 
 
 def test_extras_round_trip(store):
-    rooms = (SceneRoom("RINCON_A", 30, bass=3, treble=-2, loudness=False),
-             SceneRoom("RINCON_B", 40))
-    created = store.create(draft(rooms=rooms, crossfade=True, sleep_timer_min=45))
+    speakers = (SceneSpeaker("RINCON_A", 30, bass=3, treble=-2, loudness=False),
+             SceneSpeaker("RINCON_B", 40))
+    created = store.create(draft(speakers=speakers, crossfade=True, sleep_timer_min=45))
     got = store.get(created.id)
-    assert got.rooms == rooms
+    assert got.speakers == speakers
     assert got.crossfade is True and got.sleep_timer_min == 45
 
 
 def test_old_scene_json_loads_with_none_extras(store):
-    body = ('{"rooms": [{"room_id": "A", "volume": 5}], "coordinator_room_id": "A",'
+    body = ('{"speakers": [{"speaker_id": "A", "volume": 5}], "coordinator_speaker_id": "A",'
             ' "source": null, "shuffle": false, "repeat": "off"}')
     store._conn.execute("INSERT INTO scenes (id, name, body) VALUES ('old', 'Old', ?)", (body,))
     scene = store.get("old")
     assert scene.crossfade is None and scene.sleep_timer_min is None
-    assert scene.rooms[0].bass is None and scene.rooms[0].treble is None
-    assert scene.rooms[0].loudness is None
+    assert scene.speakers[0].bass is None and scene.speakers[0].treble is None
+    assert scene.speakers[0].loudness is None
 
 
 @pytest.mark.parametrize("minutes", [0, 1440, -1])
@@ -150,4 +150,4 @@ def test_sleep_timer_range_rejected(store, minutes):
 @pytest.mark.parametrize("value", [11, -11])
 def test_eq_range_rejected(store, field, value):
     with pytest.raises(InvalidRequest):
-        store.create(draft(rooms=(SceneRoom("RINCON_A", 30, **{field: value}),)))
+        store.create(draft(speakers=(SceneSpeaker("RINCON_A", 30, **{field: value}),)))

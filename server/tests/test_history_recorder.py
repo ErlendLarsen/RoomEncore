@@ -76,7 +76,7 @@ def group(playback="playing", t: Track | None = None, members=(G, "RINCON_B")) -
 
 
 def changed(g: Group) -> StateChanged:
-    return StateChanged(HouseholdState(version=1, rooms={}, groups={g.id: g}))
+    return StateChanged(HouseholdState(version=1, speakers={}, groups={g.id: g}))
 
 
 ITEMS = {
@@ -127,7 +127,7 @@ async def test_source_started_recorded_as_container(env):
     assert (p.ref, p.kind, p.title, p.origin) == ("spotify:album:a1", "album", "Album One",
                                                   "roomencore")
     assert p.provider == "spotify" and p.subtitle == "Artist" and p.art_url == "art"
-    assert p.rooms == (G, "RINCON_B") and p.group_id == G and p.at == clock.now
+    assert p.speakers == (G, "RINCON_B") and p.group_id == G and p.at == clock.now
 
 
 async def test_session_suppresses_tracks(env):
@@ -180,7 +180,7 @@ async def test_external_track_after_30s(env):
     assert (p.ref, p.kind, p.title, p.origin) == ("spotify:track:t1", "track", "Track One",
                                                   "external")
     assert p.context == "Album\x1fArtist"
-    assert p.rooms == (G, "RINCON_B")
+    assert p.speakers == (G, "RINCON_B")
 
 
 async def test_skip_before_30s_not_recorded(env):

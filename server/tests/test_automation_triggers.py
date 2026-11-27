@@ -7,7 +7,7 @@ from roomencore.automations import diff
 from roomencore.automations.registry import Registry
 from roomencore.automations.triggers import playback, playlist, register, source, sun, time, track
 from roomencore.automations.triggers import volume as volume_t
-from roomencore.model import Group, HouseholdState, Room, Track
+from roomencore.model import Group, HouseholdState, Speaker, Track
 from roomencore.settings.store import Location
 from roomencore.state import SourceStarted
 
@@ -15,8 +15,8 @@ OSLO = Location(lat=59.91, lon=10.75, tz="Europe/Oslo", source="manual")
 TZ = ZoneInfo("Europe/Oslo")
 
 
-def room(uid, volume=20, group_id=None):
-    return Room(id=uid, name=uid, model="One", ip="10.0.0.5", available=True,
+def speaker(uid, volume=20, group_id=None):
+    return Speaker(id=uid, name=uid, model="One", ip="10.0.0.5", available=True,
                 volume=volume, muted=False, group_id=group_id or uid)
 
 
@@ -29,9 +29,9 @@ def group(uid, playing=False, uri=None, title="Song", artist="Artist", album="Al
                  queue_version=0, shuffle=False, repeat="off")
 
 
-def state(*groups, rooms=None):
-    rooms = rooms or [room(m, group_id=g.id) for g in groups for m in g.member_ids]
-    return HouseholdState(1, {r.id: r for r in rooms}, {g.id: g for g in groups})
+def state(*groups, speakers=None):
+    speakers = speakers or [speaker(m, group_id=g.id) for g in groups for m in g.member_ids]
+    return HouseholdState(1, {r.id: r for r in speakers}, {g.id: g for g in groups})
 
 
 def test_register_adds_every_spec_trigger():
@@ -77,7 +77,7 @@ def test_sun_polar_day_returns_none():
 
 
 def test_playback_edges():
-    cfg = {"type": "playback", "room": "B", "state": "started"}
+    cfg = {"type": "playback", "speaker": "B", "state": "started"}
     stopped = state(group("A", members=("A", "B")))
     playing = state(group("A", playing=True, members=("A", "B")))
     assert playback.edge(cfg, stopped, playing) == "start"
@@ -89,10 +89,10 @@ def test_playback_edges():
 
 
 def test_volume_above_fires_only_on_crossing():
-    cfg = {"type": "volume_above", "room": "A", "level": 40}
+    cfg = {"type": "volume_above", "speaker": "A", "level": 40}
 
     def at(v):
-        return state(group("A"), rooms=[room("A", volume=v)])
+        return state(group("A"), speakers=[speaker("A", volume=v)])
 
     assert volume_t.on_state(cfg, at(40), at(41)) is True
     assert volume_t.on_state(cfg, at(41), at(45)) is False
@@ -100,7 +100,7 @@ def test_volume_above_fires_only_on_crossing():
 
 
 def test_source_fires_on_kind_change_to_configured_kind():
-    cfg = {"type": "source", "room": "A", "kind": "tv"}
+    cfg = {"type": "source", "speaker": "A", "kind": "tv"}
     svc = state(group("A", playing=True, uri="x-sonos-spotify:track"))
     tv = state(group("A", playing=True, uri="x-sonos-htastream:RINCON_A:spdif"))
     line = state(group("A", playing=True, uri="x-rincon-stream:RINCON_A"))
@@ -116,8 +116,8 @@ def test_track_matches_case_insensitive_once_per_change():
     b = state(group("A", playing=True, uri="u2", artist="ABBA"))
     assert track.on_state(cfg, a, b) is True
     assert track.on_state(cfg, b, b) is False
-    assert track.on_state({**cfg, "room": "A"}, a, b) is True
-    assert track.on_state({**cfg, "room": "Z"}, a, b) is False
+    assert track.on_state({**cfg, "speaker": "A"}, a, b) is True
+    assert track.on_state({**cfg, "speaker": "Z"}, a, b) is False
     assert track.on_state({**cfg, "field": "title"}, a, b) is False
 
 
@@ -126,28 +126,28 @@ def test_playlist_fires_on_source_started_and_track_lookup():
     cur = state(group("A", playing=True, members=("A", "B")))
     assert playlist.on_event(cfg, SourceStarted("A", "pl1", "x"), cur) is True
     assert playlist.on_event(cfg, SourceStarted("A", "other", "x"), cur) is False
-    assert playlist.on_event({**cfg, "room": "B"}, SourceStarted("A", "pl1", "x"), cur) is True
-    assert playlist.on_event({**cfg, "room": "C"}, SourceStarted("A", "pl1", "x"), cur) is False
+    assert playlist.on_event({**cfg, "speaker": "B"}, SourceStarted("A", "pl1", "x"), cur) is True
+    assert playlist.on_event({**cfg, "speaker": "C"}, SourceStarted("A", "pl1", "x"), cur) is False
     assert playlist.matches_track(cfg, "u2", {"u1", "u2"}) is True
     assert playlist.matches_track(cfg, "u3", {"u1", "u2"}) is False
     assert playlist.matches_track(cfg, None, {"u1"}) is False
 
 
-def test_playlist_new_track_uris_in_watched_room():
-    cfg = {"type": "playlist", "playlist_id": "pl1", "room": "A"}
+def test_playlist_new_track_uris_in_watched_speaker():
+    cfg = {"type": "playlist", "playlist_id": "pl1", "speaker": "A"}
     a = state(group("A", playing=True, uri="u1"), group("C", playing=True, uri="c1"))
     b = state(group("A", playing=True, uri="u2"), group("C", playing=True, uri="c2"))
     assert playlist.new_track_uris(cfg, a, b) == ["u2"]
-    assert sorted(playlist.new_track_uris({**cfg, "room": None}, a, b)) == ["c2", "u2"]
+    assert sorted(playlist.new_track_uris({**cfg, "speaker": None}, a, b)) == ["c2", "u2"]
     assert playlist.new_track_uris(cfg, b, b) == []
 
 
 @pytest.mark.parametrize("bad", [
     {"type": "sun", "event": "noon"},
-    {"type": "volume_above", "room": "A", "level": 101},
-    {"type": "source", "room": "A", "kind": "vinyl"},
+    {"type": "volume_above", "speaker": "A", "level": 101},
+    {"type": "source", "speaker": "A", "kind": "vinyl"},
     {"type": "track", "field": "artist", "match": ""},
-    {"type": "playback", "room": "A", "state": "started", "for_min": 0},
+    {"type": "playback", "speaker": "A", "state": "started", "for_min": 0},
 ])
 def test_trigger_validation(bad):
     from roomencore.errors import InvalidRequest

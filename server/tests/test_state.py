@@ -1,11 +1,11 @@
 import asyncio
 
-from roomencore.model import Group, Room, Track, group_name, to_jsonable
+from roomencore.model import Group, Speaker, Track, group_name, to_jsonable
 from roomencore.state import QueueChanged, StateChanged, StateStore
 
 
-def room(uid="RINCON_A", name="Living Room", volume=20):
-    return Room(id=uid, name=name, model="Arc", ip="10.0.0.5", available=True,
+def speaker(uid="RINCON_A", name="Living Room", volume=20):
+    return Speaker(id=uid, name=name, model="Arc", ip="10.0.0.5", available=True,
                 volume=volume, muted=False, group_id=uid)
 
 
@@ -23,22 +23,22 @@ def test_group_name_formats_members():
 
 def test_replace_bumps_version_only_on_change():
     store = StateStore()
-    store.replace({"RINCON_A": room()}, {"RINCON_A": group()})
+    store.replace({"RINCON_A": speaker()}, {"RINCON_A": group()})
     v1 = store.snapshot().version
-    store.replace({"RINCON_A": room()}, {"RINCON_A": group()})
+    store.replace({"RINCON_A": speaker()}, {"RINCON_A": group()})
     assert store.snapshot().version == v1
-    store.replace({"RINCON_A": room(volume=30)}, {"RINCON_A": group()})
+    store.replace({"RINCON_A": speaker(volume=30)}, {"RINCON_A": group()})
     assert store.snapshot().version == v1 + 1
 
 
-async def test_update_room_emits_state_changed():
+async def test_update_speaker_emits_state_changed():
     store = StateStore()
-    store.replace({"RINCON_A": room()}, {"RINCON_A": group()})
+    store.replace({"RINCON_A": speaker()}, {"RINCON_A": group()})
     async with store.subscribe() as events:
-        store.update_room(room(volume=40))
+        store.update_speaker(speaker(volume=40))
         event = await asyncio.wait_for(anext(events), 1)
     assert isinstance(event, StateChanged)
-    assert event.state.rooms["RINCON_A"].volume == 40
+    assert event.state.speakers["RINCON_A"].volume == 40
 
 
 async def test_source_started_carries_title():
@@ -55,7 +55,7 @@ async def test_source_started_carries_title():
 
 async def test_queue_changed_bumps_queue_version_and_emits_event():
     store = StateStore()
-    store.replace({"RINCON_A": room()}, {"RINCON_A": group()})
+    store.replace({"RINCON_A": speaker()}, {"RINCON_A": group()})
     async with store.subscribe() as events:
         store.queue_changed("RINCON_A")
         received = [await asyncio.wait_for(anext(events), 1) for _ in range(2)]
@@ -65,15 +65,15 @@ async def test_queue_changed_bumps_queue_version_and_emits_event():
 
 async def test_slow_subscriber_gets_latest_state_only():
     store = StateStore()
-    store.replace({"RINCON_A": room()}, {"RINCON_A": group()})
+    store.replace({"RINCON_A": speaker()}, {"RINCON_A": group()})
     async with store.subscribe() as events:
         for v in range(10):
-            store.update_room(room(volume=v + 50))
+            store.update_speaker(speaker(volume=v + 50))
         assert events.pending_state_changes() <= 1
         event = await asyncio.wait_for(anext(events), 1)
     assert isinstance(event, StateChanged)
     assert event.state.version == store.snapshot().version
-    assert event.state.rooms["RINCON_A"].volume == 59
+    assert event.state.speakers["RINCON_A"].volume == 59
 
 
 def test_to_jsonable_round_trip():

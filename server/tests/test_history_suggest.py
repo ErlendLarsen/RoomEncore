@@ -12,9 +12,9 @@ NOW_DT = datetime(2026, 11, 25, 8, 0, tzinfo=OSLO)  # Wednesday
 NOW = NOW_DT.timestamp()
 
 
-def _p(ref, dt, rooms=("R1",), title="T"):
+def _p(ref, dt, speakers=("R1",), title="T"):
     return Play(at=dt.timestamp(), ref=ref, kind="album", title=title, provider="p",
-                group_id="g", rooms=tuple(rooms), origin="roomencore")
+                group_id="g", speakers=tuple(speakers), origin="roomencore")
 
 
 def _days(ref, hour, minute, days_ago, **kw):
@@ -68,9 +68,9 @@ def test_exclude_refs():
     assert [s.play.ref for s in res] == ["B"]
 
 
-def test_room_filter():
-    plays = _days("A", 8, 0, [1, 2], rooms=("R1",)) + _days("B", 8, 0, [1, 2], rooms=("R2",))
-    assert [s.play.ref for s in suggest(plays, NOW, OSLO, 10, room_id="R2")] == ["B"]
+def test_speaker_filter():
+    plays = _days("A", 8, 0, [1, 2], speakers=("R1",)) + _days("B", 8, 0, [1, 2], speakers=("R2",))
+    assert [s.play.ref for s in suggest(plays, NOW, OSLO, 10, speaker_id="R2")] == ["B"]
     assert len(suggest(plays, NOW, OSLO, 10)) == 2
 
 

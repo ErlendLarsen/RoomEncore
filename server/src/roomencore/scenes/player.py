@@ -1,4 +1,4 @@
-"""Play a saved scene: group the rooms, set volumes and modes, start the source."""
+"""Play a saved scene: group the speakers, set volumes and modes, start the source."""
 
 from __future__ import annotations
 
@@ -15,22 +15,23 @@ log = logging.getLogger(__name__)
 
 
 async def play_scene(backend: SonosBackend, store: StateStore, scene: Scene) -> None:
-    known = store.snapshot().rooms
-    # an unavailable room stays in the snapshot; joining it would time out mid-scene
-    present = [r for r in scene.rooms if r.room_id in known and known[r.room_id].available]
+    known = store.snapshot().speakers
+    # an unavailable speaker stays in the snapshot; joining it would time out mid-scene
+    present = [r for r in scene.speakers if r.speaker_id in known and known[r.speaker_id].available]
     if not present:
-        raise InvalidRequest("none of the scene's rooms are available")
-    ids = [r.room_id for r in present]
-    coordinator = scene.coordinator_room_id if scene.coordinator_room_id in ids else ids[0]
+        raise InvalidRequest("none of the scene's speakers are available")
+    ids = [r.speaker_id for r in present]
+    coordinator = scene.coordinator_speaker_id if scene.coordinator_speaker_id in ids else ids[0]
 
     group_id = await backend.regroup(coordinator, [i for i in ids if i != coordinator])
-    for room in present:
-        await backend.set_room_volume(room.room_id, room.volume)
-        if any(v is not None for v in (room.bass, room.treble, room.loudness)):
+    for speaker in present:
+        await backend.set_speaker_volume(speaker.speaker_id, speaker.volume)
+        if any(v is not None for v in (speaker.bass, speaker.treble, speaker.loudness)):
             await _best_effort(
-                f"EQ for {room.room_id}",
-                backend.set_room_eq(
-                    room.room_id, bass=room.bass, treble=room.treble, loudness=room.loudness
+                f"EQ for {speaker.speaker_id}",
+                backend.set_speaker_eq(
+                    speaker.speaker_id, bass=speaker.bass, treble=speaker.treble,
+                    loudness=speaker.loudness,
                 ),
             )
 

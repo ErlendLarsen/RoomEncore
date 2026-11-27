@@ -24,7 +24,7 @@ def check_ht(sub_gain: int | None, surround_tv: int | None, surround_music: int 
 
 def check_ht_present(name: str, has_sub: bool, has_surrounds: bool, sub_gain: int | None,
                      surround_tv: int | None, surround_music: int | None) -> None:
-    """Refuse a level the room doesn't have: sub without a sub, surround without surrounds."""
+    """Refuse a level the speaker doesn't have: sub without a sub, surround without surrounds."""
     if sub_gain is not None and not has_sub:
         raise InvalidRequest(f"{name} has no sub")
     if (surround_tv is not None or surround_music is not None) and not has_surrounds:

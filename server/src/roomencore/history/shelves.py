@@ -14,12 +14,12 @@ from roomencore.settings import location
 SHELF_LIMIT = 12
 
 
-def now_playing_refs(store, registry: Registry, room_id: str | None = None) -> set[str]:
+def now_playing_refs(store, registry: Registry, speaker_id: str | None = None) -> set[str]:
     refs: set[str] = set()
     for group in store.snapshot().groups.values():
         if group.playback != "playing" or group.track is None or not group.track.uri:
             continue
-        if room_id is not None and room_id not in group.member_ids:
+        if speaker_id is not None and speaker_id not in group.member_ids:
             continue
         ref = registry.ref_for_uri(group.track.uri)
         if ref is not None:
@@ -28,10 +28,10 @@ def now_playing_refs(store, registry: Registry, room_id: str | None = None) -> s
 
 
 def suggestions(history: HistoryStore, settings_store, store, registry: Registry,
-                now: float, limit: int, room_id: str | None = None) -> list[Suggestion]:
+                now: float, limit: int, speaker_id: str | None = None) -> list[Suggestion]:
     plays = history.plays_since(now - WINDOW_S)
-    return suggest(plays, now, location.tz(settings_store), limit, room_id,
-                   exclude_refs=now_playing_refs(store, registry, room_id))
+    return suggest(plays, now, location.tz(settings_store), limit, speaker_id,
+                   exclude_refs=now_playing_refs(store, registry, speaker_id))
 
 
 def local_shelves(history: HistoryStore, settings_store, store, registry: Registry,

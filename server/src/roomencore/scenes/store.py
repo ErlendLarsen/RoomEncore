@@ -21,19 +21,19 @@ def slugify(name: str) -> str:
 def validate(draft: SceneDraft) -> None:
     if not draft.name.strip():
         raise InvalidRequest("scene name is empty")
-    if not draft.rooms:
-        raise InvalidRequest("scene needs at least one room")
-    if any(not 0 <= r.volume <= 100 for r in draft.rooms):
+    if not draft.speakers:
+        raise InvalidRequest("scene needs at least one speaker")
+    if any(not 0 <= r.volume <= 100 for r in draft.speakers):
         raise InvalidRequest("volume must be 0-100")
-    for r in draft.rooms:
+    for r in draft.speakers:
         check_eq(r.bass, r.treble)
     if draft.sleep_timer_min is not None and not 1 <= draft.sleep_timer_min <= 1439:
         raise InvalidRequest("sleep timer must be 1-1439 minutes")
-    ids = [r.room_id for r in draft.rooms]
+    ids = [r.speaker_id for r in draft.speakers]
     if len(set(ids)) != len(ids):
-        raise InvalidRequest("scene lists a room twice")
-    if draft.coordinator_room_id not in {r.room_id for r in draft.rooms}:
-        raise InvalidRequest("coordinator must be one of the scene rooms")
+        raise InvalidRequest("scene lists a speaker twice")
+    if draft.coordinator_speaker_id not in {r.speaker_id for r in draft.speakers}:
+        raise InvalidRequest("coordinator must be one of the scene speakers")
     if draft.source is not None and draft.source.kind not in SOURCE_KINDS:
         raise InvalidRequest("scene source must be a favorite, playlist or station")
 
@@ -49,8 +49,8 @@ def _decode(id: str, name: str, body: str) -> Scene:
     return Scene(
         id=id,
         name=d.name,
-        rooms=d.rooms,
-        coordinator_room_id=d.coordinator_room_id,
+        speakers=d.speakers,
+        coordinator_speaker_id=d.coordinator_speaker_id,
         source=d.source,
         shuffle=d.shuffle,
         repeat=d.repeat,

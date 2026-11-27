@@ -21,11 +21,11 @@ def _item(src: dict) -> MediaItem:
 
 
 async def play_source(ctx, cfg: dict) -> None:
-    rooms = ctx.present(cfg["rooms"])
-    if not rooms:
-        raise InvalidRequest("none of the rooms are available")
+    speakers = ctx.present(cfg["speakers"])
+    if not speakers:
+        raise InvalidRequest("none of the speakers are available")
     item = _item(cfg["source"])
-    gid = await ctx.backend.regroup(rooms[0], rooms[1:])
+    gid = await ctx.backend.regroup(speakers[0], speakers[1:])
     if item.queueable:
         await ctx.backend.queue_clear(gid)
     await ctx.backend.enqueue(gid, item.uri, item.metadata, "play_now")
@@ -34,9 +34,9 @@ async def play_source(ctx, cfg: dict) -> None:
 
 async def pause(ctx, cfg: dict) -> None:
     state = ctx.store.snapshot()
-    rooms = cfg.get("rooms") or []
-    if rooms:
-        groups = {g.id: g for r in ctx.present(rooms) if (g := group_of(state, r))}
+    speakers = cfg.get("speakers") or []
+    if speakers:
+        groups = {g.id: g for r in ctx.present(speakers) if (g := group_of(state, r))}
     else:
         groups = state.groups
     for gid, g in groups.items():
@@ -48,8 +48,8 @@ SPECS = (
     (TypeSpec("play_scene", "Play a scene", [Field("scene_id", "scene", label="Scene")]),
      play_scene),
     (TypeSpec("play_source", "Play something", [
-        Field("rooms", "rooms", label="Rooms"), Field("source", "source", label="What")]),
+        Field("speakers", "speakers", label="Speakers"), Field("source", "source", label="What")]),
      play_source),
-    (TypeSpec("pause", "Pause", [Field("rooms", "rooms", required=False,
-                                       label="Rooms (empty = all)")]), pause),
+    (TypeSpec("pause", "Pause", [Field("speakers", "speakers", required=False,
+                                       label="Speakers (empty = all)")]), pause),
 )

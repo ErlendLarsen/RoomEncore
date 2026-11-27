@@ -4,10 +4,10 @@ from __future__ import annotations
 from roomencore.model import Group, HouseholdState
 
 
-def group_of(state: HouseholdState, room_id: str) -> Group | None:
-    """The group a room belongs to, or None if the room is unknown."""
+def group_of(state: HouseholdState, speaker_id: str) -> Group | None:
+    """The group a speaker belongs to, or None if the speaker is unknown."""
     for g in state.groups.values():
-        if room_id in g.member_ids:
+        if speaker_id in g.member_ids:
             return g
     return None
 

@@ -6,7 +6,7 @@ class RoomEncoreError(Exception):
 
 
 class NotFound(RoomEncoreError):
-    """Unknown room or group."""
+    """Unknown speaker or group."""
 
 
 class InvalidRequest(RoomEncoreError):

@@ -2,7 +2,7 @@ import pytest
 
 from roomencore.errors import InvalidRequest
 from roomencore.model import MediaItem
-from roomencore.scenes.model import Scene, SceneRoom
+from roomencore.scenes.model import Scene, SceneSpeaker
 from roomencore.scenes.player import play_scene
 from roomencore.state import StateStore
 
@@ -18,20 +18,20 @@ def item(uri="uri:song", kind="playlist", queueable=True):
                      service="Sonos", uri=uri, metadata=None, queueable=queueable)
 
 
-def scene(rooms=(("RINCON_B", 30), ("RINCON_C", 40)), coordinator="RINCON_B",
+def scene(speakers=(("RINCON_B", 30), ("RINCON_C", 40)), coordinator="RINCON_B",
           source=None, shuffle=True, repeat="all", crossfade=None, sleep_timer_min=None,
           eq=None):
     eq = eq or {}
     return Scene(id="s1", name="S",
-                 rooms=tuple(SceneRoom(r, v, **eq.get(r, {})) for r, v in rooms),
-                 coordinator_room_id=coordinator, source=source, shuffle=shuffle,
+                 speakers=tuple(SceneSpeaker(r, v, **eq.get(r, {})) for r, v in speakers),
+                 coordinator_speaker_id=coordinator, source=source, shuffle=shuffle,
                  repeat=repeat, crossfade=crossfade, sleep_timer_min=sleep_timer_min)
 
 
 def record(fake):
     """Wrap the backend methods play_scene uses and return the list of call names."""
     calls: list[str] = []
-    for name in ("set_room_volume", "set_room_eq", "queue_clear", "enqueue",
+    for name in ("set_speaker_volume", "set_speaker_eq", "queue_clear", "enqueue",
                  "set_play_mode", "set_crossfade", "set_sleep_timer"):
         real = getattr(fake, name)
 
@@ -50,8 +50,8 @@ async def test_groups_sets_volumes_modes_and_plays(fake):
     group = state.groups["RINCON_B"]
     assert set(group.member_ids) == {"RINCON_B", "RINCON_C"}
     assert group.coordinator_id == "RINCON_B"
-    assert state.rooms["RINCON_B"].volume == 30
-    assert state.rooms["RINCON_C"].volume == 40
+    assert state.speakers["RINCON_B"].volume == 30
+    assert state.speakers["RINCON_C"].volume == 40
     assert group.shuffle is True and group.repeat == "all"
     assert group.playback == "playing"
     assert group.track.uri == "uri:song"
@@ -78,31 +78,31 @@ async def test_queueable_source_replaces_prefilled_queue(fake):
     assert total == 1
 
 
-async def test_rooms_outside_scene_untouched(fake):
+async def test_speakers_outside_scene_untouched(fake):
     store = await started(fake)
-    await fake.set_room_volume("RINCON_A", 55)
+    await fake.set_speaker_volume("RINCON_A", 55)
     await fake.enqueue("RINCON_A", "uri:a", None, "play_now")
     before = store.snapshot()
     await play_scene(fake, store, scene(source=item()))
     after = store.snapshot()
     assert after.groups["RINCON_A"] == before.groups["RINCON_A"]
-    assert after.rooms["RINCON_A"].volume == 55
+    assert after.speakers["RINCON_A"].volume == 55
     assert after.groups["RINCON_A"].playback == "playing"
 
 
-async def test_missing_room_skipped(fake):
+async def test_missing_speaker_skipped(fake):
     store = await started(fake)
     await play_scene(fake, store, scene(
-        rooms=(("RINCON_B", 30), ("RINCON_GONE", 10), ("RINCON_C", 40)), source=item()))
+        speakers=(("RINCON_B", 30), ("RINCON_GONE", 10), ("RINCON_C", 40)), source=item()))
     group = store.snapshot().groups["RINCON_B"]
     assert set(group.member_ids) == {"RINCON_B", "RINCON_C"}
     assert group.playback == "playing"
 
 
-async def test_missing_coordinator_first_present_room_leads(fake):
+async def test_missing_coordinator_first_present_speaker_leads(fake):
     store = await started(fake)
     await play_scene(fake, store, scene(
-        rooms=(("RINCON_GONE", 10), ("RINCON_C", 40), ("RINCON_B", 30)),
+        speakers=(("RINCON_GONE", 10), ("RINCON_C", 40), ("RINCON_B", 30)),
         coordinator="RINCON_GONE", source=item()))
     group = store.snapshot().groups["RINCON_C"]
     assert group.coordinator_id == "RINCON_C"
@@ -110,29 +110,29 @@ async def test_missing_coordinator_first_present_room_leads(fake):
     assert group.playback == "playing"
 
 
-async def test_all_rooms_missing_raises_invalid_request(fake):
+async def test_all_speakers_missing_raises_invalid_request(fake):
     store = await started(fake)
     with pytest.raises(InvalidRequest):
-        await play_scene(fake, store, scene(rooms=(("NOPE", 10),), coordinator="NOPE"))
+        await play_scene(fake, store, scene(speakers=(("NOPE", 10),), coordinator="NOPE"))
 
 
-async def test_unavailable_room_skipped(fake):
+async def test_unavailable_speaker_skipped(fake):
     store = await started(fake)
     fake.set_unavailable("RINCON_C")
     await play_scene(fake, store, scene(
-        rooms=(("RINCON_B", 30), ("RINCON_C", 40), ("RINCON_A", 20)), source=item()))
+        speakers=(("RINCON_B", 30), ("RINCON_C", 40), ("RINCON_A", 20)), source=item()))
     state = store.snapshot()
     group = state.groups["RINCON_B"]
     assert set(group.member_ids) == {"RINCON_A", "RINCON_B"}
     assert group.playback == "playing"
-    assert state.rooms["RINCON_C"].volume != 40
+    assert state.speakers["RINCON_C"].volume != 40
 
 
-async def test_unavailable_coordinator_first_available_room_leads(fake):
+async def test_unavailable_coordinator_first_available_speaker_leads(fake):
     store = await started(fake)
     fake.set_unavailable("RINCON_B")
     await play_scene(fake, store, scene(
-        rooms=(("RINCON_B", 30), ("RINCON_C", 40), ("RINCON_A", 20)),
+        speakers=(("RINCON_B", 30), ("RINCON_C", 40), ("RINCON_A", 20)),
         coordinator="RINCON_B", source=item()))
     group = store.snapshot().groups["RINCON_C"]
     assert group.coordinator_id == "RINCON_C"
@@ -140,7 +140,7 @@ async def test_unavailable_coordinator_first_available_room_leads(fake):
     assert group.playback == "playing"
 
 
-async def test_all_rooms_unavailable_raises_invalid_request(fake):
+async def test_all_speakers_unavailable_raises_invalid_request(fake):
     store = await started(fake)
     fake.set_unavailable("RINCON_B")
     fake.set_unavailable("RINCON_C")
@@ -154,7 +154,7 @@ async def test_no_source_only_groups_and_volumes(fake):
     state = store.snapshot()
     group = state.groups["RINCON_B"]
     assert set(group.member_ids) == {"RINCON_B", "RINCON_C"}
-    assert state.rooms["RINCON_C"].volume == 40
+    assert state.speakers["RINCON_C"].volume == 40
     assert group.playback == "stopped"
     assert group.track is None
 
@@ -165,13 +165,13 @@ async def test_scene_play_emits_source_started(fake):
     src = MediaItem(id="p1", title="Mix", subtitle=None, art_url=None, kind="playlist",
                     service="Sonos", uri="uri:mix", metadata=None, queueable=True)
     async with store.subscribe() as sub:
-        await play_scene(fake, store, scene(rooms=(("RINCON_A", 10),), coordinator="RINCON_A",
+        await play_scene(fake, store, scene(speakers=(("RINCON_A", 10),), coordinator="RINCON_A",
                                             source=src))
         events = [e for e in sub._events if isinstance(e, SourceStarted)]
     assert events == [SourceStarted("RINCON_A", "p1", "uri:mix", "Mix", None)]
 
 
-NEW = ("set_room_eq", "set_crossfade", "set_sleep_timer")
+NEW = ("set_speaker_eq", "set_crossfade", "set_sleep_timer")
 
 
 async def test_old_scene_calls_no_new_methods(fake):
@@ -208,32 +208,33 @@ async def test_order_no_source(fake):
     assert store.snapshot().groups["RINCON_B"].sleep_timer_s == 60
 
 
-async def test_eq_applied_after_volume_per_room(fake):
+async def test_eq_applied_after_volume_per_speaker(fake):
     store = await started(fake)
     calls = record(fake)
     await play_scene(fake, store, scene(
         eq={"RINCON_B": {"bass": 4, "loudness": False}, "RINCON_C": {"treble": -2}}))
-    assert calls[:4] == ["set_room_volume", "set_room_eq", "set_room_volume", "set_room_eq"]
-    rooms = store.snapshot().rooms
-    assert (rooms["RINCON_B"].bass, rooms["RINCON_B"].loudness) == (4, False)
-    assert rooms["RINCON_C"].treble == -2
+    assert calls[:4] == ["set_speaker_volume", "set_speaker_eq",
+                         "set_speaker_volume", "set_speaker_eq"]
+    speakers = store.snapshot().speakers
+    assert (speakers["RINCON_B"].bass, speakers["RINCON_B"].loudness) == (4, False)
+    assert speakers["RINCON_C"].treble == -2
 
 
 async def test_eq_failure_does_not_stop_scene(fake, caplog):
     store = await started(fake)
-    real = fake.set_room_eq
+    real = fake.set_speaker_eq
 
-    async def flaky(room_id, **kw):
-        if room_id == "RINCON_B":
+    async def flaky(speaker_id, **kw):
+        if speaker_id == "RINCON_B":
             raise RuntimeError("boom")
-        return await real(room_id, **kw)
+        return await real(speaker_id, **kw)
 
-    fake.set_room_eq = flaky
+    fake.set_speaker_eq = flaky
     await play_scene(fake, store, scene(
         source=item(), sleep_timer_min=10,
         eq={"RINCON_B": {"bass": 4}, "RINCON_C": {"bass": 2}}))
     state = store.snapshot()
-    assert state.rooms["RINCON_C"].bass == 2
+    assert state.speakers["RINCON_C"].bass == 2
     assert state.groups["RINCON_B"].playback == "playing"
     assert state.groups["RINCON_B"].sleep_timer_s == 600
     assert "boom" in caplog.text

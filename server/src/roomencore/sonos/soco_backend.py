@@ -23,7 +23,7 @@ from soco.plugins.sharelink import ShareLinkPlugin
 
 from roomencore.config import Settings
 from roomencore.errors import InvalidRequest, NotFound, SpeakerError
-from roomencore.model import Group, MediaItem, QueueItem, Repeat, Room, Track, group_name
+from roomencore.model import Group, MediaItem, QueueItem, Repeat, Speaker, Track, group_name
 from roomencore.music.streams import is_stream
 from roomencore.sonos import library
 from roomencore.sonos.backend import EnqueueMode
@@ -59,20 +59,20 @@ UPNP_UNSUPPORTED = {"401", "402"}  # invalid action / invalid args: no tone cont
 EVENT_GRACE_S = 5.0  # Sonos sends an initial NOTIFY right after SUBSCRIBE
 SPEAKER_ERRORS = (SoCoException, requests.RequestException, OSError)
 
-Speaker = Any  # soco.SoCo, or a stand-in with the same attributes in tests
-Subscribe = Callable[[Speaker, Callable[[Any], None], Callable[[Exception], None]],
+SoCoSpeaker = Any  # soco.SoCo, or a stand-in with the same attributes in tests
+Subscribe = Callable[[SoCoSpeaker, Callable[[Any], None], Callable[[Exception], None]],
                      Awaitable[list[Any]]]
 
 
-def _default_discover() -> set[Speaker]:
+def _default_discover() -> set[SoCoSpeaker]:
     return soco.discover(timeout=5) or set()
 
 
-async def _default_subscribe(speaker: Speaker, on_event: Callable[[Any], None],
+async def _default_subscribe(player: SoCoSpeaker, on_event: Callable[[Any], None],
                              on_fail: Callable[[Exception], None]) -> list[Any]:
     subs = []
-    for service in (speaker.avTransport, speaker.renderingControl,
-                    speaker.zoneGroupTopology, speaker.contentDirectory):
+    for service in (player.avTransport, player.renderingControl,
+                    player.zoneGroupTopology, player.contentDirectory):
         sub = await service.subscribe(auto_renew=True)
         sub.callback = on_event
         sub.auto_renew_fail = on_fail
@@ -81,13 +81,14 @@ async def _default_subscribe(speaker: Speaker, on_event: Callable[[Any], None],
 
 
 class SocoBackend:
-    def __init__(self, settings: Settings, discover: Callable[[], Iterable[Speaker]] | None = None,
+    def __init__(self, settings: Settings,
+                 discover: Callable[[], Iterable[SoCoSpeaker]] | None = None,
                  subscribe: Subscribe | None = None) -> None:
         self._settings = settings
         self._discover = discover or _default_discover
         self._subscribe = subscribe or _default_subscribe
         self._store: StateStore | None = None
-        self._speakers: dict[str, Speaker] = {}
+        self._speakers: dict[str, SoCoSpeaker] = {}
         self._subs: dict[str, list[Any]] = {}
         self._polling: set[str] = set()
         self._queue_sizes: dict[str, int] = {}
@@ -97,8 +98,8 @@ class SocoBackend:
         self._refresh_lock = asyncio.Lock()
         self._heard_from: set[str] = set()
         # Sound settings are read off the event path; events only merge these cached values.
-        self._room_eq: dict[str, tuple[int, int, bool, bool]] = {}  # bass, treble, loudness, ok
-        self._room_ht: dict[str, HT] = {}  # sub/surround levels; missing: none
+        self._speaker_eq: dict[str, tuple[int, int, bool, bool]] = {}  # bass, treble, loudness, ok
+        self._speaker_ht: dict[str, HT] = {}  # sub/surround levels; missing: none
         self._coordinators: frozenset[str] = frozenset()
         self._group_sound: dict[str, tuple[bool, int | None, float]] = {}  # xfade, sleep, at
 
@@ -128,29 +129,29 @@ class SocoBackend:
 
     async def _discover_speakers(self) -> None:
         found = await asyncio.to_thread(lambda: list(self._discover()))
-        for speaker in found:
-            known = self._speakers.get(speaker.uid)
-            if known is None or known.ip_address != speaker.ip_address:
-                for sub in self._subs.pop(speaker.uid, []):
+        for player in found:
+            known = self._speakers.get(player.uid)
+            if known is None or known.ip_address != player.ip_address:
+                for sub in self._subs.pop(player.uid, []):
                     with contextlib.suppress(Exception):
                         await sub.unsubscribe()
-                self._speakers[speaker.uid] = speaker
-                await self._try_subscribe(speaker)
-        # a room wrongly marked as having no EQ gets another chance here
-        self._room_eq = {u: v for u, v in self._room_eq.items() if v[3]}
+                self._speakers[player.uid] = player
+                await self._try_subscribe(player)
+        # a speaker wrongly marked as having no EQ gets another chance here
+        self._speaker_eq = {u: v for u, v in self._speaker_eq.items() if v[3]}
         await asyncio.to_thread(self._read_sound)
         await self._refresh(check_queues=True)  # also records queue-size baselines for polling
 
-    async def _try_subscribe(self, speaker: Speaker) -> None:
+    async def _try_subscribe(self, player: SoCoSpeaker) -> None:
         try:
-            self._subs[speaker.uid] = await self._subscribe(
-                speaker, self._on_event, lambda exc, uid=speaker.uid: self._on_sub_fail(uid, exc))
-            self._polling.discard(speaker.uid)
-            self._heard_from.discard(speaker.uid)
-            self._spawn(self._expect_event(speaker.uid))
+            self._subs[player.uid] = await self._subscribe(
+                player, self._on_event, lambda exc, uid=player.uid: self._on_sub_fail(uid, exc))
+            self._polling.discard(player.uid)
+            self._heard_from.discard(player.uid)
+            self._spawn(self._expect_event(player.uid))
         except Exception as exc:  # noqa: BLE001 - any failure means "poll this speaker"
-            log.info("Events unavailable for %s (%s); polling", speaker.player_name, exc)
-            self._polling.add(speaker.uid)
+            log.info("Events unavailable for %s (%s); polling", player.player_name, exc)
+            self._polling.add(player.uid)
 
     # ---------- events and polling ----------
 
@@ -242,11 +243,11 @@ class SocoBackend:
     async def _refresh_locked(self, check_queues: bool) -> None:
         if not self._store:
             return
-        rooms, groups, sizes = await asyncio.to_thread(self._read_household, check_queues)
+        speakers, groups, sizes = await asyncio.to_thread(self._read_household, check_queues)
         previous = self._store.snapshot().groups
         groups = {gid: replace(g, queue_version=previous[gid].queue_version)
                   if gid in previous else g for gid, g in groups.items()}
-        self._store.replace(rooms, groups)
+        self._store.replace(speakers, groups)
         coordinators = frozenset(groups)
         if coordinators != self._coordinators:  # regroup: read the new coordinators' sound
             self._coordinators = coordinators
@@ -260,40 +261,41 @@ class SocoBackend:
             self._queue_sizes[gid] = size
 
     def _read_household(self, check_queues: bool
-                        ) -> tuple[dict[str, Room], dict[str, Group], dict[str, int]]:
-        old_rooms = self._store.snapshot().rooms if self._store else {}
-        rooms: dict[str, Room] = {}
-        coordinators: dict[str, Speaker] = {}
+                        ) -> tuple[dict[str, Speaker], dict[str, Group], dict[str, int]]:
+        old_speakers = self._store.snapshot().speakers if self._store else {}
+        speakers: dict[str, Speaker] = {}
+        coordinators: dict[str, SoCoSpeaker] = {}
         for uid, spk in list(self._speakers.items()):  # discovery may add concurrently
             try:
                 coordinator = spk.group.coordinator if spk.group else None
                 if coordinator is None:  # topology mid-update, e.g. during a regroup
                     raise SoCoException("no group coordinator yet")
                 info = spk.get_speaker_info()
-                rooms[uid] = Room(uid, spk.player_name, info.get("model_name", ""),
+                speakers[uid] = Speaker(uid, spk.player_name, info.get("model_name", ""),
                                   spk.ip_address, True, int(spk.volume), bool(spk.mute),
                                   coordinator.uid)
                 coordinators[coordinator.uid] = coordinator
             except SPEAKER_ERRORS as exc:
                 log.debug("Read failed for %s: %s", uid, exc)
-                if uid in old_rooms:
-                    rooms[uid] = replace(old_rooms[uid], available=False)
-        for uid, room in rooms.items():
-            if uid in self._room_eq:
-                bass, treble, loudness, ok = self._room_eq[uid]
-                rooms[uid] = replace(room, bass=bass, treble=treble, loudness=loudness,
+                if uid in old_speakers:
+                    speakers[uid] = replace(old_speakers[uid], available=False)
+        for uid, speaker in speakers.items():
+            if uid in self._speaker_eq:
+                bass, treble, loudness, ok = self._speaker_eq[uid]
+                speakers[uid] = replace(speaker, bass=bass, treble=treble, loudness=loudness,
                                      eq_supported=ok)
-            sub, tv, music = self._room_ht.get(uid, NO_HT)
-            rooms[uid] = replace(rooms[uid], sub_gain=sub, surround_tv=tv, surround_music=music)
+            sub, tv, music = self._speaker_ht.get(uid, NO_HT)
+            speakers[uid] = replace(speakers[uid], sub_gain=sub, surround_tv=tv,
+                                    surround_music=music)
         groups: dict[str, Group] = {}
         sizes: dict[str, int] = {}
         for gid, coord in coordinators.items():
-            if gid not in rooms:  # coordinator not discovered or never read
+            if gid not in speakers:  # coordinator not discovered or never read
                 continue
             members = tuple([gid, *sorted(m.uid for m in coord.group.members
-                                          if m.uid in rooms and m.uid != gid)])
+                                          if m.uid in speakers and m.uid != gid)])
             try:
-                groups[gid] = self._read_group(coord, members, rooms)
+                groups[gid] = self._read_group(coord, members, speakers)
                 if gid in self._group_sound:
                     crossfade, sleep_s, read_at = self._group_sound[gid]
                     groups[gid] = replace(
@@ -303,34 +305,34 @@ class SocoBackend:
                     sizes[gid] = queue_total(coord, active_queue_id(coord))
             except SPEAKER_ERRORS as exc:
                 log.debug("Group read failed for %s: %s", gid, exc)
-                rooms[gid] = replace(rooms[gid], available=False)
-        return rooms, groups, sizes
+                speakers[gid] = replace(speakers[gid], available=False)
+        return speakers, groups, sizes
 
-    def _read_ht(self, uid: str, spk: Speaker) -> None:
+    def _read_ht(self, uid: str, spk: SoCoSpeaker) -> None:
         """Sub/surround levels; a failure keeps what we had and never marks EQ unsupported."""
         try:
-            self._room_ht[uid] = read_ht(spk)
+            self._speaker_ht[uid] = read_ht(spk)
         except Exception as exc:  # noqa: BLE001 - optional levels must not break the EQ read
             log.debug("Home theatre read failed for %s: %s", uid, exc)
 
     def _read_sound(self) -> None:
-        """Read EQ per room and crossfade/sleep timer per coordinator into the caches.
+        """Read EQ per speaker and crossfade/sleep timer per coordinator into the caches.
         Blocking; call off the event loop. Never part of an event-driven refresh."""
-        coordinators: dict[str, Speaker] = {}
+        coordinators: dict[str, SoCoSpeaker] = {}
         for uid, spk in list(self._speakers.items()):
-            old = self._room_eq.get(uid, (0, 0, True, True))
+            old = self._speaker_eq.get(uid, (0, 0, True, True))
             try:
                 coordinator = spk.group.coordinator if spk.group else None
                 if coordinator is not None:
                     coordinators[coordinator.uid] = coordinator
-                if old[3]:  # skip rooms already known not to have tone controls
-                    self._room_eq[uid] = (int(spk.bass), int(spk.treble), bool(spk.loudness),
+                if old[3]:  # skip speakers already known not to have tone controls
+                    self._speaker_eq[uid] = (int(spk.bass), int(spk.treble), bool(spk.loudness),
                                           True)
                     self._read_ht(uid, spk)
             except SoCoUPnPException as exc:
                 if str(exc.error_code) in UPNP_UNSUPPORTED:
                     log.info("No EQ on %s (%s)", uid, exc)
-                    self._room_eq[uid] = (old[0], old[1], old[2], False)
+                    self._speaker_eq[uid] = (old[0], old[1], old[2], False)
                 else:  # transient fault: keep what we had
                     log.debug("EQ read failed for %s: %s", uid, exc)
             except SPEAKER_ERRORS as exc:
@@ -348,18 +350,19 @@ class SocoBackend:
                 log.warning("Unexpected sound read error for %s", gid, exc_info=True)
 
     @staticmethod
-    def _read_group(coord: Speaker, members: tuple[str, ...], rooms: dict[str, Room]) -> Group:
+    def _read_group(coord: SoCoSpeaker, members: tuple[str, ...],
+                    speakers: dict[str, Speaker]) -> Group:
         transport = coord.get_current_transport_info()
         info = coord.get_current_track_info()
         shuffle, repeat = map_play_mode(coord.play_mode)
         position = info.get("playlist_position", "")
-        member_rooms = [rooms[m] for m in members]
+        member_speakers = [speakers[m] for m in members]
         return Group(
             id=coord.uid, coordinator_id=coord.uid, member_ids=members,
-            name=group_name(rooms[coord.uid].name, len(members)),
+            name=group_name(speakers[coord.uid].name, len(members)),
             playback=map_playback(transport.get("current_transport_state", "")),
-            volume=round(sum(r.volume for r in member_rooms) / len(member_rooms)),
-            muted=all(r.muted for r in member_rooms),
+            volume=round(sum(r.volume for r in member_speakers) / len(member_speakers)),
+            muted=all(r.muted for r in member_speakers),
             track=map_track(info, coord.ip_address),
             position_s=parse_hms(info.get("position")), position_at=time.time(),
             queue_position=int(position) - 1 if str(position).isdigit() and int(position) > 0
@@ -369,47 +372,47 @@ class SocoBackend:
 
     # ---------- helpers ----------
 
-    def any_speaker(self) -> Speaker | None:
+    def any_speaker(self) -> SoCoSpeaker | None:
         """First available coordinator speaker, for service calls that need a device."""
         if not self._store:
             return None
         state = self._store.snapshot()
         for gid in state.groups:
-            room = state.rooms.get(gid)
-            if room and room.available and gid in self._speakers:
+            speaker = state.speakers.get(gid)
+            if speaker and speaker.available and gid in self._speakers:
                 return self._speakers[gid]
         return None
 
-    def _group_of(self, room_id: str) -> str | None:
-        room = self._store.snapshot().rooms.get(room_id) if self._store else None
-        return room.group_id if room else None
+    def _group_of(self, speaker_id: str) -> str | None:
+        speaker = self._store.snapshot().speakers.get(speaker_id) if self._store else None
+        return speaker.group_id if speaker else None
 
-    def _coordinator(self, group_id: str) -> Speaker:
+    def _coordinator(self, group_id: str) -> SoCoSpeaker:
         if not self._store or group_id not in self._store.snapshot().groups:
             raise NotFound(f"group {group_id} not found")
         return self._speakers[group_id]
 
-    def _room(self, room_id: str) -> Speaker:
-        if room_id not in self._speakers:
-            raise NotFound(f"room {room_id} not found")
-        return self._speakers[room_id]
+    def _speaker(self, speaker_id: str) -> SoCoSpeaker:
+        if speaker_id not in self._speakers:
+            raise NotFound(f"speaker {speaker_id} not found")
+        return self._speakers[speaker_id]
 
-    def _mark_unavailable(self, room_id: str) -> None:
+    def _mark_unavailable(self, speaker_id: str) -> None:
         if not self._store:
             return
-        room = self._store.snapshot().rooms.get(room_id)
-        if room and room.available:
-            self._store.update_room(replace(room, available=False))
+        speaker = self._store.snapshot().speakers.get(speaker_id)
+        if speaker and speaker.available:
+            self._store.update_speaker(replace(speaker, available=False))
 
-    async def _run(self, room_id: str, fn: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
+    async def _run(self, speaker_id: str, fn: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
         try:
             return await asyncio.to_thread(fn, *args, **kwargs)
         except SPEAKER_ERRORS as exc:
             if not isinstance(exc, SoCoUPnPException):  # a UPnP fault means it answered
-                self._mark_unavailable(room_id)
+                self._mark_unavailable(speaker_id)
             raise SpeakerError(str(exc) or type(exc).__name__) from exc
 
-    async def _group_cmd(self, group_id: str, fn: Callable[[Speaker], Any]) -> Any:
+    async def _group_cmd(self, group_id: str, fn: Callable[[SoCoSpeaker], Any]) -> Any:
         coord = self._coordinator(group_id)
         result = await self._run(group_id, fn, coord)
         await self._refresh()
@@ -437,12 +440,12 @@ class SocoBackend:
     async def set_group_volume(self, group_id: str, volume: int) -> None:
         await self._group_cmd(group_id, lambda c: setattr(c.group, "volume", volume))
 
-    async def set_room_volume(self, room_id: str, volume: int) -> None:
-        await self._run(room_id, setattr, self._room(room_id), "volume", volume)
+    async def set_speaker_volume(self, speaker_id: str, volume: int) -> None:
+        await self._run(speaker_id, setattr, self._speaker(speaker_id), "volume", volume)
         await self._refresh()
 
-    async def set_room_mute(self, room_id: str, muted: bool) -> None:
-        await self._run(room_id, setattr, self._room(room_id), "mute", muted)
+    async def set_speaker_mute(self, speaker_id: str, muted: bool) -> None:
+        await self._run(speaker_id, setattr, self._speaker(speaker_id), "mute", muted)
         await self._refresh()
 
     async def set_play_mode(self, group_id: str, shuffle: bool | None,
@@ -471,18 +474,18 @@ class SocoBackend:
         self._group_sound[group_id] = (crossfade, wanted, time.time())
         await self._refresh()
 
-    async def set_room_eq(self, room_id: str, bass: int | None = None,
+    async def set_speaker_eq(self, speaker_id: str, bass: int | None = None,
                           treble: int | None = None, loudness: bool | None = None,
                           sub_gain: int | None = None, surround_tv: int | None = None,
                           surround_music: int | None = None) -> None:
-        speaker = self._room(room_id)
+        player = self._speaker(speaker_id)
         check_eq(bass, treble)
         check_ht(sub_gain, surround_tv, surround_music)
-        cur = self._room_eq.get(room_id, (0, 0, True, True))
+        cur = self._speaker_eq.get(speaker_id, (0, 0, True, True))
         if not cur[3]:
-            raise InvalidRequest(f"{speaker.player_name} does not support EQ")
-        ht = self._room_ht.get(room_id, NO_HT)
-        check_ht_present(speaker.player_name, ht[0] is not None, ht[1] is not None,
+            raise InvalidRequest(f"{player.player_name} does not support EQ")
+        ht = self._speaker_ht.get(speaker_id, NO_HT)
+        check_ht_present(player.player_name, ht[0] is not None, ht[1] is not None,
                          sub_gain, surround_tv, surround_music)
         wanted = {"bass": bass, "treble": treble, "loudness": loudness,
                   SOCO_NAMES["sub_gain"]: sub_gain, SOCO_NAMES["surround_tv"]: surround_tv,
@@ -491,13 +494,13 @@ class SocoBackend:
         def apply() -> None:
             for name, value in wanted.items():
                 if value is not None:
-                    setattr(speaker, name, value)
+                    setattr(player, name, value)
 
-        await self._run(room_id, apply)
-        self._room_eq[room_id] = (cur[0] if bass is None else bass,
+        await self._run(speaker_id, apply)
+        self._speaker_eq[speaker_id] = (cur[0] if bass is None else bass,
                                   cur[1] if treble is None else treble,
                                   cur[2] if loudness is None else loudness, True)
-        self._room_ht[room_id] = (ht[0] if sub_gain is None else sub_gain,
+        self._speaker_ht[speaker_id] = (ht[0] if sub_gain is None else sub_gain,
                                   ht[1] if surround_tv is None else surround_tv,
                                   ht[2] if surround_music is None else surround_music)
         await self._refresh()
@@ -505,15 +508,15 @@ class SocoBackend:
     # ---------- grouping ----------
 
     async def regroup(self, coordinator_id: str, member_ids: list[str]) -> str:
-        coord = self._room(coordinator_id)
+        coord = self._speaker(coordinator_id)
         wanted = [m for m in dict.fromkeys(member_ids) if m != coordinator_id]
-        speakers = [self._room(m) for m in wanted]
+        speakers = [self._speaker(m) for m in wanted]
         await self._refresh_topology(coord)  # decide on live membership, not the cache
         snap = self._store.snapshot() if self._store else None
-        room = snap.rooms.get(coordinator_id) if snap else None
-        current = snap.groups.get(room.group_id) if snap and room else None
+        speaker = snap.speakers.get(coordinator_id) if snap else None
+        current = snap.groups.get(speaker.group_id) if snap and speaker else None
         old = current.coordinator_id if current else None
-        # The leading room was unticked: hand it the music instead of breaking the group up.
+        # The leading speaker was unticked: hand it the music instead of breaking the group up.
         handover = old is not None and old != coordinator_id and old not in wanted
         dropped = [m for m in (current.member_ids if current else ())
                    if m not in (coordinator_id, old if handover else None) and m not in wanted]
@@ -537,16 +540,16 @@ class SocoBackend:
         await self._refresh_topology(coord)
         return coordinator_id
 
-    async def ungroup(self, room_id: str) -> None:
-        speaker = self._room(room_id)
-        await self._run(room_id, speaker.unjoin)
-        await self._refresh_topology(speaker)
+    async def ungroup(self, speaker_id: str) -> None:
+        player = self._speaker(speaker_id)
+        await self._run(speaker_id, player.unjoin)
+        await self._refresh_topology(player)
 
-    async def _refresh_topology(self, speaker: Speaker) -> None:
+    async def _refresh_topology(self, player: SoCoSpeaker) -> None:
         """SoCo caches group membership; force a fresh read after grouping commands."""
-        state = getattr(speaker, "zone_group_state", None)
+        state = getattr(player, "zone_group_state", None)
         if state is not None:
-            await self._run(speaker.uid, state.poll, speaker)
+            await self._run(player.uid, state.poll, player)
         await self._refresh()
 
     # ---------- queue ----------
@@ -586,7 +589,7 @@ class SocoBackend:
             self._store.queue_changed(group_id)
         await self._refresh()
 
-    async def _play_station(self, group_id: str, coord: Speaker, uri: str,
+    async def _play_station(self, group_id: str, coord: SoCoSpeaker, uri: str,
                             metadata: str | None, mode: EnqueueMode) -> None:
         """A stream replaces the transport source; the queue (even a private one) is
         left alone. Streams cannot be queued."""
@@ -606,7 +609,7 @@ class SocoBackend:
         return items[0].get_uri(), to_didl_string(items[0])
 
     async def _checked_queue_cmd(self, group_id: str, positions: list[int],
-                                 fn: Callable[[Speaker], Any]) -> None:
+                                 fn: Callable[[SoCoSpeaker], Any]) -> None:
         coord = self._coordinator(group_id)
         size = await self._run(group_id, lambda: queue_total(coord, active_queue_id(coord)))
         for p in positions:
@@ -636,10 +639,10 @@ class SocoBackend:
     # ---------- Sonos library (household-wide, any speaker answers) ----------
 
     async def _library(self, fn: Callable[..., Any], *args: Any) -> Any:
-        speaker = self.any_speaker()
-        if speaker is None:
+        player = self.any_speaker()
+        if player is None:
             raise SpeakerError("no speaker available")
-        return await self._run(speaker.uid, fn, speaker, *args)
+        return await self._run(player.uid, fn, player, *args)
 
     async def get_favorites(self) -> list[MediaItem]:
         return await self._library(library.favorites)

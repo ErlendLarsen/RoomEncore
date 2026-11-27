@@ -9,8 +9,8 @@ from roomencore.model import MediaItem, Repeat
 
 
 @dataclass(frozen=True)
-class SceneRoom:
-    room_id: str
+class SceneSpeaker:
+    speaker_id: str
     volume: int
     bass: int | None = None
     treble: int | None = None
@@ -22,8 +22,8 @@ class SceneDraft:
     """A scene without an id; what clients send."""
 
     name: str
-    rooms: tuple[SceneRoom, ...]
-    coordinator_room_id: str
+    speakers: tuple[SceneSpeaker, ...]
+    coordinator_speaker_id: str
     source: MediaItem | None = None
     shuffle: bool = False
     repeat: Repeat = "off"
@@ -35,12 +35,12 @@ class SceneDraft:
         src = data.get("source")
         return cls(
             name=data["name"],
-            rooms=tuple(SceneRoom(
-                    r["room_id"], r["volume"], r.get("bass"), r.get("treble"), r.get("loudness")
+            speakers=tuple(SceneSpeaker(
+                    r["speaker_id"], r["volume"], r.get("bass"), r.get("treble"), r.get("loudness")
                 )
-                for r in data["rooms"]
+                for r in data["speakers"]
             ),
-            coordinator_room_id=data["coordinator_room_id"],
+            coordinator_speaker_id=data["coordinator_speaker_id"],
             source=MediaItem(**src) if src else None,
             shuffle=data.get("shuffle", False),
             repeat=data.get("repeat", "off"),
@@ -53,8 +53,8 @@ class SceneDraft:
 class Scene:
     id: str
     name: str
-    rooms: tuple[SceneRoom, ...]
-    coordinator_room_id: str
+    speakers: tuple[SceneSpeaker, ...]
+    coordinator_speaker_id: str
     source: MediaItem | None
     shuffle: bool
     repeat: Repeat

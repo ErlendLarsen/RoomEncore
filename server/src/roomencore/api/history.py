@@ -29,19 +29,19 @@ def _item(play: Play) -> dict:
 
 
 @router.get("/history/recent")
-async def recent(request: Request, limit: Limit = 20, room_id: str | None = None) -> dict:
-    plays = request.app.state.history.recent(limit, room_id)
-    return {"items": [{**_item(p), "played_at": _played_at(p.at), "rooms": list(p.rooms)}
+async def recent(request: Request, limit: Limit = 20, speaker_id: str | None = None) -> dict:
+    plays = request.app.state.history.recent(limit, speaker_id)
+    return {"items": [{**_item(p), "played_at": _played_at(p.at), "speakers": list(p.speakers)}
                       for p in plays]}
 
 
 @router.get("/suggestions")
 async def suggestions(request: Request, limit: Limit = 10,
-                      room_id: str | None = None) -> dict:
+                      speaker_id: str | None = None) -> dict:
     now = time.time()
     st = request.app.state
     found = shelves.suggestions(st.history, st.settings_store, st.store, st.registry,
-                                now, limit, room_id)
+                                now, limit, speaker_id)
     return {"items": [{**_item(s.play), "score": round(s.score, 3)} for s in found]}
 
 

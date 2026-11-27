@@ -23,11 +23,11 @@ class ActionContext:
     skipped: list[str] = field(default_factory=list)
     sleep: Callable[[float], Awaitable[None]] = asyncio.sleep
 
-    def present(self, rooms: list[str]) -> list[str]:
-        """The rooms that exist and are reachable; the rest are recorded as skipped."""
-        known = self.store.snapshot().rooms
+    def present(self, speakers: list[str]) -> list[str]:
+        """The speakers that exist and are reachable; the rest are recorded as skipped."""
+        known = self.store.snapshot().speakers
         out = []
-        for r in rooms:
+        for r in speakers:
             if r in known and known[r].available:
                 out.append(r)
             elif r not in self.skipped:

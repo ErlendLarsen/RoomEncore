@@ -640,8 +640,8 @@
       },
       "SceneIn": {
         "properties": {
-          "coordinator_room_id": {
-            "title": "Coordinator Room Id",
+          "coordinator_speaker_id": {
+            "title": "Coordinator Speaker Id",
             "type": "string"
           },
           "crossfade": {
@@ -669,13 +669,6 @@
             "title": "Repeat",
             "type": "string"
           },
-          "rooms": {
-            "items": {
-              "$ref": "#/components/schemas/SceneRoomIn"
-            },
-            "title": "Rooms",
-            "type": "array"
-          },
           "shuffle": {
             "default": false,
             "title": "Shuffle",
@@ -701,17 +694,24 @@
                 "type": "null"
               }
             ]
+          },
+          "speakers": {
+            "items": {
+              "$ref": "#/components/schemas/SceneSpeakerIn"
+            },
+            "title": "Speakers",
+            "type": "array"
           }
         },
         "required": [
           "name",
-          "rooms",
-          "coordinator_room_id"
+          "speakers",
+          "coordinator_speaker_id"
         ],
         "title": "SceneIn",
         "type": "object"
       },
-      "SceneRoomIn": {
+      "SceneSpeakerIn": {
         "properties": {
           "bass": {
             "anyOf": [
@@ -735,8 +735,8 @@
             ],
             "title": "Loudness"
           },
-          "room_id": {
-            "title": "Room Id",
+          "speaker_id": {
+            "title": "Speaker Id",
             "type": "string"
           },
           "treble": {
@@ -756,10 +756,10 @@
           }
         },
         "required": [
-          "room_id",
+          "speaker_id",
           "volume"
         ],
-        "title": "SceneRoomIn",
+        "title": "SceneSpeakerIn",
         "type": "object"
       },
       "SectionIn": {
@@ -2355,7 +2355,7 @@
           },
           {
             "in": "query",
-            "name": "room_id",
+            "name": "speaker_id",
             "required": false,
             "schema": {
               "anyOf": [
@@ -2366,7 +2366,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Room Id"
+              "title": "Speaker Id"
             }
           }
         ],
@@ -2613,7 +2613,7 @@
           },
           {
             "in": "query",
-            "name": "room_id",
+            "name": "speaker_id",
             "required": false,
             "schema": {
               "anyOf": [
@@ -2624,7 +2624,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Room Id"
+              "title": "Speaker Id"
             }
           }
         ],
@@ -3914,164 +3914,6 @@
         "summary": "Reject"
       }
     },
-    "/api/v1/rooms/{room_id}/eq": {
-      "post": {
-        "operationId": "room_eq_api_v1_rooms__room_id__eq_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "room_id",
-            "required": true,
-            "schema": {
-              "title": "Room Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Eq"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Room Eq"
-      }
-    },
-    "/api/v1/rooms/{room_id}/mute": {
-      "post": {
-        "operationId": "room_mute_api_v1_rooms__room_id__mute_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "room_id",
-            "required": true,
-            "schema": {
-              "title": "Room Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Mute"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Room Mute"
-      }
-    },
-    "/api/v1/rooms/{room_id}/ungroup": {
-      "post": {
-        "operationId": "ungroup_api_v1_rooms__room_id__ungroup_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "room_id",
-            "required": true,
-            "schema": {
-              "title": "Room Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Ungroup"
-      }
-    },
-    "/api/v1/rooms/{room_id}/volume": {
-      "post": {
-        "operationId": "room_volume_api_v1_rooms__room_id__volume_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "room_id",
-            "required": true,
-            "schema": {
-              "title": "Room Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Volume"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Room Volume"
-      }
-    },
     "/api/v1/scenes": {
       "get": {
         "operationId": "list_scenes_api_v1_scenes_get",
@@ -4746,6 +4588,164 @@
         "summary": "Get Timezones"
       }
     },
+    "/api/v1/speakers/{speaker_id}/eq": {
+      "post": {
+        "operationId": "speaker_eq_api_v1_speakers__speaker_id__eq_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "speaker_id",
+            "required": true,
+            "schema": {
+              "title": "Speaker Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Eq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Speaker Eq"
+      }
+    },
+    "/api/v1/speakers/{speaker_id}/mute": {
+      "post": {
+        "operationId": "speaker_mute_api_v1_speakers__speaker_id__mute_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "speaker_id",
+            "required": true,
+            "schema": {
+              "title": "Speaker Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Mute"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Speaker Mute"
+      }
+    },
+    "/api/v1/speakers/{speaker_id}/ungroup": {
+      "post": {
+        "operationId": "ungroup_api_v1_speakers__speaker_id__ungroup_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "speaker_id",
+            "required": true,
+            "schema": {
+              "title": "Speaker Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ungroup"
+      }
+    },
+    "/api/v1/speakers/{speaker_id}/volume": {
+      "post": {
+        "operationId": "speaker_volume_api_v1_speakers__speaker_id__volume_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "speaker_id",
+            "required": true,
+            "schema": {
+              "title": "Speaker Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Volume"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Speaker Volume"
+      }
+    },
     "/api/v1/state": {
       "get": {
         "operationId": "get_state_api_v1_state_get",
@@ -4784,7 +4784,7 @@
           },
           {
             "in": "query",
-            "name": "room_id",
+            "name": "speaker_id",
             "required": false,
             "schema": {
               "anyOf": [
@@ -4795,7 +4795,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Room Id"
+              "title": "Speaker Id"
             }
           }
         ],

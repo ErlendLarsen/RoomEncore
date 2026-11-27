@@ -8,7 +8,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, replace
 
-from roomencore.model import Group, HouseholdState, Room
+from roomencore.model import Group, HouseholdState, Speaker
 
 
 @dataclass(frozen=True)
@@ -107,20 +107,20 @@ class Subscription:
 
 class StateStore:
     def __init__(self) -> None:
-        self._state = HouseholdState(version=0, rooms={}, groups={})
+        self._state = HouseholdState(version=0, speakers={}, groups={})
         self._subs: set[Subscription] = set()
 
     def snapshot(self) -> HouseholdState:
         return self._state
 
-    def replace(self, rooms: dict[str, Room], groups: dict[str, Group]) -> None:
-        self._set(dict(rooms), dict(groups))
+    def replace(self, speakers: dict[str, Speaker], groups: dict[str, Group]) -> None:
+        self._set(dict(speakers), dict(groups))
 
-    def update_room(self, room: Room) -> None:
-        self._set({**self._state.rooms, room.id: room}, self._state.groups)
+    def update_speaker(self, speaker: Speaker) -> None:
+        self._set({**self._state.speakers, speaker.id: speaker}, self._state.groups)
 
     def update_group(self, group: Group) -> None:
-        self._set(self._state.rooms, {**self._state.groups, group.id: group})
+        self._set(self._state.speakers, {**self._state.groups, group.id: group})
 
     def queue_changed(self, group_id: str) -> None:
         group = self._state.groups.get(group_id)
@@ -165,10 +165,10 @@ class StateStore:
         finally:
             self._subs.discard(sub)
 
-    def _set(self, rooms: dict[str, Room], groups: dict[str, Group]) -> None:
-        if rooms == self._state.rooms and groups == self._state.groups:
+    def _set(self, speakers: dict[str, Speaker], groups: dict[str, Group]) -> None:
+        if speakers == self._state.speakers and groups == self._state.groups:
             return
-        self._state = HouseholdState(self._state.version + 1, rooms, groups)
+        self._state = HouseholdState(self._state.version + 1, speakers, groups)
         self._emit(StateChanged(self._state))
 
     def _emit(self, event: Event) -> None:

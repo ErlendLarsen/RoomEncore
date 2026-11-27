@@ -7,7 +7,7 @@ from tests.conftest import TOKEN
 
 
 def _speaker_url(client, path="/getaa?s=1&u=x"):
-    ip = next(iter(client.get("/api/v1/state").json()["rooms"].values()))["ip"]
+    ip = next(iter(client.get("/api/v1/state").json()["speakers"].values()))["ip"]
     return f"http://{ip}:1400{path}"
 
 

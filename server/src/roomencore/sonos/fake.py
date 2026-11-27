@@ -13,7 +13,7 @@ from roomencore.model import (
     Playback,
     QueueItem,
     Repeat,
-    Room,
+    Speaker,
     Track,
     group_name,
 )
@@ -24,7 +24,7 @@ from roomencore.state import StateStore
 
 
 @dataclass
-class _Room:
+class _Speaker:
     id: str
     name: str
     volume: int = 20
@@ -60,9 +60,9 @@ def _track(uri: str) -> Track:
 
 
 class FakeBackend:
-    def __init__(self, rooms: list[tuple[str, str]]) -> None:
-        self._rooms = {uid: _Room(uid, name) for uid, name in rooms}
-        self._groups = {uid: _Group([uid]) for uid, _ in rooms}
+    def __init__(self, speakers: list[tuple[str, str]]) -> None:
+        self._speakers = {uid: _Speaker(uid, name) for uid, name in speakers}
+        self._groups = {uid: _Group([uid]) for uid, _ in speakers}
         self._fail: Exception | None = None
         self._store: StateStore | None = None
         self.favorites: list[MediaItem] = []
@@ -75,17 +75,17 @@ class FakeBackend:
     def fail_next(self, exc: Exception) -> None:
         self._fail = exc
 
-    def set_unavailable(self, room_id: str) -> None:
-        self._room(room_id).available = False
+    def set_unavailable(self, speaker_id: str) -> None:
+        self._speaker(speaker_id).available = False
         self._publish()
 
-    def set_eq_supported(self, room_id: str, supported: bool) -> None:
-        self._room(room_id).eq_supported = supported
+    def set_eq_supported(self, speaker_id: str, supported: bool) -> None:
+        self._speaker(speaker_id).eq_supported = supported
         self._publish()
 
-    def set_home_theatre(self, room_id: str, sub: bool, surrounds: bool) -> None:
-        """Give a room a sub and/or surround speakers (levels start at 0), or take them away."""
-        r = self._room(room_id)
+    def set_home_theatre(self, speaker_id: str, sub: bool, surrounds: bool) -> None:
+        """Give a speaker a sub and/or surround speakers (levels start at 0), or take them away."""
+        r = self._speaker(speaker_id)
         r.sub_gain = (r.sub_gain or 0) if sub else None
         r.surround_tv = (r.surround_tv or 0) if surrounds else None
         r.surround_music = (r.surround_music or 0) if surrounds else None
@@ -137,17 +137,17 @@ class FakeBackend:
     # --- volume ---
     async def set_group_volume(self, group_id: str, volume: int) -> None:
         for rid in self._cmd(group_id).members:
-            self._rooms[rid].volume = volume
+            self._speakers[rid].volume = volume
         self._publish()
 
-    async def set_room_volume(self, room_id: str, volume: int) -> None:
+    async def set_speaker_volume(self, speaker_id: str, volume: int) -> None:
         self._check_fail()
-        self._room(room_id).volume = volume
+        self._speaker(speaker_id).volume = volume
         self._publish()
 
-    async def set_room_mute(self, room_id: str, muted: bool) -> None:
+    async def set_speaker_mute(self, speaker_id: str, muted: bool) -> None:
         self._check_fail()
-        self._room(room_id).muted = muted
+        self._speaker(speaker_id).muted = muted
         self._publish()
 
     async def set_play_mode(self, group_id: str, shuffle: bool | None,
@@ -169,12 +169,12 @@ class FakeBackend:
         g.sleep_timer_at = time.time() if g.sleep_timer_s is not None else None
         self._publish()
 
-    async def set_room_eq(self, room_id: str, bass: int | None = None,
+    async def set_speaker_eq(self, speaker_id: str, bass: int | None = None,
                           treble: int | None = None, loudness: bool | None = None,
                           sub_gain: int | None = None, surround_tv: int | None = None,
                           surround_music: int | None = None) -> None:
         self._check_fail()
-        r = self._room(room_id)
+        r = self._speaker(speaker_id)
         check_eq(bass, treble)
         check_ht(sub_gain, surround_tv, surround_music)
         if not r.eq_supported:
@@ -199,7 +199,7 @@ class FakeBackend:
     async def regroup(self, coordinator_id: str, member_ids: list[str]) -> str:
         self._check_fail()
         for rid in [coordinator_id, *member_ids]:
-            self._room(rid)
+            self._speaker(rid)
         for rid in [coordinator_id, *member_ids]:
             self._detach(rid)
         target = self._groups.setdefault(coordinator_id, _Group([coordinator_id]))
@@ -209,11 +209,11 @@ class FakeBackend:
         self._publish()
         return coordinator_id
 
-    async def ungroup(self, room_id: str) -> None:
+    async def ungroup(self, speaker_id: str) -> None:
         self._check_fail()
-        self._room(room_id)
-        self._detach(room_id)
-        self._groups.setdefault(room_id, _Group([room_id]))
+        self._speaker(speaker_id)
+        self._detach(speaker_id)
+        self._groups.setdefault(speaker_id, _Group([speaker_id]))
         self._publish()
 
     # --- queue ---
@@ -373,22 +373,22 @@ class FakeBackend:
             raise NotFound(f"group {group_id} not found")
         return self._groups[group_id]
 
-    def _room(self, room_id: str) -> _Room:
-        if room_id not in self._rooms:
-            raise NotFound(f"room {room_id} not found")
-        return self._rooms[room_id]
+    def _speaker(self, speaker_id: str) -> _Speaker:
+        if speaker_id not in self._speakers:
+            raise NotFound(f"speaker {speaker_id} not found")
+        return self._speakers[speaker_id]
 
     @staticmethod
     def _check_pos(g: _Group, position: int) -> None:
         if not 0 <= position < len(g.queue):
             raise InvalidRequest(f"position {position} out of range (queue has {len(g.queue)})")
 
-    def _detach(self, room_id: str) -> None:
-        """Remove a room from whatever group it is in; remaining members keep a group."""
+    def _detach(self, speaker_id: str) -> None:
+        """Remove a speaker from whatever group it is in; remaining members keep a group."""
         for gid, g in list(self._groups.items()):
-            if room_id in g.members:
-                g.members.remove(room_id)
-                if gid == room_id:
+            if speaker_id in g.members:
+                g.members.remove(speaker_id)
+                if gid == speaker_id:
                     del self._groups[gid]
                     if g.members:
                         g.queue, g.queue_position = [], None
@@ -402,21 +402,21 @@ class FakeBackend:
         if not self._store:
             return
         old = self._store.snapshot().groups
-        rooms, groups = {}, {}
+        speakers, groups = {}, {}
         for gid, g in self._groups.items():
             for rid in g.members:
-                r = self._rooms[rid]
-                rooms[rid] = Room(rid, r.name, "Fake", "127.0.0.1", r.available, r.volume,
+                r = self._speakers[rid]
+                speakers[rid] = Speaker(rid, r.name, "Fake", "127.0.0.1", r.available, r.volume,
                                   r.muted, gid, r.bass, r.treble, r.loudness, r.eq_supported,
                                   r.sub_gain, r.surround_tv, r.surround_music)
             current = g.queue[g.queue_position] if g.queue_position is not None and \
                 g.queue_position < len(g.queue) else None
-            vols = [self._rooms[m].volume for m in g.members]
+            vols = [self._speakers[m].volume for m in g.members]
             prev = old.get(gid)
             groups[gid] = Group(
                 id=gid, coordinator_id=gid, member_ids=tuple(g.members),
-                name=group_name(self._rooms[gid].name, len(g.members)), playback=g.playback,
-                volume=round(sum(vols) / len(vols)), muted=all(self._rooms[m].muted
+                name=group_name(self._speakers[gid].name, len(g.members)), playback=g.playback,
+                volume=round(sum(vols) / len(vols)), muted=all(self._speakers[m].muted
                                                                for m in g.members),
                 track=current, position_s=g.position_s, position_at=None,
                 queue_position=g.queue_position,
@@ -424,4 +424,4 @@ class FakeBackend:
                 shuffle=g.shuffle, repeat=g.repeat, crossfade=g.crossfade,
                 sleep_timer_s=g.sleep_timer_s, sleep_timer_at=g.sleep_timer_at,
                 audio_format=g.audio_format or (for_track(current.uri, None) if current else None))
-        self._store.replace(rooms, groups)
+        self._store.replace(speakers, groups)

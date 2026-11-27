@@ -13,7 +13,7 @@ QUEUE_LIMIT = 1000
 
 async def queue_at_end(backend: SonosBackend, store: StateStore, registry: Registry,
                        group_id: str, ref: str) -> None:
-    """Append `ref` to the room's queue (the same path as POST /queue/items, mode end)."""
+    """Append `ref` to the speaker's queue (the same path as POST /queue/items, mode end)."""
     run = await play_ref(backend, store, registry, group_id, ref, "end")
     await run()
 

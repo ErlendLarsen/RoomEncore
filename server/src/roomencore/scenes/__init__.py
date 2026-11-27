@@ -1,1 +1,1 @@
-"""Scenes: saved room groups with volumes and a source."""
+"""Scenes: saved speaker groups with volumes and a source."""

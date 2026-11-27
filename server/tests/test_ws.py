@@ -27,7 +27,7 @@ def test_ws_sends_initial_state(client):
     with client.websocket_connect(WS) as ws:
         message = ws.receive_json()
     assert message["type"] == "state"
-    assert set(message["state"]["rooms"]) == {"RINCON_A", "RINCON_B", "RINCON_C"}
+    assert set(message["state"]["speakers"]) == {"RINCON_A", "RINCON_B", "RINCON_C"}
 
 
 def test_ws_pushes_state_after_command(client):
@@ -68,8 +68,8 @@ def test_ping_pong(client):
 
 
 def test_scene_changes_pushed(client):
-    scene = {"name": "S", "rooms": [{"room_id": "RINCON_A", "volume": 10}],
-             "coordinator_room_id": "RINCON_A"}
+    scene = {"name": "S", "speakers": [{"speaker_id": "RINCON_A", "volume": 10}],
+             "coordinator_speaker_id": "RINCON_A"}
     with client.websocket_connect(WS) as ws:
         ws.receive_json()
         client.post("/api/v1/scenes", json=scene)

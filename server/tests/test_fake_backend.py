@@ -4,12 +4,12 @@ from roomencore.errors import InvalidRequest, NotFound, SpeakerError
 from roomencore.sonos.fake import FakeBackend
 from roomencore.state import StateStore
 
-ROOMS = [("A", "Living Room"), ("B", "Kitchen"), ("C", "Bathroom")]
+SPEAKERS = [("A", "Living Room"), ("B", "Kitchen"), ("C", "Bathroom")]
 
 
 async def started():
     store = StateStore()
-    backend = FakeBackend(ROOMS)
+    backend = FakeBackend(SPEAKERS)
     await backend.start(store)
     return backend, store
 
@@ -17,7 +17,7 @@ async def started():
 async def test_start_populates_store_with_solo_groups():
     _, store = await started()
     state = store.snapshot()
-    assert set(state.rooms) == {"A", "B", "C"}
+    assert set(state.speakers) == {"A", "B", "C"}
     assert all(g.id == g.coordinator_id and g.member_ids == (g.id,) for g in state.groups.values())
 
 
@@ -28,7 +28,7 @@ async def test_regroup_returns_coordinator_id_and_updates_members():
     assert groups["A"].member_ids == ("A", "B")
     assert groups["A"].name == "Living Room + 1"
     assert "B" not in groups
-    assert store.snapshot().rooms["B"].group_id == "A"
+    assert store.snapshot().speakers["B"].group_id == "A"
 
 
 async def test_unknown_group_raises_not_found():
@@ -73,14 +73,14 @@ async def test_fail_next_raises_given_error():
     await backend.play("A")  # only the next call fails
 
 
-async def test_regroup_to_fewer_members_leaves_dropped_rooms_solo():
+async def test_regroup_to_fewer_members_leaves_dropped_speakers_solo():
     backend, store = await started()
     await backend.regroup("A", ["B", "C"])
     await backend.regroup("A", ["B"])
     state = store.snapshot()
     assert state.groups["A"].member_ids == ("A", "B")
     assert state.groups["C"].member_ids == ("C",)
-    assert set(state.rooms) == {"A", "B", "C"}
+    assert set(state.speakers) == {"A", "B", "C"}
 
 
 async def test_station_uri_only_plays_now():
@@ -133,22 +133,22 @@ async def test_sleep_timer_range_errors():
             await backend.set_sleep_timer("A", bad)
 
 
-async def test_set_room_eq_partial():
+async def test_set_speaker_eq_partial():
     backend, store = await started()
-    await backend.set_room_eq("A", bass=3)
-    r = store.snapshot().rooms["A"]
+    await backend.set_speaker_eq("A", bass=3)
+    r = store.snapshot().speakers["A"]
     assert (r.bass, r.treble, r.loudness) == (3, 0, True)
-    await backend.set_room_eq("A", treble=-2, loudness=False)
-    r = store.snapshot().rooms["A"]
+    await backend.set_speaker_eq("A", treble=-2, loudness=False)
+    r = store.snapshot().speakers["A"]
     assert (r.bass, r.treble, r.loudness) == (3, -2, False)
 
 
 async def test_eq_range_errors():
     backend, _ = await started()
     with pytest.raises(InvalidRequest):
-        await backend.set_room_eq("A", bass=11)
+        await backend.set_speaker_eq("A", bass=11)
     with pytest.raises(InvalidRequest):
-        await backend.set_room_eq("A", treble=-11)
+        await backend.set_speaker_eq("A", treble=-11)
 
 
 async def test_unknown_ids_raise_not_found():
@@ -158,40 +158,40 @@ async def test_unknown_ids_raise_not_found():
     with pytest.raises(NotFound):
         await backend.set_sleep_timer("NOPE", 60)
     with pytest.raises(NotFound):
-        await backend.set_room_eq("NOPE", bass=1)
+        await backend.set_speaker_eq("NOPE", bass=1)
 
 
-async def test_eq_unsupported_room_rejects():
+async def test_eq_unsupported_speaker_rejects():
     backend, store = await started()
     backend.set_eq_supported("A", False)
-    assert store.snapshot().rooms["A"].eq_supported is False
+    assert store.snapshot().speakers["A"].eq_supported is False
     with pytest.raises(InvalidRequest):
-        await backend.set_room_eq("A", bass=1)
+        await backend.set_speaker_eq("A", bass=1)
 
 
 async def test_sub_and_surround_absent_by_default():
     backend, store = await started()
-    r = store.snapshot().rooms["A"]
+    r = store.snapshot().speakers["A"]
     assert (r.sub_gain, r.surround_tv, r.surround_music) == (None, None, None)
     with pytest.raises(InvalidRequest):
-        await backend.set_room_eq("A", sub_gain=2)
+        await backend.set_speaker_eq("A", sub_gain=2)
     with pytest.raises(InvalidRequest):
-        await backend.set_room_eq("A", surround_tv=2)
+        await backend.set_speaker_eq("A", surround_tv=2)
 
 
 async def test_sub_and_surround_when_present():
     backend, store = await started()
     backend.set_home_theatre("A", sub=True, surrounds=True)
-    r = store.snapshot().rooms["A"]
+    r = store.snapshot().speakers["A"]
     assert (r.sub_gain, r.surround_tv, r.surround_music) == (0, 0, 0)
-    await backend.set_room_eq("A", sub_gain=-4, surround_music=7)
-    r = store.snapshot().rooms["A"]
+    await backend.set_speaker_eq("A", sub_gain=-4, surround_music=7)
+    r = store.snapshot().speakers["A"]
     assert (r.sub_gain, r.surround_tv, r.surround_music, r.bass) == (-4, 0, 7, 0)
     for bad in ({"sub_gain": 16}, {"surround_tv": -16}):
         with pytest.raises(InvalidRequest):
-            await backend.set_room_eq("A", **bad)
+            await backend.set_speaker_eq("A", **bad)
     backend.set_home_theatre("A", sub=False, surrounds=True)
-    assert store.snapshot().rooms["A"].sub_gain is None
+    assert store.snapshot().speakers["A"].sub_gain is None
 
 
 async def test_audio_format_follows_the_current_track():

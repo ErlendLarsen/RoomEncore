@@ -15,10 +15,10 @@ def conn(tmp_path) -> sqlite3.Connection:
     return open_db(tmp_path / "t.db")
 
 
-def play(at: float, ref: str = "r1", rooms=("RINCON_A",), group_id: str = "g1",
+def play(at: float, ref: str = "r1", speakers=("RINCON_A",), group_id: str = "g1",
          origin: str = "roomencore") -> Play:
     return Play(at=at, ref=ref, kind="album", title=f"T {ref}", provider="p",
-                group_id=group_id, rooms=tuple(rooms), origin=origin)
+                group_id=group_id, speakers=tuple(speakers), origin=origin)
 
 
 def test_add_and_recent_distinct_newest_first(conn):
@@ -29,14 +29,14 @@ def test_add_and_recent_distinct_newest_first(conn):
     out = s.recent(10)
     assert [p.ref for p in out] == ["a", "b"]
     assert out[0].at == 300
-    assert out[0].rooms == ("RINCON_A",)
+    assert out[0].speakers == ("RINCON_A",)
 
 
-def test_recent_room_filter(conn):
+def test_recent_speaker_filter(conn):
     s = HistoryStore(conn, clock=lambda: 1000.0)
-    s.add(play(100, "a", rooms=("RINCON_A",)))
-    s.add(play(200, "b", rooms=("RINCON_A", "RINCON_B")))
-    assert [p.ref for p in s.recent(10, room_id="RINCON_B")] == ["b"]
+    s.add(play(100, "a", speakers=("RINCON_A",)))
+    s.add(play(200, "b", speakers=("RINCON_A", "RINCON_B")))
+    assert [p.ref for p in s.recent(10, speaker_id="RINCON_B")] == ["b"]
 
 
 def test_recent_limit(conn):
@@ -99,17 +99,17 @@ def test_latest_and_latest_for(conn):
 
 def test_play_to_item():
     p = Play(at=1, ref="x:y", kind="album", title="T", provider="prov", group_id="g",
-             rooms=("R",), origin="external", subtitle="S", art_url="u")
+             speakers=("R",), origin="external", subtitle="S", art_url="u")
     i = p.to_item()
     assert (i.ref, i.kind, i.title, i.subtitle, i.art_url, i.provider) == (
         "x:y", "album", "T", "S", "u", "prov")
 
 
-def test_recent_room_uses_newest_play_in_that_room(conn):
+def test_recent_speaker_uses_newest_play_in_that_speaker(conn):
     s = HistoryStore(conn, clock=lambda: 1000.0)
-    s.add(play(100, "x", rooms=("RINCON_A",)))
-    s.add(play(200, "x", rooms=("RINCON_B",)))
-    out = s.recent(10, room_id="RINCON_A")
+    s.add(play(100, "x", speakers=("RINCON_A",)))
+    s.add(play(200, "x", speakers=("RINCON_B",)))
+    out = s.recent(10, speaker_id="RINCON_A")
     assert [(p.ref, p.at) for p in out] == [("x", 100)]
 
 
@@ -117,5 +117,5 @@ def test_old_rows_with_raw_id_title_read_as_label(conn):
     h = HistoryStore(conn)
     ref = "spotify:album:spotify:album:06Cv"
     h.add(Play(at=time.time(), ref=ref, kind="album", title="spotify:album:06Cv",
-               provider="spotify", group_id="g1", rooms=("RINCON_A",), origin="roomencore"))
+               provider="spotify", group_id="g1", speakers=("RINCON_A",), origin="roomencore"))
     assert h.recent(5)[0].title == "Spotify album"

@@ -18,9 +18,9 @@ def favourites(fake):
     fake.favorites = [_fav(1), _fav(2), _fav(3)]
 
 
-def _play(ref="apple:track:a", rooms=("RINCON_A",)):
+def _play(ref="apple:track:a", speakers=("RINCON_A",)):
     return Play(at=1_700_000_000, ref=ref, kind="track", title="T", provider="apple",
-                group_id="RINCON_A", rooms=tuple(rooms), origin="roomencore",
+                group_id="RINCON_A", speakers=tuple(speakers), origin="roomencore",
                 subtitle="Artist", art_url="http://art")
 
 
@@ -74,20 +74,20 @@ def test_suggestions_title(client):
     assert s["title"] == "Usually played now"
 
 
-def test_unknown_room_filters(client):
+def test_unknown_speaker_filters(client):
     _seed_habit(client)
     q = "?sections=recent,suggestions"
     for s in client.get(f"/api/v1/media{q}").json()["sections"]:
         assert s["items"], s["id"]
-    for s in client.get(f"/api/v1/media{q}&room_id=RINCON_A").json()["sections"]:
+    for s in client.get(f"/api/v1/media{q}&speaker_id=RINCON_A").json()["sections"]:
         assert s["items"], s["id"]
-    body = client.get(f"/api/v1/media{q}&room_id=nope").json()
+    body = client.get(f"/api/v1/media{q}&speaker_id=nope").json()
     for s in body["sections"]:
         assert s["items"] == [] and "error" not in s
 
 
 def test_section_failure_isolated(client, monkeypatch):
-    async def boom(state, limit, room_id):
+    async def boom(state, limit, speaker_id):
         raise RuntimeError("secret detail")
 
     monkeypatch.setitem(media_sections.BUILDERS, "favorites", boom)
@@ -100,7 +100,7 @@ def test_section_failure_isolated(client, monkeypatch):
 def test_section_timeout(client, monkeypatch):
     import asyncio
 
-    async def slow(state, limit, room_id):
+    async def slow(state, limit, speaker_id):
         await asyncio.sleep(10)
 
     monkeypatch.setattr(media_sections, "TIMEOUT", 0.01)
@@ -118,5 +118,5 @@ def test_item_shape(client):
     assert "ref" in fav or "raw_ref" in fav
     rec = body["sections"][1]["items"][0]
     assert rec["ref"] == "apple:track:a" and rec["provider"] == "apple"
-    for key in ("played_at", "rooms", "score", "uri"):
+    for key in ("played_at", "speakers", "score", "uri"):
         assert key not in rec
