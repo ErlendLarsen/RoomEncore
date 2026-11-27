@@ -1,6 +1,6 @@
 # Automations
 
-An automation runs when something happens (a time, sunset, a TV turning on) and does something (play a scene, set a volume, ungroup rooms). You will make one from a template, test it, and read its log.
+An automation runs when something happens (a time, sunset, a TV turning on) and does something (play a scene, set a volume, ungroup speakers). You will make one from a template, test it, and read its log.
 
 An automation has triggers (any one starts it), conditions (all must hold) and actions (run in order). The full list of types and fields is in the [API reference](../api.md#automations).
 
@@ -11,7 +11,7 @@ An automation has triggers (any one starts it), conditions (all must hold) and a
 3. Name it. Add triggers, conditions and actions with the pickers; each step has its own fields.
 4. Tap **Save**.
 
-Templates: **Wake up** (weekdays 07:00, quiet), **Sunset music**, **TV on, ungroup**, **TV off, regroup**, **Quiet hours** and **Bedtime** (pause at 23:00). A template fills in the first room or scene; change them to yours.
+Templates: **Wake up** (weekdays 07:00, quiet), **Sunset music**, **TV on, ungroup**, **TV off, regroup**, **Quiet hours** and **Bedtime** (pause at 23:00). A template fills on the first speaker or scene; change them to yours.
 
 Sunrise and sunset triggers need a location. The editor says "Needs a location. Set it in Settings." With the Home Assistant integration the location is sent from Home Assistant automatically.
 
@@ -31,7 +31,7 @@ Open an automation: **Recent runs** lists when it ran, what started it and how i
 | `cooldown, 42 s left` | It ran too recently (the default cooldown is 60 seconds). |
 | `condition not met: <label>` | A condition did not hold. |
 
-A run that finishes but skipped unavailable rooms is still `ok`, and names the rooms. Full detail: [run log](../api.md#get-apiv1automationsaidruns) and [how a trigger starts a run](../api.md#automations).
+A run that finishes but skipped unavailable speakers is still `ok`, and names the speakers. Full detail: [run log](../api.md#get-apiv1automationsaidruns) and [how a trigger starts a run](../api.md#automations).
 
 ## Away mode
 
@@ -51,10 +51,10 @@ The input table and known gaps (guests, one zone, restarts) are in the integrati
 
 ## TV: ungroup and restore
 
-Grouped rooms are a problem when the TV starts in one of them. Use two automations:
+Grouped speakers are a problem when the TV starts in one of them. Use two automations:
 
-1. Trigger **source**: the TV room switches to `tv`. Action: **ungroup** (leave rooms empty to take every group member out).
-2. Trigger **playback**: the room is stopped for 1 minute. Action: **restore grouping**.
+1. Trigger **source**: the TV speaker switches to `tv`. Action: **ungroup** (leave speakers empty to take every group member out).
+2. Trigger **playback**: the speaker is stopped for 1 minute. Action: **restore grouping**.
 
 `restore_grouping` puts back the groups the most recent `ungroup` action broke up. The server remembers only that one grouping, not one per run. The templates **TV on, ungroup** and **TV off, regroup** build exactly this.
 
@@ -62,5 +62,5 @@ Grouped rooms are a problem when the TV starts in one of them. Use two automatio
 
 - **Nothing fires.** Check the automation is switched on, away mode is off and the cooldown has passed. The run log shows skips.
 - **A sun trigger never fires.** Set a location.
-- **A run's error lists "skipped unavailable rooms".** Those rooms were offline; the rest ran.
+- **A run's error lists "skipped unavailable speakers".** Those speakers were offline; the rest ran.
 - **A `run_automation` step fails.** It cannot run itself, even through another, and nests at most 3 deep.

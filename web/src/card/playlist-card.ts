@@ -8,7 +8,7 @@ const PICK_STYLE = html`<style>
   .pick { display: block; width: 100%; min-height: 44px; padding: 0 var(--s4); text-align: left; font: inherit; color: var(--fg); background: none; border: 0; border-bottom: 1px solid var(--track); cursor: pointer; }
 </style>`;
 
-/** `custom:roomencore-playlist`: one playlist, ready to play in a speaker. With no `playlist` option it lists them to pick from. */
+/** `custom:roomencore-playlist`: one playlist, ready to play on a speaker. With no `playlist` option it lists them to pick from. */
 export class RoomEncorePlaylistCard extends RoomEncoreCardBase {
   private lists: MediaItem[] | null = null;
   private listsFor: CardSession | null = null;
@@ -63,4 +63,4 @@ export class RoomEncorePlaylistCard extends RoomEncoreCardBase {
   }
 }
 
-registerCard("roomencore-playlist", RoomEncorePlaylistCard, "RoomEncore playlist", "One playlist, ready to play in a speaker.");
+registerCard("roomencore-playlist", RoomEncorePlaylistCard, "RoomEncore playlist", "One playlist, ready to play on a speaker.");

@@ -104,4 +104,4 @@ export class RoomEncoreMediaCard extends RoomEncoreCardBase {
   }
 }
 
-registerCard("roomencore-media", RoomEncoreMediaCard, "RoomEncore media", "A cover grid of favourites, playlists and recent music; tap to play in a speaker.");
+registerCard("roomencore-media", RoomEncoreMediaCard, "RoomEncore media", "A cover grid of favourites, playlists and recent music; tap to play on a speaker.");

@@ -1,6 +1,6 @@
 # Party
 
-Party mode lets guests add songs to a room from their own phones, without an account or the app. You start a party, guests scan a QR code, and you approve their songs, set limits, block someone and end it. Songs go into the Sonos queue, so everything you already do with the queue still works.
+Party mode lets guests add songs to a speaker from their own phones, without an account or the app. You start a party, guests scan a QR code, and you approve their songs, set limits, block someone and end it. Songs go into the Sonos queue, so everything you already do with the queue still works.
 
 ## Host: start a party
 
@@ -8,7 +8,7 @@ Open **Settings › Party mode**. With no party running you see the start form:
 
 | Field | What it does |
 |---|---|
-| Room | The room the songs play in. Defaults to the room you have selected. |
+| Speaker | The speaker the songs play in. Defaults to the speaker you have selected. |
 | Search in | The music service guests search. Only connected services that can search are listed. With none, connect one first. |
 | Approve each song | On (default): each request waits for you. Off: songs queue as soon as guests ask. |
 | Songs waiting per guest | 1 to 20, default 3. See [Limits](#limits). |
@@ -42,7 +42,7 @@ The sheet updates by itself while open.
 
 1. Scan the QR code (or open the link). No app or account is needed.
 2. Type a name (up to 30 characters) and tap **Join**. The phone remembers it, so reopening the page goes straight back to the party.
-3. The page shows what is playing in the room.
+3. The page shows what is playing on the speaker.
 4. Search the host's music service and tap **Add** on a song.
 5. **Your songs** lists what you added, each with a chip:
 

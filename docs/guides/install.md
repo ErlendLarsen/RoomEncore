@@ -60,7 +60,7 @@ uv run ruff check         # lint
 ROOMENCORE_FAKE=1 ROOMENCORE_DATA_DIR=./.data uv run python -m roomencore
 ```
 
-`ROOMENCORE_FAKE=1` starts three demo rooms, so you can try the API without speakers. The token is printed in the log and stored in `./.data/token`.
+`ROOMENCORE_FAKE=1` starts three demo speakers, so you can try the API without speakers. The token is printed in the log and stored in `./.data/token`.
 
 The server serves the web app only when `ROOMENCORE_WEB_DIR` points at a built copy. For the web app during development, run `npm run dev` in `web/`; it proxies `/api` to `http://localhost:8584` (change it with `ROOMENCORE_DEV_API`).
 
@@ -68,7 +68,7 @@ Checking against real speakers is manual: keep them muted or at low volume.
 
 ## Troubleshooting
 
-- **No rooms appear.** The server and the speakers must be on the same network, and the server must use the host network (`network_mode: host` in Docker, already set for the add-on).
+- **No speakers appear.** The server and the speakers must be on the same network, and the server must use the host network (`network_mode: host` in Docker, already set for the add-on).
 - **Lost the token.** Read it from the log, or from the `token` file in the data folder. To connect a phone, [add it with a code](web-app.md#adding-a-phone) from a device that's still connected.
 - **401 from the API.** Send `Authorization: Bearer <token>`. See [authentication](../api.md#authentication).
 - **Port 8584 is taken.** In Docker, set `ROOMENCORE_PORT`. The add-on's port is fixed.

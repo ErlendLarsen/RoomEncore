@@ -8,7 +8,7 @@ import { hostView, isLocal } from "./party-host";
 type Api = Pick<ApiClient, "party" | "providers" | "settings" | "startParty" | "endParty" | "rotatePartyCode" | "approveRequest"
   | "rejectRequest" | "removeRequest" | "blockGuest" | "setPublicUrl">;
 
-/** Party mode for the host: start one in a speaker, show the QR code, approve requests and manage guests.
+/** Party mode for the host: start one on a speaker, show the QR code, approve requests and manage guests.
  *  The app calls `refresh()` on `party_changed`. Fires `close`. */
 @customElement("re-party-sheet")
 export class PartySheet extends LitElement {
