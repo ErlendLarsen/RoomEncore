@@ -6,6 +6,7 @@ from the Sonos uri SoCo builds for it.
 """
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 from ...errors import InvalidRequest, NeedsLink, NotSupported, ProviderAuthExpired
@@ -14,6 +15,7 @@ from .base import ProviderBase
 from .smapi_library import LIBRARY_KINDS, library_root, match_library
 from .spotify_sonos import SPOTIFY_SID, spotify_ref_for_uri, spotify_target, spotify_uri_in
 
+log = logging.getLogger(__name__)
 _SEARCHABLE = ("track", "album", "playlist")
 _ITEM_KIND = {"playlists": "playlist", "albums": "album", "tracks": "track"}
 PAGE = 50
@@ -75,7 +77,13 @@ class SmapiProvider(ProviderBase):
 
     async def discover(self) -> list[Shelf]:
         """Spotify's own shelves, each built on its own: a failing one is skipped."""
-        root = {cid: cid for cid, _ in await self._guard(self.service.containers("root"))}
+        try:
+            root = {cid: cid for cid, _ in await self._guard(self.service.containers("root"))}
+        except ProviderAuthExpired:
+            raise
+        except Exception:  # noqa: BLE001 - no menu at all is an empty page, not an error
+            log.warning("discover: root menu failed for %s", self.id)
+            return []
         out: list[Shelf] = []
         for title, build in (("Made for you", self._made_for_you), ("Your mixes", self._mixes),
                              ("Popular playlists", lambda r: self._menu(r, "featured_pls")),
@@ -88,6 +96,7 @@ class SmapiProvider(ProviderBase):
                 self._expired = True
                 raise ProviderAuthExpired(f"relink {self.name} in RoomEncore") from None
             except Exception:  # noqa: BLE001 - one broken menu must not sink the page
+                log.warning("discover: skipped %r shelf for %s", title, self.id)
                 continue
             if items:
                 out.append(Shelf(title, self.id, items[:SHELF], section="discover"))
@@ -101,12 +110,12 @@ class SmapiProvider(ProviderBase):
             self._expired = True
             raise ProviderAuthExpired(f"relink {self.name} in RoomEncore") from None
 
-    async def _playlists(self, cid: str, count: int = SHELF) -> list[Item]:
+    async def _items(self, cid: str, count: int = SHELF) -> list[Item]:
         found, _ = await self.service.browse(cid, 0, count)
         return [i for i in map(self._item, found) if i]
 
     async def _menu(self, root: dict[str, str], key: str) -> list[Item]:
-        return await self._playlists(root[key]) if key in root else []
+        return await self._items(root[key]) if key in root else []
 
     async def _genre_containers(self, root: dict[str, str]) -> list[tuple[str, str]]:
         if "genres_and_moods" not in root:
@@ -116,7 +125,7 @@ class SmapiProvider(ProviderBase):
     async def _made_for_you(self, root: dict[str, str]) -> list[Item]:
         for cid, title in await self._genre_containers(root):
             if title.strip().lower() == "discover":
-                return await self._playlists(cid)
+                return await self._items(cid)
         return []
 
     async def _mixes(self, root: dict[str, str]) -> list[Item]:
@@ -124,7 +133,7 @@ class SmapiProvider(ProviderBase):
             return []
         for cid, title in await self.service.containers(root["yourmusic_root"]):
             if cid == "playlists" or title.strip().lower() == "playlists":
-                mine = await self._playlists(cid, PAGE)
+                mine = await self._items(cid, PAGE)
                 return [i for i in mine if i.ref.rsplit(":", 1)[-1].startswith(SPOTIFY_MADE)]
         return []
 

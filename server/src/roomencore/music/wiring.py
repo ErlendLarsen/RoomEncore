@@ -26,7 +26,7 @@ from .sonos_accounts import SonosAccounts
 Notify = Callable[[dict], None]
 FALLBACK = {"type": "notice", "code": "spotify_fallback"}
 
-_DELEGATED = ("search", "library", "item", "children", "home", "sonos_target",
+_DELEGATED = ("search", "library", "item", "children", "home", "discover", "sonos_target",
               "create_playlist", "rename_playlist", "delete_playlist", "add_to_playlist",
               "remove_from_playlist", "reorder_playlist", "save", "unsave")
 
