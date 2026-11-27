@@ -133,6 +133,21 @@ describe("<re-app>", () => {
     await el.updateComplete;
     expect((el as unknown as { sheet: string }).sheet).toBe("group");
   });
+  it("closing the queue opened from now playing returns to the player", async () => {
+    const el = await mount();
+    localStorage.setItem(TOKEN_KEY, "t");
+    el.attach(fakeStore() as never);
+    const sheet = el as unknown as { sheet: string };
+    sheet.sheet = "player";
+    await el.updateComplete;
+    const root = el.shadowRoot!;
+    root.querySelector("re-now-playing")!.dispatchEvent(new CustomEvent("queue", { bubbles: true, composed: true }));
+    await el.updateComplete;
+    expect(sheet.sheet).toBe("queue");
+    root.querySelector("re-queue")!.dispatchEvent(new CustomEvent("close", { bubbles: true, composed: true }));
+    await el.updateComplete;
+    expect(sheet.sheet).toBe("player");
+  });
   it("claims a #pair= code from the URL, saves the token and connects", async () => {
     const connect = vi.spyOn(customElements.get("re-app")!.prototype as AppRoot, "connect").mockImplementation(() => {});
     const fetchFn = vi.fn(async () => new Response(JSON.stringify({ token: "tok" }), { status: 200 }));

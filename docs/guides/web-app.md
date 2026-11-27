@@ -138,6 +138,8 @@ Texts you may see under Location: "Not set. Sunrise and sunset automations need 
 
 ## Player
 
+The player's **Queue** button opens the queue; closing it returns to the player. On the TV input the player, mini player and House stage show a TV icon, the title "TV" and the input format (for example "Dolby Atmos (DD+)") as the artist.
+
 Tap the **…** button in the player's header (next to Queue) to open a menu. It shows whenever a group is selected, and each row closes the menu when you pick it.
 
 | Row | Shows | Does |

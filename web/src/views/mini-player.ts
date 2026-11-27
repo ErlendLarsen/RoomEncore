@@ -4,7 +4,7 @@ import type { Group } from "@roomencore/client";
 import type { Actions } from "../actions";
 import { icon } from "../icons";
 import { parts, shared } from "../shared";
-import { cover, playButton } from "./bits";
+import { cover, isTv, playButton, shownTrack } from "./bits";
 import "./volume";
 
 /** Floating player above the tabs. Tap to open now playing. */
@@ -45,14 +45,15 @@ export class MiniPlayer extends LitElement {
   render() {
     const g = this.group;
     if (!g?.track) return nothing;
+    const t = shownTrack(g, g.track)!;
     const send = (type: string) => () => this.dispatchEvent(new CustomEvent(type, { bubbles: true, composed: true }));
     const q = send("queue");
     return html`<div class="bar glass">
       <div class="row">
-        <button class="open" aria-label="Open now playing: ${g.track.title}"
+        <button class="open" aria-label="Open now playing: ${t.title}"
           @click=${() => this.dispatchEvent(new CustomEvent("expand", { bubbles: true, composed: true }))}>
-          ${cover(g.track)}
-          <span class="t"><b>${g.track.title}</b><span class="muted">${g.track.artist ?? g.name}</span></span>
+          ${cover(t, "", isTv(g) ? "tv" : "music")}
+          <span class="t"><b>${t.title}</b><span class="muted">${t.artist ?? g.name}</span></span>
         </button>
         <button class="ctl" data-prev aria-label="Previous" @click=${() => this.actions?.previous(g.id)}>${icon("prev")}</button>
         ${playButton(g, () => this.actions?.togglePlay(g.id), 40)}
