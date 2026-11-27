@@ -18,9 +18,19 @@ describe("appearance", () => {
       expect(loadAppearance()).toEqual({ background: "artwork" });
     });
 
-  it("keeps a valid background when unknown extra keys are stored", () => {
+  it("keeps unknown stored keys on load", () => {
     localStorage.setItem(APPEARANCE_KEY, '{"background":"plain","side":"radio"}');
-    expect(loadAppearance().background).toBe("plain");
+    expect(loadAppearance()).toEqual({ background: "plain", side: "radio" });
+  });
+
+  it("resets an invalid background but keeps other keys", () => {
+    localStorage.setItem(APPEARANCE_KEY, '{"background":"bogus","side":"radio"}');
+    expect(loadAppearance()).toEqual({ background: "artwork", side: "radio" });
+  });
+
+  it("falls back to artwork for an array", () => {
+    localStorage.setItem(APPEARANCE_KEY, "[1]");
+    expect(loadAppearance()).toEqual({ background: "artwork" });
   });
 
   it("keeps defaults when storage throws", () => {
