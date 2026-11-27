@@ -315,3 +315,7 @@ corrected later. Each entry says what I decided, why, and how to undo it.
 156. **Claiming is limited to 5 failed tries per minute per IP, and 20 failed tries in total cancel all live codes.** A 6-digit code is guessable otherwise. Undo: relax the limits.
 157. **HA exposes the party routes through the integration: start, end and settings need admin; approve, reject, remove and block don't. Pairing routes are not exposed through HA.** Undo: edit `policy.py`.
 158. **The House dashboard gets the party QR from a `custom:roomencore-party` card, which needs the M6 server and integration on HA.** Undo: remove the card from the dashboard.
+
+## App layout (2026-11-26)
+
+159. **The backdrop look is a per-device setting (`roomencore.appearance`, Artwork by default, Plain = house mode's backdrop), applied as `re-app[backdrop]` and ignored by the HA panel**, because a phone and a wall tablet may want different looks and `[house]` also changes glass and sizing. Undo: drop `appearance.ts`, the attribute and the Settings row.

@@ -85,6 +85,25 @@ Spotify through the Sonos link:
 
 Search finds Spotify both ways too; when both are linked, the developer app is used.
 
+## Background
+
+Open **Settings** (the gear) › **Appearance** › **Background** to choose what sits behind the app.
+
+| Value | Look |
+|---|---|
+| `Artwork` (default) | The current track's art, blurred, tints the page. |
+| `Plain` | A flat dark gradient, no art. Lighter on older devices. |
+
+The choice is saved on this device only: each phone, tablet or browser keeps its own. It is not shown in the Home Assistant panel, which always uses Plain.
+
+It is stored in the browser's `localStorage` under `roomencore.appearance`, as JSON. To reset it by hand, delete that key.
+
+```json
+{"background": "artwork"}
+```
+
+`background` is `"artwork"` or `"plain"`; anything else counts as `"artwork"`.
+
 ## Party
 
 Open **Settings › Party mode** to let guests add songs from their phones by scanning a QR code. Guests land on a page of their own at `/party`, with no app, account or household token. See the [party guide](party.md).
