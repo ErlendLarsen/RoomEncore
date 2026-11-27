@@ -16,7 +16,8 @@ export class SettingsAbout extends LitElement {
   willUpdate(changed: Map<string, unknown>) {
     if (!changed.has("api") || !this.api || this.asked === this.api) return;
     this.asked = this.api;
-    this.api.health().then((h) => { this.version = h.version; }, () => { /* leave Version out */ });
+    const api = this.api;
+    Promise.resolve().then(() => api.health()).then((h) => { this.version = h.version; }, () => { /* leave Version out */ });
   }
 
   render() {
