@@ -52,6 +52,17 @@ describe("<re-discover> spotify shelves", () => {
     expect(headings(el)).toEqual(["Radio", "Made for you", "Charts"]);
   });
 
+  it("puts station shelves before discover shelves", async () => {
+    const api = fake({
+      providers: vi.fn(async () => [prov("spotify", "Spotify", ["playlists"]), prov("apple", "Apple Music", ["stations"])]),
+      discover: vi.fn(async (id: string) => (id === "spotify" ? [sp("Charts")] : [])),
+    });
+    const el = await mount(api);
+    expect(headings(el)).toEqual(["Radio", "Apple Music stations", "Charts"]);
+    const order = [...el.shadowRoot!.querySelectorAll("re-station-shelf, re-shelf")].map((n) => n.localName);
+    expect(order).toEqual(["re-station-shelf", "re-shelf", "re-shelf"]);
+  });
+
   it("a rejected discover still shows Radio", async () => {
     const el = await mount(fake({ providers: provs, discover: vi.fn(async () => { throw new Error("409"); }) }));
     expect(headings(el)).toEqual(["Radio"]);

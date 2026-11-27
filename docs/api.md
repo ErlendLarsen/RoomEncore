@@ -1003,7 +1003,7 @@ Errors: `400 invalid_request` (bad ref), `400 not_supported`, `409 provider_not_
 
 ### GET /api/v1/music/items/{ref}/children
 
-The items inside an item: an album's tracks, a playlist's entries, an artist's albums. Playlist entries carry an `entry_id` for [removing](#delete-apiv1musicplaylistsrefitems) and [reordering](#put-apiv1musicplaylistsreforder).
+The items inside an item: an album's tracks, a playlist's entries, an artist's albums. Playlist entries carry an `entry_id` for [removing](#delete-apiv1musicplaylistsrefitems) and [reordering](#put-apiv1musicplaylistsreforder). `shelf` refs (the Genres and moods tiles on [Discover](#get-apiv1musicproviderdiscover)) are accepted too and always browse the Sonos-linked Spotify, even when the Spotify web API is signed in.
 
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |

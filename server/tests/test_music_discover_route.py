@@ -85,3 +85,30 @@ async def test_discover_root_failure_returns_empty():
     svc = Svc()
     svc.fail["root"] = RuntimeError("boom")
     assert await SmapiProvider(svc, Accts()).discover() == []
+
+
+def web_on(sl):
+    sl.web.status = lambda: "connected"
+    return sl
+
+
+def test_shelf_children_use_smapi_when_web_connected(tmp_path, fake, music):
+    with client(tmp_path, fake, music, web_on(slot(Svc()))) as c:
+        r = c.get("/api/v1/music/items/spotify:shelf:spotify:category:rock/children")
+    assert r.status_code == 200
+    assert [i["title"] for i in r.json()["items"]] == ["T spotify:playlist:ROCK1"]
+
+
+def test_web_connected_smapi_unlinked_is_empty(tmp_path, fake, music):
+    svc = Svc()
+    svc.linked = lambda: False
+    with client(tmp_path, fake, music, web_on(slot(svc))) as c:
+        assert c.get("/api/v1/music/spotify/discover").json() == {"shelves": []}
+
+
+def test_smapi_needs_reconnect_via_slot_is_409(tmp_path, fake, music):
+    sl = slot(Svc())
+    sl.smapi._expired = True
+    with client(tmp_path, fake, music, web_on(sl)) as c:
+        r = c.get("/api/v1/music/spotify/discover")
+    assert r.status_code == 409 and r.json()["error"] == "provider_auth_expired"
