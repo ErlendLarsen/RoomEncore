@@ -60,25 +60,40 @@ describe("now playing art swipe", () => {
     drag(art, 20);
     expect(calls).toEqual([]);
   });
-  describe("sleep timer and crossfade", () => {
-    const btn = (el: NowPlaying, sel: string) => el.shadowRoot!.querySelector<HTMLButtonElement>(sel)!;
+  describe("player menu", () => {
+    type Up = HTMLElement & { updateComplete: Promise<unknown> };
+    const menu = (el: NowPlaying) => el.shadowRoot!.querySelector("re-player-menu") as Up;
+    const row = (el: NowPlaying, id: string) => menu(el).shadowRoot!.querySelector<HTMLButtonElement>(`[data-menu=${id}]`)!;
+    const openMenu = async (el: NowPlaying) => {
+      el.shadowRoot!.querySelector<HTMLButtonElement>("[data-more]")!.click();
+      await el.updateComplete; await menu(el).updateComplete;
+    };
     const choice = (el: NowPlaying, label: string) =>
       [...el.shadowRoot!.querySelector("re-sleep-sheet")!.shadowRoot!.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent!.trim() === label)!;
-    it("labels the button 'Sleep timer', or the minutes left while running", async () => {
-      const { el } = await mount();
-      expect(btn(el, "[data-sleep]").textContent!.trim()).toBe("Sleep timer");
-      el.group = group({ sleep_timer_s: 1800, sleep_timer_at: Date.now() / 1000 - 7 * 60 });
+    const openSleep = async (el: NowPlaying) => {
+      await openMenu(el);
+      row(el, "sleep").click();
       await el.updateComplete;
-      expect(btn(el, "[data-sleep]").textContent!.trim()).toBe("23 min");
+      await (el.shadowRoot!.querySelector("re-sleep-sheet") as Up).updateComplete;
+    };
+    it("has no extras row", async () => {
+      const { el } = await mount();
+      expect(el.shadowRoot!.querySelector(".extras")).toBeNull();
+      expect(el.shadowRoot!.querySelector("[data-sleep]")).toBeNull();
+      expect(el.shadowRoot!.querySelector("[data-crossfade]")).toBeNull();
+    });
+    it("the menu row shows the minutes left", async () => {
+      const { el } = await mount();
+      el.group = group({ sleep_timer_s: 1800, sleep_timer_at: Date.now() / 1000 - 7 * 60 });
+      await openMenu(el);
+      expect(row(el, "sleep").textContent).toContain("23 min left");
     });
     it("picks a time from the sheet, and Off clears it", async () => {
       const { el } = await mount();
       const calls: unknown[][] = [];
       el.actions = { setSleepTimer: (...a: unknown[]) => calls.push(a) } as never;
-      btn(el, "[data-sleep]").click();
-      await el.updateComplete;
-      const sheet = el.shadowRoot!.querySelector("re-sleep-sheet") as HTMLElement & { updateComplete: Promise<unknown> };
-      await sheet.updateComplete;
+      await openSleep(el);
+      expect(menu(el).hasAttribute("open")).toBe(false);
       choice(el, "30 min").click();
       choice(el, "Off").click();
       expect(calls).toEqual([["LR", 30], ["LR", null]]);
@@ -87,12 +102,9 @@ describe("now playing art swipe", () => {
       const { el } = await mount();
       const closed = vi.fn();
       el.addEventListener("close", closed);
-      btn(el, "[data-sleep]").click();
-      await el.updateComplete;
-      const sheet = el.shadowRoot!.querySelector("re-sleep-sheet") as HTMLElement & { updateComplete: Promise<unknown> };
-      await sheet.updateComplete;
-      const panel = sheet.shadowRoot!.querySelector(".panel")!;
-      panel.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, composed: true }));
+      await openSleep(el);
+      const sheet = el.shadowRoot!.querySelector("re-sleep-sheet") as Up;
+      sheet.shadowRoot!.querySelector(".panel")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, composed: true }));
       await el.updateComplete;
       expect(closed).not.toHaveBeenCalled();
       expect(sheet.hasAttribute("open")).toBe(false);
@@ -100,22 +112,65 @@ describe("now playing art swipe", () => {
     it("marks the running choice", async () => {
       const { el } = await mount();
       el.group = group({ sleep_timer_s: 1800, sleep_timer_at: Date.now() / 1000 });
-      await el.updateComplete;
-      const sheet = el.shadowRoot!.querySelector("re-sleep-sheet") as HTMLElement & { updateComplete: Promise<unknown> };
-      await sheet.updateComplete;
+      await openSleep(el);
       expect(choice(el, "30 min").getAttribute("aria-pressed")).toBe("true");
       expect(choice(el, "Off").getAttribute("aria-pressed")).toBe("false");
     });
-    it("toggles crossfade", async () => {
+    it("toggles crossfade and closes the menu", async () => {
       const { el } = await mount();
       const calls: unknown[][] = [];
       el.actions = { setCrossfade: (...a: unknown[]) => calls.push(a) } as never;
-      expect(btn(el, "[data-crossfade]").getAttribute("aria-pressed")).toBe("false");
-      btn(el, "[data-crossfade]").click();
-      el.group = group({ crossfade: true });
+      await openMenu(el);
+      expect(row(el, "crossfade").getAttribute("aria-checked")).toBe("false");
+      row(el, "crossfade").click();
       await el.updateComplete;
-      btn(el, "[data-crossfade]").click();
+      expect(menu(el).hasAttribute("open")).toBe(false);
+      el.group = group({ crossfade: true });
+      await openMenu(el);
+      row(el, "crossfade").click();
       expect(calls).toEqual([["LR", true], ["LR", false]]);
+    });
+    it("the menu follows the group", async () => {
+      const { el } = await mount();
+      await openMenu(el);
+      el.group = group({ crossfade: true });
+      await el.updateComplete; await menu(el).updateComplete;
+      expect(menu(el).hasAttribute("open")).toBe(true);
+      expect(row(el, "crossfade").getAttribute("aria-checked")).toBe("true");
+    });
+    it("EQ opens the EQ sheet", async () => {
+      const { el } = await mount();
+      el.rooms = [{ id: "LR", name: "Living Room", eq_supported: true } as never];
+      await openMenu(el);
+      row(el, "eq").click();
+      await el.updateComplete;
+      expect(el.shadowRoot!.querySelector("re-eq-sheet")!.hasAttribute("open")).toBe(true);
+      expect(menu(el).hasAttribute("open")).toBe(false);
+    });
+    it("Escape in the EQ sheet closes only it", async () => {
+      const { el } = await mount();
+      el.rooms = [{ id: "LR", name: "Living Room", eq_supported: true } as never];
+      const closed = vi.fn();
+      el.addEventListener("close", closed);
+      await openMenu(el);
+      row(el, "eq").click();
+      await el.updateComplete;
+      const sheet = el.shadowRoot!.querySelector("re-eq-sheet") as Up;
+      await sheet.updateComplete;
+      sheet.shadowRoot!.querySelector(".panel")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, composed: true }));
+      await el.updateComplete;
+      expect(closed).not.toHaveBeenCalled();
+      expect(sheet.hasAttribute("open")).toBe(false);
+    });
+    it("playlist-add uses the current position", async () => {
+      const { el } = await mount();
+      const on = vi.fn();
+      el.addEventListener("playlist-add", (e) => on((e as CustomEvent).detail));
+      await openMenu(el);
+      el.group = group({ queue_position: 3 });
+      await el.updateComplete; await menu(el).updateComplete;
+      row(el, "playlist").click();
+      expect(on).toHaveBeenCalledWith({ group_id: "LR", queue_position: 3 });
     });
   });
 });

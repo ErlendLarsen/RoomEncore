@@ -147,6 +147,15 @@ describe("<re-app>", () => {
   });
 });
 
+describe("<re-app> player menu", () => {
+  it("no longer listens for playing-more", async () => {
+    const el = await mount();
+    el.dispatchEvent(new CustomEvent("playing-more", { detail: { title: "x", group_id: "LR", queue_position: 0 }, bubbles: true, composed: true }));
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector("re-item-menu")?.hasAttribute("open") ?? false).toBe(false);
+  });
+});
+
 describe("<re-app> full-screen search", () => {
   const album = { id: "a1", title: "Abbey Road", subtitle: "The Beatles", art_url: null, kind: "album", service: "Sonos", uri: "x-rincon-cpcontainer:1", metadata: null, queueable: true };
   async function mountWithApi() {

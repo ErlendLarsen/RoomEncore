@@ -192,7 +192,6 @@ export class AppRoot extends LitElement {
     super.connectedCallback();
     this.addEventListener("more", this.onMore);
     this.addEventListener("appearance-change", this.onAppearance);
-    this.addEventListener("playing-more", this.onPlayingMore);
     this.addEventListener("playlist-add", this.onPlaylistAdd);
     this.stopLayout ??= watchLayout(this, (l) => { this.layout = l; });
     this.backdrop = this.house ? null : loadAppearance().background;
@@ -221,7 +220,6 @@ export class AppRoot extends LitElement {
     super.disconnectedCallback();
     this.removeEventListener("more", this.onMore);
     this.removeEventListener("appearance-change", this.onAppearance);
-    this.removeEventListener("playing-more", this.onPlayingMore);
     this.removeEventListener("playlist-add", this.onPlaylistAdd);
     this.stopDock?.(); this.stopHead?.(); this.stopLayout?.();
     this.stopDock = this.stopHead = this.stopLayout = null;
@@ -384,12 +382,6 @@ export class AppRoot extends LitElement {
       if (this.menu?.item === item) this.menu = { ...this.menu, choices: musicChoices(item, caps) };
     }, () => { this.providersP = null; });
   }
-
-  private onPlayingMore = (e: Event) => {
-    const { title, ...source } = (e as CustomEvent<{ title: string } & PlaylistSource>).detail;
-    this.menu = { heading: title, choices: ["playlist"], source };
-    this.menuOpen = true;
-  };
 
   private onPlaylistAdd = (e: Event) => { this.adding = (e as CustomEvent<PlaylistSource>).detail; this.addOpen = true; };
 
