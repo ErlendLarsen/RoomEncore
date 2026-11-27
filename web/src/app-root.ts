@@ -1,11 +1,11 @@
 import { LitElement, css, html, nothing } from "lit";
-import { setScrollLock } from "./scroll-lock";
 import { customElement, property, state } from "lit/decorators.js";
 import { ApiClient, HouseholdStore, StateSocket, claimPairing } from "@roomencore/client";
 import { TOKEN_KEY, pairError, readPairCode, readToken } from "./pairing";
 import { icon } from "./icons";
 import { shared } from "./shared";
 import { Actions } from "./actions";
+import { setScrollLock } from "./scroll-lock";
 import "./views/pairing-view";
 import "./views/home-view";
 import "./views/house-home";
@@ -185,6 +185,7 @@ export class AppRoot extends LitElement {
     this.addEventListener("more", this.onMore);
     this.addEventListener("playing-more", this.onPlayingMore);
     this.addEventListener("playlist-add", this.onPlaylistAdd);
+    this.requestUpdate(); // a reconnect with a layer open must re-lock
     this.stopLayout ??= watchLayout(this, (l) => { this.layout = l; });
     if (this.embedded) return;
     if (location.pathname.endsWith("/party")) { this.guest = true; return; }
@@ -327,6 +328,7 @@ export class AppRoot extends LitElement {
       this.dispatchEvent(new CustomEvent("refused")); // the card may try again later
     } else localStorage.removeItem(TOKEN_KEY);
     this.detach();
+    this.sheet = "none"; this.menuOpen = false; this.addOpen = false; this.automationOpen = false; // nothing reopens after re-pairing
     this.paired = false;
   }
 
@@ -440,7 +442,7 @@ export class AppRoot extends LitElement {
    */
   protected updated() {
     this.watchLayout();
-    const lock = !this.embedded && (this.over || !!this.pushed);
+    const lock = !this.embedded && this.paired && !!this.store && (this.over || !!this.pushed);
     if (lock !== this.wasLocked) { this.wasLocked = lock; setScrollLock(lock); }
     const over = this.over;
     if (over === this.wasOver) return;

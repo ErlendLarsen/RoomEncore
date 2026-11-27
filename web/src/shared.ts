@@ -54,7 +54,7 @@ export const parts = css`
   .sheet .panel { position: absolute; left: var(--sa-l); right: var(--sa-r); bottom: 0; transform: translateY(100%);
     transition: transform var(--t-sheet-out) var(--ease-in); }
   /* Fallback for sheets without their own scroller; :where keeps it at (0,1,0) so a view's own .panel rule wins. */
-  :where(.sheet) .panel { max-height: calc(100dvh - var(--sa-t) - 24px); overflow-y: auto; overscroll-behavior: contain; }
+  :where(.sheet) .panel { max-height: calc(100dvh - var(--sa-t) - 24px); overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; }
   .sheet[open] { pointer-events: auto; }
   .sheet[open] .scrim { opacity: 1; transition: opacity var(--t-sheet) var(--ease-out); }
   .sheet[open] .panel { transform: none; transition: transform var(--t-sheet) var(--ease-out); }

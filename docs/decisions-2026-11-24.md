@@ -318,4 +318,4 @@ corrected later. Each entry says what I decided, why, and how to undo it.
 
 ## App layout (2026-11-26)
 
-159. **While a sheet or pushed page is open, the standalone app locks the document's scroll (`html[data-re-lock]`); the HA panel keeps the `roomencore-sheet` event**, because the standalone app never locked the document's scroll, so wheel or touch on a sheet, scrim or the dock over a pushed page that had nothing of its own to scroll moved the page behind it (the fixed backdrop only looked like it moved). Undo: remove `scroll-lock.ts` and its call in `updated()`.
+159. **While a sheet or pushed page is open, the standalone app locks the document's scroll (`html[data-re-lock]`); the HA panel keeps the `roomencore-sheet` event**, because the standalone app never locked the document's scroll, so wheel or touch on a sheet, scrim or the dock over a pushed page that had nothing of its own to scroll moved the page behind it (the fixed backdrop only looked like it moved). The sheet-panel scroll fallback (`:where(.sheet) .panel`) also applies in the embedded HA panel, where the page isn't locked. Undo: remove `scroll-lock.ts` and its call in `updated()`.

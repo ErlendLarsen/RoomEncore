@@ -75,6 +75,19 @@ describe("<re-app>", () => {
     expect(localStorage.getItem(TOKEN_KEY)).toBeNull();
   });
 
+  it("drops the scroll lock and closes layers when the token is refused", async () => {
+    const el = await mount();
+    const store = fakeStore();
+    el.attach(store as never);
+    (el as unknown as { sheet: string }).sheet = "settings";
+    await el.updateComplete;
+    expect(document.documentElement.hasAttribute(LOCK_ATTR)).toBe(true);
+    store.fire({ type: "auth_required" });
+    await el.updateComplete;
+    expect(document.documentElement.hasAttribute(LOCK_ATTR)).toBe(false);
+    expect((el as unknown as { sheet: string }).sheet).toBe("none");
+  });
+
   it("shows the connection banner only after 2 s offline", async () => {
     vi.useFakeTimers();
     const el = await mount();

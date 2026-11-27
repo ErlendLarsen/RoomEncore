@@ -10,7 +10,7 @@ Mode: Operate. Known patterns (bottom tabs, mini player, sheets) carry the inter
 2. **Artwork**: raised with a long, soft shadow and a faint specular edge. The loudest thing on screen.
 3. **Glass**: floating layers only: mini player, tab bar, sheets, room tiles, queue panels. A translucent fill with backdrop blur, a light 0.5px top edge, and a soft drop shadow. Glass marks "this floats above the music"; never use it as decoration on static content.
 
-When a sheet opens, the layer behind shrinks to ~0.94 and dims. The backdrop is a fixed layer outside the page; while a sheet or pushed page is open the standalone app locks the document's scroll, so neither the backdrop nor the page behind moves when the layer scrolls or bounces. The HA panel gets the `roomencore-sheet` event instead and locks its own scroller. Kiosk/low-power mode can turn off `backdrop-filter`; the glass fill alone must still give text contrast.
+When a sheet opens, the layer behind shrinks to ~0.94 and dims. The backdrop is a fixed layer outside the page; while a sheet or pushed page is open the standalone app locks the document's scroll, so neither the backdrop nor the page behind moves when the layer scrolls or bounces. A tall sheet scrolls inside its own panel (a low-specificity fallback), in the HA panel too. The HA panel gets the `roomencore-sheet` event instead and locks its own scroller. Kiosk/low-power mode can turn off `backdrop-filter`; the glass fill alone must still give text contrast.
 
 ## Colour
 
