@@ -62,6 +62,7 @@ One slice per session. Start it with: *"Continue roadmap item 8, slice 8.N. Foll
      - ☑ **8a.3a Device layouts.** Phone, compact (iPhone Duo closed), split (Duo open, iPad) and wide (desktop, side menu, capped content), picked by measured size, never the user agent ([guide](guides/web-app.md#layouts), decisions 128–132).
      - ☑ **8a.3b Editable Home.** Settings › Home picks which sections show (recently played, suggestions, playlists, favourites), from which provider or play history, and in what order; a household setting at `/settings/home` with a live default ([guide](guides/web-app.md#home), decisions 133–138).
      - ☑ **8a.3c Spotify in Search/Library.** Spotify linked through Sonos gets a Library tab (playlists, albums, liked songs) by browsing the service through Sonos, with the library folders found by name; the same kinds as the developer-app sign-in, which stays preferred when both are linked ([guide](guides/web-app.md#library), decisions 139–143).
+     - ☑ **Background toggle.** Settings → Appearance → Background: Artwork / Plain, per device ([guide](guides/web-app.md#background), decision 159).
      - ☑ **8a.3e Shell.** Home, Library, Discover, System; Search button; side menu on the right (PR 03a)
      - ☑ **8a.3f Status corner and mini player everywhere** (PR 03b, decisions 166–167)
      - ☐ Library chips (05)

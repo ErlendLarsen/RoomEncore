@@ -318,6 +318,7 @@ corrected later. Each entry says what I decided, why, and how to undo it.
 
 ## App layout (2026-11-26)
 
+159. **The backdrop look is a per-device setting (`roomencore.appearance`, Artwork by default, Plain = house mode's backdrop), applied as `re-app[backdrop]` and ignored by the HA panel**, because a phone and a wall tablet may want different looks and `[house]` also changes glass and sizing. Undo: drop `appearance.ts`, the attribute and the Settings row.
 161. **The PWA has four destinations, Home, Library, Discover and System; Search is a button in the header (or first in the wide side menu), not a tab.** Search is used often but from anywhere, and Discover and System need a place. Undo: restore the Search tab.
 162. **The HA panel keeps Playing / Search / Library.** It is a card with little room, and its House design from 8a.2a stays as it is. Undo: use the four destinations there too.
 163. **The wide side menu moves to the right edge, with Search first.** The thumb and the content both read better with the menu on the right; this supersedes "on the left" in decision 131. Undo: flip the wide block in `layout-styles.ts` back.

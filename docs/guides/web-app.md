@@ -115,6 +115,24 @@ System lists the places you change the setup, in five groups. Each row opens a s
 ## Search
 
 The search button opens Search as a full page. Back returns to the page you were on, and the words you typed are still there if you open Search again. Open an album or playlist from a result and it appears over Search; Back from there returns to the results. Choosing a tab or a room closes Search.
+## Background
+
+Open **Settings** (the gear) › **Appearance** › **Background** to choose what sits behind the app.
+
+| Value | Look |
+|---|---|
+| `Artwork` (default) | The current track's art, blurred, tints the page. |
+| `Plain` | No blurred art; just a soft glow in the cover's colour. Lighter on older devices. |
+
+The choice is saved on this device only: each phone, tablet or browser keeps its own. It is not shown in the Home Assistant panel, which always uses Plain.
+
+It is stored in the browser's `localStorage` under `roomencore.appearance`, as JSON. To reset it by hand, delete that key.
+
+```json
+{"background": "artwork"}
+```
+
+`background` is `"artwork"` or `"plain"`; anything else counts as `"artwork"`.
 
 ## Party
 
