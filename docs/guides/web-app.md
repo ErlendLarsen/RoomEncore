@@ -130,6 +130,19 @@ Open Settings from **System › Settings** or the gear in the header. It is a sh
 
 Texts you may see under Location: "Not set. Sunrise and sunset automations need a location." (no location yet), "This browser can't share its location.", "Location permission was denied.", "Couldn't change the timezone." Under Play history: "Couldn't change play history." or "Couldn't clear play history." People who can't change settings see the pickers and switches disabled.
 
+## Player
+
+Tap the **…** button in the player's header (next to Queue) to open a menu. It shows whenever a group is selected, and each row closes the menu when you pick it.
+
+| Row | Shows | Does |
+|---|---|---|
+| Crossfade | On or Off | Toggles crossfade for the group ([API](../api.md#post-apiv1groupsgroup_idcrossfade)). |
+| Sleep timer | Off, or "23 min left" | Opens the picker (Off, 15, 30, 45, 60, 90 min) ([API](../api.md#post-apiv1groupsgroup_idsleep-timer)). |
+| EQ | | Opens the EQ sheet: bass, treble and loudness per speaker, plus sub and surround levels where a speaker has them, and a **Reset** button for each ([API](../api.md#post-apiv1roomsroom_ideq)). Only shown when a speaker in the group supports EQ. |
+| Add to playlist | | Adds the current track to a playlist. Only shown for music playing from the queue, not for radio or TV. |
+
+Rows that do not apply are not shown, rather than greyed out. The rows show the live state: if someone else toggles crossfade while the menu is open, the row follows. EQ used to sit under each room's volume slider; it now lives only here.
+
 ## Search
 
 The search button opens Search as a full page. Back returns to the page you were on, and the words you typed are still there if you open Search again. Open an album or playlist from a result and it appears over Search; Back from there returns to the results. Choosing a tab or a room closes Search.
