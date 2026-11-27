@@ -50,6 +50,8 @@ One slice per session. Start it with: *"Continue roadmap item 8, slice 8.N. Foll
 
 ## Later
 
+- **Duo held sideways (stacked segments).** `vertical-viewport-segments: 2` is not handled; the layout spans the fold (decision 194).
+- **Pages and sheets off the hinge.** Pushed pages, sheets and pop-ups still span both screens on a dual-screen device (decision 194).
 - **Import Sonos alarms.** Deferred at the owner's request on 2026-11-25 (decision 88).
 
 8a. **Owner requests (2026-11-25).** These are four separate projects, each with its own brainstorm, spec and PR. Order agreed 2026-11-26: 8a.1 → 8a.2 → 8a.3 → 8a.4.
@@ -62,6 +64,15 @@ One slice per session. Start it with: *"Continue roadmap item 8, slice 8.N. Foll
      - ☑ **8a.3a Device layouts.** Phone, compact (iPhone Duo closed), split (Duo open, iPad) and wide (desktop, side menu, capped content), picked by measured size, never the user agent ([guide](guides/web-app.md#layouts), decisions 128–132).
      - ☑ **8a.3b Editable Home.** Settings › Home picks which sections show (recently played, suggestions, playlists, favourites), from which provider or play history, and in what order; a household setting at `/settings/home` with a live default ([guide](guides/web-app.md#home), decisions 133–138).
      - ☑ **8a.3c Spotify in Search/Library.** Spotify linked through Sonos gets a Library tab (playlists, albums, liked songs) by browsing the service through Sonos, with the library folders found by name; the same kinds as the developer-app sign-in, which stays preferred when both are linked ([guide](guides/web-app.md#library), decisions 139–143).
+     - ☑ **Background toggle.** Settings → Appearance → Background: Artwork / Plain, per device ([guide](guides/web-app.md#background), decision 159).
+     - ☑ **8a.3e Shell.** Home, Library, Discover, System; Search button; side menu on the right (PR 03a)
+     - ☑ **8a.3f Status corner and mini player everywhere** (PR 03b, decisions 166–167)
+     - ☐ Library chips (05)
+     - ☑ **8a.3g Discover, System and Search page** (PR 06, decisions 169–173; [guide](guides/web-app.md#discover))
+     - ☑ **8a.3h Settings rows** (PR 07, decisions 174–179; [guide](guides/web-app.md#settings))
+     - ☑ **8a.3i Player menu** (PR 08, decisions 180–184; [guide](guides/web-app.md#player))
+     - ☑ **8a.3j Wide side column** (PR 9, decisions 185–190; [guide](guides/web-app.md#two-columns-split-and-wide))
+     - ☑ **8a.3k Duo hinge** (PR 10, decisions 191–194; [guide](guides/web-app.md#two-columns-split-and-wide))
    - **8a.4 Apple Music sign-in, phone-friendly.** Music Assistant serves its own MusicKit JS page, which calls `music.authorize()` and POSTs `music-user-token` back to its server. That page uses a developer token MA has registered and bundles. We only have the scraped web-player token (`iss: AMPWebPlay`), which is probably limited to music.apple.com. **Spike 2026-11-26 (draft PR #40):** confirmed origin-locked to apple.com, so (b) is dead; (a) needs the owner's own MusicKit key.
      - Options: (a) the owner's own Apple Developer MusicKit key, so we sign our own token and serve the same kind of page; (b) a spike: does the scraped token work with MusicKit JS from our origin; (c) the owner's idea, a hidden browser that logs in and copies the cookie. (c) is heavy: Chromium in the add-on, the Apple password and 2FA pass through us, and it breaks when Apple's page changes.
      - Spike (b) first, then (a).

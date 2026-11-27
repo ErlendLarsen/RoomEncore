@@ -34,7 +34,7 @@ Runs on the home LAN, over HTTP by default and HTTPS when a certificate is confi
 ## Brand Commitments
 - Name: RoomEncore. "Sonos" only descriptively; not affiliated with Sonos, Inc.
 - Personality: calm and premium. Quiet and confident, lets album art carry the colour, feels like good hi-fi gear.
-- Spotify-like interaction patterns (bottom tabs, mini player that expands, swipe and long-press track menus) without copying Spotify's or Sonify's look, logo, colours, icons, wording or layouts.
+- Spotify-like interaction patterns (bottom tabs, mini player that expands, swipe and long-press track menus) without copying Spotify's or Sonify's look, logo, colours, icons, wording or assets. Structural layout patterns (where navigation, the mini player and sections sit) may be borrowed.
 
 ## Evidence on Hand
 No logo, screenshots or brand assets exist yet. Album art comes from the speakers at runtime. Do not invent testimonials or usage figures.

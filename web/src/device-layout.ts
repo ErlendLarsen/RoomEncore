@@ -10,13 +10,19 @@ export function deviceLayout(w: number, h: number): Layout {
   return "phone";
 }
 
-/** Calls `set` with `el`'s layout now and whenever it or the window resizes, only when it changes. Returns stop. */
-export function watchLayout(el: Element, set: (l: Layout) => void): () => void {
-  let last: Layout | null = null;
+/** The spare third column needs the wide layout and 1280px, so each pane keeps 280px or more. */
+export const SPARE_MIN = 1280;
+export function hasSpare(l: Layout, w: number): boolean { return l === "wide" && w >= SPARE_MIN; }
+
+/** Calls `set` with `el`'s layout (and whether the spare column fits) now and whenever either changes. Returns stop. */
+export function watchLayout(el: Element, set: (l: Layout, spare: boolean) => void): () => void {
+  let last = "";
   const check = () => {
     const r = el.getBoundingClientRect();
     const l = deviceLayout(r.width, Math.min(r.height, window.innerHeight));
-    if (l !== last) set((last = l));
+    const spare = hasSpare(l, r.width);
+    const key = `${l}:${spare}`;
+    if (key !== last) { last = key; set(l, spare); }
   };
   check();
   const ro = new ResizeObserver(check);

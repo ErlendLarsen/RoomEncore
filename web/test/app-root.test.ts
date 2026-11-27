@@ -3,6 +3,8 @@ import type { StoreEvent } from "@roomencore/client";
 import "../src/app-root";
 import type { AppRoot } from "../src/app-root";
 import { TOKEN_KEY } from "../src/pairing";
+import { household, storeWith } from "./fixtures";
+import { APPEARANCE_KEY } from "../src/appearance";
 
 function fakeStore() {
   let listener: (e: StoreEvent) => void = () => {};
@@ -142,5 +144,203 @@ describe("<re-app>", () => {
     const view = el.shadowRoot!.querySelector("re-pairing") as HTMLElement & { notice: string };
     expect(view.notice).toContain("wrong or has expired");
     vi.unstubAllGlobals();
+  });
+});
+
+describe("<re-app> player menu", () => {
+  it("no longer listens for playing-more", async () => {
+    const el = await mount();
+    el.dispatchEvent(new CustomEvent("playing-more", { detail: { title: "x", group_id: "LR", queue_position: 0 }, bubbles: true, composed: true }));
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector("re-item-menu")?.hasAttribute("open") ?? false).toBe(false);
+  });
+});
+
+describe("<re-app> full-screen search", () => {
+  const album = { id: "a1", title: "Abbey Road", subtitle: "The Beatles", art_url: null, kind: "album", service: "Sonos", uri: "x-rincon-cpcontainer:1", metadata: null, queueable: true };
+  async function mountWithApi() {
+    const el = await mount();
+    const api = { searchAll: vi.fn(async () => []), providers: vi.fn(async () => []) };
+    el.attach(await storeWith(household()) as never, null, api as never);
+    await el.updateComplete;
+    return el;
+  }
+  const $ = (el: AppRoot, s: string) => el.shadowRoot!.querySelector(s);
+  const click = async (el: AppRoot, s: string) => { ($(el, s) as HTMLElement).click(); await el.updateComplete; };
+  const layer = (el: AppRoot) => $(el, ".push[data-search]") as HTMLElement | null;
+  const dest = (el: AppRoot, label: string) =>
+    [...el.shadowRoot!.querySelectorAll<HTMLElement>("nav button")].find((b) => b.textContent!.trim() === label)!;
+
+  it("the search button opens a full-screen page", async () => {
+    const el = await mountWithApi();
+    await click(el, "[data-open-search]");
+    expect(layer(el)).not.toBeNull();
+    expect(layer(el)!.querySelector("re-search-page")).not.toBeNull();
+  });
+
+  it("back closes it and returns to the same tab", async () => {
+    const el = await mountWithApi();
+    dest(el, "Library").click();
+    await el.updateComplete;
+    await click(el, "[data-open-search]");
+    layer(el)!.querySelector("re-search-page")!.dispatchEvent(new CustomEvent("back"));
+    await el.updateComplete;
+    expect(layer(el)).toBeNull();
+    expect(dest(el, "Library").getAttribute("aria-current")).toBe("page");
+  });
+
+  it("a result opens over search and back returns to it", async () => {
+    const el = await mountWithApi();
+    await click(el, "[data-open-search]");
+    const model = (el as unknown as { search: { query: string; setQuery(q: string): void } }).search;
+    model.setQuery("abbey");
+    layer(el)!.querySelector("re-search-page")!.shadowRoot!.querySelector("re-search")!
+      .dispatchEvent(new CustomEvent("open", { detail: album, bubbles: true, composed: true }));
+    await el.updateComplete;
+    expect(layer(el)).not.toBeNull();
+    expect($(el, "re-album")).not.toBeNull();
+    expect(layer(el)!.hasAttribute("inert")).toBe(true);
+    $(el, "re-album")!.dispatchEvent(new CustomEvent("back"));
+    await el.updateComplete;
+    expect($(el, "re-album")).toBeNull();
+    expect(layer(el)!.hasAttribute("inert")).toBe(false);
+    expect(model.query).toBe("abbey");
+  });
+
+  it("switching tab closes search", async () => {
+    const el = await mountWithApi();
+    await click(el, "[data-open-search]");
+    dest(el, "Library").click();
+    await el.updateComplete;
+    expect(layer(el)).toBeNull();
+  });
+
+  it("showRoom closes search", async () => {
+    const el = await mountWithApi();
+    await click(el, "[data-open-search]");
+    el.showRoom("Kitchen");
+    await el.updateComplete;
+    expect(layer(el)).toBeNull();
+  });
+});
+
+describe("<re-app> Discover and System routes", () => {
+  async function mountStore() {
+    const el = await mount();
+    el.attach(await storeWith(household()) as never);
+    await el.updateComplete;
+    return el;
+  }
+  const $ = (el: AppRoot, s: string) => el.shadowRoot!.querySelector(s);
+  const go = async (el: AppRoot, label: string) => {
+    [...el.shadowRoot!.querySelectorAll<HTMLElement>("nav button")].find((b) => b.textContent!.trim() === label)!.click();
+    await el.updateComplete;
+  };
+
+  it("the Discover tab shows the Discover page", async () => {
+    const el = await mountStore();
+    await go(el, "Discover");
+    expect($(el, "re-discover")).not.toBeNull();
+    expect($(el, "re-placeholder")).toBeNull();
+  });
+
+  it("the System tab shows the System page", async () => {
+    const el = await mountStore();
+    await go(el, "System");
+    expect($(el, "re-system")).not.toBeNull();
+    expect($(el, "re-placeholder")).toBeNull();
+  });
+
+  it("System rows open the matching sheets", async () => {
+    const el = await mountStore();
+    await go(el, "System");
+    const sys = $(el, "re-system")!;
+    const tags: Record<string, string> = { accounts: "re-accounts", settings: "re-settings", automations: "re-automations",
+      party: "re-party-sheet", "pair-phone": "re-pair-phone", group: "re-group-sheet" };
+    for (const [detail, tag] of Object.entries(tags)) {
+      sys.dispatchEvent(new CustomEvent("open-sheet", { detail, bubbles: true, composed: true }));
+      await el.updateComplete;
+      expect(($(el, tag) as HTMLElement & { open: boolean }).open, detail).toBe(true);
+    }
+  });
+
+  it("Edit Home opens Settings at the Home group", async () => {
+    const el = await mountStore();
+    const settings = $(el, "re-settings") as HTMLElement & { open: boolean; showGroup: (n: string) => Promise<void> };
+    const show = vi.spyOn(settings, "showGroup").mockResolvedValue();
+    $(el, "re-home")!.dispatchEvent(new CustomEvent("edit-home", { bubbles: true, composed: true }));
+    await vi.waitFor(() => expect(show).toHaveBeenCalledWith("home"));
+    expect(settings.open).toBe(true);
+  });
+
+  it("the HA card has no Edit Home", async () => {
+    const el = document.createElement("re-app") as AppRoot;
+    el.embedded = true;
+    document.body.append(el);
+    await el.updateComplete;
+    el.attach(await storeWith(household()) as never);
+    await el.updateComplete;
+    const home = $(el, "re-home") as HTMLElement & { updateComplete: Promise<boolean> };
+    await home.updateComplete;
+    expect(home.shadowRoot!.querySelector("[data-edit-home]")).toBeNull();
+  });
+
+  it("Discover's services row opens the services sheet", async () => {
+    const el = await mountStore();
+    await go(el, "Discover");
+    $(el, "re-discover")!.dispatchEvent(new CustomEvent("browse-services", { bubbles: true, composed: true }));
+    await el.updateComplete;
+    expect(($(el, "re-services") as HTMLElement & { open: boolean }).open).toBe(true);
+  });
+
+  it("the tabs read Home, Library, Discover, System", async () => {
+    const el = await mountStore();
+    const names = [...el.shadowRoot!.querySelectorAll("nav button")].map((b) => b.textContent!.trim());
+    expect(names).toEqual(["Home", "Library", "Discover", "System"]);
+  });
+});
+
+describe("<re-app> backdrop", () => {
+  const css = () => (customElements.get("re-app") as unknown as { styles: { cssText: string }[] }).styles.map((s) => s.cssText).join("\n");
+
+  it("reflects artwork by default and plain when stored", async () => {
+    expect((await mount()).getAttribute("backdrop")).toBe("artwork");
+    document.body.innerHTML = "";
+    localStorage.setItem(APPEARANCE_KEY, '{"background":"plain"}');
+    expect((await mount()).getAttribute("backdrop")).toBe("plain");
+  });
+
+  it("follows appearance-change from Settings", async () => {
+    const el = await mount();
+    el.dispatchEvent(new CustomEvent("appearance-change", { detail: { background: "plain" }, bubbles: true, composed: true }));
+    await el.updateComplete;
+    expect(el.getAttribute("backdrop")).toBe("plain");
+  });
+
+  it("the HA panel (house) ignores the setting", async () => {
+    localStorage.setItem(APPEARANCE_KEY, '{"background":"plain"}');
+    const el = document.createElement("re-app") as AppRoot;
+    el.embedded = true; el.house = true;
+    document.body.append(el); await el.updateComplete;
+    el.dispatchEvent(new CustomEvent("appearance-change", { detail: { background: "plain" } }));
+    await el.updateComplete;
+    expect(el.hasAttribute("backdrop")).toBe(false);
+  });
+
+  it("plain uses house's flat backdrop but keeps glass blur", () => {
+    expect(css()).toMatch(/:host\(\[backdrop="?plain"?\]\) \.ambient[^{]*\{[^}]*inset: 0;[^}]*filter: none/);
+    expect(css()).toMatch(/:host\(\[backdrop="?plain"?\]\) \.ambient img[^{]*\{[^}]*display: none/);
+    expect(css()).not.toMatch(/:host\(\[backdrop="?plain"?\]\)[^{.]*\{[^}]*--blur/);
+  });
+
+  it("plain keeps the backdrop a fixed child of the shadow root outside the stage while a sheet is open", async () => {
+    localStorage.setItem(APPEARANCE_KEY, '{"background":"plain"}');
+    const el = await mount();
+    el.attach(fakeStore() as never);
+    (el as unknown as { sheet: string }).sheet = "player";
+    await el.updateComplete;
+    const amb = el.shadowRoot!.querySelector(".ambient")!;
+    expect(amb.parentNode).toBe(el.shadowRoot);
+    expect(amb.closest(".stage")).toBeNull();
   });
 });

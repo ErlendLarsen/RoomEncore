@@ -61,17 +61,25 @@ describe("search", () => {
 });
 
 describe("now playing more menu", () => {
-  const more = async (uri: string | null) => {
+  const menuIds = async (uri: string | null) => {
     const el = document.createElement("re-now-playing") as NowPlaying;
     el.group = group({ queue_position: 0, track: { ...group().track!, uri } });
     document.body.append(el);
     await el.updateComplete;
-    return el.shadowRoot!.querySelector("[data-more]");
+    el.shadowRoot!.querySelector<HTMLElement>("[data-more]")!.click();
+    await el.updateComplete;
+    const m = el.shadowRoot!.querySelector("re-player-menu") as HTMLElement & { updateComplete: Promise<unknown> };
+    await m.updateComplete;
+    return [...m.shadowRoot!.querySelectorAll("[data-menu]")].map((b) => b.getAttribute("data-menu"));
   };
-  it("is offered for a queue track", async () => { expect(await more("x-sonos-spotify:abc")).not.toBeNull(); });
+  it("offers Add to playlist for a queue track", async () => { expect(await menuIds("x-sonos-spotify:abc")).toContain("playlist"); });
   it.each(["x-sonosapi-stream:s1", "x-rincon-mp3radio://a", "aac://a", "x-rincon-stream:RINCON_1",
     "x-sonos-htastream:RINCON_1:spdif", "x-sonosapi-hls-static:x", "hls-radio://x", null])(
-    "is hidden while %s plays", async (uri) => { expect(await more(uri)).toBeNull(); });
+    "still opens, without Add to playlist, while %s plays", async (uri) => {
+      const ids = await menuIds(uri);
+      expect(ids).not.toContain("playlist");
+      expect(ids).toContain("crossfade");
+    });
 });
 
 describe("services sheet", () => {

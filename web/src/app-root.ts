@@ -5,6 +5,7 @@ import { TOKEN_KEY, pairError, readPairCode, readToken } from "./pairing";
 import { icon } from "./icons";
 import { shared } from "./shared";
 import { Actions } from "./actions";
+import { connState, statusCorner } from "./views/status-corner";
 import "./views/pairing-view";
 import "./views/home-view";
 import "./views/house-home";
@@ -14,7 +15,10 @@ import "./views/room-switcher";
 import "./views/group-sheet";
 import "./views/queue-view";
 import "./views/search-view";
+import "./views/search-page";
 import "./views/toast";
+import "./views/discover-view";
+import "./views/system-view";
 import "./views/install-hint";
 import "./views/album-view";
 import "./views/music-detail-view";
@@ -41,13 +45,15 @@ import { artSrc, setArtToken } from "./art";
 import { QueueModel } from "./queue-model";
 import { dockClearance, watchHeight } from "./measure";
 import { SearchModel } from "./search-model";
+import { loadAppearance, saveAppearance, type Appearance, type Background, type Side } from "./appearance";
+import { spareItems } from "./spare-items";
+import "./views/spare-column";
 import { watchLayout, type Layout } from "./device-layout";
 import { layoutStyles } from "./layout-styles";
+import { hingeStyles } from "./hinge-styles";
+import { destinations, titleOf, type SheetName, type Tab } from "./destinations";
 
-const BANNER_DELAY_MS = 2000;
-const TABS = [["home", "Home"], ["search", "Search"], ["books", "Library"]] as const;
-const HOUSE_LABELS: Record<string, string> = { home: "Playing" };
-type Tab = (typeof TABS)[number][0];
+const OFFLINE_DELAY_MS = 2000;
 
 type StoreLike = Pick<HouseholdStore, "subscribe" | "stop" | "start" | "status" | "state" | "selectedGroupId" | "select">;
 
@@ -81,17 +87,20 @@ export class AppRoot extends LitElement {
     nav { display: flex; justify-content: space-around; padding: var(--s1) 0; border-radius: 18px; }
     nav button { flex-direction: column; gap: 2px; font-size: 11px; color: var(--fg-2); min-width: 64px; }
     nav button[aria-current="page"] { color: var(--fg); }
-    [role=status] { position: fixed; top: calc(var(--sa-t) + 56px); left: 50%; transform: translateX(-50%);
-      z-index: 30; display: flex; gap: var(--s2); align-items: center; padding: var(--s2) var(--s4);
-      border-radius: 999px; font-size: 13px; --icon: 16px; }
+    .corner { display: inline-flex; align-items: center; gap: var(--s2); min-width: 0; flex: 0 1 auto; }
+    .pill > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .corner .pill { min-width: 0; }
+    .conn { flex: none; margin-right: var(--s2); }
+    .conn { display: inline-flex; align-items: center; gap: var(--s2); font-size: 13px; color: var(--fg-2); }
+    .conn .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--warn, currentColor); }
     .note { margin: 0; padding: var(--s5) var(--s4); color: var(--fg-2); }
     /* House mode (the Home Assistant card in the House dashboard's style): an unblurred glow instead of the blurred art,
        round rail buttons, and only opacity/transform transitions (iPad 6). */
     /* No live blur anywhere in House mode: sheets and panels get a near-opaque fill (inherits into every view). */
     :host([house]) { --blur: none; --glass: rgb(22 28 38 / .97); }
-    :host([house]) .ambient { inset: 0; filter: none; transition: none;
+    :host([house]) .ambient, :host([backdrop="plain"]) .ambient { inset: 0; filter: none; transition: none;
       background: radial-gradient(60% 55% at 22% 18%, rgb(var(--art) / .5) 0%, rgb(var(--art) / .14) 55%, transparent 100%); }
-    :host([house]) .ambient img { display: none; }
+    :host([house]) .ambient img, :host([backdrop="plain"]) .ambient img { display: none; }
     :host([house]) main { padding-top: var(--s3); }
     :host([house]) .push { scrollbar-width: none; }
     :host([house]) .push::-webkit-scrollbar { display: none; }
@@ -126,7 +135,7 @@ export class AppRoot extends LitElement {
       :host([house]) nav button { font-size: 13px; }
       :host([house]) nav button i { width: 62px; height: 62px; --icon: 26px; }
     }
-  `, layoutStyles];
+  `, layoutStyles, hingeStyles];
 
   /** False hides scene New/Edit (Task 7: non-admin Home Assistant users). */
   @property({ type: Boolean }) canEdit = true;
@@ -134,9 +143,16 @@ export class AppRoot extends LitElement {
   @property({ type: Boolean }) embedded = false;
   /** The House dashboard's look: stage view on the first tab ("Playing"), round rail, glow. Set by the HA card. */
   @property({ type: Boolean, reflect: true }) house = false;
+  /** The per-device Background setting; null (no attribute) in House mode, which ignores it. */
+  @property({ reflect: true }) backdrop: Background | null = null;
   /** The device class, measured from the app's own size (decision 128). Split and wide show two panes outside House mode. */
   @property({ reflect: true }) layout: Layout = "phone";
   private stopLayout: (() => void) | null = null;
+  /** The wide layout has room for the third column (1280px or more). */
+  @state() private spare = false;
+  @state() private side: Side = "favourites";
+  @state() private favs: MediaItem[] = [];
+  private favsState: "idle" | "loading" | "done" | "failed" = "idle";
   /** A room name (lower case) whose group to show once the state has it. */
   private pendingRoom: string | null = null;
   @state() private store: StoreLike | null = null;
@@ -146,8 +162,7 @@ export class AppRoot extends LitElement {
   @state() private refused = false;
   /** Why a `#pair=` code from the URL didn't work, for the pairing view. */
   @state() private pairNote = "";
-  @state() private sheet: "none" | "player" | "rooms" | "group" | "queue" | "services" | "accounts" | "settings" | "automations" | "party"
-    | "pair-phone" = "none";
+  @state() private sheet: SheetName = "none";
   /** The automation being edited (null: a new one). Kept while the editor animates out. */
   @state() private automation: Automation | null = null;
   /** A template prefilling the editor for a new automation. */
@@ -155,6 +170,8 @@ export class AppRoot extends LitElement {
   @state() private automationOpen = false;
   @state() private queueRev = 0;
   @state() private searchRev = 0;
+  /** The full-screen Search page is open over the current tab. */
+  @state() private searching = false;
   @state() private libraryRev = 0;
   @state() private toast = { text: "", seq: 0 };
   /** A detail view pushed over the current tab. The tab underneath stays mounted, so Back finds its scroll position. */
@@ -177,14 +194,17 @@ export class AppRoot extends LitElement {
   private search: SearchModel | null = null;
   private actions: Actions | null = null;
   private unsubscribe: (() => void) | null = null;
-  private bannerTimer: ReturnType<typeof setTimeout> | null = null;
+  private offlineTimer: ReturnType<typeof setTimeout> | null = null;
 
   connectedCallback() {
     super.connectedCallback();
     this.addEventListener("more", this.onMore);
-    this.addEventListener("playing-more", this.onPlayingMore);
+    this.addEventListener("appearance-change", this.onAppearance);
     this.addEventListener("playlist-add", this.onPlaylistAdd);
-    this.stopLayout ??= watchLayout(this, (l) => { this.layout = l; });
+    this.addEventListener("side-change", this.onSide);
+    this.stopLayout ??= watchLayout(this, (l, sp) => { this.layout = l; this.spare = sp; });
+    this.backdrop = this.house ? null : loadAppearance().background;
+    this.side = loadAppearance().side;
     if (this.embedded) return;
     if (location.pathname.endsWith("/party")) { this.guest = true; return; }
     const code = readPairCode(location, history);
@@ -209,7 +229,8 @@ export class AppRoot extends LitElement {
   disconnectedCallback() {
     super.disconnectedCallback();
     this.removeEventListener("more", this.onMore);
-    this.removeEventListener("playing-more", this.onPlayingMore);
+    this.removeEventListener("appearance-change", this.onAppearance);
+    this.removeEventListener("side-change", this.onSide);
     this.removeEventListener("playlist-add", this.onPlaylistAdd);
     this.stopDock?.(); this.stopHead?.(); this.stopLayout?.();
     this.stopDock = this.stopHead = this.stopLayout = null;
@@ -274,9 +295,21 @@ export class AppRoot extends LitElement {
     this.pendingRoom = name.trim().toLowerCase();
     this.tab = "home";
     this.pushed = null;
+    this.searching = false;
     this.sheet = "none";
     this.applyRoom();
   }
+
+  /** Open Search as a full-screen page over the current tab. */
+  openSearch() {
+    this.pushed = null;
+    this.searching = true;
+  }
+
+  private onOpen = (e: CustomEvent<MediaItem | MusicItem>) => {
+    this.pushed = "ref" in e.detail ? { kind: "music", item: e.detail }
+      : { kind: e.detail.kind === "playlist" && e.detail.service === "Sonos" ? "playlist" : "album", item: e.detail };
+  };
 
   private applyRoom() {
     const s = this.store?.state;
@@ -337,6 +370,25 @@ export class AppRoot extends LitElement {
 
   private providersP: Promise<MusicProvider[]> | null = null;
 
+  private onSide = (e: Event) => {
+    this.side = (e as CustomEvent<Side>).detail;
+    saveAppearance({ side: this.side });
+  };
+
+  /** Load the favourites once, the first time the column fits; a failure asks again the next time it fits. */
+  private loadFavs() {
+    if (!this.spare) { if (this.favsState === "failed") this.favsState = "idle"; return; }
+    if (!this.api || this.favsState !== "idle") return;
+    this.favsState = "loading";
+    this.api.favorites().then((f) => { this.favs = f; this.favsState = "done"; }, () => { this.favsState = "failed"; });
+  }
+
+  private get spareList() { return spareItems(this.favs, this.side); }
+
+  private onAppearance = (e: Event) => {
+    if (!this.house) this.backdrop = (e as CustomEvent<Appearance>).detail.background;
+  };
+
   private onMore = (e: Event) => {
     const it = (e as CustomEvent<MediaItem | MusicItem>).detail;
     if ("ref" in it) return this.onMusicMore(it);
@@ -356,12 +408,6 @@ export class AppRoot extends LitElement {
       if (this.menu?.item === item) this.menu = { ...this.menu, choices: musicChoices(item, caps) };
     }, () => { this.providersP = null; });
   }
-
-  private onPlayingMore = (e: Event) => {
-    const { title, ...source } = (e as CustomEvent<{ title: string } & PlaylistSource>).detail;
-    this.menu = { heading: title, choices: ["playlist"], source };
-    this.menuOpen = true;
-  };
 
   private onPlaylistAdd = (e: Event) => { this.adding = (e as CustomEvent<PlaylistSource>).detail; this.addOpen = true; };
 
@@ -392,12 +438,12 @@ export class AppRoot extends LitElement {
   private onStatus() {
     const down = this.store?.status === "connecting" || this.store?.status === "closed";
     if (!down) return this.clearBanner();
-    this.bannerTimer ??= setTimeout(() => { this.offline = true; }, BANNER_DELAY_MS);
+    this.offlineTimer ??= setTimeout(() => { this.offline = true; }, OFFLINE_DELAY_MS);
   }
 
   private clearBanner() {
-    if (this.bannerTimer) clearTimeout(this.bannerTimer);
-    this.bannerTimer = null;
+    if (this.offlineTimer) clearTimeout(this.offlineTimer);
+    this.offlineTimer = null;
     this.offline = false;
   }
 
@@ -434,6 +480,7 @@ export class AppRoot extends LitElement {
   /** Tell a host (the HA card) when a sheet or layer opens or closes, so it can stop its own scrolling. */
   protected updated() {
     this.watchLayout();
+    this.loadFavs();
     const over = this.over;
     if (over === this.wasOver) return;
     this.wasOver = over;
@@ -451,10 +498,17 @@ export class AppRoot extends LitElement {
       @expand=${() => { this.sheet = "player"; }}></re-house-home>`;
   }
 
+  private async editHome() {
+    this.sheet = "settings";
+    await this.updateComplete;
+    void this.child<SettingsPanel>("re-settings")?.showGroup("home");
+  }
+
   private homeView(s: StoreLike["state"], group: Group | null, queue: QueueModel | null, openQueue: () => void) {
     return html`<re-home .state=${s} .group=${group} .actions=${this.actions}
       .queue=${queue} .rev=${this.queueRev} @queue=${openQueue}
-      .scenes=${this.scenes} .canEdit=${this.canEdit} .shelves=${this.shelves}
+      .scenes=${this.scenes} .canEdit=${this.canEdit} .shelves=${this.shelves} .nowCard=${this.panes}
+      .editable=${!this.embedded} @edit-home=${() => void this.editHome()}
       @toast=${(e: CustomEvent<string>) => this.say(e.detail)}
       @play-scene=${(e: CustomEvent<string>) => this.playScene(e.detail)}
       @edit-scene=${(e: CustomEvent<string>) => this.editScene(this.scenes.find((x) => x.id === e.detail) ?? null)}
@@ -466,6 +520,11 @@ export class AppRoot extends LitElement {
     return this.tab === "search"
       ? html`<re-search .model=${this.searchModel()} .rev=${this.searchRev} .group=${group} .actions=${this.actions}
         @toast=${(e: CustomEvent<string>) => this.say(e.detail)}></re-search>`
+      : this.tab === "discover"
+      ? html`<re-discover .api=${this.api} .group=${group} .actions=${this.actions} .rev=${this.libraryRev}
+        @toast=${(e: CustomEvent<string>) => this.say(e.detail)}></re-discover>`
+      : this.tab === "system"
+      ? html`<re-system .state=${this.store?.state ?? null} .pairing=${!this.embedded}></re-system>`
       : html`<re-library ?house=${this.house} .api=${this.api} .rev=${this.libraryRev} .group=${group} .actions=${this.actions}
         @toast=${(e: CustomEvent<string>) => this.say(e.detail)}></re-library>`;
   }
@@ -488,30 +547,38 @@ export class AppRoot extends LitElement {
     const queue = this.queueFor(id);
     const openQueue = () => { this.sheet = "queue"; };
     const over = this.over;
-    const label = TABS.find(([t]) => t === this.tab)![1];
+    const label = titleOf(this.tab, this.house);
+    const spare = this.spareList;
+    const showSpare = this.panes && this.spare && spare.items.length > 0;
     return html`
       <div class="ambient">${art ? html`<img src=${artSrc(art)} alt="" />` : nothing}</div>
-      ${this.offline ? html`<div role="status" class="glass">${icon("wifiOff")} Reconnecting…</div>` : nothing}
-      <div class="stage" ?data-back=${over} ?inert=${over || !!this.pushed}>
+      <div class="stage" ?data-back=${over} ?inert=${over || !!this.pushed || this.searching}>
         <header>
-          <button class="pill glass" aria-label="Choose room: ${group?.name ?? "none"}" @click=${() => { this.sheet = "rooms"; }}>
-            ${icon("speaker")}<span>${group?.name ?? "No rooms"}</span>${icon("chevronDown")}</button>
+          ${statusCorner(group?.name, connState(this.offline), () => { this.sheet = "rooms"; })}
           ${this.house && this.tab !== "home" ? html`<h1>${label}</h1>` : nothing}
+          ${!this.house && this.layout !== "wide" ? html`<button class="gear glass" data-open-search aria-label="Search" @click=${() => this.openSearch()}>${icon("search")}</button>` : nothing}
           ${this.embedded ? nothing : html`<button class="gear glass" aria-label="Settings" @click=${() => { this.sheet = "settings"; }}>${icon("settings")}</button>`}
         </header>
-        <main @open=${(e: CustomEvent<MediaItem | MusicItem>) => { this.pushed = "ref" in e.detail ? { kind: "music", item: e.detail }
-          : { kind: e.detail.kind === "playlist" && e.detail.service === "Sonos" ? "playlist" : "album", item: e.detail }; }}
+        <main @open=${this.onOpen} @browse-services=${() => { this.sheet = "services"; }}
+          @open-sheet=${(e: CustomEvent<SheetName>) => { this.sheet = e.detail; }}
           @link-service=${() => { this.sheet = "accounts"; }} @services=${() => { this.sheet = "accounts"; }}>
-          ${this.panes ? html`<div class="panes">
+          ${this.panes ? html`<div class="panes" ?data-spare=${showSpare}>
               <section class="pane side">${this.homeView(s, group, queue, openQueue)}</section>
               <section class="pane main">${this.tab === "home"
                 ? html`<re-queue inline open .group=${group} .model=${queue} .rev=${this.queueRev} .actions=${this.actions}></re-queue>`
-                : html`<h1>${label}</h1>${this.tabView(group)}`}</section></div>`
+                : html`<h1>${label}</h1>${this.tabView(group)}`}</section>
+              ${showSpare ? html`<section class="pane spare" aria-label=${spare.title}>
+                <re-spare-column .heading=${spare.title} .items=${spare.items} .group=${group} .actions=${this.actions}
+                  @toast=${(e: CustomEvent<string>) => this.say(e.detail)}></re-spare-column></section>` : nothing}</div>`
             : html`${this.house ? nothing : html`<h1>${label}</h1>`}${this.tab === "home"
               ? this.house ? this.houseHome(s, group, queue, openQueue) : this.homeView(s, group, queue, openQueue)
               : this.tabView(group)}`}
         </main>
       </div>
+      ${this.searching ? html`<div class="push" data-search ?inert=${over || !!this.pushed}
+        @open=${this.onOpen} @link-service=${() => { this.sheet = "accounts"; }} @toast=${(e: CustomEvent<string>) => this.say(e.detail)}>
+        <re-search-page .model=${this.searchModel()} .rev=${this.searchRev} .group=${group} .actions=${this.actions}
+          @back=${() => { this.searching = false; }}></re-search-page></div>` : nothing}
       ${this.pushed ? html`<div class="push" ?inert=${over}>${this.pushed.kind === "music"
         ? html`<re-music-detail .api=${this.api} .item=${this.pushed.item} .group=${group} .actions=${this.actions}
           @back=${() => { this.pushed = null; }} @toast=${(e: CustomEvent<string>) => this.say(e.detail)}></re-music-detail>`
@@ -521,10 +588,11 @@ export class AppRoot extends LitElement {
         : html`<re-album .api=${this.api} .item=${this.pushed.item} .group=${group} .actions=${this.actions}
           @back=${() => { this.pushed = null; }} @toast=${(e: CustomEvent<string>) => this.say(e.detail)}></re-album>`}</div>` : nothing}
       <div class="dock" ?data-back=${this.sheet !== "none"} ?inert=${this.sheet !== "none"}>
-        ${this.tab !== "home" && !this.panes ? html`<re-mini-player .group=${group} .actions=${this.actions} ?house=${this.house}
+        ${!this.house || this.tab !== "home" ? html`<re-mini-player .group=${group} .actions=${this.actions} ?house=${this.house} ?bar=${this.panes}
           @queue=${openQueue} @group=${() => { this.sheet = "group"; }} @expand=${() => { this.sheet = "player"; }}></re-mini-player>` : nothing}
         <nav class="glass" aria-label="Main">
-          ${TABS.map(([t, label]) => html`<button aria-current=${this.tab === t ? "page" : "false"} @click=${() => { this.tab = t; this.pushed = null; }}>${this.house ? html`<i>${icon(t)}</i>${HOUSE_LABELS[t] ?? label}` : html`${icon(t)}${label}`}</button>`)}
+          ${!this.house && this.layout === "wide" ? html`<button class="find" data-open-search aria-label="Search" aria-current=${this.searching ? "page" : "false"} @click=${() => this.openSearch()}>${icon("search")}Search</button>` : nothing}
+          ${destinations(this.house).map((d) => html`<button aria-current=${this.tab === d.tab && !this.searching ? "page" : "false"} @click=${() => { this.tab = d.tab; this.pushed = null; this.searching = false; }}>${this.house ? html`<i>${icon(d.tab)}</i>${d.label}` : html`${icon(d.tab)}${d.label}`}</button>`)}
         </nav>
       </div>
       <re-toast .message=${this.toast.text} .seq=${this.toast.seq}></re-toast>
@@ -542,7 +610,7 @@ export class AppRoot extends LitElement {
       <re-accounts ?open=${this.sheet === "accounts"} .api=${this.api} .canEdit=${this.canEdit} @close=${close}
         @changed=${() => { this.libraryRev++; this.search?.refresh(); void this.loadShelves(); }}
         @services=${(e: Event) => { e.stopPropagation(); this.sheet = "services"; }}></re-accounts>
-      <re-settings ?open=${this.sheet === "settings"} .api=${this.api} .canEdit=${this.canEdit} @close=${close}
+      <re-settings ?open=${this.sheet === "settings"} .api=${this.api} .canEdit=${this.canEdit} ?house=${this.house} ?wide=${this.layout === "wide"} @close=${close}
         @automations=${(e: Event) => { e.stopPropagation(); this.sheet = "automations"; }}
         @party=${(e: Event) => { e.stopPropagation(); this.sheet = "party"; }} .pairing=${!this.embedded}
         @pair-phone=${(e: Event) => { e.stopPropagation(); this.sheet = "pair-phone"; }}></re-settings>

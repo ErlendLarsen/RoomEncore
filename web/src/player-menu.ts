@@ -1,0 +1,19 @@
+import type { Group, Room } from "@roomencore/client";
+import { sleepLeftMin } from "./progress";
+import { isQueueUri } from "./queue-uri";
+
+export type PlayerMenuId = "crossfade" | "sleep" | "eq" | "playlist";
+export interface PlayerMenuItem { id: PlayerMenuId; label: string; value?: string; checked?: boolean }
+
+/** Rows of the player's "…" menu. Only what the API can serve now; the rest is hidden, not greyed out. */
+export function playerMenuItems(group: Group | null, rooms: Room[], nowSec: number): PlayerMenuItem[] {
+  if (!group) return [];
+  const left = sleepLeftMin(group, nowSec);
+  const items: PlayerMenuItem[] = [
+    { id: "crossfade", label: "Crossfade", checked: group.crossfade, value: group.crossfade ? "On" : "Off" },
+    { id: "sleep", label: "Sleep timer", value: left === null ? "Off" : `${left} min left` },
+  ];
+  if (rooms.some((r) => r.eq_supported)) items.push({ id: "eq", label: "EQ" });
+  if (group.queue_position != null && isQueueUri(group.track?.uri)) items.push({ id: "playlist", label: "Add to playlist" });
+  return items;
+}
