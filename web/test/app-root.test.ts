@@ -255,6 +255,27 @@ describe("<re-app> Discover and System routes", () => {
     }
   });
 
+  it("Edit Home opens Settings at the Home group", async () => {
+    const el = await mountStore();
+    const settings = $(el, "re-settings") as HTMLElement & { open: boolean; showGroup: (n: string) => Promise<void> };
+    const show = vi.spyOn(settings, "showGroup").mockResolvedValue();
+    $(el, "re-home")!.dispatchEvent(new CustomEvent("edit-home", { bubbles: true, composed: true }));
+    await vi.waitFor(() => expect(show).toHaveBeenCalledWith("home"));
+    expect(settings.open).toBe(true);
+  });
+
+  it("the HA card has no Edit Home", async () => {
+    const el = document.createElement("re-app") as AppRoot;
+    el.embedded = true;
+    document.body.append(el);
+    await el.updateComplete;
+    el.attach(await storeWith(household()) as never);
+    await el.updateComplete;
+    const home = $(el, "re-home") as HTMLElement & { updateComplete: Promise<boolean> };
+    await home.updateComplete;
+    expect(home.shadowRoot!.querySelector("[data-edit-home]")).toBeNull();
+  });
+
   it("Discover's services row opens the services sheet", async () => {
     const el = await mountStore();
     await go(el, "Discover");

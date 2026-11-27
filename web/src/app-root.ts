@@ -479,10 +479,17 @@ export class AppRoot extends LitElement {
       @expand=${() => { this.sheet = "player"; }}></re-house-home>`;
   }
 
+  private async editHome() {
+    this.sheet = "settings";
+    await this.updateComplete;
+    void this.child<SettingsPanel>("re-settings")?.showGroup("home");
+  }
+
   private homeView(s: StoreLike["state"], group: Group | null, queue: QueueModel | null, openQueue: () => void) {
     return html`<re-home .state=${s} .group=${group} .actions=${this.actions}
       .queue=${queue} .rev=${this.queueRev} @queue=${openQueue}
       .scenes=${this.scenes} .canEdit=${this.canEdit} .shelves=${this.shelves} .nowCard=${this.panes}
+      .editable=${!this.embedded} @edit-home=${() => void this.editHome()}
       @toast=${(e: CustomEvent<string>) => this.say(e.detail)}
       @play-scene=${(e: CustomEvent<string>) => this.playScene(e.detail)}
       @edit-scene=${(e: CustomEvent<string>) => this.editScene(this.scenes.find((x) => x.id === e.detail) ?? null)}

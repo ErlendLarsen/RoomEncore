@@ -55,3 +55,30 @@ describe("room tiles", () => {
     expect(text).toContain(":host { display: grid; grid-template-columns: minmax(0, 1fr);");
   });
 });
+
+describe("Edit Home row", () => {
+  async function mounted(editable: boolean, canEdit = true) {
+    const g = group();
+    const el = document.createElement("re-home") as HomeView;
+    el.state = household(g); el.group = g; el.editable = editable; el.canEdit = canEdit;
+    document.body.append(el);
+    await el.updateComplete;
+    return el;
+  }
+  it("shows Edit Home at the end", async () => {
+    const el = await mounted(true);
+    const row = el.shadowRoot!.querySelector<HTMLElement>("[data-edit-home]")!;
+    expect(row).not.toBeNull();
+    expect(el.shadowRoot!.lastElementChild!.contains(row)).toBe(true);
+    let n = 0;
+    el.addEventListener("edit-home", () => n++);
+    row.shadowRoot!.querySelector("button")!.click();
+    expect(n).toBe(1);
+  });
+  it("no Edit Home when not editable", async () => {
+    expect((await mounted(false)).shadowRoot!.querySelector("[data-edit-home]")).toBeNull();
+  });
+  it("no Edit Home for a viewer who cannot edit", async () => {
+    expect((await mounted(true, false)).shadowRoot!.querySelector("[data-edit-home]")).toBeNull();
+  });
+});
