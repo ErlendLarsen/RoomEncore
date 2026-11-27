@@ -92,7 +92,7 @@ Open **Settings** (the gear) › **Appearance** › **Background** to choose wha
 | Value | Look |
 |---|---|
 | `Artwork` (default) | The current track's art, blurred, tints the page. |
-| `Plain` | A flat dark gradient, no art. Lighter on older devices. |
+| `Plain` | No blurred art; just a soft glow in the cover's colour. Lighter on older devices. |
 
 The choice is saved on this device only: each phone, tablet or browser keeps its own. It is not shown in the Home Assistant panel, which always uses Plain.
 

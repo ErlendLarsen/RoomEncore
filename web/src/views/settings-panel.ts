@@ -35,7 +35,7 @@ export class SettingsPanel extends LitElement {
       padding: 0 var(--s3); border-radius: var(--r-tile); background: var(--track); font-size: 17px; }
     .seg { display: flex; flex: none; padding: 2px; margin: 0; border-radius: 10px; background: var(--track); }
     .seg button { min-height: 44px; padding: 0 var(--s4); border-radius: 8px; font-size: 15px; font-weight: 500; color: var(--fg-2);
-      transition: background var(--t-state) var(--ease-out), color var(--t-state) var(--ease-out); }
+      transition: transform var(--t-press) var(--ease-out), background var(--t-state) var(--ease-out), color var(--t-state) var(--ease-out); }
     .seg button[aria-pressed=true] { background: var(--fg); color: var(--bg); }
     .hint { margin: var(--s1) 0 0; font-size: 13px; }
     .err { margin: var(--s2) 0 0; font-size: 13px; color: var(--danger); }

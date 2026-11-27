@@ -10,7 +10,7 @@ Mode: Operate. Known patterns (bottom tabs, mini player, sheets) carry the inter
 2. **Artwork**: raised with a long, soft shadow and a faint specular edge. The loudest thing on screen.
 3. **Glass**: floating layers only: mini player, tab bar, sheets, room tiles, queue panels. A translucent fill with backdrop blur, a light 0.5px top edge, and a soft drop shadow. Glass marks "this floats above the music"; never use it as decoration on static content.
 
-The backdrop has two looks, chosen per device in Settings → Appearance → Background: **Artwork** (default; the art blurred at `blur(50px) saturate(1.3)`, .5 opacity, tinted by `--art`) and **Plain** (house mode's flat gradient, no image, no filter; `re-app[backdrop="plain"]`). Glass is the same in both. The HA panel always uses Plain via `[house]`.
+The backdrop has two looks, chosen per device in Settings → Appearance → Background: **Artwork** (default; the art blurred at `blur(50px) saturate(1.3)`, .5 opacity, tinted by `--art`) and **Plain** (house mode's look: the cover image and blur are hidden, leaving the soft glow tinted by `--art`; `re-app[backdrop="plain"]`). Glass is the same in both. The HA panel always uses Plain via `[house]`.
 
 When a sheet opens, the layer behind shrinks to ~0.94 and dims. Kiosk/low-power mode can turn off `backdrop-filter`; the glass fill alone must still give text contrast.
 

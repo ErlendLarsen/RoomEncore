@@ -181,7 +181,6 @@ describe("<re-app> backdrop", () => {
 
   it("plain keeps the backdrop a fixed child of the shadow root outside the stage while a sheet is open", async () => {
     localStorage.setItem(APPEARANCE_KEY, '{"background":"plain"}');
-    localStorage.setItem(TOKEN_KEY, "t");
     const el = await mount();
     el.attach(fakeStore() as never);
     (el as unknown as { sheet: string }).sheet = "player";
