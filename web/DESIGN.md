@@ -10,6 +10,8 @@ Mode: Operate. Known patterns (bottom tabs, mini player, sheets) carry the inter
 2. **Artwork**: raised with a long, soft shadow and a faint specular edge. The loudest thing on screen.
 3. **Glass**: floating layers only: mini player, tab bar, sheets, room tiles, queue panels. A translucent fill with backdrop blur, a light 0.5px top edge, and a soft drop shadow. Glass marks "this floats above the music"; never use it as decoration on static content.
 
+The backdrop has two looks, chosen per device in Settings → Appearance → Background: **Artwork** (default; the art blurred at `blur(50px) saturate(1.3)`, .5 opacity, tinted by `--art`) and **Plain** (house mode's look: the cover image and blur are hidden, leaving the soft glow tinted by `--art`; `re-app[backdrop="plain"]`). Glass is the same in both. The HA panel always uses Plain via `[house]`.
+
 When a sheet opens, the layer behind shrinks to ~0.94 and dims. Kiosk/low-power mode can turn off `backdrop-filter`; the glass fill alone must still give text contrast.
 
 ## Colour
@@ -29,6 +31,7 @@ When a sheet opens, the layer behind shrinks to ~0.94 and dims. Kiosk/low-power 
 | `--glass-edge` | `rgb(255 255 255 / .2)` | `rgb(255 255 255 / .9)` |
 | `--track` | fg @ 16% | fg @ 14% |
 | `--danger` | `#D2604F` | `#B4483C` |
+| `--warn` | `#D9A441` | `#A87412` |
 
 ## Type
 
@@ -38,8 +41,23 @@ When a sheet opens, the layer behind shrinks to ~0.94 and dims. Kiosk/low-power 
 
 ## Shape and spacing
 
-- Spacing scale: 4 · 8 · 12 · 16 · 24. Dense by default: gaps of 8 between tiles and 12 inside them.
+- Spacing scale: 4 · 8 · 12 · 16 · 24 · 32 · 48 (`--s1`…`--s7`). Dense by default: gaps of 8 between tiles and 12 inside them.
+
+| Use | Value |
+|---|---|
+| Page gutter, compact / phone | 16px (`--s4`) + safe area (compact keeps `main`'s tighter value) |
+| Page gutter, split / wide | `main`'s `clamp(16px, 3vw, 40px)` + safe area |
+| Between sections on Home | 24px (`--s5`) phone, 32px (`--s6`) split / wide |
+| Section title to content | 8px (`--s2`) |
+| Between tiles / rows | 8px (`--s2`) |
+| Inside tiles / rows | 12px (`--s3`) |
+| Pill inset from gutter and tabs | 8px (`--s2`) |
+| Pane gap (panes and spare column) | 24px (`--s5`) |
+
+No raw pixel values for spacing in view CSS; use the tokens or the gutter var.
+
 - Radius: 8 small art · 12 rows/tiles · 16 glass panels · 20 hero art · 24 sheets · pill 999.
+- Grouped rows (`re-row-group`, `re-row`): a glass panel (radius 16) under a 13px uppercase heading, rows 52px tall with a hairline (`--track`) between, and a trailing value or chevron. System and Settings use them.
 - Touch targets are at least 44×44px, even when the icon is drawn at 20–24px.
 - Safe areas: the tab bar and sheets pad with `env(safe-area-inset-*)`.
 
@@ -59,8 +77,12 @@ When a sheet opens, the layer behind shrinks to ~0.94 and dims. Kiosk/low-power 
 
 ## Layouts
 
-- **Phone home**: compact now-playing card (art 64, title, group chip, progress with "Next:", play/pause), then a two-column grid of room tiles with inline volume, then Up next (2 rows with start times), then Recently played. It should fit on one screen without scrolling.
-- **Tablet landscape (≥ 900px wide)**: now playing on the left; rooms and the queue in glass panels on the right.
+- **Phone home**: a two-column grid of room tiles with inline volume, then Up next (2 rows with start times), then Recently played. It should fit on one screen without scrolling.
+- **Mini player**: a glass pill (radius 999) above the tabs, inset 8px, with art, title, play and next, that opens now playing. On split and wide it is a bar (radius 16) with previous/play/next, speakers, queue and the group volume. It is hidden while a sheet is open, and absent when nothing plays.
+- **Split on a hinge**: with `horizontal-viewport-segments: 2` the first column is the left segment minus gutters, the gap is the hinge plus `--s5` each side, the bar starts on the right segment (`hinge-styles.ts`).
+- **Wide third column**: from 1280px a third column (`.pane.spare`, `minmax(280px, 4fr)`) after Home and the tab, sticky with its own scroll, no glass; rows are `re-media-row`.
+- **Status corner**: the room name opens the room switcher. A dot and "Reconnecting" or "Offline" appear when not connected.
+- **Shell**: destinations Home, Library, Discover, System; bottom tabs on compact, phone and split; on wide, a 200px side menu on the right edge with Search on top; on the other layouts, Search in the header before the gear.
 - **Library**: service tabs across the top (underline, 44px), kind chips under them (pill 32px drawn, 44px hit area, radius 999).
 - **Now playing (phone)**: full art, title, artist · album, seek bar with elapsed and remaining time, controls, room volume at the bottom.
 
@@ -70,6 +92,6 @@ Tabler outline icons, inlined as SVG, with 1.75 stroke. Use one family only.
 
 ## Refuse
 
-- Spotify green on black, Spotify or Sonify layouts, wording or logo.
+- Spotify green on black; Spotify or Sonify look, logo, colours, icons, wording or assets. Borrowing structural layout patterns is allowed (8a.3).
 - Eyebrow labels above headings, gradient text, emoji icons, and same-size icon cards.
 - Glass on content that doesn't float.

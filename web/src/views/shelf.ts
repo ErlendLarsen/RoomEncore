@@ -4,13 +4,8 @@ import type { MusicItem, Shelf } from "@roomencore/client";
 import type { Actions } from "../actions";
 import { shared } from "../shared";
 
-/** One home shelf: a row of tiles. One tap plays a playable item now in the current room;
- *  anything else opens. Fires `toast` (detail: text) and `open` (detail: the item). */
-@customElement("re-shelf")
-export class ShelfView extends LitElement {
-  static styles = [shared, css`
-    :host { display: block; }
-    h2 { margin: var(--section-top, var(--s4)) 0 var(--s3); font-size: var(--section-title, 20px); font-weight: 600; letter-spacing: -.01em; }
+/** Tile row shared by the shelves (`re-shelf`, `re-station-shelf`). */
+export const shelfTiles = css`
     .row { display: grid; grid-auto-flow: column; grid-auto-columns: 136px; gap: var(--s3);
       overflow-x: auto; scroll-snap-type: x proximity; overscroll-behavior-x: contain; scrollbar-width: none;
       margin: 0 calc(-1 * var(--bleed, var(--s4))); padding: 0 var(--bleed, var(--s4)) var(--s1); scroll-padding: 0 var(--bleed, var(--s4)); }
@@ -19,6 +14,15 @@ export class ShelfView extends LitElement {
       padding: 0; min-width: 0; font-size: 15px; }
     .tile img, .tile i { width: 136px; height: 136px; border-radius: var(--r-tile); object-fit: cover; background: var(--track); display: block; }
     .tile span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+`;
+
+/** One home shelf: a row of tiles. One tap plays a playable item now in the current room;
+ *  anything else opens. Fires `toast` (detail: text) and `open` (detail: the item). */
+@customElement("re-shelf")
+export class ShelfView extends LitElement {
+  static styles = [shared, shelfTiles, css`
+    :host { display: block; }
+    h2 { margin: var(--section-top, var(--s4)) 0 var(--s3); font-size: var(--section-title, 20px); font-weight: 600; letter-spacing: -.01em; }
   `];
 
   @property({ attribute: false }) shelf: Shelf | null = null;

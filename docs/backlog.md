@@ -17,6 +17,12 @@ Small things found while using the app. Not scheduled; pick up in a polish pass.
 - Switching source without a pause in between (e.g. TV straight to Spotify) isn't recorded until the 30 s timer sees a new track.
 - Home still shows the history shelves when "Remember what's played" is off. Decide whether off should also hide them.
 
+## Player menu (8a.3)
+- **TV Autoplay** and **Switch to TV** in the player's "…" menu: the API has no endpoint for either yet.
+- **Radio from this track**: needs an API that starts a station seeded from a track.
+- **View artist**: needs an artist page and an API route to open one from a track.
+- **View album**: the API can open an album (`GET /music/albums/{service}/{album_id}`), but `Track` carries only the album title, no id or ref. Add an album id or ref to `Track` on the server, then add a menu item that pushes `re-album`.
+
 ## Not checked yet
 - Room switcher, queue and group sheets on a real iPhone after the 17pt body change (checked at 390×844 in a browser only).
 - Landscape safe-area insets.

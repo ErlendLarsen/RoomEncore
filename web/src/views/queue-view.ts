@@ -131,7 +131,8 @@ export class QueueView extends LitElement {
     return [Math.max(0, Math.floor(this.top / ROW) - OVERSCAN), Math.min(total, Math.ceil((this.top + h) / ROW) + OVERSCAN)];
   }
 
-  protected willUpdate() {
+  protected willUpdate(changed: Map<string, unknown>) {
+    if (changed.has("open") && this.open) this.settings = loadSwipeSettings();
     if (this.open && this.model) {
       const [from, to] = this.range();
       this.model.ensure(from, Math.max(to, from + 1));
