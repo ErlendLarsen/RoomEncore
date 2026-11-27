@@ -19,6 +19,7 @@ The app picks its layout from the space it has, its own width and the visible he
 - **Library, Discover, System and Search:** the house stays on the left, the page fills the right.
 - The mini player is a bar under the columns with previous, play, next, speakers, queue and volume. Tap the title to open the full player. The bar is absent while nothing is playing. On wide, the Home pane keeps its now-playing card while the bar shows.
 - Each column scrolls on its own.
+- On a wide window (1280px or more) a third column shows your Sonos favourites. Choose Radio (favourite stations, which play straight away and can't be queued) in Settings › Appearance › Side column; if you have no stations it shows Favourites. With no favourites the column is not shown. Saved on this device only.
 
 ### Search, Discover and System
 
@@ -160,10 +161,10 @@ The choice is saved on this device only: each phone, tablet or browser keeps its
 It is stored in the browser's `localStorage` under `roomencore.appearance`, as JSON. To reset it by hand, delete that key.
 
 ```json
-{"background": "artwork"}
+{"background": "artwork", "side": "favourites"}
 ```
 
-`background` is `"artwork"` or `"plain"`; anything else counts as `"artwork"`.
+`background` is `"artwork"` or `"plain"`; anything else counts as `"artwork"`. `side` is `"favourites"` or `"radio"`; anything else counts as `"favourites"`. Each key is checked on its own, so changing one never resets the other.
 
 ## Party
 

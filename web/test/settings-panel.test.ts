@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import "../src/views/settings-panel";
-import { APPEARANCE_KEY } from "../src/appearance";
+import { APPEARANCE_KEY, loadAppearance, saveAppearance } from "../src/appearance";
 import type { SettingsPanel } from "../src/views/settings-panel";
 
 afterEach(() => { document.body.innerHTML = ""; vi.unstubAllGlobals(); vi.restoreAllMocks(); localStorage.clear(); });
@@ -24,13 +24,13 @@ function fakeApi() {
   };
 }
 
-async function panel({ house = false } = {}) {
+async function panel({ house = false, wide = false } = {}) {
   const api = fakeApi();
   const el = document.createElement("re-settings") as SettingsPanel;
   el.api = api as never;
-  el.house = house;
+  el.house = house; el.wide = wide;
   const events: string[] = [];
-  for (const n of ["close", "automations", "party", "pair-phone", "appearance-change"]) el.addEventListener(n, () => events.push(n));
+  for (const n of ["close", "automations", "party", "pair-phone", "appearance-change", "side-change"]) el.addEventListener(n, () => events.push(n));
   document.body.append(el);
   el.open = true;
   await el.updateComplete; await tick(); await el.updateComplete;
@@ -59,6 +59,27 @@ describe("settings panel", () => {
     const { el } = await panel();
     $(el, '[data-background="plain"]').click();
     expect(JSON.parse(localStorage.getItem(APPEARANCE_KEY)!)).toEqual({ background: "plain", side: "favourites", density: "tight" });
+  });
+
+  it("side column row on wide", async () => {
+    saveAppearance({ background: "plain" });
+    const { el, events } = await panel({ wide: true });
+    expect($(el, '[data-side="favourites"]').getAttribute("aria-pressed")).toBe("true");
+    $(el, '[data-side="radio"]').click();
+    await el.updateComplete;
+    expect(events).toContain("side-change");
+    expect(loadAppearance()).toMatchObject({ side: "radio", background: "plain" });
+    expect($(el, '[data-side="radio"]').getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("no side column row off wide", async () => {
+    const { el } = await panel();
+    expect(el.shadowRoot!.querySelector("[data-side]")).toBeNull();
+  });
+
+  it("no side column row in the HA panel", async () => {
+    const { el } = await panel({ house: true, wide: true });
+    expect(el.shadowRoot!.querySelector("[data-side]")).toBeNull();
   });
 
   it("still switches for the session when storage throws", async () => {

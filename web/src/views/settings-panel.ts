@@ -5,7 +5,7 @@ import type { ApiClient, AppSettings, Location } from "@roomencore/client";
 import { parts, shared } from "../shared";
 import { rowControls } from "./row-group";
 import "./row-group";
-import { loadAppearance, saveAppearance, type Appearance, type Background } from "../appearance";
+import { loadAppearance, saveAppearance, type Appearance, type Background, type Side } from "../appearance";
 import "./settings-queue";
 import "./settings-about";
 import "./home-editor";
@@ -45,7 +45,10 @@ export class SettingsPanel extends LitElement {
   @property({ type: Boolean }) pairing = true;
   /** In the HA panel the look comes from Home Assistant, so Appearance is hidden. */
   @property({ type: Boolean }) house = false;
+  /** The wide layout: shows the Side column choice. */
+  @property({ type: Boolean }) wide = false;
   @property({ attribute: false }) api: Api | null = null;
+  @state() private side: Side = loadAppearance().side;
   @state() private background: Background = loadAppearance().background;
   @state() private data: AppSettings | null = null;
   @state() private zones: string[] = [];
@@ -53,7 +56,7 @@ export class SettingsPanel extends LitElement {
   @state() private error = "";
 
   willUpdate(changed: Map<string, unknown>) {
-    if (changed.has("open") && this.open) { this.background = loadAppearance().background; this.error = ""; void this.refresh(); }
+    if (changed.has("open") && this.open) { const a = loadAppearance(); this.background = a.background; this.side = a.side; this.error = ""; void this.refresh(); }
   }
 
   /** Reload (also called by the app on `settings_changed`). */
@@ -68,18 +71,28 @@ export class SettingsPanel extends LitElement {
 
   private emit(type: string) { this.dispatchEvent(new CustomEvent(type, { bubbles: true, composed: true })); }
   private pick(background: Background) {
-    const a: Appearance = { ...loadAppearance(), background };
-    saveAppearance(a);
+    saveAppearance({ background });
+    const a: Appearance = loadAppearance();
     this.background = background;
     this.dispatchEvent(new CustomEvent<Appearance>("appearance-change", { detail: a, bubbles: true, composed: true }));
+  }
+
+  private pickSide(side: Side) {
+    saveAppearance({ side });
+    this.side = side;
+    this.dispatchEvent(new CustomEvent<Side>("side-change", { detail: side, bubbles: true, composed: true }));
   }
 
   private appearance() {
     const btn = (b: Background, label: string) => html`<button data-background=${b} aria-pressed=${this.background === b}
       @click=${() => this.pick(b)}>${label}</button>`;
+    const sbtn = (v: Side, label: string) => html`<button data-side=${v} aria-pressed=${this.side === v}
+      @click=${() => this.pickSide(v)}>${label}</button>`;
     return html`<re-row-group heading="Appearance" data-group="appearance"><re-row label="Background">
         <div class="seg" role="group" aria-label="Background">${btn("artwork", "Artwork")}${btn("plain", "Plain")}</div>
-      </re-row></re-row-group>`;
+      </re-row>${this.wide ? html`<re-row label="Side column">
+        <div class="seg" role="group" aria-label="Side column">${sbtn("favourites", "Favourites")}${sbtn("radio", "Radio")}</div>
+      </re-row>` : nothing}</re-row-group>`;
   }
 
   private close = () => this.emit("close");
