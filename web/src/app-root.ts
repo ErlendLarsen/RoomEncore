@@ -45,7 +45,9 @@ import { artSrc, setArtToken } from "./art";
 import { QueueModel } from "./queue-model";
 import { dockClearance, watchHeight } from "./measure";
 import { SearchModel } from "./search-model";
-import { loadAppearance, type Appearance, type Background } from "./appearance";
+import { loadAppearance, saveAppearance, type Appearance, type Background, type Side } from "./appearance";
+import { spareItems } from "./spare-items";
+import "./views/spare-column";
 import { watchLayout, type Layout } from "./device-layout";
 import { layoutStyles } from "./layout-styles";
 import { destinations, titleOf, type SheetName, type Tab } from "./destinations";
@@ -145,6 +147,11 @@ export class AppRoot extends LitElement {
   /** The device class, measured from the app's own size (decision 128). Split and wide show two panes outside House mode. */
   @property({ reflect: true }) layout: Layout = "phone";
   private stopLayout: (() => void) | null = null;
+  /** The wide layout has room for the third column (1280px or more). */
+  @state() private spare = false;
+  @state() private side: Side = "favourites";
+  @state() private favs: MediaItem[] = [];
+  private favsState: "idle" | "loading" | "done" | "failed" = "idle";
   /** A room name (lower case) whose group to show once the state has it. */
   private pendingRoom: string | null = null;
   @state() private store: StoreLike | null = null;
@@ -193,8 +200,10 @@ export class AppRoot extends LitElement {
     this.addEventListener("more", this.onMore);
     this.addEventListener("appearance-change", this.onAppearance);
     this.addEventListener("playlist-add", this.onPlaylistAdd);
-    this.stopLayout ??= watchLayout(this, (l) => { this.layout = l; });
+    this.addEventListener("side-change", this.onSide);
+    this.stopLayout ??= watchLayout(this, (l, sp) => { this.layout = l; this.spare = sp; });
     this.backdrop = this.house ? null : loadAppearance().background;
+    this.side = loadAppearance().side;
     if (this.embedded) return;
     if (location.pathname.endsWith("/party")) { this.guest = true; return; }
     const code = readPairCode(location, history);
@@ -220,6 +229,7 @@ export class AppRoot extends LitElement {
     super.disconnectedCallback();
     this.removeEventListener("more", this.onMore);
     this.removeEventListener("appearance-change", this.onAppearance);
+    this.removeEventListener("side-change", this.onSide);
     this.removeEventListener("playlist-add", this.onPlaylistAdd);
     this.stopDock?.(); this.stopHead?.(); this.stopLayout?.();
     this.stopDock = this.stopHead = this.stopLayout = null;
@@ -359,6 +369,21 @@ export class AppRoot extends LitElement {
 
   private providersP: Promise<MusicProvider[]> | null = null;
 
+  private onSide = (e: Event) => {
+    this.side = (e as CustomEvent<Side>).detail;
+    saveAppearance({ side: this.side });
+  };
+
+  /** Load the favourites once, the first time the column fits; a failure asks again the next time it fits. */
+  private loadFavs() {
+    if (!this.spare) { if (this.favsState === "failed") this.favsState = "idle"; return; }
+    if (!this.api || this.favsState !== "idle") return;
+    this.favsState = "loading";
+    this.api.favorites().then((f) => { this.favs = f; this.favsState = "done"; }, () => { this.favsState = "failed"; });
+  }
+
+  private get spareList() { return spareItems(this.favs, this.side); }
+
   private onAppearance = (e: Event) => {
     if (!this.house) this.backdrop = (e as CustomEvent<Appearance>).detail.background;
   };
@@ -454,6 +479,7 @@ export class AppRoot extends LitElement {
   /** Tell a host (the HA card) when a sheet or layer opens or closes, so it can stop its own scrolling. */
   protected updated() {
     this.watchLayout();
+    this.loadFavs();
     const over = this.over;
     if (over === this.wasOver) return;
     this.wasOver = over;
@@ -521,6 +547,8 @@ export class AppRoot extends LitElement {
     const openQueue = () => { this.sheet = "queue"; };
     const over = this.over;
     const label = titleOf(this.tab, this.house);
+    const spare = this.spareList;
+    const showSpare = this.panes && this.spare && spare.items.length > 0;
     return html`
       <div class="ambient">${art ? html`<img src=${artSrc(art)} alt="" />` : nothing}</div>
       <div class="stage" ?data-back=${over} ?inert=${over || !!this.pushed || this.searching}>
@@ -533,11 +561,14 @@ export class AppRoot extends LitElement {
         <main @open=${this.onOpen} @browse-services=${() => { this.sheet = "services"; }}
           @open-sheet=${(e: CustomEvent<SheetName>) => { this.sheet = e.detail; }}
           @link-service=${() => { this.sheet = "accounts"; }} @services=${() => { this.sheet = "accounts"; }}>
-          ${this.panes ? html`<div class="panes">
+          ${this.panes ? html`<div class="panes" ?data-spare=${showSpare}>
               <section class="pane side">${this.homeView(s, group, queue, openQueue)}</section>
               <section class="pane main">${this.tab === "home"
                 ? html`<re-queue inline open .group=${group} .model=${queue} .rev=${this.queueRev} .actions=${this.actions}></re-queue>`
-                : html`<h1>${label}</h1>${this.tabView(group)}`}</section></div>`
+                : html`<h1>${label}</h1>${this.tabView(group)}`}</section>
+              ${showSpare ? html`<section class="pane spare" aria-label=${spare.title}>
+                <re-spare-column .heading=${spare.title} .items=${spare.items} .group=${group} .actions=${this.actions}
+                  @toast=${(e: CustomEvent<string>) => this.say(e.detail)}></re-spare-column></section>` : nothing}</div>`
             : html`${this.house ? nothing : html`<h1>${label}</h1>`}${this.tab === "home"
               ? this.house ? this.houseHome(s, group, queue, openQueue) : this.homeView(s, group, queue, openQueue)
               : this.tabView(group)}`}

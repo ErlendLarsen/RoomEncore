@@ -18,9 +18,10 @@ export const layoutStyles = css`
 
   /* Split and wide: Home (now playing, rooms) in a pane that stays in view, beside the tab or the live queue. */
   .panes { display: grid; grid-template-columns: minmax(280px, 5fr) minmax(0, 7fr); gap: var(--s5); align-items: start; }
-  .pane.side { min-width: 0; overflow-x: hidden; --bleed: 0px; position: sticky; top: var(--head-h, 52px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;
+  .panes[data-spare] { grid-template-columns: minmax(280px, 5fr) minmax(280px, 7fr) minmax(280px, 4fr); }
+  .pane.side, .pane.spare { min-width: 0; overflow-x: hidden; --bleed: 0px; position: sticky; top: var(--head-h, 52px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;
     max-height: calc(100dvh - var(--head-h, 52px) - var(--dock-h, 0px) - var(--s4)); }
-  .pane.side::-webkit-scrollbar { display: none; }
+  .pane.side::-webkit-scrollbar, .pane.spare::-webkit-scrollbar { display: none; }
   .pane.main { min-width: 0; }
   .pane.main re-queue { display: block; height: calc(100dvh - var(--head-h, 52px) - var(--dock-h, 0px) - var(--s4)); }
   :host([layout=split]:not([house])) header { padding-left: calc(var(--sa-l) + var(--s5)); padding-right: calc(var(--sa-r) + var(--s5)); }

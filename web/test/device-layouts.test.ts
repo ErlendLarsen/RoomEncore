@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "../src/app-root";
 import type { AppRoot } from "../src/app-root";
+import type { MediaItem } from "@roomencore/client";
+import { layoutStyles } from "../src/layout-styles";
+import { loadAppearance } from "../src/appearance";
 import { household, storeWith } from "./fixtures";
 
 class Fake {
@@ -23,12 +26,12 @@ beforeEach(() => {
 });
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); document.body.innerHTML = ""; });
 
-async function mount(width: number, height: number, house = false) {
+async function mount(width: number, height: number, house = false, api: unknown = null) {
   size = { width, height };
   const el = document.createElement("re-app") as AppRoot;
   el.house = house;
   document.body.append(el);
-  el.attach(await storeWith(household()) as never);
+  el.attach(await storeWith(household()) as never, null, api as never);
   await el.updateComplete;
   await el.updateComplete;
   return el;
@@ -123,7 +126,7 @@ describe("layout styles", async () => {
   });
   it("keeps wide content beside the nav and the side pane from scrolling sideways", () => {
     expect(text).toMatch(/:host\(\[layout=wide\]:not\(\[house\]\)\) main \{[^}]*margin: 0;/);
-    expect(text).toMatch(/\.pane\.side \{[^}]*min-width: 0;[^}]*overflow-x: hidden;[^}]*--bleed: 0px/);
+    expect(text).toMatch(/\.pane\.side, \.pane\.spare \{[^}]*min-width: 0;[^}]*overflow-x: hidden;[^}]*--bleed: 0px/);
   });
 });
 
@@ -140,5 +143,94 @@ describe("header height outside House mode", () => {
     await el.updateComplete;
     await el.updateComplete;
     expect(el.style.getPropertyValue("--head-h")).toBe("52px");
+  });
+});
+
+const fav = (id: string, queueable: boolean): MediaItem => ({
+  id, title: id, subtitle: null, art_url: null, kind: queueable ? "favorite" : "station", service: "Sonos", uri: `u:${id}`, metadata: null, queueable,
+});
+/** Any API call not named never settles. */
+const favApi = (favorites: () => Promise<MediaItem[]>) =>
+  new Proxy({ favorites: vi.fn(favorites) }, { get: (t, k) => (k in t ? (t as never)[k] : typeof k === "string" && /^[a-z]+$/i.test(k) && k !== "then" ? vi.fn(() => new Promise(() => {})) : undefined) });
+const FAVS = () => Promise.resolve([fav("a", true), fav("b", true), fav("r", false)]);
+const spare = (el: AppRoot) => $(el, ".pane.spare re-spare-column") as (HTMLElement & { heading: string; items: MediaItem[] }) | null;
+const resize = async (el: AppRoot, width: number) => {
+  size = { width, height: 800 };
+  window.dispatchEvent(new Event("resize"));
+  await el.updateComplete; await el.updateComplete;
+};
+const settle = async (el: AppRoot) => { await new Promise((r) => setTimeout(r)); await el.updateComplete; await el.updateComplete; };
+
+describe("re-app spare column", () => {
+  afterEach(() => localStorage.clear());
+
+  it("wide at 1280 shows Favourites as a third pane", async () => {
+    const el = await mount(1280, 800, false, favApi(FAVS));
+    await settle(el);
+    expect($(el, ".panes[data-spare]")).not.toBeNull();
+    expect(spare(el)!.heading).toBe("Favourites");
+    expect(spare(el)!.items).toHaveLength(2);
+  });
+
+  it("wide under 1280 has two panes", async () => {
+    const api = favApi(FAVS);
+    const el = await mount(1279, 800, false, api);
+    await settle(el);
+    expect($(el, ".pane.spare")).toBeNull();
+    expect($(el, ".panes[data-spare]")).toBeNull();
+    expect(api.favorites).not.toHaveBeenCalled();
+  });
+
+  it("split and house never show it", async () => {
+    expect($(await mount(900, 1000, false, favApi(FAVS)), ".pane.spare")).toBeNull();
+    document.body.innerHTML = "";
+    const el = await mount(1400, 900, true, favApi(FAVS));
+    await settle(el);
+    expect($(el, ".pane.spare")).toBeNull();
+  });
+
+  it("radio after side-change", async () => {
+    const el = await mount(1300, 800, false, favApi(FAVS));
+    await settle(el);
+    el.dispatchEvent(new CustomEvent("side-change", { detail: "radio" }));
+    await el.updateComplete;
+    expect(spare(el)!.heading).toBe("Radio");
+    expect(spare(el)!.items).toHaveLength(1);
+    expect(loadAppearance().side).toBe("radio");
+  });
+
+  it("empty draws no column", async () => {
+    const el = await mount(1300, 800, false, favApi(async () => []));
+    await settle(el);
+    expect($(el, ".pane.spare")).toBeNull();
+    expect($(el, ".panes[data-spare]")).toBeNull();
+  });
+
+  it("failed load hides the column and retries", async () => {
+    let n = 0;
+    const api = favApi(async () => { if (n++ === 0) throw new Error("x"); return FAVS(); });
+    const el = await mount(1300, 800, false, api);
+    await settle(el);
+    expect($(el, ".pane.spare")).toBeNull();
+    await resize(el, 1100);
+    await resize(el, 1300);
+    await settle(el);
+    expect(api.favorites).toHaveBeenCalledTimes(2);
+    expect(spare(el)).not.toBeNull();
+  });
+
+  it("fetches once", async () => {
+    const api = favApi(FAVS);
+    const el = await mount(1300, 800, false, api);
+    await settle(el);
+    await resize(el, 1500); await resize(el, 1400); await resize(el, 1500);
+    await settle(el);
+    expect(api.favorites).toHaveBeenCalledTimes(1);
+  });
+
+  it("styles the third column", () => {
+    const css = layoutStyles.cssText;
+    expect(css).toMatch(/\.panes\[data-spare\]\s*\{[^}]*minmax\(280px, 4fr\)/);
+    expect(css).toMatch(/\.pane\.spare[^{]*\{[^}]*position:\s*sticky/);
   });
 });
