@@ -114,12 +114,12 @@ export class HouseholdStore {
     this.emit({ type: "change" });
   }
 
-  /** Keep following the selected room when its group changes; else pick a sensible group. */
+  /** Keep following the selected speaker when its group changes; else pick a sensible group. */
   private reselect(state: HouseholdState): void {
     if (this.selected && state.groups[this.selected]) return;
-    const room = this.selected ? state.rooms[this.selected] : undefined;
-    if (room && state.groups[room.group_id]) {
-      this.selected = room.group_id;
+    const speaker = this.selected ? state.speakers[this.selected] : undefined;
+    if (speaker && state.groups[speaker.group_id]) {
+      this.selected = speaker.group_id;
       return;
     }
     const groups = Object.values(state.groups).sort((a, b) => a.name.localeCompare(b.name));

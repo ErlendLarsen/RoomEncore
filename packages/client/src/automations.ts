@@ -1,6 +1,6 @@
 /** Automations and app settings, as the server's /automations and /settings routes return them. */
 
-export type FieldKind = "room" | "rooms" | "scene" | "playlist" | "time" | "weekdays" | "number"
+export type FieldKind = "speaker" | "speakers" | "scene" | "playlist" | "time" | "weekdays" | "number"
   | "enum" | "text" | "automation" | "source" | "bool";
 
 export interface CatalogField {

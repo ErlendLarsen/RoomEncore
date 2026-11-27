@@ -3,25 +3,25 @@ import { ApiClient, ApiError } from "../src/api";
 import { fakeFetch } from "./fakes";
 
 describe("ApiClient", () => {
-  it("sets a room volume with the bearer token", async () => {
+  it("sets a speaker volume with the bearer token", async () => {
     const f = fakeFetch();
-    await new ApiClient("http://h:8584", "t", f.fn).setRoomVolume("R1", 30);
-    expect(f.calls[0]!.url).toBe("http://h:8584/api/v1/rooms/R1/volume");
+    await new ApiClient("http://h:8584", "t", f.fn).setSpeakerVolume("R1", 30);
+    expect(f.calls[0]!.url).toBe("http://h:8584/api/v1/speakers/R1/volume");
     expect(f.calls[0]!.init.method).toBe("POST");
     expect(new Headers(f.calls[0]!.init.headers).get("authorization")).toBe("Bearer t");
     expect(JSON.parse(String(f.calls[0]!.init.body))).toEqual({ volume: 30 });
   });
 
-  it("posts crossfade, sleep timer and room EQ", async () => {
+  it("posts crossfade, sleep timer and speaker EQ", async () => {
     const f = fakeFetch();
     const api = new ApiClient("http://h", "t", f.fn);
     await api.setCrossfade("G", true);
     await api.setSleepTimer("G", null);
-    await api.setRoomEq("R", { bass: -2, loudness: false });
+    await api.setSpeakerEq("R", { bass: -2, loudness: false });
     expect(f.calls.map((c) => [c.url, JSON.parse(String(c.init.body))])).toEqual([
       ["http://h/api/v1/groups/G/crossfade", { on: true }],
       ["http://h/api/v1/groups/G/sleep-timer", { minutes: null }],
-      ["http://h/api/v1/rooms/R/eq", { bass: -2, loudness: false }],
+      ["http://h/api/v1/speakers/R/eq", { bass: -2, loudness: false }],
     ]);
   });
 
@@ -130,7 +130,7 @@ describe("ApiClient", () => {
 
   describe("scenes", () => {
     const draft = {
-      name: "Morning", rooms: [{ room_id: "R1", volume: 20 }], coordinator_room_id: "R1",
+      name: "Morning", speakers: [{ speaker_id: "R1", volume: 20 }], coordinator_speaker_id: "R1",
       source: null, shuffle: false, repeat: "off" as const,
     };
     const scene = { id: "s/1", ...draft };
@@ -177,16 +177,16 @@ describe("ApiClient", () => {
       const f = fakeFetch([{ status: 200, body: { items: [] } }, { status: 200, body: { items: [] } }]);
       const c = new ApiClient("http://h", "t", f.fn);
       await c.recent();
-      await c.recent({ limit: 5, roomId: "R 1" });
+      await c.recent({ limit: 5, speakerId: "R 1" });
       expect(f.calls[0]!.url).toBe("http://h/api/v1/history/recent");
       expect(f.calls[0]!.init.method).toBe("GET");
-      expect(f.calls[1]!.url).toBe("http://h/api/v1/history/recent?limit=5&room_id=R+1");
+      expect(f.calls[1]!.url).toBe("http://h/api/v1/history/recent?limit=5&speaker_id=R+1");
     });
 
     it("reads suggestions", async () => {
       const f = fakeFetch([{ status: 200, body: { items: [] } }]);
-      await new ApiClient("http://h", "t", f.fn).suggestions({ roomId: "R1" });
-      expect(f.calls[0]!.url).toBe("http://h/api/v1/suggestions?room_id=R1");
+      await new ApiClient("http://h", "t", f.fn).suggestions({ speakerId: "R1" });
+      expect(f.calls[0]!.url).toBe("http://h/api/v1/suggestions?speaker_id=R1");
     });
 
     it("clears history", async () => {

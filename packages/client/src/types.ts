@@ -14,7 +14,7 @@ export interface Track {
   service: string | null;
 }
 
-export interface Room {
+export interface Speaker {
   id: string;
   name: string;
   model: string;
@@ -27,15 +27,15 @@ export interface Room {
   treble: number; // -10..10
   loudness: boolean;
   eq_supported: boolean;
-  /** -15..15; null (or absent, from an older server) when the room has no sub. */
+  /** -15..15; null (or absent, from an older server) when the speaker has no sub. */
   sub_gain?: number | null;
-  /** -15..15; null when the room has no surround speakers. */
+  /** -15..15; null when the speaker has no surround channels. */
   surround_tv?: number | null;
   surround_music?: number | null;
 }
 
-/** A partial EQ change for `POST /rooms/{id}/eq`. */
-export interface RoomEq {
+/** A partial EQ change for `POST /speakers/{id}/eq`. */
+export interface SpeakerEq {
   bass?: number; treble?: number; loudness?: boolean;
   sub_gain?: number; surround_tv?: number; surround_music?: number;
 }
@@ -76,7 +76,7 @@ export interface Group {
 
 export interface HouseholdState {
   version: number;
-  rooms: Record<string, Room>;
+  speakers: Record<string, Speaker>;
   groups: Record<string, Group>;
 }
 
@@ -124,15 +124,15 @@ export interface SearchSection {
 
 export interface MusicService { name: string; kind: "catalogue" | "smapi"; linked: boolean }
 
-/** `bass`, `treble` and `loudness` are null (or absent) to leave the room's EQ as it is. */
-export interface SceneRoom {
-  room_id: string; volume: number;
+/** `bass`, `treble` and `loudness` are null (or absent) to leave the speaker's EQ as it is. */
+export interface SceneSpeaker {
+  speaker_id: string; volume: number;
   bass?: number | null; treble?: number | null; loudness?: boolean | null;
 }
 export interface SceneDraft {
   name: string;
-  rooms: SceneRoom[];
-  coordinator_room_id: string;
+  speakers: SceneSpeaker[];
+  coordinator_speaker_id: string;
   source: MediaItem | null;
   shuffle: boolean;
   repeat: Repeat;
