@@ -5,6 +5,7 @@ import { TOKEN_KEY, pairError, readPairCode, readToken } from "./pairing";
 import { icon } from "./icons";
 import { shared } from "./shared";
 import { Actions } from "./actions";
+import { connState, statusCorner } from "./views/status-corner";
 import "./views/pairing-view";
 import "./views/home-view";
 import "./views/house-home";
@@ -80,9 +81,9 @@ export class AppRoot extends LitElement {
     nav { display: flex; justify-content: space-around; padding: var(--s1) 0; border-radius: 18px; }
     nav button { flex-direction: column; gap: 2px; font-size: 11px; color: var(--fg-2); min-width: 64px; }
     nav button[aria-current="page"] { color: var(--fg); }
-    [role=status] { position: fixed; top: calc(var(--sa-t) + 56px); left: 50%; transform: translateX(-50%);
-      z-index: 30; display: flex; gap: var(--s2); align-items: center; padding: var(--s2) var(--s4);
-      border-radius: 999px; font-size: 13px; --icon: 16px; }
+    .corner { display: inline-flex; align-items: center; gap: var(--s2); min-width: 0; }
+    .conn { display: inline-flex; align-items: center; gap: var(--s2); font-size: 13px; color: var(--fg-2); }
+    .conn .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--warn, currentColor); }
     .note { margin: 0; padding: var(--s5) var(--s4); color: var(--fg-2); }
     /* House mode (the Home Assistant card in the House dashboard's style): an unblurred glow instead of the blurred art,
        round rail buttons, and only opacity/transform transitions (iPad 6). */
@@ -502,11 +503,9 @@ export class AppRoot extends LitElement {
     const label = titleOf(this.tab, this.house);
     return html`
       <div class="ambient">${art ? html`<img src=${artSrc(art)} alt="" />` : nothing}</div>
-      ${this.offline ? html`<div role="status" class="glass">${icon("wifiOff")} Reconnecting…</div>` : nothing}
       <div class="stage" ?data-back=${over} ?inert=${over || !!this.pushed}>
         <header>
-          <button class="pill glass" aria-label="Choose room: ${group?.name ?? "none"}" @click=${() => { this.sheet = "rooms"; }}>
-            ${icon("speaker")}<span>${group?.name ?? "No rooms"}</span>${icon("chevronDown")}</button>
+          ${statusCorner(group?.name, connState(this.offline), () => { this.sheet = "rooms"; })}
           ${this.house && this.tab !== "home" ? html`<h1>${label}</h1>` : nothing}
           ${!this.house && this.layout !== "wide" ? html`<button class="gear glass" data-open-search aria-label="Search" @click=${() => this.openSearch()}>${icon("search")}</button>` : nothing}
           ${this.embedded ? nothing : html`<button class="gear glass" aria-label="Settings" @click=${() => { this.sheet = "settings"; }}>${icon("settings")}</button>`}

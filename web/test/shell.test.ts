@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { render } from "lit";
+import { connState, statusCorner } from "../src/views/status-corner";
 import "../src/app-root";
 import type { AppRoot } from "../src/app-root";
 import { household, storeWith } from "./fixtures";
@@ -154,5 +156,29 @@ describe("search button", () => {
   it("house mode has no search button", async () => {
     const el = await mountAt(390, 844, true);
     expect($(el, "[data-open-search]")).toBeNull();
+  });
+});
+
+describe("status corner", () => {
+  it("connState maps offline flag and navigator state", () => {
+    expect(connState(false)).toBe("online");
+    expect(connState(true, false)).toBe("offline");
+    expect(connState(true, true)).toBe("reconnecting");
+  });
+  it("shows the state beside the pill and keeps the pill clickable", () => {
+    const host = document.createElement("div");
+    const fn = vi.fn();
+    render(statusCorner("Kitchen", "reconnecting", fn), host);
+    expect(host.querySelector("[role=status]")!.textContent).toContain("Reconnecting");
+    (host.querySelector(".pill") as HTMLElement).click();
+    expect(fn).toHaveBeenCalled();
+  });
+  it("says Offline when offline and nothing when online", () => {
+    const host = document.createElement("div");
+    render(statusCorner(undefined, "offline", () => {}), host);
+    expect(host.querySelector("[role=status]")!.textContent).toContain("Offline");
+    expect(host.querySelector(".pill")!.getAttribute("aria-label")).toBe("Choose room: none");
+    render(statusCorner("Kitchen", "online", () => {}), host);
+    expect(host.querySelector("[role=status]")).toBeNull();
   });
 });
