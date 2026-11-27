@@ -49,16 +49,16 @@ describe("settings panel", () => {
     const { el, events } = await panel();
     $(el, '[data-background="plain"]').click();
     await el.updateComplete;
-    expect(JSON.parse(localStorage.getItem(APPEARANCE_KEY)!)).toEqual({ background: "plain" });
+    expect(JSON.parse(localStorage.getItem(APPEARANCE_KEY)!)).toEqual({ background: "plain", side: "favourites" });
     expect(events).toContain("appearance-change");
     expect($(el, '[data-background="plain"]').getAttribute("aria-pressed")).toBe("true");
   });
 
   it("keeps unknown appearance keys when saving", async () => {
-    localStorage.setItem(APPEARANCE_KEY, JSON.stringify({ background: "artwork", side: "left" }));
+    localStorage.setItem(APPEARANCE_KEY, JSON.stringify({ background: "artwork", density: "tight" }));
     const { el } = await panel();
     $(el, '[data-background="plain"]').click();
-    expect(JSON.parse(localStorage.getItem(APPEARANCE_KEY)!)).toEqual({ background: "plain", side: "left" });
+    expect(JSON.parse(localStorage.getItem(APPEARANCE_KEY)!)).toEqual({ background: "plain", side: "favourites", density: "tight" });
   });
 
   it("still switches for the session when storage throws", async () => {
