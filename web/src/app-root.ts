@@ -12,7 +12,7 @@ import "./views/home-view";
 import "./views/house-home";
 import "./views/mini-player";
 import "./views/now-playing";
-import "./views/room-switcher";
+import "./views/speaker-switcher";
 import "./views/group-sheet";
 import "./views/queue-view";
 import "./views/search-view";
@@ -58,7 +58,7 @@ const OFFLINE_DELAY_MS = 2000;
 
 type StoreLike = Pick<HouseholdStore, "subscribe" | "stop" | "start" | "status" | "state" | "selectedGroupId" | "select">;
 
-/** Pairing until a token works, then the shell: room pill, content, mini player slot, bottom tabs. */
+/** Pairing until a token works, then the shell: speaker pill, content, mini player slot, bottom tabs. */
 @customElement("re-app")
 export class AppRoot extends LitElement {
   static styles = [shared, css`
@@ -149,14 +149,14 @@ export class AppRoot extends LitElement {
   /** The device class, measured from the app's own size (decision 128). Split and wide show two panes outside House mode. */
   @property({ reflect: true }) layout: Layout = "phone";
   private stopLayout: (() => void) | null = null;
-  /** The wide layout has room for the third column (1280px or more). */
+  /** The wide layout has speaker for the third column (1280px or more). */
   @state() private spare = false;
   @state() private queueOpen = false;
   @state() private side: Side = "favourites";
   @state() private favs: MediaItem[] = [];
   private favsState: "idle" | "loading" | "done" | "failed" = "idle";
-  /** A room name (lower case) whose group to show once the state has it. */
-  private pendingRoom: string | null = null;
+  /** A speaker name (lower case) whose group to show once the state has it. */
+  private pendingSpeaker: string | null = null;
   @state() private store: StoreLike | null = null;
   @state() private tab: Tab = "home";
   @state() private offline = false;
@@ -267,7 +267,7 @@ export class AppRoot extends LitElement {
       if (e.type === "auth_required") return this.unpair();
       if (e.type === "change") {
         this.onStatus();
-        this.applyRoom();
+        this.applySpeaker();
         const g = this.queue && store.state?.groups[this.queue.groupId];
         this.queue?.sync(g?.queue_version);
       }
@@ -291,20 +291,20 @@ export class AppRoot extends LitElement {
       this.requestUpdate();
     });
     this.onStatus();
-    this.applyRoom();
+    this.applySpeaker();
     void this.loadScenes();
     void this.loadShelves();
   }
 
-  /** Show the group that holds the named room (any case), back on the first tab with nothing open over it. Works before
+  /** Show the group that holds the named speaker (any case), back on the first tab with nothing open over it. Works before
    *  the state arrives: the name waits for it. Unknown names change nothing. */
-  showRoom(name: string) {
-    this.pendingRoom = name.trim().toLowerCase();
+  showSpeaker(name: string) {
+    this.pendingSpeaker = name.trim().toLowerCase();
     this.tab = "home";
     this.pushed = null;
     this.searching = false;
     this.sheet = "none";
-    this.applyRoom();
+    this.applySpeaker();
   }
 
   /** Open Search as a full-screen page over the current tab. */
@@ -318,12 +318,12 @@ export class AppRoot extends LitElement {
       : { kind: e.detail.kind === "playlist" && e.detail.service === "Sonos" ? "playlist" : "album", item: e.detail };
   };
 
-  private applyRoom() {
+  private applySpeaker() {
     const s = this.store?.state;
-    if (!this.pendingRoom || !s) return;
-    const room = Object.values(s.rooms).find((r) => r.name.toLowerCase() === this.pendingRoom);
-    this.pendingRoom = null;
-    if (room && this.store!.selectedGroupId !== room.group_id) this.store!.select(room.group_id);
+    if (!this.pendingSpeaker || !s) return;
+    const speaker = Object.values(s.speakers).find((r) => r.name.toLowerCase() === this.pendingSpeaker);
+    this.pendingSpeaker = null;
+    if (speaker && this.store!.selectedGroupId !== speaker.group_id) this.store!.select(speaker.group_id);
   }
 
   private async loadScenes() {
@@ -333,7 +333,7 @@ export class AppRoot extends LitElement {
 
   private async loadShelves() {
     if (!this.api) return;
-    try { this.shelves = (await this.api.home()) ?? []; } catch { /* no shelves: home shows rooms only */ }
+    try { this.shelves = (await this.api.home()) ?? []; } catch { /* no shelves: home shows speakers only */ }
   }
 
   private playScene(id: string) {
@@ -429,7 +429,7 @@ export class AppRoot extends LitElement {
       if (item && "ref" in item && this.api) this.api.save(item.ref).then(() => this.say("Saved"), () => this.say("Couldn't save that. Try again."));
       return;
     }
-    if (!item || !group || !this.actions) return this.say("Choose a room first");
+    if (!item || !group || !this.actions) return this.say("Choose a speaker first");
     const fail = () => this.say("Couldn't add that. Try again.");
     this.say("ref" in item ? this.actions.playRef(group.id, item, c, fail) : this.actions.playItem(group.id, item, c, fail));
   }
@@ -555,7 +555,7 @@ export class AppRoot extends LitElement {
     const s = this.store.state;
     const id = this.store.selectedGroupId;
     const group = (id ? s?.groups[id] : undefined) ?? null;
-    const rooms = group && s ? group.member_ids.map((m) => s.rooms[m]).filter((r) => r !== undefined) : [];
+    const speakers = group && s ? group.member_ids.map((m) => s.speakers[m]).filter((r) => r !== undefined) : [];
     const art = group?.track?.art_url;
     const close = () => { this.sheet = "none"; };
     const queue = this.queueFor(id);
@@ -575,7 +575,7 @@ export class AppRoot extends LitElement {
       <div class="ambient">${art ? html`<img src=${artSrc(art)} alt="" />` : nothing}</div>
       <div class="stage" ?data-back=${over} ?inert=${over || !!this.pushed || this.searching}>
         <header>
-          ${statusCorner(group?.name, connState(this.offline), () => { this.sheet = "rooms"; })}
+          ${statusCorner(group?.name, connState(this.offline), () => { this.sheet = "speakers"; })}
           ${this.house && this.tab !== "home" ? html`<h1>${label}</h1>` : nothing}
           ${hasSearch ? html`<button class="gear glass lead" data-open-search aria-label="Search" @click=${() => this.openSearch()}>${icon("search")}</button>` : nothing}
           ${hasToggle ? html`<button class=${hasSearch ? "gear glass after" : "gear glass lead"} data-queue-toggle aria-label=${this.queueOpen ? "Hide queue" : "Show queue"} aria-pressed=${this.queueOpen ? "true" : "false"} @click=${toggleQueue}>${icon("queue")}</button>` : nothing}
@@ -619,14 +619,14 @@ export class AppRoot extends LitElement {
       </div>
       <re-toast .message=${this.toast.text} .seq=${this.toast.seq}></re-toast>
       <re-install-hint></re-install-hint>
-      <re-now-playing ?house=${this.house} ?open=${this.sheet === "player"} .group=${group} .rooms=${rooms} .actions=${this.actions}
+      <re-now-playing ?house=${this.house} ?open=${this.sheet === "player"} .group=${group} .speakers=${speakers} .actions=${this.actions}
         .queue=${queue} .rev=${this.queueRev}
         @close=${close} @queue=${queueFromPlayer}></re-now-playing>
       <re-queue ?house=${this.house} ?open=${this.sheet === "queue"} .group=${group} .model=${queue} .rev=${this.queueRev} .actions=${this.actions}
         @close=${closeQueue}></re-queue>
-      <re-room-switcher ?house=${this.house} ?open=${this.sheet === "rooms"} .groups=${s ? Object.values(s.groups).sort((a, b) => a.name.localeCompare(b.name)) : []}
+      <re-speaker-switcher ?house=${this.house} ?open=${this.sheet === "speakers"} .groups=${s ? Object.values(s.groups).sort((a, b) => a.name.localeCompare(b.name)) : []}
         .selected=${id} @close=${close} @group=${() => { this.sheet = "group"; }}
-        @select=${(e: CustomEvent<string>) => { this.store?.select(e.detail); close(); }}></re-room-switcher>
+        @select=${(e: CustomEvent<string>) => { this.store?.select(e.detail); close(); }}></re-speaker-switcher>
       <re-services ?open=${this.sheet === "services"} .api=${this.api} .canEdit=${this.canEdit} @close=${close}
         @linked=${() => { this.libraryRev++; this.search?.refresh(); }}></re-services>
       <re-accounts ?open=${this.sheet === "accounts"} .api=${this.api} .canEdit=${this.canEdit} @close=${close}
@@ -640,13 +640,13 @@ export class AppRoot extends LitElement {
       <re-party-sheet ?open=${this.sheet === "party"} .api=${this.api} .canEdit=${this.canEdit} .selected=${id}
         .groups=${s ? Object.values(s.groups).sort((a, b) => a.name.localeCompare(b.name)) : []} @close=${close}></re-party-sheet>
       <re-automations ?open=${this.sheet === "automations"} .api=${this.api} .canEdit=${this.canEdit}
-        .rooms=${s ? Object.values(s.rooms) : []} .scenes=${this.scenes} @close=${close}
+        .speakers=${s ? Object.values(s.speakers) : []} .scenes=${this.scenes} @close=${close}
         @edit=${(e: CustomEvent<Automation | null>) => { e.stopPropagation(); this.automation = e.detail; this.template = null; this.automationOpen = true; }}
         @new-from-template=${(e: CustomEvent<AutomationDraft>) => { e.stopPropagation(); this.automation = null; this.template = e.detail; this.automationOpen = true; }}
         @ran=${(e: CustomEvent<Automation>) => this.say(`Ran ${e.detail.name}`)}></re-automations>
       <re-automation-editor ?open=${this.automationOpen} .automation=${this.automation} .template=${this.template}
         .automations=${this.child<AutomationsView>("re-automations")?.automations ?? []}
-        .rooms=${s ? Object.values(s.rooms) : []} .scenes=${this.scenes} .api=${this.api}
+        .speakers=${s ? Object.values(s.speakers) : []} .scenes=${this.scenes} .api=${this.api}
         @saved=${() => void this.child<AutomationsView>("re-automations")?.refresh()}
         @duplicated=${(e: CustomEvent<Automation>) => { e.stopPropagation(); void this.child<AutomationsView>("re-automations")?.refresh(); this.automation = e.detail; }}
         @close=${(e: Event) => { e.stopPropagation(); this.automationOpen = false; }}></re-automation-editor>
@@ -654,7 +654,7 @@ export class AppRoot extends LitElement {
         @choose=${(e: CustomEvent<MenuChoice>) => this.onChoose(e.detail, group)} @close=${() => { this.menuOpen = false; }}></re-item-menu>
       <re-playlist-sheet ?house=${this.house} ?open=${this.addOpen} .api=${this.api} .source=${this.adding}
         @toast=${(e: CustomEvent<string>) => this.say(e.detail)} @close=${() => { this.addOpen = false; }}></re-playlist-sheet>
-      <re-scene-editor ?house=${this.house} ?open=${this.editorOpen} .scene=${this.editing} .rooms=${s ? Object.values(s.rooms) : []} .api=${this.api}
+      <re-scene-editor ?house=${this.house} ?open=${this.editorOpen} .scene=${this.editing} .speakers=${s ? Object.values(s.speakers) : []} .api=${this.api}
         @saved=${() => void this.loadScenes()} @close=${() => { this.editorOpen = false; }}></re-scene-editor>
       <re-group-sheet ?open=${this.sheet === "group"} .state=${s} .group=${group} .actions=${this.actions}
         @close=${close}></re-group-sheet>`;

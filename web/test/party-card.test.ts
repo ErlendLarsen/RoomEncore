@@ -44,13 +44,13 @@ const btn = (el: HTMLElement, sel: string) => root(el).querySelector(sel) as HTM
 afterEach(() => { document.body.innerHTML = ""; vi.useRealTimers(); vi.restoreAllMocks(); });
 
 describe("roomencore-party", () => {
-  it("shows the QR, link, room and pending requests oldest first", async () => {
+  it("shows the QR, link, speaker and pending requests oldest first", async () => {
     const { f, el } = await mount(ACTIVE, { title: "Tonight" });
     expect(paths(f.sent)).toContain("GET /api/v1/party");
     const qr = root(el).querySelector(".qr")!;
     expect(qr.querySelector("svg")).not.toBeNull();
     expect(root(el).querySelector(".link")!.textContent).toContain("http://re.local:8584/join/abc");
-    expect(root(el).querySelector(".room")!.textContent).toContain("B kitchen");
+    expect(root(el).querySelector(".speaker")!.textContent).toContain("B kitchen");
     expect(root(el).querySelector("h2")!.textContent).toContain("Tonight");
     const titles = [...root(el).querySelectorAll(".pending li .t")].map((n) => n.textContent);
     expect(titles).toEqual(["First", "Second"]);
@@ -68,7 +68,7 @@ describe("roomencore-party", () => {
     expect(p.filter((x) => x === "GET /api/v1/party").length).toBeGreaterThanOrEqual(3);
   });
 
-  it("with no party shows a note and starts one in the first room with the first search provider", async () => {
+  it("with no party shows a note and starts one in the first speaker with the first search provider", async () => {
     const { f, el } = await mount({ active: false });
     expect(root(el).querySelector(".note")!.textContent).toContain("No party");
     f.routes["GET /api/v1/party"] = { status: 200, body: ACTIVE };

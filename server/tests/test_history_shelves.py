@@ -17,7 +17,7 @@ DAY = 86400
 
 def _play(ref, at, title="T"):
     return Play(at=at, ref=ref, kind="track", title=title, provider="apple",
-                group_id="RINCON_A", rooms=("RINCON_A",), origin="roomencore",
+                group_id="RINCON_A", speakers=("RINCON_A",), origin="roomencore",
                 subtitle="Artist", art_url="http://art")
 
 

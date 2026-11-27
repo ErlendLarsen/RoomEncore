@@ -36,10 +36,10 @@ describe("re-spare-column", () => {
     expect(playItem).toHaveBeenCalledWith("LR", item("a"), "play_now", expect.any(Function));
     expect(toasts).toEqual(["Playing now"]);
   });
-  it("no room", async () => {
+  it("no speaker", async () => {
     const { el, playItem, toasts } = await column([item("a")], false);
     el.shadowRoot!.querySelector("re-media-row")!.dispatchEvent(new CustomEvent("play", { detail: item("a"), bubbles: true }));
-    expect(toasts).toEqual(["Choose a room first"]);
+    expect(toasts).toEqual(["Choose a speaker first"]);
     expect(playItem).not.toHaveBeenCalled();
   });
   it("empty draws nothing", async () => {

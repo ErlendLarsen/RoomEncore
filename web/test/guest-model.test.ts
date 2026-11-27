@@ -6,7 +6,7 @@ import { GUEST_KEY, errorCopy, forgetGuest, limitText, loadGuest, readCode, save
 const req = (id: number, status: PartyRequest["status"], created_at = 1790000000 + id): PartyRequest =>
   ({ id, guest_id: 1, ref: `r${id}`, title: `T${id}`, artist: null, art: null, uri: `u${id}`, status, created_at });
 const party = (p: Partial<GuestParty> = {}): GuestParty => ({
-  room: "Kitchen", service: "spotify", approval: true, limits: { max_waiting: 3, max_total: null },
+  speaker: "Kitchen", service: "spotify", approval: true, limits: { max_waiting: 3, max_total: null },
   now_playing: null, mine: [], waiting: 0, total: 0, ...p });
 
 describe("errorCopy", () => {

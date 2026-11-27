@@ -8,17 +8,17 @@ from roomencore.history.store import Play
 DAY = 86400
 
 
-def _play(ref, at, rooms=("RINCON_A",), provider="apple", title="T"):
+def _play(ref, at, speakers=("RINCON_A",), provider="apple", title="T"):
     return Play(at=at, ref=ref, kind="track", title=title, provider=provider,
-                group_id="RINCON_A", rooms=tuple(rooms), origin="roomencore",
+                group_id="RINCON_A", speakers=tuple(speakers), origin="roomencore",
                 subtitle="Artist", art_url="http://art")
 
 
-def _seed_habit(client, ref="apple:track:h", rooms=("RINCON_A",)):
+def _seed_habit(client, ref="apple:track:h", speakers=("RINCON_A",)):
     """Two plays on different days at the current time of day, so it scores."""
     now = time.time()
     for d in (1, 2):
-        client.app.state.history.add(_play(ref, now - d * DAY, rooms))
+        client.app.state.history.add(_play(ref, now - d * DAY, speakers))
 
 
 def test_recent_shape(client):
@@ -26,7 +26,7 @@ def test_recent_shape(client):
     body = client.get("/api/v1/history/recent").json()
     (item,) = body["items"]
     assert item["ref"] == "apple:track:a" and item["title"] == "T"
-    assert item["rooms"] == ["RINCON_A", "RINCON_B"]
+    assert item["speakers"] == ["RINCON_A", "RINCON_B"]
     played = datetime.fromisoformat(item["played_at"].replace("Z", "+00:00"))
     assert played == datetime.fromtimestamp(1_700_000_000, UTC)
 
@@ -37,11 +37,11 @@ def test_recent_limit_bounds(client):
         assert client.get(f"/api/v1/suggestions?limit={n}").status_code == 422
 
 
-def test_recent_room_filter(client):
+def test_recent_speaker_filter(client):
     h = client.app.state.history
     h.add(_play("apple:track:a", 100, ("RINCON_A",)))
     h.add(_play("apple:track:b", 200, ("RINCON_B",)))
-    items = client.get("/api/v1/history/recent?room_id=RINCON_B").json()["items"]
+    items = client.get("/api/v1/history/recent?speaker_id=RINCON_B").json()["items"]
     assert [i["ref"] for i in items] == ["apple:track:b"]
 
 

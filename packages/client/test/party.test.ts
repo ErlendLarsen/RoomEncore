@@ -61,12 +61,12 @@ describe("GuestApi", () => {
 
   it("reads the party, searches and requests with the guest token", async () => {
     const f = fakeFetch([
-      { status: 200, body: { room: "Kitchen" } },
+      { status: 200, body: { speaker: "Kitchen" } },
       { status: 200, body: { items: [{ ref: "r1", title: "T" }] } },
       { status: 201, body: { id: "q1", status: "pending" } },
     ]);
     const g = new GuestApi("http://h", "gt", f.fn);
-    expect((await g.party()).room).toBe("Kitchen");
+    expect((await g.party()).speaker).toBe("Kitchen");
     expect(await g.search("a b")).toEqual([{ ref: "r1", title: "T" }]);
     expect((await g.request("r1")).status).toBe("pending");
     expect(f.calls.map((c) => `${c.init.method ?? "GET"} ${c.url}`)).toEqual([

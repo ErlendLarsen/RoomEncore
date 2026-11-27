@@ -58,9 +58,9 @@ const click = async (el: PartySheet, s: string) => { $(el, s)!.click(); await ti
 afterEach(() => { document.body.replaceChildren(); });
 
 describe("<re-party-sheet>", () => {
-  it("offers the selected room and only connected services that search", async () => {
+  it("offers the selected speaker and only connected services that search", async () => {
     const el = await mount();
-    expect(($(el, "select[name=room]") as HTMLSelectElement).value).toBe("G2");
+    expect(($(el, "select[name=speaker]") as HTMLSelectElement).value).toBe("G2");
     const opts = $$(el, "select[name=service] option").map((o) => (o as HTMLOptionElement).value);
     expect(opts).toEqual(["spotify"]);
   });

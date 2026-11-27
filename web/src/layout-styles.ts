@@ -16,7 +16,7 @@ export const layoutStyles = css`
   :host([layout=compact][house]) header h1 { font-size: 24px; }
   :host([layout=compact][house]) nav button i { width: 44px; height: 44px; --icon: 20px; }
 
-  /* Split and wide: Home (now playing, rooms) in a pane that stays in view, beside the tab or the live queue. */
+  /* Split and wide: Home (now playing, speakers) in a pane that stays in view, beside the tab or the live queue. */
   .panes { display: grid; grid-template-columns: minmax(280px, 5fr) minmax(0, 7fr); gap: var(--s5); align-items: start; }
   .panes[data-spare] { grid-template-columns: minmax(280px, 5fr) minmax(280px, 7fr) minmax(280px, 4fr); }
   /* One pane: Home without the queue, or the Library. */

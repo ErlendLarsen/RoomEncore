@@ -1,6 +1,6 @@
 import { jsonRequest } from "./api";
 
-/** Party mode (M6): the host runs a party in one room; guests join from a link and request songs. */
+/** Party mode (M6): the host runs a party in one speaker; guests join from a link and request songs. */
 export type PartyRequestStatus = "pending" | "queued" | "rejected" | "removed";
 
 export interface PartySettings {
@@ -26,7 +26,7 @@ export type HostParty =
 
 export interface GuestTrack { ref: string; title: string; artist: string | null; album: string | null; art: string | null }
 export interface GuestParty {
-  room: string; service: string; approval: boolean;
+  speaker: string; service: string; approval: boolean;
   limits: { max_waiting: number; max_total: number | null };
   now_playing: { title: string; artist: string | null; art: string | null } | null;
   mine: PartyRequest[];

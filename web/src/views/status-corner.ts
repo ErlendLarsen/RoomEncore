@@ -9,11 +9,11 @@ export function connState(offline: boolean, online = navigator.onLine): Conn {
   return online ? "reconnecting" : "offline";
 }
 
-/** The room pill, with a small connection state beside it while the link is down. */
-export function statusCorner(name: string | undefined, conn: Conn, onRooms: () => void): TemplateResult {
+/** The speaker pill, with a small connection state beside it while the link is down. */
+export function statusCorner(name: string | undefined, conn: Conn, onSpeakers: () => void): TemplateResult {
   return html`<span class="corner">
-    <button class="pill glass" aria-label="Choose room: ${name ?? "none"}" @click=${onRooms}>
-      ${icon("speaker")}<span>${name ?? "No rooms"}</span>${icon("chevronDown")}</button>
+    <button class="pill glass" aria-label="Choose speaker: ${name ?? "none"}" @click=${onSpeakers}>
+      ${icon("speaker")}<span>${name ?? "No speakers"}</span>${icon("chevronDown")}</button>
     ${conn === "online" ? nothing : html`<span class="conn" role="status"><i class="dot"></i>${conn === "offline" ? "Offline" : "Reconnecting"}</span>`}
   </span>`;
 }

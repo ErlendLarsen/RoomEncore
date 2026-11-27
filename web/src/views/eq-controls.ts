@@ -1,13 +1,13 @@
 import { LitElement, css, html } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { parts, shared } from "../shared";
-import type { RoomEq } from "@roomencore/client";
+import type { SpeakerEq } from "@roomencore/client";
 import { pct } from "./bits";
 
-export type EqChange = RoomEq;
+export type EqChange = SpeakerEq;
 type Level = "bass" | "treble" | "sub_gain" | "surround_tv" | "surround_music";
 
-/** Bass and treble sliders plus a loudness switch, and sub and surround sliders when the room has them (a value
+/** Bass and treble sliders plus a loudness switch, and sub and surround sliders when the speaker has them (a value
  *  that isn't null). Fires `eq` with the one value that changed, on release. */
 @customElement("re-eq-controls")
 export class EqControls extends LitElement {
@@ -22,11 +22,11 @@ export class EqControls extends LitElement {
   @property({ type: Number }) bass = 0;
   @property({ type: Number }) treble = 0;
   @property({ type: Boolean }) loudness = true;
-  /** -15..15, or null when the room has no sub / no surrounds: the slider is then left out. */
+  /** -15..15, or null when the speaker has no sub / no surrounds: the slider is then left out. */
   @property({ attribute: false }) sub_gain: number | null = null;
   @property({ attribute: false }) surround_tv: number | null = null;
   @property({ attribute: false }) surround_music: number | null = null;
-  /** Names the controls for assistive tech, e.g. a room name. */
+  /** Names the controls for assistive tech, e.g. a speaker name. */
   @property() label = "";
 
   private fire(change: EqChange) {

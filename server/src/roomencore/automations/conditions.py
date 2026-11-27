@@ -21,17 +21,17 @@ def weekdays(cfg: dict, state: HouseholdState, now: datetime) -> bool:
     return now.weekday() in cfg["days"]
 
 
-def room_playing(cfg: dict, state: HouseholdState, now: datetime) -> bool:
-    return is_playing(group_of(state, cfg["room"])) == cfg["playing"]
+def speaker_playing(cfg: dict, state: HouseholdState, now: datetime) -> bool:
+    return is_playing(group_of(state, cfg["speaker"])) == cfg["playing"]
 
 
 SPECS = (
     (TypeSpec("time_window", "Between times", [
         Field("from", "time", label="From"), Field("to", "time", label="To")]), time_window),
     (TypeSpec("weekdays", "On days", [Field("days", "weekdays", label="Days")]), weekdays),
-    (TypeSpec("room_playing", "Room is playing", [
-        Field("room", "room", label="Room"), Field("playing", "bool", label="Playing")]),
-     room_playing),
+    (TypeSpec("speaker_playing", "Speaker is playing", [
+        Field("speaker", "speaker", label="Speaker"), Field("playing", "bool", label="Playing")]),
+     speaker_playing),
 )
 
 

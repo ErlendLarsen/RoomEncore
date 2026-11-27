@@ -1,4 +1,4 @@
-"""Scene endpoints: saved room groups with volumes and a source.
+"""Scene endpoints: saved speaker groups with volumes and a source.
 
 Handlers are async so every SceneStore call runs on the event loop; the SQLite
 connection is shared without a lock.
@@ -15,7 +15,7 @@ from pydantic import BaseModel
 from roomencore.api.deps import get_backend, get_store
 from roomencore.errors import RoomEncoreError, error_code
 from roomencore.model import MediaItem, MediaKind, Repeat, to_jsonable
-from roomencore.scenes.model import Scene, SceneDraft, SceneRoom
+from roomencore.scenes.model import Scene, SceneDraft, SceneSpeaker
 from roomencore.scenes.player import play_scene
 from roomencore.scenes.store import SceneStore
 from roomencore.sonos.backend import SonosBackend
@@ -34,8 +34,8 @@ def get_scenes(request: Request) -> SceneStore:
 Scenes = Annotated[SceneStore, Depends(get_scenes)]
 
 
-class SceneRoomIn(BaseModel):
-    room_id: str
+class SceneSpeakerIn(BaseModel):
+    speaker_id: str
     volume: int
     bass: int | None = None
     treble: int | None = None
@@ -56,8 +56,8 @@ class SourceIn(BaseModel):
 
 class SceneIn(BaseModel):
     name: str
-    rooms: list[SceneRoomIn]
-    coordinator_room_id: str
+    speakers: list[SceneSpeakerIn]
+    coordinator_speaker_id: str
     source: SourceIn | None = None
     shuffle: bool = False
     repeat: Repeat = "off"
@@ -67,9 +67,9 @@ class SceneIn(BaseModel):
     def to_draft(self) -> SceneDraft:
         return SceneDraft(
             name=self.name,
-            rooms=tuple(SceneRoom(r.room_id, r.volume, r.bass, r.treble, r.loudness)
-                         for r in self.rooms),
-            coordinator_room_id=self.coordinator_room_id,
+            speakers=tuple(SceneSpeaker(r.speaker_id, r.volume, r.bass, r.treble, r.loudness)
+                         for r in self.speakers),
+            coordinator_speaker_id=self.coordinator_speaker_id,
             source=MediaItem(**self.source.model_dump()) if self.source else None,
             shuffle=self.shuffle,
             repeat=self.repeat,
@@ -109,9 +109,10 @@ async def _run_play(backend: SonosBackend, store: StateStore, scene: Scene) -> N
         await play_scene(backend, store, scene)
     except RoomEncoreError as exc:
         log.warning("Scene %s failed: %s", scene.id, exc)
-        present = [r.room_id for r in scene.rooms if r.room_id in store.snapshot().rooms]
-        group_id = (scene.coordinator_room_id if scene.coordinator_room_id in present
-                    else present[0] if present else scene.coordinator_room_id)
+        known = store.snapshot().speakers
+        present = [r.speaker_id for r in scene.speakers if r.speaker_id in known]
+        group_id = (scene.coordinator_speaker_id if scene.coordinator_speaker_id in present
+                    else present[0] if present else scene.coordinator_speaker_id)
         store.enqueue_failed(group_id, error_code(exc)[1], str(exc))
 
 

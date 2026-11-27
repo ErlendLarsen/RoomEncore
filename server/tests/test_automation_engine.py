@@ -35,7 +35,7 @@ async def test_time_trigger_fires_once_per_minute(h):
     await h.engine.tick()
     await h.engine.drain()
     assert len(runs(h, a)) == 1
-    assert h.store.snapshot().rooms["RINCON_C"].muted is True
+    assert h.store.snapshot().speakers["RINCON_C"].muted is True
 
 
 async def test_disabled_does_not_trigger_but_runs_manually(h):
@@ -59,7 +59,7 @@ async def test_cooldown_blocks_a_second_trigger(h):
 
 
 async def test_false_condition_blocks(h):
-    cond = {"type": "room_playing", "room": "RINCON_A", "playing": True}
+    cond = {"type": "speaker_playing", "speaker": "RINCON_A", "playing": True}
     a = h.add(triggers=AT7, conditions=[cond])
     assert not h.engine._fire(a, "time")
 
@@ -81,7 +81,7 @@ async def test_away_mode_skips_and_logs_without_consuming_cooldown(h):
     assert not h.engine._fire(a, "time")
     await h.engine.drain()
     assert [r["skipped"] for r in runs(h, a)] == ["away mode"]
-    assert h.store.snapshot().rooms["RINCON_C"].muted is False
+    assert h.store.snapshot().speakers["RINCON_C"].muted is False
     h.settings.set_away_mode(False)
     assert h.engine._fire(a, "time")  # cooldown untouched, fires at once
     await h.engine.drain()
@@ -95,15 +95,15 @@ async def test_manual_run_ignores_away_mode(h):
 
 
 async def test_condition_skip_names_the_condition(h):
-    cond = {"type": "room_playing", "room": "RINCON_A", "playing": True}
+    cond = {"type": "speaker_playing", "speaker": "RINCON_A", "playing": True}
     a = h.add(triggers=AT7, conditions=[cond])
     assert not h.engine._fire(a, "time")
-    label = h.automations.registry.conditions["room_playing"].label
+    label = h.automations.registry.conditions["speaker_playing"].label
     assert runs(h, a)[0]["skipped"] == f"condition not met: {label}"
 
 
 async def test_skip_for_a_deleted_automation_is_not_logged(h):
-    cond = {"type": "room_playing", "room": "RINCON_A", "playing": True}
+    cond = {"type": "speaker_playing", "speaker": "RINCON_A", "playing": True}
     a = h.add(triggers=AT7, conditions=[cond])
     h.automations.delete(a.id)
     assert not h.engine._fire(a, "time")
@@ -155,7 +155,7 @@ async def test_nesting_depth_and_self_recursion_fail(h):
 
 
 async def test_run_emits_automation_ran_and_reports_skips(h):
-    a = h.add(actions=[{"type": "mute", "rooms": ["RINCON_C", "RINCON_X"], "muted": True}])
+    a = h.add(actions=[{"type": "mute", "speakers": ["RINCON_C", "RINCON_X"], "muted": True}])
     async with h.store.subscribe() as sub:
         result = await h.engine.run(a.id)
         ev = None
@@ -168,7 +168,7 @@ async def test_run_emits_automation_ran_and_reports_skips(h):
 
 
 async def test_failed_action_is_logged(h):
-    a = h.add(actions=[{"type": "set_volume", "rooms": ["RINCON_C"], "volume": 5}])
+    a = h.add(actions=[{"type": "set_volume", "speakers": ["RINCON_C"], "volume": 5}])
     h.fake.fail_next(RuntimeError("speaker said no"))
     result = await h.engine.run(a.id)
     assert (result.ok, result.error) == (False, "speaker said no")
@@ -176,7 +176,7 @@ async def test_failed_action_is_logged(h):
 
 
 async def test_playback_for_min_fires_after_hold(h):
-    a = h.add(triggers=[{"type": "playback", "room": "RINCON_C", "state": "started",
+    a = h.add(triggers=[{"type": "playback", "speaker": "RINCON_C", "state": "started",
                          "for_min": 2}])
     await h.fake.play("RINCON_C")
     await changed(h)
@@ -192,7 +192,7 @@ async def test_playback_for_min_fires_after_hold(h):
 
 
 async def test_playback_hold_cancelled_by_stop(h):
-    a = h.add(triggers=[{"type": "playback", "room": "RINCON_C", "state": "started",
+    a = h.add(triggers=[{"type": "playback", "speaker": "RINCON_C", "state": "started",
                          "for_min": 2}])
     await h.fake.play("RINCON_C")
     await changed(h)
@@ -248,7 +248,7 @@ async def test_music_events_payloads(h):
 async def test_start_and_stop_listen_for_events(h):
     eng = Engine(h.store, h.fake, h.scenes, h.automations, h.settings,
                  now=lambda: h.clock.now, clock=h.clock.mono)
-    a = h.add(triggers=[{"type": "playback", "room": "RINCON_C", "state": "started"}])
+    a = h.add(triggers=[{"type": "playback", "speaker": "RINCON_C", "state": "started"}])
     await eng.start()
     await h.fake.play("RINCON_C")
     for _ in range(20):
@@ -259,14 +259,14 @@ async def test_start_and_stop_listen_for_events(h):
 
 
 async def test_test_runs_actions_and_reports_conditions(h):
-    cond = {"type": "room_playing", "room": "RINCON_A", "playing": True}
+    cond = {"type": "speaker_playing", "speaker": "RINCON_A", "playing": True}
     a = h.add(enabled=False, cooldown_s=600, conditions=[cond])
     h.engine._last_fire[a.id] = h.clock.t
     out = await h.engine.test(a)
-    assert h.store.snapshot().rooms["RINCON_C"].muted is True
+    assert h.store.snapshot().speakers["RINCON_C"].muted is True
     assert out["done"] is True and out["ok"] is True and out["error"] is None
     assert out["would_run"] is False
-    assert [(c["type"], c["met"]) for c in out["conditions"]] == [("room_playing", False)]
+    assert [(c["type"], c["met"]) for c in out["conditions"]] == [("speaker_playing", False)]
     assert out["conditions"][0]["label"]
     assert runs(h, a) == []
     assert a.id not in h.engine._active
@@ -295,11 +295,11 @@ async def test_test_emits_no_automation_ran(h):
     assert not any(isinstance(e, AutomationRan) for e in seen)
 
 
-async def test_test_reports_skipped_rooms_and_failures(h):
-    a = h.add(actions=[{"type": "mute", "rooms": ["RINCON_C", "RINCON_X"], "muted": True}])
+async def test_test_reports_skipped_speakers_and_failures(h):
+    a = h.add(actions=[{"type": "mute", "speakers": ["RINCON_C", "RINCON_X"], "muted": True}])
     out = await h.engine.test(a)
     assert out["ok"] is True and "RINCON_X" in out["error"]
-    bad = h.add("B", actions=[{"type": "set_volume", "rooms": ["RINCON_C"], "volume": 5}])
+    bad = h.add("B", actions=[{"type": "set_volume", "speakers": ["RINCON_C"], "volume": 5}])
     h.fake.fail_next(RuntimeError("speaker said no"))
     out = await h.engine.test(bad)
     assert (out["ok"], out["error"]) == (False, "speaker said no")
@@ -319,13 +319,13 @@ async def test_test_slow_action_returns_not_done_and_finishes_unlogged(tmp_path)
 
     h = await Harness(tmp_path, sleep=slow).start()
     a = h.add(actions=[{"type": "wait", "seconds": 5},
-                       {"type": "mute", "rooms": ["RINCON_C"], "muted": True}])
+                       {"type": "mute", "speakers": ["RINCON_C"], "muted": True}])
     out = await h.engine.test(a, wait=0.01)
     assert out["done"] is False and out["ok"] is None and out["error"] is None
-    assert h.store.snapshot().rooms["RINCON_C"].muted is False
+    assert h.store.snapshot().speakers["RINCON_C"].muted is False
     gate.set()
     await h.engine.drain()
-    assert h.store.snapshot().rooms["RINCON_C"].muted is True
+    assert h.store.snapshot().speakers["RINCON_C"].muted is True
     assert runs(h, a) == []
     assert a.id not in h.engine._active
 
@@ -346,7 +346,7 @@ async def test_test_cancelled_by_stop_reports_not_done(tmp_path):
 
 
 async def test_matured_playback_hold_while_away_logs_one_skip(h):
-    a = h.add(triggers=[{"type": "playback", "room": "RINCON_C", "state": "started",
+    a = h.add(triggers=[{"type": "playback", "speaker": "RINCON_C", "state": "started",
                          "for_min": 2}])
     h.settings.set_away_mode(True)
     await h.fake.play("RINCON_C")

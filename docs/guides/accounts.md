@@ -40,7 +40,7 @@ Which services are searched is set by `ROOMENCORE_SMAPI_SERVICES`, see [Settings
 
 ## Library
 
-**Library** has tabs across the top that choose where to browse: **All**, then each connected service. The chips under them choose what: **Favourites** and **Playlists** (Sonos) on All, a service's own lists on its tab. The Spotify tab has **Playlists**, **Albums** and **Liked songs**, linked either way. The link button at the right of the tabs opens **Music accounts**. Tap a row to play it in the chosen room. Through the Sonos link, playlists and albums play whole (they can't be opened to their tracks yet), and if Sonos names its library folders differently a list may show "Nothing here yet." Add a track to a playlist from the three-dot menu (search, library, album, queue rows, now playing), or make one with **New playlist**.
+**Library** has tabs across the top that choose where to browse: **All**, then each connected service. The chips under them choose what: **Favourites** and **Playlists** (Sonos) on All, a service's own lists on its tab. The Spotify tab has **Playlists**, **Albums** and **Liked songs**, linked either way. The link button at the right of the tabs opens **Music accounts**. Tap a row to play it on the chosen speaker. Through the Sonos link, playlists and albums play whole (they can't be opened to their tracks yet), and if Sonos names its library folders differently a list may show "Nothing here yet." Add a track to a playlist from the three-dot menu (search, library, album, queue rows, now playing), or make one with **New playlist**.
 
 ## Settings that matter
 

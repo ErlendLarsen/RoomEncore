@@ -11,11 +11,11 @@ The app picks its layout from the space it has, its own width and the visible he
 | **Wide** | width 1024px or more | A side menu on the right (Search, then Home, Library, Discover, System), two columns, content up to 1440px wide beside the menu, gutters that grow with the window. |
 | **Split** | width 600–1023px and height 500px or more (iPhone Duo open, iPad, small windows) | Two columns, with the tab bar (Home, Library, Discover, System) centred at the bottom; Search is the magnifier in the header. |
 | **Compact** | width under 360px, or under 600px with a short screen (height less than 1.6 × width), such as the iPhone Duo's closed outer screen | The phone layout with tighter margins, a smaller heading and a smaller tab bar (Home, Library, Discover, System); Search is the magnifier in the header. |
-| **Phone** | everything else, including phones turned sideways (height under 500px) | One column, the tab bar (Home, Library, Discover, System) and the mini player at the bottom, on every tab including Home; Search is the magnifier in the header. A "Reconnecting" or "Offline" note with a dot appears next to the room name when the connection drops; the dot is amber. |
+| **Phone** | everything else, including phones turned sideways (height under 500px) | One column, the tab bar (Home, Library, Discover, System) and the mini player at the bottom, on every tab including Home; Search is the magnifier in the header. A "Reconnecting" or "Offline" note with a dot appears next to the speaker name when the connection drops; the dot is amber. |
 
 ### Two columns (split and wide)
 
-- **Home tab:** the house (now playing, scenes, rooms, picks) on the left. The queue on the right shows only when you turn it on (see below).
+- **Home tab:** the house (now playing, scenes, speakers, picks) on the left. The queue on the right shows only when you turn it on (see below).
 - **Discover, System and Search:** the house stays on the left, the page fills the right. **Library** uses the full width, with no house beside it.
 - The mini player is a bar under the columns with previous, play, next, speakers, queue and volume. Tap the title to open the full player. The bar is absent while nothing is playing. On wide, the Home pane keeps its now-playing card while the bar shows.
 - Each column scrolls on its own.
@@ -73,7 +73,7 @@ For scripts, the layout is `GET`/`PUT`/`DELETE /api/v1/settings/home` ([API](../
 
 ## Library
 
-**Library** opens on **All**, then has a tab for each connected service with a library. The tabs run across the top (they scroll sideways when there are many) with a link button at their right end that opens **Music accounts**. Each tab starts with suggestion shelves, then a row of chips that choose which list to show (they scroll sideways on a phone); tap a row to play it in the chosen room, or use **Show more** at the bottom of a long list.
+**Library** opens on **All**, then has a tab for each connected service with a library. The tabs run across the top (they scroll sideways when there are many) with a link button at their right end that opens **Music accounts**. Each tab starts with suggestion shelves, then a row of chips that choose which list to show (they scroll sideways on a phone); tap a row to play it on the chosen speaker, or use **Show more** at the bottom of a long list.
 
 | Tab | Suggestions | Lists |
 | --- | --- | --- |
@@ -111,7 +111,7 @@ System lists the places you change the setup, in five groups. Each row opens a s
 
 | Group | Row | Opens |
 |---|---|---|
-| Rooms | Rooms and grouping (shows "2 rooms", "Loading rooms…", or "No speakers found yet.") | Group sheet |
+| Speakers | Speakers and grouping (shows "2 speakers", "Loading speakers…", or "No speakers found yet.") | Group sheet |
 | Music | Accounts | Linked music accounts |
 | Automation | Automations | Automation list |
 | Automation | Party mode | Party sheet |
@@ -146,14 +146,14 @@ Tap the **…** button in the player's header (next to Queue) to open a menu. It
 |---|---|---|
 | Crossfade | On or Off | Toggles crossfade for the group ([API](../api.md#post-apiv1groupsgroup_idcrossfade)). |
 | Sleep timer | Off, or "23 min left" | Opens the picker (Off, 15, 30, 45, 60, 90 min) ([API](../api.md#post-apiv1groupsgroup_idsleep-timer)). |
-| EQ | | Opens the EQ sheet: bass, treble and loudness per speaker, plus sub and surround levels where a speaker has them, and a **Reset** button for each ([API](../api.md#post-apiv1roomsroom_ideq)). Only shown when a speaker in the group supports EQ. |
+| EQ | | Opens the EQ sheet: bass, treble and loudness per speaker, plus sub and surround levels where a speaker has them, and a **Reset** button for each ([API](../api.md#post-apiv1speakersspeaker_ideq)). Only shown when a speaker in the group supports EQ. |
 | Add to playlist | | Adds the current track to a playlist. Only shown for music playing from the queue, not for radio or TV. |
 
-Rows that do not apply are not shown, rather than greyed out. The rows show the live state: if someone else toggles crossfade while the menu is open, the row follows. EQ used to sit under each room's volume slider; it now lives only here.
+Rows that do not apply are not shown, rather than greyed out. The rows show the live state: if someone else toggles crossfade while the menu is open, the row follows. EQ used to sit under each speaker's volume slider; it now lives only here.
 
 ## Search
 
-The search button opens Search as a full page. Back returns to the page you were on, and the words you typed are still there if you open Search again. Open an album or playlist from a result and it appears over Search; Back from there returns to the results. Choosing a tab or a room closes Search.
+The search button opens Search as a full page. Back returns to the page you were on, and the words you typed are still there if you open Search again. Open an album or playlist from a result and it appears over Search; Back from there returns to the results. Choosing a tab or a speaker closes Search.
 ## Background
 
 Open **Settings** (the gear) › **Appearance** › **Background** to choose what sits behind the app.

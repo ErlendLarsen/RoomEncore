@@ -269,7 +269,7 @@ class Engine:
             self._active.discard(a.id)
             self._ended[a.id] = self._clock()
         if ok and ctx.skipped:
-            error = "skipped unavailable rooms: " + ", ".join(ctx.skipped)
+            error = "skipped unavailable speakers: " + ", ".join(ctx.skipped)
         if not log:
             return RunResult(ok, error)
         try:

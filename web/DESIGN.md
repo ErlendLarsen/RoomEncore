@@ -8,7 +8,7 @@ Mode: Operate. Known patterns (bottom tabs, mini player, sheets) carry the inter
 
 1. **Ambient**: the current cover, blurred (≈50px) and slightly saturated, behind everything. Neutral fallback when there is no art or the art can't be read.
 2. **Artwork**: raised with a long, soft shadow and a faint specular edge. The loudest thing on screen.
-3. **Glass**: floating layers only: mini player, tab bar, sheets, room tiles, queue panels. A translucent fill with backdrop blur, a light 0.5px top edge, and a soft drop shadow. Glass marks "this floats above the music"; never use it as decoration on static content.
+3. **Glass**: floating layers only: mini player, tab bar, sheets, speaker tiles, queue panels. A translucent fill with backdrop blur, a light 0.5px top edge, and a soft drop shadow. Glass marks "this floats above the music"; never use it as decoration on static content.
 
 The backdrop has two looks, chosen per device in Settings → Appearance → Background: **Artwork** (default; the art blurred at `blur(50px) saturate(1.3)`, .5 opacity, tinted by `--art`) and **Plain** (house mode's look: the cover image and blur are hidden, leaving the soft glow tinted by `--art`; `re-app[backdrop="plain"]`). Glass is the same in both. The HA panel always uses Plain via `[house]`.
 
@@ -20,7 +20,7 @@ When a sheet opens, the layer behind shrinks to ~0.94 and dims. The backdrop is 
 - Theme follows the system (`prefers-color-scheme`). Dark is the default look; light is a pale tint of the same art colour.
 - Text on glass must reach 4.5:1 against the *composed* result. The glass fill is opaque enough to guarantee that without blur.
 - Secondary text is the foreground at reduced opacity (tinted by what's behind), never a neutral grey.
-- Colour never carries meaning alone: grouped rooms show a link icon and the tint, and playing shows a bars icon.
+- Colour never carries meaning alone: grouped speakers show a link icon and the tint, and playing shows a bars icon.
 
 | Token | Dark | Light |
 |---|---|---|
@@ -77,14 +77,14 @@ No raw pixel values for spacing in view CSS; use the tokens or the gutter var.
 
 ## Layouts
 
-- **Phone home**: a two-column grid of room tiles with inline volume, then Up next (2 rows with start times), then Recently played. It should fit on one screen without scrolling.
+- **Phone home**: a two-column grid of speaker tiles with inline volume, then Up next (2 rows with start times), then Recently played. It should fit on one screen without scrolling.
 - **Mini player**: a glass pill (radius 999) above the tabs, inset 8px, with art, title, play and next, that opens now playing. On split and wide it is a bar (radius 16) with previous/play/next, speakers, queue and the group volume. It is hidden while a sheet is open, and absent when nothing plays.
 - **Split on a hinge**: with `horizontal-viewport-segments: 2` the first column is the left segment minus gutters, the gap is the hinge plus `--s5` each side, the bar starts on the right segment (`hinge-styles.ts`).
 - **Wide third column**: from 1280px a third column (`.pane.spare`, `minmax(280px, 4fr)`) after Home and the tab, sticky with its own scroll, no glass; rows are `re-media-row`.
-- **Status corner**: the room name opens the room switcher. A dot and "Reconnecting" or "Offline" appear when not connected.
+- **Status corner**: the speaker name opens the speaker switcher. A dot and "Reconnecting" or "Offline" appear when not connected.
 - **Shell**: destinations Home, Library, Discover, System; bottom tabs on compact, phone and split; on wide, a 200px side menu on the right edge with Search on top; on the other layouts, Search in the header before the gear.
 - **Library**: service tabs across the top (underline, 44px), kind chips under them (pill 32px drawn, 44px hit area, radius 999).
-- **Now playing (phone)**: full art, title, artist · album, seek bar with elapsed and remaining time, controls, room volume at the bottom.
+- **Now playing (phone)**: full art, title, artist · album, seek bar with elapsed and remaining time, controls, speaker volume at the bottom.
 
 ## Icons
 

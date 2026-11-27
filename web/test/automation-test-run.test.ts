@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { Automation, Catalog, Room, TestResult } from "@roomencore/client";
+import type { Automation, Catalog, Speaker, TestResult } from "@roomencore/client";
 import "../src/views/automation-editor";
 import type { AutomationEditor } from "../src/views/automation-editor";
 import { testLine, conditionsLine } from "../src/views/test-result";
@@ -14,7 +14,7 @@ const catalog: Catalog = {
   conditions: [],
   actions: [{ type: "pause", label: "Pause", needs_location: false, fields: [] }],
 };
-const rooms: Room[] = [];
+const speakers: Speaker[] = [];
 const wake: Automation = { id: "a1", name: "Wake", enabled: true, conditions: [], triggers: [{ type: "time", at: "07:00" }], actions: [{ type: "pause" }] };
 const copy: Automation = { ...wake, id: "a2", name: "Wake copy" };
 const result = (p: Partial<TestResult> = {}): TestResult => ({ done: true, ok: true, error: null, conditions: [], would_run: true, ...p });
@@ -30,7 +30,7 @@ function fakeApi(r: TestResult = result()) {
 
 async function mount(api: ReturnType<typeof fakeApi>, automation: Automation | null) {
   const el = document.createElement("re-automation-editor") as AutomationEditor;
-  Object.assign(el, { api, rooms, scenes: [], automation });
+  Object.assign(el, { api, speakers, scenes: [], automation });
   document.body.append(el);
   el.open = true;
   await el.updateComplete; await tick(); await tick(); await el.updateComplete;
@@ -113,7 +113,7 @@ describe("test now", () => {
 describe("result text", () => {
   it("covers each variant", () => {
     expect(testLine(result())).toBe("Test ran.");
-    expect(testLine(result({ error: "skipped unavailable rooms: Kitchen" }))).toBe("Test ran. Skipped unavailable rooms: Kitchen");
+    expect(testLine(result({ error: "skipped unavailable speakers: Kitchen" }))).toBe("Test ran. Skipped unavailable speakers: Kitchen");
     expect(testLine(result({ ok: false, error: "boom" }))).toBe("Test failed: boom");
     expect(testLine(result({ ok: false }))).toBe("Test failed: unknown error");
     expect(testLine(result({ done: false, ok: null }))).toBe("Test still running.");

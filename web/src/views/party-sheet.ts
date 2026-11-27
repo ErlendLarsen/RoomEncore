@@ -8,7 +8,7 @@ import { hostView, isLocal } from "./party-host";
 type Api = Pick<ApiClient, "party" | "providers" | "settings" | "startParty" | "endParty" | "rotatePartyCode" | "approveRequest"
   | "rejectRequest" | "removeRequest" | "blockGuest" | "setPublicUrl">;
 
-/** Party mode for the host: start one in a room, show the QR code, approve requests and manage guests.
+/** Party mode for the host: start one on a speaker, show the QR code, approve requests and manage guests.
  *  The app calls `refresh()` on `party_changed`. Fires `close`. */
 @customElement("re-party-sheet")
 export class PartySheet extends LitElement {
@@ -18,7 +18,7 @@ export class PartySheet extends LitElement {
   @property({ type: Boolean }) canEdit = true;
   @property({ attribute: false }) api: Api | null = null;
   @property({ attribute: false }) groups: Group[] = [];
-  /** The room picked in the app; the start form defaults to it. */
+  /** The speaker picked in the app; the start form defaults to it. */
   @property() selected: string | null = null;
   @state() private party: HostParty | null = null;
   @state() private services: MusicProvider[] = [];
@@ -61,7 +61,7 @@ export class PartySheet extends LitElement {
   private start() {
     const total = this.field<HTMLInputElement>("max_total").value.trim();
     void this.run(() => this.api!.startParty({
-      group_id: this.field<HTMLSelectElement>("room").value,
+      group_id: this.field<HTMLSelectElement>("speaker").value,
       service: this.field<HTMLSelectElement>("service").value,
       approval: this.field<HTMLInputElement>("approval").checked,
       max_waiting: Number(this.field<HTMLInputElement>("max_waiting").value) || 3,
@@ -82,11 +82,11 @@ export class PartySheet extends LitElement {
 
   private startForm() {
     const off = !this.canEdit || this.busy;
-    const room = this.groups.some((g) => g.id === this.selected) ? this.selected : this.groups[0]?.id;
+    const speaker = this.groups.some((g) => g.id === this.selected) ? this.selected : this.groups[0]?.id;
     return html`
-      <p class="hint muted">Guests scan a code and add songs to one room. They don't need the app or an account.</p>
-      <div class="row"><span>Room</span><select name="room" aria-label="Room" ?disabled=${off}>
-        ${this.groups.map((g) => html`<option value=${g.id} ?selected=${g.id === room}>${g.name}</option>`)}</select></div>
+      <p class="hint muted">Guests scan a code and add songs to one speaker. They don't need the app or an account.</p>
+      <div class="row"><span>Speaker</span><select name="speaker" aria-label="Speaker" ?disabled=${off}>
+        ${this.groups.map((g) => html`<option value=${g.id} ?selected=${g.id === speaker}>${g.name}</option>`)}</select></div>
       <div class="row"><span>Search in</span><select name="service" aria-label="Service guests search" ?disabled=${off}>
         ${this.services.map((s) => html`<option value=${s.id}>${s.name}</option>`)}</select></div>
       ${this.services.length ? nothing : html`<p class="hint muted">Connect a music service that can search first.</p>`}
@@ -95,7 +95,7 @@ export class PartySheet extends LitElement {
         <input type="number" name="max_waiting" min="1" max="20" value="3" inputmode="numeric" ?disabled=${off} /></label>
       <label class="row"><span>Songs per guest in all</span>
         <input type="number" name="max_total" min="1" max="200" placeholder="No limit" inputmode="numeric" ?disabled=${off} /></label>
-      <button class="act primary start" ?disabled=${off || !this.services.length || !room} @click=${this.start}>Start party</button>`;
+      <button class="act primary start" ?disabled=${off || !this.services.length || !speaker} @click=${this.start}>Start party</button>`;
   }
 
   private publicForm(joinUrl: string | null) {
@@ -124,13 +124,13 @@ export class PartySheet extends LitElement {
       remove: (id) => void this.run(() => this.api!.removeRequest(id)),
       block: (id, b) => void this.run(() => this.api!.blockGuest(id, b)),
     }) : null;
-    const room = p?.active ? this.groups.find((g) => g.id === p.group_id)?.name : null;
+    const speaker = p?.active ? this.groups.find((g) => g.id === p.group_id)?.name : null;
     return html`<div class="sheet" ?open=${this.open} ?inert=${!this.open}>
       <div class="scrim" @click=${this.close}></div>
       <div class="panel glass" role="dialog" aria-modal="true" aria-label="Party"
         @keydown=${(e: KeyboardEvent) => e.key === "Escape" && this.close()}>
         <div class="grip"></div>
-        <div class="head"><h2>${room ? `Party in ${room}` : "Party"}</h2><button class="close" @click=${this.close}>Close</button></div>
+        <div class="head"><h2>${speaker ? `Party in ${speaker}` : "Party"}</h2><button class="close" @click=${this.close}>Close</button></div>
         ${p === null ? html`<p class="hint muted">Loading…</p>` : live ?? this.startForm()}
         <p class="err" role="alert">${this.error}</p>
         ${p ? this.publicForm(p.active ? p.join_url : null) : nothing}

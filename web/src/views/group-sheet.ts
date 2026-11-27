@@ -5,7 +5,7 @@ import type { Actions } from "../actions";
 import { groupRequest } from "../grouping";
 import { parts, shared } from "../shared";
 
-/** Tick the rooms that should play together with the selected group, then Done. */
+/** Tick the speakers that should play together with the selected group, then Done. */
 @customElement("re-group-sheet")
 export class GroupSheet extends LitElement {
   static styles = [shared, parts, css`
@@ -44,15 +44,15 @@ export class GroupSheet extends LitElement {
     const s = this.state;
     const g = this.group;
     const req = s && g ? groupRequest(g, this.ticked, s) : null;
-    const rooms = s ? Object.values(s.rooms).sort((a, b) => a.name.localeCompare(b.name)) : [];
+    const speakers = s ? Object.values(s.speakers).sort((a, b) => a.name.localeCompare(b.name)) : [];
     return html`<div class="sheet" ?open=${this.open} ?inert=${!this.open}>
       <div class="scrim" @click=${this.close}></div>
-      <div class="panel glass" role="dialog" aria-modal="true" aria-label="Group rooms"
+      <div class="panel glass" role="dialog" aria-modal="true" aria-label="Group speakers"
         @keydown=${(e: KeyboardEvent) => e.key === "Escape" && this.close()}>
         <div class="grip"></div>
         <div class="head"><h2>Play together</h2>
           <button class="done" ?disabled=${!req} @click=${() => { if (req) this.actions?.regroup(req); this.close(); }}>Done</button></div>
-        <ul>${rooms.map((r) => {
+        <ul>${speakers.map((r) => {
           const other = s!.groups[r.group_id];
           const note = !r.available ? "offline" : r.group_id !== g?.id && other?.playback === "playing" ? `playing in ${other.name}` : "";
           return html`<li><label>

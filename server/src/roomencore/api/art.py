@@ -75,7 +75,7 @@ async def speaker_art(request: Request, u: str = Query(...), token: str = Query(
     if not _matches(token, request.app.state.token):
         raise Unauthorized()
     parts = urlsplit(u)
-    speakers = {room.ip for room in request.app.state.store.snapshot().rooms.values()}
+    speakers = {speaker.ip for speaker in request.app.state.store.snapshot().speakers.values()}
     if parts.scheme != "http" or parts.port != 1400 or parts.hostname not in speakers:
         raise HTTPException(400, "not a speaker artwork URL")
     try:

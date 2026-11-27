@@ -5,7 +5,7 @@ import { QueueHolder } from "./queue-holder";
 
 const DEFAULT_HEIGHT = 420;
 
-/** `custom:roomencore-queue`: one room's queue, always open, scrolling inside a fixed height. */
+/** `custom:roomencore-queue`: one speaker's queue, always open, scrolling inside a fixed height. */
 export class RoomEncoreQueueCard extends RoomEncoreCardBase {
   private queue = new QueueHolder(() => this.paint());
   private height = DEFAULT_HEIGHT;
@@ -31,4 +31,4 @@ export class RoomEncoreQueueCard extends RoomEncoreCardBase {
   }
 }
 
-registerCard("roomencore-queue", RoomEncoreQueueCard, "RoomEncore queue", "One room's queue.");
+registerCard("roomencore-queue", RoomEncoreQueueCard, "RoomEncore queue", "One speaker's queue.");

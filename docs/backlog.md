@@ -24,5 +24,5 @@ Small things found while using the app. Not scheduled; pick up in a polish pass.
 - **View album**: the API can open an album (`GET /music/albums/{service}/{album_id}`), but `Track` carries only the album title, no id or ref. Add an album id or ref to `Track` on the server, then add a menu item that pushes `re-album`.
 
 ## Not checked yet
-- Room switcher, queue and group sheets on a real iPhone after the 17pt body change (checked at 390×844 in a browser only).
+- Speaker switcher, queue and group sheets on a real iPhone after the 17pt body change (checked at 390×844 in a browser only).
 - Landscape safe-area insets.

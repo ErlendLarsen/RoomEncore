@@ -3,6 +3,15 @@
 import sqlite3
 from pathlib import Path
 
+
+def _rename_keys(column: str, keys: list[str]) -> str:
+    """SQL expression replacing the JSON key tokens `"room...":` with `"speaker...":`."""
+    expr = column
+    for key in keys:
+        expr = f"replace({expr}, '\"{key}\":', '\"{key.replace('room', 'speaker')}\":')"
+    return expr
+
+
 MIGRATIONS: list[str] = [
     "CREATE TABLE scenes (id TEXT PRIMARY KEY, name TEXT NOT NULL, body TEXT NOT NULL)",
     "CREATE TABLE automations (id TEXT PRIMARY KEY, name TEXT NOT NULL, body TEXT NOT NULL)",
@@ -24,6 +33,13 @@ MIGRATIONS: list[str] = [
     "CREATE TABLE party_requests (id INTEGER PRIMARY KEY, guest_id INTEGER NOT NULL,"
     " ref TEXT NOT NULL, title TEXT NOT NULL, artist TEXT, art TEXT, uri TEXT NOT NULL,"
     " status TEXT NOT NULL, created_at REAL NOT NULL)",
+    "ALTER TABLE plays RENAME COLUMN rooms TO speakers",
+    # The rooms -> speakers rename: rewrite the JSON key tokens in stored bodies (never values).
+    "UPDATE scenes SET body = "
+    + _rename_keys("body", ["rooms", "room_id", "coordinator_room_id"]),
+    "UPDATE automations SET body = replace("
+    + _rename_keys("body", ["rooms", "room", "room_id", "room_ids"])
+    + ", '\"room_playing\"', '\"speaker_playing\"')",
 ]
 
 

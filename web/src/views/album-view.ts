@@ -55,7 +55,7 @@ export class AlbumView extends LitElement {
   private toast(text: string) { this.dispatchEvent(new CustomEvent("toast", { detail: text, bubbles: true, composed: true })); }
 
   private add(item: MediaItem, mode: EnqueueMode) {
-    if (!this.group || !this.actions) return this.toast("Choose a room first");
+    if (!this.group || !this.actions) return this.toast("Choose a speaker first");
     this.toast(this.actions.playItem(this.group.id, item, mode, () => this.toast("Couldn't add that. Try again.")));
   }
 

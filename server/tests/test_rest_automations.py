@@ -74,13 +74,13 @@ def test_catalog_lists_every_type(client):
                              "playlist", "manual"}
     assert triggers["sun"]["needs_location"] is True
     assert triggers["time"]["needs_location"] is False
-    assert {c["type"] for c in cat["conditions"]} == {"time_window", "weekdays", "room_playing"}
+    assert {c["type"] for c in cat["conditions"]} == {"time_window", "weekdays", "speaker_playing"}
     actions = {a["type"]: a for a in cat["actions"]}
     assert {"play_scene", "set_volume", "run_automation", "wait"} <= set(actions)
     assert "restore_grouping" in actions
     assert actions["ungroup"]["fields"][0]["required"] is False
     field = actions["set_volume"]["fields"][0]
-    assert field == {"name": "rooms", "kind": "rooms", "required": True, "label": "Rooms"}
+    assert field == {"name": "speakers", "kind": "speakers", "required": True, "label": "Speakers"}
 
 
 def test_run_without_backend_is_503(tmp_path):

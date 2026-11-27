@@ -119,25 +119,25 @@ async def sleep_timer(group_id: str, body: SleepTimer, backend: Backend) -> Resp
     return Response(status_code=204)
 
 
-@router.post("/rooms/{room_id}/eq", status_code=204)
-async def room_eq(room_id: str, body: Eq, backend: Backend) -> Response:
+@router.post("/speakers/{speaker_id}/eq", status_code=204)
+async def speaker_eq(speaker_id: str, body: Eq, backend: Backend) -> Response:
     if all(v is None for v in body.model_dump().values()):
         raise InvalidRequest(
             "eq needs bass, treble, loudness, sub_gain, surround_tv or surround_music")
-    await backend.set_room_eq(room_id, body.bass, body.treble, body.loudness,
+    await backend.set_speaker_eq(speaker_id, body.bass, body.treble, body.loudness,
                               body.sub_gain, body.surround_tv, body.surround_music)
     return Response(status_code=204)
 
 
-@router.post("/rooms/{room_id}/volume", status_code=204)
-async def room_volume(room_id: str, body: Volume, backend: Backend) -> Response:
-    await backend.set_room_volume(room_id, body.volume)
+@router.post("/speakers/{speaker_id}/volume", status_code=204)
+async def speaker_volume(speaker_id: str, body: Volume, backend: Backend) -> Response:
+    await backend.set_speaker_volume(speaker_id, body.volume)
     return Response(status_code=204)
 
 
-@router.post("/rooms/{room_id}/mute", status_code=204)
-async def room_mute(room_id: str, body: Mute, backend: Backend) -> Response:
-    await backend.set_room_mute(room_id, body.muted)
+@router.post("/speakers/{speaker_id}/mute", status_code=204)
+async def speaker_mute(speaker_id: str, body: Mute, backend: Backend) -> Response:
+    await backend.set_speaker_mute(speaker_id, body.muted)
     return Response(status_code=204)
 
 
@@ -146,7 +146,7 @@ async def regroup(body: Regroup, backend: Backend) -> dict:
     return {"group_id": await backend.regroup(body.coordinator_id, body.member_ids)}
 
 
-@router.post("/rooms/{room_id}/ungroup", status_code=204)
-async def ungroup(room_id: str, backend: Backend) -> Response:
-    await backend.ungroup(room_id)
+@router.post("/speakers/{speaker_id}/ungroup", status_code=204)
+async def ungroup(speaker_id: str, backend: Backend) -> Response:
+    await backend.ungroup(speaker_id)
     return Response(status_code=204)

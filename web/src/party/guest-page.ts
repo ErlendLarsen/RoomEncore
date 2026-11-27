@@ -169,7 +169,7 @@ export class GuestPage extends LitElement {
     const p = this.party;
     return html`
       <section class="glass">
-        <h1>${p?.room || "Party"}</h1>
+        <h1>${p?.speaker || "Party"}</h1>
         ${p?.now_playing ? html`<div class="now">${this.art(p.now_playing.art)}
           <div class="meta"><span class="sub">Now playing</span><span class="title">${p.now_playing.title}</span>
           ${p.now_playing.artist ? html`<span class="sub">${p.now_playing.artist}</span>` : nothing}</div></div>`

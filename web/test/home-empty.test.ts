@@ -46,7 +46,7 @@ describe("Scenes with none saved", () => {
   });
 });
 
-describe("room tiles", () => {
+describe("speaker tiles", () => {
   it("shrink to a narrow side pane instead of spilling past it", async () => {
     const { HomeView: H } = await import("../src/views/home-view");
     const text = (H.styles as { cssText: string }[]).map((s) => s.cssText).join(" ").replace(/\s+/g, " ");

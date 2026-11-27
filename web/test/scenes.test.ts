@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { MediaItem, Room, Scene } from "@roomencore/client";
+import type { MediaItem, Speaker, Scene } from "@roomencore/client";
 import "../src/views/scenes-shelf";
 import type { ScenesShelf } from "../src/views/scenes-shelf";
 import "../src/views/scene-editor";
@@ -19,13 +19,13 @@ const media = (id: string, title: string, kind: MediaItem["kind"]): MediaItem =>
 const fav = media("f1", "Morning Jazz", "favorite");
 const radio = media("f2", "NRK P2", "station");
 const pl = media("p1", "Dinner", "playlist");
-const room = (id: string, name: string, volume: number): Room =>
+const speaker = (id: string, name: string, volume: number): Speaker =>
   ({ id, name, model: "One", ip: "10.0.0.1", available: true, volume, muted: false, group_id: id, bass: 0, treble: 0, loudness: true, eq_supported: true });
 const NO_EQ = { bass: null, treble: null, loudness: null };
 const NO_EXTRAS = { crossfade: null, sleep_timer_min: null };
-const rooms = [room("LR", "Living Room", 38), room("K", "Kitchen", 24)];
+const speakers = [speaker("LR", "Living Room", 38), speaker("K", "Kitchen", 24)];
 const scene = (over: Partial<Scene> = {}): Scene => ({
-  id: "s1", name: "Dinner", rooms: [{ room_id: "LR", volume: 20 }], coordinator_room_id: "LR",
+  id: "s1", name: "Dinner", speakers: [{ speaker_id: "LR", volume: 20 }], coordinator_speaker_id: "LR",
   source: pl, shuffle: false, repeat: "off", ...over,
 });
 
@@ -40,10 +40,10 @@ function recordingApi() {
   return { api, calls, fn: (n: string) => (fns[n] ??= (api as Record<string, ReturnType<typeof vi.fn>>)[n]!) };
 }
 
-async function editor(s: Scene | null, roomList: Room[] = rooms) {
+async function editor(s: Scene | null, speakerList: Speaker[] = speakers) {
   const rec = recordingApi();
   const el = document.createElement("re-scene-editor") as SceneEditor;
-  el.api = rec.api as never; el.scene = s; el.rooms = roomList;
+  el.api = rec.api as never; el.scene = s; el.speakers = speakerList;
   const events: string[] = [];
   for (const n of ["close", "saved"]) el.addEventListener(n, () => events.push(n));
   document.body.append(el);
@@ -92,23 +92,23 @@ describe("<re-scene-editor> extras", () => {
     await save(el);
     expect(fn("updateScene")).toHaveBeenCalledWith("s1", expect.objectContaining({
       crossfade: null, sleep_timer_min: null,
-      rooms: [{ room_id: "LR", volume: 20, bass: null, treble: null, loudness: null }],
+      speakers: [{ speaker_id: "LR", volume: 20, bass: null, treble: null, loudness: null }],
     }));
   });
 
-  it("round trips crossfade, a sleep timer outside the presets, and per-room EQ", async () => {
+  it("round trips crossfade, a sleep timer outside the presets, and per-speaker EQ", async () => {
     const s = scene({ crossfade: true, sleep_timer_min: 75,
-      rooms: [{ room_id: "LR", volume: 20, bass: 3, treble: -2, loudness: false }] });
+      speakers: [{ speaker_id: "LR", volume: 20, bass: 3, treble: -2, loudness: false }] });
     const { el, fn } = await editor(s);
     expect(($(el, "[data-crossfade]") as HTMLSelectElement).value).toBe("on");
     const sleep = $(el, "[data-sleep]") as HTMLSelectElement;
     expect(sleep.value).toBe("75");
     expect([...sleep.options].map((o) => o.textContent!.trim())).toContain("75 min");
-    expect(($(el, "[data-room=LR] [data-eq-mode]") as HTMLSelectElement).value).toBe("set");
+    expect(($(el, "[data-speaker=LR] [data-eq-mode]") as HTMLSelectElement).value).toBe("set");
     await save(el);
     expect(fn("updateScene")).toHaveBeenCalledWith("s1", expect.objectContaining({
       crossfade: true, sleep_timer_min: 75,
-      rooms: [{ room_id: "LR", volume: 20, bass: 3, treble: -2, loudness: false }],
+      speakers: [{ speaker_id: "LR", volume: 20, bass: 3, treble: -2, loudness: false }],
     }));
   });
 
@@ -123,26 +123,26 @@ describe("<re-scene-editor> extras", () => {
     expect(fn("updateScene")).toHaveBeenCalledWith("s1", expect.objectContaining({ crossfade: false, sleep_timer_min: 30 }));
   });
 
-  it("switching a room's EQ to Set starts at 0, 0 and loudness on, then keeps changes", async () => {
+  it("switching a speaker's EQ to Set starts at 0, 0 and loudness on, then keeps changes", async () => {
     const { el, fn } = await editor(scene());
-    expect($$(el, "[data-room=LR] re-eq-controls").length).toBe(0);
-    await pick(el, "[data-room=LR] [data-eq-mode]", "set");
-    const c = $(el, "[data-room=LR] re-eq-controls");
+    expect($$(el, "[data-speaker=LR] re-eq-controls").length).toBe(0);
+    await pick(el, "[data-speaker=LR] [data-eq-mode]", "set");
+    const c = $(el, "[data-speaker=LR] re-eq-controls");
     c.dispatchEvent(new CustomEvent("eq", { detail: { treble: 5 }, bubbles: true, composed: true }));
     await el.updateComplete;
     await save(el);
     expect(fn("updateScene")).toHaveBeenCalledWith("s1", expect.objectContaining({
-      rooms: [{ room_id: "LR", volume: 20, bass: 0, treble: 5, loudness: true }],
+      speakers: [{ speaker_id: "LR", volume: 20, bass: 0, treble: 5, loudness: true }],
     }));
   });
 
-  it("switching a room's EQ back to Leave as is saves null", async () => {
-    const s = scene({ rooms: [{ room_id: "LR", volume: 20, bass: 1, treble: 1, loudness: true }] });
+  it("switching a speaker's EQ back to Leave as is saves null", async () => {
+    const s = scene({ speakers: [{ speaker_id: "LR", volume: 20, bass: 1, treble: 1, loudness: true }] });
     const { el, fn } = await editor(s);
-    await pick(el, "[data-room=LR] [data-eq-mode]", "leave");
+    await pick(el, "[data-speaker=LR] [data-eq-mode]", "leave");
     await save(el);
     expect(fn("updateScene")).toHaveBeenCalledWith("s1", expect.objectContaining({
-      rooms: [{ room_id: "LR", volume: 20, bass: null, treble: null, loudness: null }],
+      speakers: [{ speaker_id: "LR", volume: 20, bass: null, treble: null, loudness: null }],
     }));
   });
 });
@@ -153,11 +153,11 @@ describe("<re-scene-editor>", () => {
     const name = $(el, "input[name=name]") as HTMLInputElement;
     name.value = "Evening"; name.dispatchEvent(new Event("input"));
     for (const id of ["K", "LR"]) {
-      const box = $(el, `[data-room=${id}] input[type=checkbox]`) as HTMLInputElement;
+      const box = $(el, `[data-speaker=${id}] input[type=checkbox]`) as HTMLInputElement;
       box.checked = true; box.dispatchEvent(new Event("change"));
       await el.updateComplete;
     }
-    const vol = $(el, "[data-room=LR] input[type=range]") as HTMLInputElement;
+    const vol = $(el, "[data-speaker=LR] input[type=range]") as HTMLInputElement;
     vol.value = "30"; vol.dispatchEvent(new Event("input"));
     await el.updateComplete;
     expect(calls.sort()).toEqual(["favorites", "playlists"]); // the slider touched no speaker
@@ -167,13 +167,13 @@ describe("<re-scene-editor>", () => {
     $(el, "[data-save]").click();
     await tick();
     expect(fn("createScene")).toHaveBeenCalledWith({
-      name: "Evening", rooms: [{ room_id: "K", volume: 24, ...NO_EQ }, { room_id: "LR", volume: 30, ...NO_EQ }],
-      coordinator_room_id: "K", source: fav, shuffle: true, repeat: "off", ...NO_EXTRAS,
+      name: "Evening", speakers: [{ speaker_id: "K", volume: 24, ...NO_EQ }, { speaker_id: "LR", volume: 30, ...NO_EQ }],
+      coordinator_speaker_id: "K", source: fav, shuffle: true, repeat: "off", ...NO_EXTRAS,
     });
     expect(events).toEqual(["saved", "close"]);
   });
 
-  it("Save stays off until there is a name and a room", async () => {
+  it("Save stays off until there is a name and a speaker", async () => {
     const { el } = await editor(null);
     expect(($(el, "[data-save]") as HTMLButtonElement).disabled).toBe(true);
   });
@@ -185,13 +185,13 @@ describe("<re-scene-editor>", () => {
     expect($$(el, "[data-empty]").length).toBe(0); // the library has items
     const name = $(el, "input[name=name]") as HTMLInputElement;
     name.value = "Quiet"; name.dispatchEvent(new Event("input"));
-    const box = $(el, "[data-room=LR] input[type=checkbox]") as HTMLInputElement;
+    const box = $(el, "[data-speaker=LR] input[type=checkbox]") as HTMLInputElement;
     box.checked = true; box.dispatchEvent(new Event("change"));
     await el.updateComplete;
     $(el, "[data-save]").click();
     await tick();
     expect(fn("createScene")).toHaveBeenCalledWith({
-      name: "Quiet", rooms: [{ room_id: "LR", volume: 38, ...NO_EQ }], coordinator_room_id: "LR",
+      name: "Quiet", speakers: [{ speaker_id: "LR", volume: 38, ...NO_EQ }], coordinator_speaker_id: "LR",
       source: null, shuffle: false, repeat: "off", ...NO_EXTRAS,
     });
   });
@@ -199,7 +199,7 @@ describe("<re-scene-editor>", () => {
   it("with an empty library, Plays still offers Nothing and says how to add music", async () => {
     const el = document.createElement("re-scene-editor") as SceneEditor;
     el.api = { favorites: vi.fn(async () => []), playlists: vi.fn(async () => []) } as never;
-    el.rooms = rooms;
+    el.speakers = speakers;
     document.body.append(el);
     el.open = true;
     await el.updateComplete; await tick(); await el.updateComplete;
@@ -207,14 +207,14 @@ describe("<re-scene-editor>", () => {
     expect($(el, "[data-empty]").textContent).toContain("Save favourites or playlists in Sonos to play them from a scene.");
   });
 
-  it("shows a scene room that no longer exists as Missing room, and drops it on save", async () => {
-    const s = scene({ rooms: [{ room_id: "GONE", volume: 10 }, { room_id: "LR", volume: 20 }], coordinator_room_id: "GONE" });
+  it("shows a scene speaker that no longer exists as Missing speaker, and drops it on save", async () => {
+    const s = scene({ speakers: [{ speaker_id: "GONE", volume: 10 }, { speaker_id: "LR", volume: 20 }], coordinator_speaker_id: "GONE" });
     const { el, fn } = await editor(s);
-    expect($(el, "[data-missing]").textContent).toContain("Missing room");
+    expect($(el, "[data-missing]").textContent).toContain("Missing speaker");
     $(el, "[data-save]").click();
     await tick();
     expect(fn("updateScene")).toHaveBeenCalledWith("s1", {
-      name: "Dinner", rooms: [{ room_id: "LR", volume: 20, ...NO_EQ }], coordinator_room_id: "LR",
+      name: "Dinner", speakers: [{ speaker_id: "LR", volume: 20, ...NO_EQ }], coordinator_speaker_id: "LR",
       source: pl, shuffle: false, repeat: "off", ...NO_EXTRAS,
     });
   });

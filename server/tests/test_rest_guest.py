@@ -52,7 +52,7 @@ def request(client, guest, n):
 
 def test_party_status(client, guest):
     body = client.get(f"{G}/party", headers=guest).json()
-    assert body == {"room": "Living Room", "service": "fake", "approval": True,
+    assert body == {"speaker": "Living Room", "service": "fake", "approval": True,
                     "limits": {"max_waiting": 3, "max_total": None}, "now_playing": None,
                     "mine": [], "waiting": 0, "total": 0}
 

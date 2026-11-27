@@ -16,7 +16,7 @@ export const shelfTiles = css`
     .tile span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 `;
 
-/** One home shelf: a row of tiles. One tap plays a playable item now in the current room;
+/** One home shelf: a row of tiles. One tap plays a playable item now in the current speaker;
  *  anything else opens. Fires `toast` (detail: text) and `open` (detail: the item). */
 @customElement("re-shelf")
 export class ShelfView extends LitElement {
@@ -35,7 +35,7 @@ export class ShelfView extends LitElement {
 
   private tap(item: MusicItem) {
     if (!item.playable) return this.fire("open", item);
-    if (!this.groupId || !this.actions) return this.fire("toast", "Choose a room first");
+    if (!this.groupId || !this.actions) return this.fire("toast", "Choose a speaker first");
     const fail = () => this.fire("toast", "Couldn't play that. Try again.");
     this.fire("toast", this.actions.playRef(this.groupId, item, "play_now", fail));
   }

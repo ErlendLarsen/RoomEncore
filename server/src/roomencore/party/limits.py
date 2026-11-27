@@ -18,7 +18,7 @@ def waiting(mine: list[PartyRequest], upcoming: Counter[str]) -> int:
 def check(party: Party, mine: list[PartyRequest], upcoming: Counter[str]) -> None:
     """Raise LimitReached when this guest may not add another song.
 
-    `mine` is all of the guest's requests; `upcoming` counts the uris in the room's queue after
+    `mine` is all of the guest's requests; `upcoming` counts the uris in the speaker's queue after
     the current track. Total = pending + queued."""
     live = [r for r in mine if r.status in ("pending", "queued")]
     if waiting(mine, upcoming) >= party.max_waiting:

@@ -118,10 +118,10 @@ class HistoryRecorder:
         self._sessions.add(ev.group_id)
         self._idle_since.pop(ev.group_id, None)
         self._pending.pop(ev.group_id, None)
-        self._spawn(self._record_source(ev, self._clock(), self._rooms(ev.group_id)))
+        self._spawn(self._record_source(ev, self._clock(), self._speakers(ev.group_id)))
 
     async def _record_source(self, ev: SourceStarted, at: float,
-                             rooms: tuple[str, ...]) -> None:
+                             speakers: tuple[str, ...]) -> None:
         try:
             ref = await self._resolve(ev.item_id, ev.uri)
         except Exception:
@@ -136,7 +136,7 @@ class HistoryRecorder:
                 return ev.title, None, ev.art_url
             return self._guess(ref, ev.group_id, ev.art_url)
 
-        await self._record(ref, ev.group_id, rooms, at, "roomencore", None, fallback)
+        await self._record(ref, ev.group_id, speakers, at, "roomencore", None, fallback)
 
     def _state_changed(self, ev: StateChanged) -> None:
         now = self._clock()
@@ -176,7 +176,7 @@ class HistoryRecorder:
                 return t.title, t.artist, t.art_url
             return ref_label(ref), None, None
 
-        self._spawn(self._record(ref, gid, self._rooms(gid), self._clock(), "external",
+        self._spawn(self._record(ref, gid, self._speakers(gid), self._clock(), "external",
                                  context, fallback))
 
     # helpers -------------------------------------------------------------------
@@ -212,7 +212,7 @@ class HistoryRecorder:
             return name, t.artist, art or t.art_url
         return ref_label(ref), None, art
 
-    def _rooms(self, gid: str) -> tuple[str, ...]:
+    def _speakers(self, gid: str) -> tuple[str, ...]:
         g = self._store.snapshot().groups.get(gid) or self._groups.get(gid)
         return tuple(g.member_ids) if g is not None else (gid,)
 
@@ -221,7 +221,7 @@ class HistoryRecorder:
         self._tasks.add(task)
         task.add_done_callback(self._tasks.discard)
 
-    async def _record(self, ref: str, gid: str, rooms: tuple[str, ...], at: float,
+    async def _record(self, ref: str, gid: str, speakers: tuple[str, ...], at: float,
                       origin: str, context: str | None,
                       fallback: Callable[[], tuple[str, str | None, str | None]]) -> None:
         try:
@@ -236,7 +236,7 @@ class HistoryRecorder:
             if last is not None and at - last.at < DEBOUNCE_S:
                 return
             self._history.add(Play(at=at, ref=ref, kind=kind, title=title, provider=provider,
-                                   group_id=gid, rooms=rooms, origin=origin,
+                                   group_id=gid, speakers=speakers, origin=origin,
                                    subtitle=subtitle, art_url=art, context=context))
         except Exception:
             log.exception("history: failed to record %s", ref)

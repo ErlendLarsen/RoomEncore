@@ -113,7 +113,7 @@ async def test_turn_on_uses_restored_settings(hass: HomeAssistant,
     await hass.config_entries.async_unload(entry.entry_id)
 
 
-async def test_saved_room_gone_falls_back_to_first_group(hass: HomeAssistant,
+async def test_saved_speaker_gone_falls_back_to_first_group(hass: HomeAssistant,
                                                          fake_server: FakeServer) -> None:
     saved = {"group_id": "RINCON_GONE", "service": "apple", "approval": True, "max_waiting": 3,
              "max_total": None}

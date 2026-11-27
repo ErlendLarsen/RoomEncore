@@ -5,7 +5,7 @@ channel map.
 """
 from typing import Any
 
-# sub_gain, surround_tv, surround_music; None: the room doesn't have it
+# sub_gain, surround_tv, surround_music; None: the speaker doesn't have it
 HT = tuple[int | None, int | None, int | None]
 NO_HT: HT = (None, None, None)
 SOCO_NAMES = {"sub_gain": "sub_gain", "surround_tv": "surround_volume_tv",

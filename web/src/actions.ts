@@ -1,4 +1,4 @@
-import type { ApiClient, EnqueueMode, Group, HouseholdState, HouseholdStore, MediaItem, MusicItem, Repeat, Room, RoomEq } from "@roomencore/client";
+import type { ApiClient, EnqueueMode, Group, HouseholdState, HouseholdStore, MediaItem, MusicItem, Repeat, Speaker, SpeakerEq } from "@roomencore/client";
 import { type GroupRequest, regroupPatch } from "./grouping";
 import { progressAt } from "./progress";
 import { throttle } from "./throttle";
@@ -10,9 +10,9 @@ const withGroup = (id: string, f: (g: Group) => Partial<Group>) => (s: Household
   const g = s.groups[id];
   return g ? { ...s, groups: { ...s.groups, [id]: { ...g, ...f(g) } } } : s;
 };
-const withRoom = (id: string, f: (r: Room) => Partial<Room>) => (s: HouseholdState): HouseholdState => {
-  const r = s.rooms[id];
-  return r ? { ...s, rooms: { ...s.rooms, [id]: { ...r, ...f(r) } } } : s;
+const withSpeaker = (id: string, f: (r: Speaker) => Partial<Speaker>) => (s: HouseholdState): HouseholdState => {
+  const r = s.speakers[id];
+  return r ? { ...s, speakers: { ...s.speakers, [id]: { ...r, ...f(r) } } } : s;
 };
 
 /** Every control in the app: an optimistic patch plus the API call, through the store. */
@@ -59,9 +59,9 @@ export class Actions {
     void this.store.act(withGroup(g, () => ({ repeat })), () => this.api.setPlayMode(g, { repeat }), `repeat:${g}`);
   }
 
-  setRoomEq(r: string, eq: RoomEq) {
+  setSpeakerEq(r: string, eq: SpeakerEq) {
     const key = Object.keys(eq).sort().join(",");
-    void this.store.act(withRoom(r, () => eq), () => this.api.setRoomEq(r, eq), `eq:${r}:${key}`);
+    void this.store.act(withSpeaker(r, () => eq), () => this.api.setSpeakerEq(r, eq), `eq:${r}:${key}`);
   }
 
   setCrossfade(g: string, on: boolean) {
@@ -81,9 +81,9 @@ export class Actions {
     void this.store.act(withGroup(g, () => ({ volume })), () => send(volume), `gvol:${g}`);
   }
 
-  setRoomVolume(r: string, volume: number) {
-    const send = this.slider(`r:${r}`, (v) => this.api.setRoomVolume(r, v));
-    void this.store.act(withRoom(r, () => ({ volume })), () => send(volume), `rvol:${r}`);
+  setSpeakerVolume(r: string, volume: number) {
+    const send = this.slider(`r:${r}`, (v) => this.api.setSpeakerVolume(r, v));
+    void this.store.act(withSpeaker(r, () => ({ volume })), () => send(volume), `rvol:${r}`);
   }
 
   /** Apply the group sheet; the selection follows the coordinator. */
@@ -94,8 +94,8 @@ export class Actions {
   }
 
   toggleMute(r: string) {
-    const muted = !this.store.state?.rooms[r]?.muted;
-    void this.store.act(withRoom(r, () => ({ muted })), () => this.api.setRoomMute(r, muted), `mute:${r}`);
+    const muted = !this.store.state?.speakers[r]?.muted;
+    void this.store.act(withSpeaker(r, () => ({ muted })), () => this.api.setSpeakerMute(r, muted), `mute:${r}`);
   }
 
   /** Queue edits: the queue view updates its own list; here the current-track marker follows the edit, and

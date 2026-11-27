@@ -89,8 +89,8 @@ export class RoomEncorePanel extends HTMLElement {
 
   getCardSize() { return 12; }
 
-  /** Show the group that holds this room (its RoomEncore name, any case). For dashboards that open the card from a room. */
-  showRoom(name: string) { this.app.showRoom(name); }
+  /** Show the group that holds this speaker (its RoomEncore name, any case). For dashboards that open the card from a speaker. */
+  showSpeaker(name: string) { this.app.showSpeaker(name); }
 
   connectedCallback() { this.maybeStart(); }
 
@@ -132,5 +132,5 @@ if (!customElements.get("roomencore-panel")) customElements.define("roomencore-p
 const w = window as unknown as { customCards?: Array<Record<string, unknown>> };
 w.customCards ??= [];
 if (!w.customCards.some((c) => c.type === "roomencore-panel")) {
-  w.customCards.push({ type: "roomencore-panel", name: "RoomEncore", description: "Music for your rooms, in a panel view." });
+  w.customCards.push({ type: "roomencore-panel", name: "RoomEncore", description: "Music for your speakers, in a panel view." });
 }

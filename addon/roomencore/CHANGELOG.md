@@ -1,0 +1,14 @@
+# Changelog
+
+## 0.14.0
+
+**Breaking: rooms renamed to speakers.** Change these before updating:
+
+- API: every `/rooms` route is now `/speakers` (for example `POST /api/v1/speakers/{speaker_id}/volume`).
+- Fields: `room_id` is `speaker_id`, `room_ids` is `speaker_ids`, `rooms` is `speakers` and `coordinator_room_id` is `coordinator_speaker_id`, in state, scenes, automations, play history and WebSocket events.
+- Automation condition type `room_playing` is now `speaker_playing`. Stored automations are migrated automatically.
+- Guest page: the `/party` response key `room` is now `speaker`.
+- Home Assistant cards: the YAML option `room:` is now `speaker:`. Edit your dashboards.
+- The Home Assistant integration needs server 0.14.0 or newer. Entity ids are unchanged.
+- Update the add-on and the Home Assistant integration together: a 0.13 integration can't talk to a 0.14 server.
+- The upgrade migrates stored data one way; take a backup first if you may roll back.

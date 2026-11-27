@@ -1,6 +1,6 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import type { ApiClient, MediaItem, Repeat, Room, Scene, SceneDraft, SceneRoom, Track } from "@roomencore/client";
+import type { ApiClient, MediaItem, Repeat, Speaker, Scene, SceneDraft, SceneSpeaker, Track } from "@roomencore/client";
 import { icon } from "../icons";
 import { parts, shared } from "../shared";
 import { cover, pct } from "./bits";
@@ -11,7 +11,7 @@ type Api = Pick<ApiClient, "favorites" | "playlists" | "createScene" | "updateSc
 const SLEEP_PRESETS = [15, 30, 45, 60, 90, 120];
 const NEXT_REPEAT: Record<Repeat, Repeat> = { off: "all", all: "one", one: "off" };
 
-/** Create or edit a scene: name, rooms with the volume each starts at, what plays, and play mode. Sliders only edit the
+/** Create or edit a scene: name, speakers with the volume each starts at, what plays, and play mode. Sliders only edit the
  *  draft; nothing reaches a speaker until the scene is played. Fires `saved` and `close`. */
 @customElement("re-scene-editor")
 export class SceneEditor extends LitElement {
@@ -32,11 +32,11 @@ export class SceneEditor extends LitElement {
     .name::placeholder { color: var(--fg-2); }
     ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s1); }
     /* The group sheet's tick row: the whole row is the label, tinted when ticked. */
-    .room { border-radius: var(--r-tile); transition: background var(--t-state) var(--ease-out); }
-    .room:has(:checked) { background: rgb(var(--art) / .3); }
-    .room label { display: flex; align-items: center; gap: var(--s3); min-height: 48px; padding: 0 var(--s2); cursor: pointer; }
-    .room input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--fg); margin: 0; flex: none; }
-    .room .vol { padding: 0 var(--s2) var(--s2); }
+    .speaker { border-radius: var(--r-tile); transition: background var(--t-state) var(--ease-out); }
+    .speaker:has(:checked) { background: rgb(var(--art) / .3); }
+    .speaker label { display: flex; align-items: center; gap: var(--s3); min-height: 48px; padding: 0 var(--s2); cursor: pointer; }
+    .speaker input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--fg); margin: 0; flex: none; }
+    .speaker .vol { padding: 0 var(--s2) var(--s2); }
     .n { flex: 1; min-width: 0; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .s { font-size: 13px; }
     .vol { display: grid; grid-template-columns: 22px 1fr 28px; align-items: center; gap: var(--s3); padding-bottom: var(--s2);
@@ -72,10 +72,10 @@ export class SceneEditor extends LitElement {
   @property({ type: Boolean, reflect: true }) house = false;
   @property({ type: Boolean, reflect: true }) open = false;
   @property({ attribute: false }) scene: Scene | null = null;
-  @property({ attribute: false }) rooms: Room[] = [];
+  @property({ attribute: false }) speakers: Speaker[] = [];
   @property({ attribute: false }) api: Api | null = null;
   @state() private name = "";
-  @state() private picks: SceneRoom[] = [];
+  @state() private picks: SceneSpeaker[] = [];
   @state() private missing: string[] = [];
   @state() private coord = "";
   @state() private source: MediaItem | null = null;
@@ -103,11 +103,11 @@ export class SceneEditor extends LitElement {
 
   /** Start from the scene as saved (or empty) each time the sheet opens. */
   private reset() {
-    const s = this.scene, known = new Set(this.rooms.map((r) => r.id));
+    const s = this.scene, known = new Set(this.speakers.map((r) => r.id));
     this.name = s?.name ?? "";
-    this.picks = (s?.rooms ?? []).filter((r) => known.has(r.room_id)).map((r) => ({ ...r }));
-    this.missing = (s?.rooms ?? []).filter((r) => !known.has(r.room_id)).map((r) => r.room_id);
-    this.coord = s?.coordinator_room_id ?? "";
+    this.picks = (s?.speakers ?? []).filter((r) => known.has(r.speaker_id)).map((r) => ({ ...r }));
+    this.missing = (s?.speakers ?? []).filter((r) => !known.has(r.speaker_id)).map((r) => r.speaker_id);
+    this.coord = s?.coordinator_speaker_id ?? "";
     this.source = s?.source ?? null;
     this.shuffle = s?.shuffle ?? false;
     this.repeat = s?.repeat ?? "off";
@@ -128,16 +128,16 @@ export class SceneEditor extends LitElement {
   private fire(name: string) { this.dispatchEvent(new CustomEvent(name, { bubbles: true, composed: true })); }
   private close = () => this.fire("close");
 
-  private toggle(r: Room, on: boolean) {
-    this.picks = on ? [...this.picks, { room_id: r.id, volume: r.volume }] : this.picks.filter((p) => p.room_id !== r.id);
+  private toggle(r: Speaker, on: boolean) {
+    this.picks = on ? [...this.picks, { speaker_id: r.id, volume: r.volume }] : this.picks.filter((p) => p.speaker_id !== r.id);
   }
 
   private setVolume(id: string, volume: number) {
-    this.picks = this.picks.map((p) => (p.room_id === id ? { ...p, volume } : p));
+    this.picks = this.picks.map((p) => (p.speaker_id === id ? { ...p, volume } : p));
   }
 
   private setEq(id: string, eq: EqChange | null) {
-    this.picks = this.picks.map((p) => p.room_id !== id ? p
+    this.picks = this.picks.map((p) => p.speaker_id !== id ? p
       : eq === null ? { ...p, bass: null, treble: null, loudness: null }
       : { ...p, bass: p.bass ?? 0, treble: p.treble ?? 0, loudness: p.loudness ?? true, ...eq });
   }
@@ -145,9 +145,9 @@ export class SceneEditor extends LitElement {
   private draft(): SceneDraft | null {
     const name = this.name.trim();
     if (!name || !this.picks.length) return null;
-    const coord = this.picks.some((p) => p.room_id === this.coord) ? this.coord : this.picks[0]!.room_id;
-    const rooms = this.picks.map((p) => ({ ...p, bass: p.bass ?? null, treble: p.treble ?? null, loudness: p.loudness ?? null }));
-    return { name, rooms, coordinator_room_id: coord, source: this.source, shuffle: this.shuffle, repeat: this.repeat,
+    const coord = this.picks.some((p) => p.speaker_id === this.coord) ? this.coord : this.picks[0]!.speaker_id;
+    const speakers = this.picks.map((p) => ({ ...p, bass: p.bass ?? null, treble: p.treble ?? null, loudness: p.loudness ?? null }));
+    return { name, speakers, coordinator_speaker_id: coord, source: this.source, shuffle: this.shuffle, repeat: this.repeat,
       crossfade: this.crossfade, sleep_timer_min: this.sleepMin };
   }
 
@@ -169,9 +169,9 @@ export class SceneEditor extends LitElement {
     if (id) void this.run((api) => api.deleteScene(id), "Couldn't delete the scene. Try again.");
   }
 
-  private roomRow(r: Room) {
-    const pick = this.picks.find((p) => p.room_id === r.id);
-    return html`<li class="room" data-room=${r.id}>
+  private speakerRow(r: Speaker) {
+    const pick = this.picks.find((p) => p.speaker_id === r.id);
+    return html`<li class="speaker" data-speaker=${r.id}>
       <label><input type="checkbox" .checked=${!!pick} @change=${(e: Event) => this.toggle(r, (e.target as HTMLInputElement).checked)} />
         <span class="n">${r.name}</span>${r.available ? nothing : html`<span class="s muted">offline</span>`}</label>
       ${pick ? html`<div class="vol">${icon("volume")}
@@ -203,7 +203,7 @@ export class SceneEditor extends LitElement {
     const saved = this.source && !all.some((m) => m.uri === this.source!.uri) ? [this.source] : [];
     return html`<h3>Plays</h3>
       <ul><li><button class="src" data-src-none aria-pressed=${this.source ? "false" : "true"} @click=${() => { this.source = null; }}>
-          <span class="t"><b>Nothing</b><span class="muted">Only rooms and volumes</span></span>
+          <span class="t"><b>Nothing</b><span class="muted">Only speakers and volumes</span></span>
           ${this.source ? nothing : html`<span class="tick">${icon("check")}</span>`}
         </button></li>
         ${[...saved, ...all].map((m) => this.sourceRow(m))}</ul>
@@ -213,7 +213,7 @@ export class SceneEditor extends LitElement {
 
   render() {
     const editing = !!this.scene;
-    const rooms = [...this.rooms].sort((a, b) => a.name.localeCompare(b.name));
+    const speakers = [...this.speakers].sort((a, b) => a.name.localeCompare(b.name));
     const repeatLabel = this.repeat === "off" ? "Repeat off" : this.repeat === "all" ? "Repeat all" : "Repeat one";
     const sleepChoices = this.sleepMin !== null && !SLEEP_PRESETS.includes(this.sleepMin)
       ? [...SLEEP_PRESETS, this.sleepMin].sort((a, b) => a - b) : SLEEP_PRESETS;
@@ -230,9 +230,9 @@ export class SceneEditor extends LitElement {
         <div class="body">
           <input class="name" name="name" type="text" placeholder="Scene name" aria-label="Scene name" autocomplete="off"
             enterkeyhint="done" .value=${this.name} @input=${(e: Event) => { this.name = (e.target as HTMLInputElement).value; }} />
-          <h3>Rooms</h3>
-          <ul>${rooms.map((r) => this.roomRow(r))}
-            ${this.missing.map(() => html`<li class="missing" data-missing><span class="n">Missing room</span>
+          <h3>Speakers</h3>
+          <ul>${speakers.map((r) => this.speakerRow(r))}
+            ${this.missing.map(() => html`<li class="missing" data-missing><span class="n">Missing speaker</span>
               <span class="s muted">Removed when you save</span></li>`)}</ul>
           ${this.sources()}
           <h3>Extras</h3>

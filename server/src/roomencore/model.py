@@ -1,4 +1,4 @@
-"""Household model: rooms, groups, tracks and queue items. Immutable snapshots."""
+"""Household model: speakers, groups, tracks and queue items. Immutable snapshots."""
 
 from __future__ import annotations
 
@@ -39,7 +39,7 @@ class MediaItem:
 
 
 @dataclass(frozen=True)
-class Room:
+class Speaker:
     id: str  # Sonos player uid (RINCON_...)
     name: str
     model: str
@@ -52,7 +52,7 @@ class Room:
     treble: int = 0
     loudness: bool = True
     eq_supported: bool = True
-    # Home theatre levels, -15..15; None when the room has no sub / no surround speakers.
+    # Home theatre levels, -15..15; None when the speaker has no sub / no surround speakers.
     sub_gain: int | None = None
     surround_tv: int | None = None
     surround_music: int | None = None
@@ -83,7 +83,7 @@ class Group:
 @dataclass(frozen=True)
 class HouseholdState:
     version: int
-    rooms: dict[str, Room]
+    speakers: dict[str, Speaker]
     groups: dict[str, Group]
 
 

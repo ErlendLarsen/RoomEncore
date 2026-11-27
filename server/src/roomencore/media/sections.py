@@ -31,28 +31,28 @@ def parse_sections(raw: str | None) -> list[str]:
 
 
 def _slim(item: dict) -> dict:
-    for k in ("played_at", "rooms", "score"):
+    for k in ("played_at", "speakers", "score"):
         item.pop(k, None)
     return item
 
 
-async def _favorites(st: Any, limit: int, room_id: str | None) -> list[dict]:
+async def _favorites(st: Any, limit: int, speaker_id: str | None) -> list[dict]:
     items = to_jsonable(await st.backend.get_favorites())
     return annotate_refs(items, st.registry.ref_for_uri)[:limit]
 
 
-async def _playlists(st: Any, limit: int, room_id: str | None) -> list[dict]:
+async def _playlists(st: Any, limit: int, speaker_id: str | None) -> list[dict]:
     items = to_jsonable(await st.backend.get_playlists())
     return annotate_refs(items, st.registry.ref_for_uri)[:limit]
 
 
-async def _recent(st: Any, limit: int, room_id: str | None) -> list[dict]:
-    return [_slim(p.to_item().to_json()) for p in st.history.recent(limit, room_id)]
+async def _recent(st: Any, limit: int, speaker_id: str | None) -> list[dict]:
+    return [_slim(p.to_item().to_json()) for p in st.history.recent(limit, speaker_id)]
 
 
-async def _suggestions(st: Any, limit: int, room_id: str | None) -> list[dict]:
+async def _suggestions(st: Any, limit: int, speaker_id: str | None) -> list[dict]:
     found = shelves.suggestions(st.history, st.settings_store, st.store, st.registry,
-                                time.time(), limit, room_id)
+                                time.time(), limit, speaker_id)
     return [_slim(s.play.to_item().to_json()) for s in found]
 
 
@@ -61,9 +61,9 @@ BUILDERS: dict[str, Builder] = {"favorites": _favorites, "playlists": _playlists
                                 "recent": _recent, "suggestions": _suggestions}
 
 
-async def _one(name: str, state: Any, limit: int, room_id: str | None) -> dict:
+async def _one(name: str, state: Any, limit: int, speaker_id: str | None) -> dict:
     try:
-        items = await asyncio.wait_for(BUILDERS[name](state, limit, room_id), TIMEOUT)
+        items = await asyncio.wait_for(BUILDERS[name](state, limit, speaker_id), TIMEOUT)
         return {"id": name, "title": TITLES[name], "items": items}
     except Exception as exc:  # noqa: BLE001 - one section failing must not fail the rest
         log.warning("media section %s failed: %s", name, type(exc).__name__)
@@ -71,5 +71,5 @@ async def _one(name: str, state: Any, limit: int, room_id: str | None) -> dict:
 
 
 async def build_sections(state: Any, names: list[str], limit: int,
-                         room_id: str | None) -> list[dict]:
-    return list(await asyncio.gather(*(_one(n, state, limit, room_id) for n in names)))
+                         speaker_id: str | None) -> list[dict]:
+    return list(await asyncio.gather(*(_one(n, state, limit, speaker_id) for n in names)))

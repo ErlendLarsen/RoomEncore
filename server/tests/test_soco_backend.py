@@ -75,13 +75,13 @@ async def test_subscription_failure_falls_back_to_polling():
     speaker = StubSpeaker("RINCON_A", "Living Room", "10.0.0.5")
     backend, store = await start([speaker])
     try:
-        assert store.snapshot().rooms["RINCON_A"].volume == 20
+        assert store.snapshot().speakers["RINCON_A"].volume == 20
         speaker.volume = 35
         for _ in range(10):
             await asyncio.sleep(0.05)
-            if store.snapshot().rooms["RINCON_A"].volume == 35:
+            if store.snapshot().speakers["RINCON_A"].volume == 35:
                 break
-        assert store.snapshot().rooms["RINCON_A"].volume == 35
+        assert store.snapshot().speakers["RINCON_A"].volume == 35
     finally:
         await backend.stop()
 
@@ -107,7 +107,7 @@ async def test_speaker_exception_maps_to_speaker_error_and_unavailable():
         speaker.fail = True
         with pytest.raises(SpeakerError):
             await backend.play("RINCON_A")
-        assert store.snapshot().rooms["RINCON_A"].available is False
+        assert store.snapshot().speakers["RINCON_A"].available is False
     finally:
         await backend.stop()
 
@@ -191,7 +191,7 @@ async def test_regroup_polls_topology_before_deciding():
         await backend.stop()
 
 
-async def test_dropping_the_coordinator_hands_the_music_to_the_room_left():
+async def test_dropping_the_coordinator_hands_the_music_to_the_speaker_left():
     # Bathroom leads Bathroom + Kitchen; untick Bathroom -> Kitchen keeps playing, Bathroom leaves.
     CachedTopologySpeaker.registry, CachedTopologySpeaker.topology = {}, {}
     CachedTopologySpeaker.pending = {}
@@ -234,7 +234,7 @@ async def test_refresh_tolerates_discovery_adding_speakers_mid_read():
     a.get_speaker_info = info_while_discovering
     try:
         await backend._refresh()
-        assert "A" in store.snapshot().rooms
+        assert "A" in store.snapshot().speakers
     finally:
         await backend.stop()
 
@@ -263,7 +263,7 @@ async def test_refresh_survives_member_whose_coordinator_is_unreachable():
     b.group = SimpleNamespace(coordinator=c, members={b, c})
     try:
         await backend._refresh()
-        assert store.snapshot().rooms["B"].available is True
+        assert store.snapshot().speakers["B"].available is True
     finally:
         await backend.stop()
 
@@ -323,7 +323,7 @@ async def test_refreshes_do_not_run_concurrently():
         await backend.stop()
 
 
-async def test_upnp_fault_does_not_mark_room_unavailable():
+async def test_upnp_fault_does_not_mark_speaker_unavailable():
     a = StubSpeaker("A", "Living Room", "10.0.0.5")
     backend, store = await start([a], poll=60)
 
@@ -334,7 +334,7 @@ async def test_upnp_fault_does_not_mark_room_unavailable():
     try:
         with pytest.raises(SpeakerError):
             await backend.play("A")
-        assert store.snapshot().rooms["A"].available is True
+        assert store.snapshot().speakers["A"].available is True
     finally:
         await backend.stop()
 
@@ -386,8 +386,8 @@ async def test_refresh_survives_speaker_with_no_coordinator_yet():
     a.group = None  # SoCo returns None when the speaker is missing from the topology
     try:
         await backend._refresh()
-        rooms = store.snapshot().rooms
-        assert rooms["A"].available is False and rooms["B"].available is False
+        speakers = store.snapshot().speakers
+        assert speakers["A"].available is False and speakers["B"].available is False
     finally:
         await backend.stop()
 
@@ -410,7 +410,7 @@ async def test_any_speaker_is_first_available_coordinator_or_none():
         assert backend.any_speaker() is a
         a.fail = True
         with pytest.raises(SpeakerError):
-            await backend.play("RINCON_A")  # marks the room unavailable
+            await backend.play("RINCON_A")  # marks the speaker unavailable
         assert backend.any_speaker() is None
     finally:
         await backend.stop()
@@ -652,20 +652,20 @@ async def test_set_sleep_timer_calls_soco():
         await backend.stop()
 
 
-async def test_set_room_eq_sets_only_given_values():
+async def test_set_speaker_eq_sets_only_given_values():
     a = SoundSpeaker("A", "Living Room", "10.0.0.5")
     backend, store = await start([a], poll=60)
     try:
-        await backend.set_room_eq("A", bass=4)
+        await backend.set_speaker_eq("A", bass=4)
         assert a.writes == [("bass", 4)]
-        assert store.snapshot().rooms["A"].bass == 4
-        await backend.set_room_eq("A", treble=-2, loudness=False)
-        room = store.snapshot().rooms["A"]
-        assert (room.bass, room.treble, room.loudness) == (4, -2, False)
+        assert store.snapshot().speakers["A"].bass == 4
+        await backend.set_speaker_eq("A", treble=-2, loudness=False)
+        speaker = store.snapshot().speakers["A"]
+        assert (speaker.bass, speaker.treble, speaker.loudness) == (4, -2, False)
         with pytest.raises(InvalidRequest):
-            await backend.set_room_eq("A", bass=11)
+            await backend.set_speaker_eq("A", bass=11)
         with pytest.raises(NotFound):
-            await backend.set_room_eq("nope", bass=1)
+            await backend.set_speaker_eq("nope", bass=1)
     finally:
         await backend.stop()
 
@@ -694,19 +694,19 @@ async def test_sub_and_surround_read_and_set():
     b = SoundSpeaker("B", "Kitchen", "10.0.0.6")
     backend, store = await start([a, b], poll=60)
     try:
-        room = store.snapshot().rooms["A"]
-        assert (room.sub_gain, room.surround_tv, room.surround_music) == (2, -3, 4)
-        kitchen = store.snapshot().rooms["B"]
+        speaker = store.snapshot().speakers["A"]
+        assert (speaker.sub_gain, speaker.surround_tv, speaker.surround_music) == (2, -3, 4)
+        kitchen = store.snapshot().speakers["B"]
         assert (kitchen.sub_gain, kitchen.surround_tv, kitchen.surround_music) == (None, None, None)
         a.writes.clear()
-        await backend.set_room_eq("A", sub_gain=-6, surround_music=10)
+        await backend.set_speaker_eq("A", sub_gain=-6, surround_music=10)
         assert a.writes == [("sub_gain", -6), ("surround_volume_music", 10)]
-        room = store.snapshot().rooms["A"]
-        assert (room.sub_gain, room.surround_tv, room.surround_music) == (-6, -3, 10)
+        speaker = store.snapshot().speakers["A"]
+        assert (speaker.sub_gain, speaker.surround_tv, speaker.surround_music) == (-6, -3, 10)
         with pytest.raises(InvalidRequest):
-            await backend.set_room_eq("B", sub_gain=1)
+            await backend.set_speaker_eq("B", sub_gain=1)
         with pytest.raises(InvalidRequest):
-            await backend.set_room_eq("A", surround_tv=16)
+            await backend.set_speaker_eq("A", surround_tv=16)
     finally:
         await backend.stop()
 
@@ -716,8 +716,8 @@ async def test_soundbar_without_rears_has_no_surround_levels():
     a._ht_sat_chan_map = "RINCON_A:LF,RF;RINCON_S:SW"
     backend, store = await start([a], poll=60)
     try:
-        room = store.snapshot().rooms["A"]
-        assert (room.sub_gain, room.surround_tv, room.surround_music) == (2, None, None)
+        speaker = store.snapshot().speakers["A"]
+        assert (speaker.sub_gain, speaker.surround_tv, speaker.surround_music) == (2, None, None)
     finally:
         await backend.stop()
 
@@ -730,8 +730,9 @@ async def test_sound_cache_merges_into_state():
     try:
         await asyncio.to_thread(backend._read_sound)
         await backend._refresh()
-        room, group = store.snapshot().rooms["A"], store.snapshot().groups["A"]
-        assert (room.bass, room.treble, room.loudness, room.eq_supported) == (3, -4, False, True)
+        speaker, group = store.snapshot().speakers["A"], store.snapshot().groups["A"]
+        assert (speaker.bass, speaker.treble, speaker.loudness,
+                speaker.eq_supported) == (3, -4, False, True)
         assert group.crossfade is True and group.sleep_timer_s == 600
         assert group.sleep_timer_at is not None
     finally:
@@ -751,14 +752,14 @@ async def test_event_refresh_reads_no_sound_settings():
         await backend.stop()
 
 
-async def test_eq_unsupported_marks_room():
+async def test_eq_unsupported_marks_speaker():
     a = SoundSpeaker("A", "Living Room", "10.0.0.5")
     a.read_error = SoCoUPnPException("bad", "401", "<xml/>")
     backend, store = await start([a], poll=60)
     try:
-        assert store.snapshot().rooms["A"].eq_supported is False
+        assert store.snapshot().speakers["A"].eq_supported is False
         with pytest.raises(InvalidRequest):
-            await backend.set_room_eq("A", bass=1)
+            await backend.set_speaker_eq("A", bass=1)
         assert a.writes == []
     finally:
         await backend.stop()
@@ -797,34 +798,34 @@ async def test_transient_upnp_error_does_not_mark_eq_unsupported():
     a.read_error = SoCoUPnPException("busy", "501", "<xml/>")
     backend, store = await start([a], poll=60)
     try:
-        assert store.snapshot().rooms["A"].eq_supported is True
+        assert store.snapshot().speakers["A"].eq_supported is True
     finally:
         await backend.stop()
 
 
-async def test_unsupported_room_is_retried_on_rediscovery():
+async def test_unsupported_speaker_is_retried_on_rediscovery():
     a = SoundSpeaker("A", "Living Room", "10.0.0.5")
     a.read_error = SoCoUPnPException("bad", "401", "<xml/>")
     backend, store = await start([a], poll=60)
     try:
-        assert store.snapshot().rooms["A"].eq_supported is False
+        assert store.snapshot().speakers["A"].eq_supported is False
         a.read_error = None
         a._vals["bass"] = 5
         await backend._discover_speakers()
-        room = store.snapshot().rooms["A"]
-        assert room.eq_supported is True and room.bass == 5
+        speaker = store.snapshot().speakers["A"]
+        assert speaker.eq_supported is True and speaker.bass == 5
     finally:
         await backend.stop()
 
 
-async def test_bad_sound_read_does_not_abort_discovery_or_other_rooms():
+async def test_bad_sound_read_does_not_abort_discovery_or_other_speakers():
     a = SoundSpeaker("A", "Living Room", "10.0.0.5")
     b = SoundSpeaker("B", "Kitchen", "10.0.0.6")
     a.read_error = ValueError("garbage")
     b._vals["bass"] = 7
     backend, store = await start([a, b], poll=60)
     try:
-        assert store.snapshot().rooms["B"].bass == 7
+        assert store.snapshot().speakers["B"].bass == 7
     finally:
         await backend.stop()
 
@@ -867,7 +868,7 @@ async def test_tv_format_read_failure_is_unknown_not_unavailable():
     try:
         state = store.snapshot()
         assert state.groups["A"].audio_format is None
-        assert state.rooms["A"].available is True
+        assert state.speakers["A"].available is True
     finally:
         await backend.stop()
 

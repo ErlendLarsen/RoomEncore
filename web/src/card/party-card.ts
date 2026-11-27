@@ -10,7 +10,7 @@ const STYLE = html`<style>
   .party { padding: 16px; color: var(--primary-text-color, var(--fg)); background: var(--ha-card-background, transparent);
     border-radius: var(--ha-card-border-radius, 12px); }
   h2 { margin: 0 0 8px; font-size: 18px; font-weight: 600; }
-  .muted, .room, .link { color: var(--secondary-text-color, var(--fg-2)); font-size: 14px; }
+  .muted, .speaker, .link { color: var(--secondary-text-color, var(--fg-2)); font-size: 14px; }
   .qr { color: #000; background: #fff; border-radius: 12px; padding: 8px; width: min(100%, 240px); margin: 12px auto;
     box-sizing: border-box; }
   .qr svg { display: block; width: 100%; height: auto; }
@@ -36,7 +36,7 @@ function errorText(e: unknown, what: string): string {
 }
 
 /** `custom:roomencore-party`: the running party's QR code and link, with pending requests to approve or reject;
- *  with no party, a button that starts one in the first room with the first service that can search. */
+ *  with no party, a button that starts one in the first speaker with the first service that can search. */
 export class RoomEncorePartyCard extends RoomEncoreCardBase {
   private party: HostParty | null = null;
   private error = "";      // the last action's failure
@@ -53,7 +53,7 @@ export class RoomEncorePartyCard extends RoomEncoreCardBase {
   setConfig(config: CardConfig) {
     if (!config || typeof config !== "object") throw new Error("Invalid configuration");
     if (config.title !== undefined && typeof config.title !== "string") throw new Error("title must be a string");
-    super.setConfig({ type: config.type, title: config.title, entry_id: config.entry_id }); // the room comes from the party
+    super.setConfig({ type: config.type, title: config.title, entry_id: config.entry_id }); // the speaker comes from the party
   }
 
   disconnectedCallback() {
@@ -110,7 +110,7 @@ export class RoomEncorePartyCard extends RoomEncoreCardBase {
   private startParty() {
     return this.act("start a party", async (s) => {
       const group_id = Object.keys(this.state?.groups ?? {})[0];
-      if (!group_id) throw new Error("No room to start a party in.");
+      if (!group_id) throw new Error("No speaker to start a party in.");
       const providers = await s.api.providers();
       const service = providers.find((p) => p.status !== "not_connected" && p.capabilities.includes("search"))?.id;
       if (!service) throw new Error("Connect a music service that can search first.");
@@ -140,9 +140,9 @@ export class RoomEncorePartyCard extends RoomEncoreCardBase {
       body = html`<div class="note">No party running. Start one and guests can add songs from their phones.</div>
         <button class="start" ?disabled=${this.busy} @click=${() => this.startParty()}>Start party</button>`;
     } else {
-      const room = this.state?.groups[p.group_id]?.name ?? "A room that is gone";
+      const speaker = this.state?.groups[p.group_id]?.name ?? "A speaker that is gone";
       const pending = p.requests.filter((r) => r.status === "pending").sort((a, b) => a.id - b.id);
-      body = html`<div class="room">Playing in ${room}</div>
+      body = html`<div class="speaker">Playing in ${speaker}</div>
         <div class="qr" aria-label="QR code for the party link">${unsafeSVG(qrSvg(p.join_url))}</div>
         <div class="link">${p.join_url}</div>
         ${pending.length

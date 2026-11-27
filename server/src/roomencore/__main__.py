@@ -1,4 +1,4 @@
-"""Run the server: python -m roomencore. ROOMENCORE_FAKE=1 uses three demo rooms."""
+"""Run the server: python -m roomencore. ROOMENCORE_FAKE=1 uses three demo speakers."""
 
 import asyncio
 import logging

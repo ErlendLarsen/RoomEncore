@@ -6,8 +6,8 @@ import { parts, shared } from "../shared";
 import { cover } from "./bits";
 
 /** Sheet listing every group. One tap selects it. */
-@customElement("re-room-switcher")
-export class RoomSwitcher extends LitElement {
+@customElement("re-speaker-switcher")
+export class SpeakerSwitcher extends LitElement {
   static styles = [shared, parts, css`
     :host([house]) * { scrollbar-width: none; }
     :host([house]) *::-webkit-scrollbar { display: none; }
@@ -39,12 +39,12 @@ export class RoomSwitcher extends LitElement {
   render() {
     return html`<div class="sheet" ?open=${this.open} ?inert=${!this.open}>
       <div class="scrim" @click=${() => this.emit("close")}></div>
-      <div class="panel glass" role="dialog" aria-modal="true" aria-label="Choose room"
+      <div class="panel glass" role="dialog" aria-modal="true" aria-label="Choose speaker"
         @keydown=${(e: KeyboardEvent) => e.key === "Escape" && this.emit("close")}>
         <div class="grip"></div>
         <div style="display:flex;justify-content:space-between;align-items:center">
-          <h2 style="margin:0">Rooms</h2>
-          <button class="grp" @click=${() => this.emit("group")}>${icon("link")}Group rooms</button></div>
+          <h2 style="margin:0">Speakers</h2>
+          <button class="grp" @click=${() => this.emit("group")}>${icon("link")}Group speakers</button></div>
         <ul>${this.groups.map((g) => html`<li><button aria-current=${g.id === this.selected ? "true" : "false"}
             @click=${() => this.emit("select", g.id)}>
           ${cover(g.track)}

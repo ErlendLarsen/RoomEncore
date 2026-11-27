@@ -12,12 +12,12 @@ function group(id: string, members: string[], extra: Partial<Group> = {}): Group
   };
 }
 function household(groups: Group[], version = 1): HouseholdState {
-  const rooms: HouseholdState["rooms"] = {};
+  const speakers: HouseholdState["speakers"] = {};
   for (const g of groups) for (const m of g.member_ids) {
-    rooms[m] = { id: m, name: m, model: "", ip: "", available: true, volume: 20, muted: false,
+    speakers[m] = { id: m, name: m, model: "", ip: "", available: true, volume: 20, muted: false,
                  group_id: g.id, bass: 0, treble: 0, loudness: true, eq_supported: true };
   }
-  return { version, rooms, groups: Object.fromEntries(groups.map((g) => [g.id, g])) };
+  return { version, speakers, groups: Object.fromEntries(groups.map((g) => [g.id, g])) };
 }
 
 function setup(initial = household([group("A", ["A"]), group("B", ["B"])])) {
@@ -86,7 +86,7 @@ describe("HouseholdStore", () => {
     expect(vol(store.state)).toBe(60);
   });
 
-  it("follows the selected room when its group disappears", async () => {
+  it("follows the selected speaker when its group disappears", async () => {
     const { store, push } = setup(); await store.start();
     store.select("A");
     push({ type: "state", state: household([group("B", ["B", "A"])], 2) });

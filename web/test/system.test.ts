@@ -19,13 +19,13 @@ describe("<re-system>", () => {
   it("groups appear in order", async () => {
     const el = await mount();
     const heads = [...el.shadowRoot!.querySelectorAll("re-row-group")].map((g) => (g as unknown as { heading: string }).heading);
-    expect(heads).toEqual(["Rooms", "Music", "Automation", "Phones", "App"]);
+    expect(heads).toEqual(["Speakers", "Music", "Automation", "Phones", "App"]);
   });
 
-  it("rooms row shows the count and opens the group sheet", async () => {
+  it("speakers row shows the count and opens the group sheet", async () => {
     const el = await mount();
     const r = row(el, "group")!;
-    expect(r.value).toBe("2 rooms");
+    expect(r.value).toBe("2 speakers");
     const seen: string[] = [];
     el.addEventListener("open-sheet", (e) => seen.push((e as CustomEvent<string>).detail));
     (r.shadowRoot!.querySelector("button") as HTMLElement).click();
@@ -44,12 +44,12 @@ describe("<re-system>", () => {
 
   it("loading state", async () => {
     const el = await mount({ state: null });
-    expect(row(el, "group")!.value).toBe("Loading rooms…");
+    expect(row(el, "group")!.value).toBe("Loading speakers…");
     expect(rows(el).length).toBe(6);
   });
 
   it("no speakers", async () => {
-    const el = await mount({ state: { version: 1, rooms: {}, groups: {} } });
+    const el = await mount({ state: { version: 1, speakers: {}, groups: {} } });
     expect(row(el, "group")!.value).toBe("No speakers found yet.");
   });
 

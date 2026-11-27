@@ -24,7 +24,7 @@ def _minutes(dt: datetime) -> int:
 
 
 def suggest(plays: Iterable[Play], now: float, tz: tzinfo, limit: int,
-            room_id: str | None = None,
+            speaker_id: str | None = None,
             exclude_refs: Collection[str] = ()) -> list[Suggestion]:
     local_now = datetime.fromtimestamp(now, tz)
     now_min = _minutes(local_now)
@@ -35,7 +35,7 @@ def suggest(plays: Iterable[Play], now: float, tz: tzinfo, limit: int,
     for p in plays:
         if not (now - WINDOW_S <= p.at <= now):
             continue
-        if room_id is not None and room_id not in p.rooms:
+        if speaker_id is not None and speaker_id not in p.speakers:
             continue
         lt = datetime.fromtimestamp(p.at, tz)
         d = abs(_minutes(lt) - now_min)

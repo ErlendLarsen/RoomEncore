@@ -99,12 +99,12 @@ async function card(config: Record<string, unknown>, f: ReturnType<typeof fakeHa
 }
 
 describe("<roomencore-panel> in the House dashboard", () => {
-  it("runs the app in House mode, and showRoom picks that room's group", async () => {
+  it("runs the app in House mode, and showSpeaker picks that speaker's group", async () => {
     const f = fakeHass();
     const { el, app } = await card({ type: "custom:roomencore-panel" }, f);
     expect(app.house).toBe(true);
-    const show = vi.spyOn(app, "showRoom");
-    el.showRoom("Kitchen");
+    const show = vi.spyOn(app, "showSpeaker");
+    el.showSpeaker("Kitchen");
     expect(show).toHaveBeenCalledWith("Kitchen");
   });
 

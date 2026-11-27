@@ -25,7 +25,7 @@ search:
 
 get_queue:
   fields:
-    entity_id: &room
+    entity_id: &speaker
       required: true
       selector:
         entity:
@@ -82,7 +82,7 @@ get_favorites:
 
 play:
   fields:
-    entity_id: *room
+    entity_id: *speaker
     item: &item
       example: '{"ref": "sonos:fav:3"} or {"uri": "x-sonosapi-radio:...", "metadata": "<DIDL-Lite ...>"}'
       selector:
@@ -98,7 +98,7 @@ play:
 
 enqueue:
   fields:
-    entity_id: *room
+    entity_id: *speaker
     item: *item
     uri: *uri
     metadata: *metadata
@@ -173,7 +173,7 @@ set_automation_enabled:
 
 set_sleep_timer:
   fields:
-    entity_id: *room
+    entity_id: *speaker
     minutes:
       required: true
       example: 30
@@ -187,7 +187,7 @@ set_sleep_timer:
 
 set_crossfade:
   fields:
-    entity_id: *room
+    entity_id: *speaker
     enabled:
       required: true
       selector:
@@ -196,7 +196,7 @@ set_crossfade:
 
 set_eq:
   fields:
-    entity_id: *room
+    entity_id: *speaker
     bass:
       example: 2
       selector:

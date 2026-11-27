@@ -50,7 +50,7 @@ async def loaded(hass: HomeAssistant, fake_server: FakeServer):
     fake_server.reply("POST", "/api/v1/scenes/{s}/play", 202, {"accepted": True})
     fake_server.reply("POST", "/api/v1/groups/{g}/crossfade", 204)
     fake_server.reply("POST", "/api/v1/groups/{g}/sleep-timer", 204)
-    fake_server.reply("POST", "/api/v1/rooms/{r}/eq", 204)
+    fake_server.reply("POST", "/api/v1/speakers/{r}/eq", 204)
     entry = await setup(hass, fake_server)
     yield entry
     await hass.config_entries.async_unload(entry.entry_id)
@@ -90,7 +90,7 @@ async def test_library_lists(hass: HomeAssistant, loaded) -> None:
     assert await act(hass, "get_favorites", True) == {"items": [ITEM]}
 
 
-async def test_get_queue_resolves_the_rooms_group(hass: HomeAssistant,
+async def test_get_queue_resolves_the_speakers_group(hass: HomeAssistant,
                                                   fake_server: FakeServer, loaded) -> None:
     # Kitchen (RINCON_B) is a member of RINCON_A's group.
     assert await act(hass, "get_queue", True, entity_id=KITCHEN) == QUEUE
@@ -103,7 +103,7 @@ async def test_history_lists(hass: HomeAssistant, fake_server: FakeServer, loade
                              service: str, path: str) -> None:
     assert await act(hass, service, True) == HISTORY
     assert await act(hass, service, True, entity_id=KITCHEN, limit=3) == HISTORY
-    assert got(fake_server, path) == [f"{path}?limit=10", f"{path}?limit=3&room_id=RINCON_B"]
+    assert got(fake_server, path) == [f"{path}?limit=10", f"{path}?limit=3&speaker_id=RINCON_B"]
     with pytest.raises(vol.Invalid):
         await act(hass, service, True, limit=0)
     with pytest.raises(vol.Invalid):
@@ -138,8 +138,8 @@ async def test_play_scene_by_id(hass: HomeAssistant, fake_server: FakeServer, lo
 async def test_play_scene_by_entity(hass: HomeAssistant, fake_server: FakeServer) -> None:
     fake_server.state = household()
     fake_server.reply("GET", "/api/v1/scenes", 200, [
-        {"id": "evening-jazz", "name": "Evening Jazz", "rooms": [], "source": None,
-         "coordinator_room_id": "RINCON_A", "shuffle": False, "repeat": "off"}])
+        {"id": "evening-jazz", "name": "Evening Jazz", "speakers": [], "source": None,
+         "coordinator_speaker_id": "RINCON_A", "shuffle": False, "repeat": "off"}])
     fake_server.reply("POST", "/api/v1/scenes/{s}/play", 202, {"accepted": True})
     entry = await setup(hass, fake_server)
     await act(hass, "play_scene", entity_id="scene.roomencore_evening_jazz")
@@ -193,14 +193,14 @@ async def test_set_crossfade_targets_the_group(hass: HomeAssistant, fake_server:
     assert sent(fake_server) == [("POST", path, {"on": True}), ("POST", path, {"on": False})]
 
 
-async def test_set_eq_targets_the_room_with_only_given_keys(hass: HomeAssistant,
+async def test_set_eq_targets_the_speaker_with_only_given_keys(hass: HomeAssistant,
                                                             fake_server: FakeServer,
                                                             loaded) -> None:
     await act(hass, "set_eq", entity_id=KITCHEN, bass=-3)
     await act(hass, "set_eq", entity_id=LIVING, bass=2, treble=10, loudness=False)
     assert sent(fake_server) == [
-        ("POST", "/api/v1/rooms/RINCON_B/eq", {"bass": -3}),
-        ("POST", "/api/v1/rooms/RINCON_A/eq", {"bass": 2, "treble": 10, "loudness": False}),
+        ("POST", "/api/v1/speakers/RINCON_B/eq", {"bass": -3}),
+        ("POST", "/api/v1/speakers/RINCON_A/eq", {"bass": 2, "treble": 10, "loudness": False}),
     ]
 
 
@@ -279,11 +279,11 @@ async def test_get_media_adds_cover(hass: HomeAssistant, fake_server: FakeServer
         "/api/v1/media?sections=favorites%2Crecent&limit=5"]
 
 
-async def test_get_media_entity_maps_room(hass: HomeAssistant, fake_server: FakeServer,
+async def test_get_media_entity_maps_speaker(hass: HomeAssistant, fake_server: FakeServer,
                                           loaded) -> None:
     fake_server.reply("GET", "/api/v1/media", 200, {"sections": []})
     await act(hass, "get_media", True, entity_id=KITCHEN)
-    assert got(fake_server, "/api/v1/media") == ["/api/v1/media?room_id=RINCON_B"]
+    assert got(fake_server, "/api/v1/media") == ["/api/v1/media?speaker_id=RINCON_B"]
 
 
 async def test_get_media_rejects_unknown_section(hass: HomeAssistant, loaded) -> None:

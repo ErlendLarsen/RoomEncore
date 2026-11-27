@@ -1,5 +1,5 @@
 import type {
-  EnqueueMode, HouseholdState, MediaItem, MediaListSection, MusicService, QueuePage, Repeat, RoomEq, Scene, SceneDraft,
+  EnqueueMode, HouseholdState, MediaItem, MediaListSection, MusicService, QueuePage, Repeat, SpeakerEq, Scene, SceneDraft,
   SearchSection,
 } from "./types";
 import type {
@@ -18,10 +18,10 @@ export class ApiError extends Error {
 
 const enc = encodeURIComponent;
 
-function listQuery(o: { limit?: number; roomId?: string }): string {
+function listQuery(o: { limit?: number; speakerId?: string }): string {
   const p = new URLSearchParams();
   if (o.limit !== undefined) p.set("limit", String(o.limit));
-  if (o.roomId !== undefined) p.set("room_id", o.roomId);
+  if (o.speakerId !== undefined) p.set("speaker_id", o.speakerId);
   const q = p.toString();
   return q ? `?${q}` : "";
 }
@@ -76,20 +76,20 @@ export class ApiClient {
   setSleepTimer(g: string, minutes: number | null) {
     return this.req<void>("POST", `/groups/${enc(g)}/sleep-timer`, { minutes });
   }
-  setRoomEq(r: string, eq: RoomEq) {
-    return this.req<void>("POST", `/rooms/${enc(r)}/eq`, eq);
+  setSpeakerEq(r: string, eq: SpeakerEq) {
+    return this.req<void>("POST", `/speakers/${enc(r)}/eq`, eq);
   }
-  setRoomVolume(r: string, volume: number) {
-    return this.req<void>("POST", `/rooms/${enc(r)}/volume`, { volume });
+  setSpeakerVolume(r: string, volume: number) {
+    return this.req<void>("POST", `/speakers/${enc(r)}/volume`, { volume });
   }
-  setRoomMute(r: string, muted: boolean) {
-    return this.req<void>("POST", `/rooms/${enc(r)}/mute`, { muted });
+  setSpeakerMute(r: string, muted: boolean) {
+    return this.req<void>("POST", `/speakers/${enc(r)}/mute`, { muted });
   }
   async regroup(coordinator_id: string, member_ids: string[]): Promise<string> {
     const r = await this.req<{ group_id: string }>("PUT", "/groups", { coordinator_id, member_ids });
     return r.group_id;
   }
-  ungroup(r: string) { return this.req<void>("POST", `/rooms/${enc(r)}/ungroup`); }
+  ungroup(r: string) { return this.req<void>("POST", `/speakers/${enc(r)}/ungroup`); }
 
   getQueue(g: string, offset = 0, limit = 100) {
     return this.req<QueuePage>("GET", `/groups/${enc(g)}/queue?offset=${offset}&limit=${limit}`);
@@ -129,10 +129,10 @@ export class ApiClient {
   async favorites(): Promise<MediaItem[]> {
     return (await this.req<{ items: MediaItem[] }>("GET", "/library/favorites")).items;
   }
-  /** Dashboard lists (favourites, playlists, recent, suggestions); `roomId` narrows recent and suggestions. */
-  async media(sections: string[], limit: number, roomId?: string): Promise<MediaListSection[]> {
+  /** Dashboard lists (favourites, playlists, recent, suggestions); `speakerId` narrows recent and suggestions. */
+  async media(sections: string[], limit: number, speakerId?: string): Promise<MediaListSection[]> {
     const p = new URLSearchParams({ sections: sections.join(","), limit: String(limit) });
-    if (roomId) p.set("room_id", roomId);
+    if (speakerId) p.set("speaker_id", speakerId);
     return (await this.req<{ sections: MediaListSection[] }>("GET", `/media?${p}`)).sections;
   }
   async playlists(): Promise<MediaItem[]> {
@@ -160,10 +160,10 @@ export class ApiClient {
   setHomeLayout(sections: HomeSection[]) { return this.req<HomeLayout>("PUT", "/settings/home", { sections }); }
   resetHomeLayout() { return this.req<HomeLayout>("DELETE", "/settings/home"); }
   clearHistory() { return this.req<void>("DELETE", "/history"); }
-  recent(opts: { limit?: number; roomId?: string } = {}) {
+  recent(opts: { limit?: number; speakerId?: string } = {}) {
     return this.req<{ items: HistoryItem[] }>("GET", `/history/recent${listQuery(opts)}`);
   }
-  suggestions(opts: { limit?: number; roomId?: string } = {}) {
+  suggestions(opts: { limit?: number; speakerId?: string } = {}) {
     return this.req<{ items: SuggestedItem[] }>("GET", `/suggestions${listQuery(opts)}`);
   }
   timezones() { return this.req<string[]>("GET", "/settings/timezones"); }

@@ -11,7 +11,7 @@ log = logging.getLogger(__name__)
 
 def read_audio_format(coord: Any, info: dict[str, Any]) -> AudioFormat | None:
     """On the TV input ask the soundbar; otherwise use the track info already read.
-    A failed read is unknown (None), never an unavailable room."""
+    A failed read is unknown (None), never an unavailable speaker."""
     uri = info.get("uri")
     if not is_tv_uri(uri):
         return for_track(uri, info.get("metadata"))

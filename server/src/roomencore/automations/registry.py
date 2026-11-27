@@ -13,7 +13,7 @@ from typing import Any, Literal
 from roomencore.errors import InvalidRequest
 
 Kind = Literal["triggers", "conditions", "actions"]
-FieldKind = Literal["room", "rooms", "scene", "playlist", "time", "weekdays", "number",
+FieldKind = Literal["speaker", "speakers", "scene", "playlist", "time", "weekdays", "number",
                     "enum", "text", "automation", "source", "bool"]
 
 _TIME = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
@@ -32,12 +32,12 @@ class Field:
     def check(self, value: Any) -> None:
         where = f"field {self.name}"
         ok = {
-            "room": lambda v: isinstance(v, str) and v != "",
+            "speaker": lambda v: isinstance(v, str) and v != "",
             "scene": lambda v: isinstance(v, str) and v != "",
             "playlist": lambda v: isinstance(v, str) and v != "",
             "automation": lambda v: isinstance(v, str) and v != "",
             "text": lambda v: isinstance(v, str),
-            "rooms": lambda v: isinstance(v, list) and all(isinstance(r, str) and r for r in v),
+            "speakers": lambda v: isinstance(v, list) and all(isinstance(r, str) and r for r in v),
             "time": lambda v: isinstance(v, str) and bool(_TIME.match(v)),
             "weekdays": lambda v: isinstance(v, list)
             and all(isinstance(d, int) and 0 <= d <= 6 for d in v),

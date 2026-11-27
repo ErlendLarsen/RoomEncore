@@ -11,11 +11,11 @@ The integration talks to one RoomEncore server per config entry: REST with the s
 
 ## Entities
 
-### `media_player.roomencore_<room>`
+### `media_player.roomencore_<speaker>`
 
-One per room, named after the room (`media_player.roomencore_living_room`, `media_player.roomencore_kitchen`). These ids are separate from the core Sonos integration's, so both can run together. The device is the room (identifier `("roomencore", room_id)`, manufacturer "Sonos", model from the speaker). Updates are pushed (about 1 s). The entity is `unavailable` when the server is unreachable or the room is offline.
+One per speaker, named after the speaker (`media_player.roomencore_living_room`, `media_player.roomencore_kitchen`). These ids are separate from the core Sonos integration's, so both can run together. The device is the speaker (identifier `("roomencore", speaker_id)`, manufacturer "Sonos", model from the speaker). Updates are pushed (about 1 s). The entity is `unavailable` when the server is unreachable or the speaker is offline.
 
-A room's transport controls its whole group, as in the Sonos app. Volume and mute are per room.
+A speaker's transport controls its whole group, as in the Sonos app. Volume and mute are per speaker.
 
 | State | Meaning |
 |---|---|
@@ -27,12 +27,12 @@ Attributes (Kitchen is in the Living Room's group; example from `test_media_play
 
 | Attribute | Example | Notes |
 |---|---|---|
-| `volume_level` | `0.25` | room volume 0-100 divided by 100 |
+| `volume_level` | `0.25` | speaker volume 0-100 divided by 100 |
 | `is_volume_muted` | `false` | |
 | `media_title` / `media_artist` / `media_album_name` | `Song` / `Band` / `Record` | from the group's current track |
 | `media_duration`, `media_position` | `200`, `12` | seconds |
 | `entity_picture` | | track art; speaker art goes through HA's image proxy |
-| `group_members` | `["media_player.roomencore_living_room", "media_player.roomencore_kitchen"]` | room entities in the group |
+| `group_members` | `["media_player.roomencore_living_room", "media_player.roomencore_kitchen"]` | speaker entities in the group |
 | `shuffle` | `false` | |
 | `repeat` | `off` | `off`, `all` or `one` |
 | `audio_format` | `["Dolby Atmos"]` | the group's format badges (`Dolby Atmos`, `Dolby Digital`, `Multichannel PCM`, `Stereo PCM`, `Lossless`, `Hi-Res`); `[]` when the format is known but has no badge; `null` when unknown. The full object is `audio_format` in [`GET /state`](api.md#get-apiv1state). |
@@ -45,7 +45,7 @@ Use HA's own `media_player.volume_set`, `media_player.join` and `media_player.un
 
 ### `scene.roomencore_<scene>`
 
-One per server scene, named after the scene id slug (`scene.roomencore_evening_jazz` for scene id `evening-jazz`, name "Evening Jazz"). Activating it plays the scene (`POST /scenes/{id}/play`). Scenes are created and edited in the web app, and entities appear or disappear when the server announces `scenes_changed`. Playing a scene does not stop rooms that are not in it. Scene entities are `unavailable` when the server is down.
+One per server scene, named after the scene id slug (`scene.roomencore_evening_jazz` for scene id `evening-jazz`, name "Evening Jazz"). Activating it plays the scene (`POST /scenes/{id}/play`). Scenes are created and edited in the web app, and entities appear or disappear when the server announces `scenes_changed`. Playing a scene does not stop speakers that are not in it. Scene entities are `unavailable` when the server is down.
 
 ### `switch.roomencore_<automation>` and `button.roomencore_run_<automation>`
 
@@ -55,7 +55,7 @@ One pair per server automation, named after the automation id slug. The switch t
 
 On means a party is running ([Party guide](guides/party.md)). It reads `GET /party` at setup, on every `party_changed` event and each time the link to the server comes back; it is `unknown` until the first read works and `unavailable` while the server is down.
 
-- **Turn on** starts a party with `PUT /party`. It reuses the last party's settings (`group_id`, `service`, `approval`, `max_waiting`, `max_total`), which it keeps across Home Assistant restarts. With none saved, it uses the first room and the first music service that is connected and can search, with the server's defaults (approval on, 3 songs waiting, no total cap). When the saved room no longer exists (rooms were regrouped), it uses the first room. With no room or no searchable service, the action fails with an error and nothing is sent. Turning it on while a party runs applies those settings to it; guests stay.
+- **Turn on** starts a party with `PUT /party`. It reuses the last party's settings (`group_id`, `service`, `approval`, `max_waiting`, `max_total`), which it keeps across Home Assistant restarts. With none saved, it uses the first speaker and the first music service that is connected and can search, with the server's defaults (approval on, 3 songs waiting, no total cap). When the saved speaker no longer exists (speakers were regrouped), it uses the first speaker. With no speaker or no searchable service, the action fails with an error and nothing is sent. Turning it on while a party runs applies those settings to it; guests stay.
 - **Turn off** ends the party with `DELETE /party` (guests and requests are forgotten).
 
 | Attribute | Type | Meaning |
@@ -93,8 +93,8 @@ Server messages are fired on HA's event bus as `roomencore_<type>` with `config_
 | Event | Data |
 |---|---|
 | `roomencore_automation_ran` | `id`, `name`, `trigger`, `ok`, `error` |
-| `roomencore_source_changed` | `group_id`, `room_ids`, `kind` (`tv`, `line_in`, `radio`, `service`), `prev` |
-| `roomencore_track_changed` | `group_id`, `room_ids`, `title`, `artist`, `album` |
+| `roomencore_source_changed` | `group_id`, `speaker_ids`, `kind` (`tv`, `line_in`, `radio`, `service`), `prev` |
+| `roomencore_track_changed` | `group_id`, `speaker_ids`, `title`, `artist`, `album` |
 | `roomencore_playlist_changed` | `ref`: a playlist was edited (items added, moved or removed) |
 
 ## Blueprints
@@ -115,7 +115,7 @@ To install by hand, copy `blueprints/automation/roomencore/presence_away_mode.ya
 
 Recipe:
 
-1. In the RoomEncore web app, make a "Leaving" automation, for example ungroup all rooms or stop playback.
+1. In the RoomEncore web app, make a "Leaving" automation, for example ungroup all speakers or stop playback.
 2. Make a "Welcome home" automation, for example play a scene in the kitchen.
 3. Create an automation from the blueprint and pick their `button.roomencore_run_*` entities as `leave_automation` and `arrive_automation`.
 
@@ -144,12 +144,12 @@ Call with `return_response`.
 | Action | Fields | Response |
 |---|---|---|
 | `roomencore.search` | `query` (required), `kinds` (list of `track`, `album`, `playlist`, `favorite`, `station`), `limit` (1-50), `config_entry_id` | `{"sections": [{"kind": "track", "items": [<item>]}]}` |
-| `roomencore.get_queue` | `entity_id` (required, a room) | `{"items": [{"position": 0, "track": {"title": "Song"}}], "total": 1, "queue_version": 3}` |
+| `roomencore.get_queue` | `entity_id` (required, a speaker) | `{"items": [{"position": 0, "track": {"title": "Song"}}], "total": 1, "queue_version": 3}` |
 | `roomencore.get_playlists` | `config_entry_id` | `{"items": [<item>]}` |
 | `roomencore.get_favorites` | `config_entry_id` | `{"items": [<item>]}` |
 | `roomencore.get_media` | `entity_id`, `sections`, `limit` (1-50), `config_entry_id` | `{"sections": [{"id", "title", "items": [<media item with cover>]}]}`; see [Media lists for dashboards](#media-lists-for-dashboards) |
 
-`search` with `query: "miles davis"`, `kinds: ["track", "album"]`, `limit: 5` asks the server for `/api/v1/music/search?q=miles+davis&kinds=track,album&limit=5`. Without `kinds` the server's default applies. Positions are 0-based. `get_queue` reads the queue of the room's group, so Kitchen (a member of the Living Room's group) returns the Living Room group's queue.
+`search` with `query: "miles davis"`, `kinds: ["track", "album"]`, `limit: 5` asks the server for `/api/v1/music/search?q=miles+davis&kinds=track,album&limit=5`. Without `kinds` the server's default applies. Positions are 0-based. `get_queue` reads the queue of the speaker's group, so Kitchen (a member of the Living Room's group) returns the Living Room group's queue.
 
 ### Actions that change things
 
@@ -213,7 +213,7 @@ Replies `success`, then streams HA `event` messages whose `event` is a server We
 
 | `event.type` | Shape |
 |---|---|
-| `state` | `{"type": "state", "state": {"version": 1, "rooms": {...}, "groups": {...}}}` (full snapshot) |
+| `state` | `{"type": "state", "state": {"version": 1, "speakers": {...}, "groups": {...}}}` (full snapshot) |
 | `queue_changed` | `{"type": "queue_changed", "group_id": "RINCON_A", "queue_version": 4}` |
 | `scenes_changed` | `{"type": "scenes_changed"}` |
 | `error` | `{"type": "error", "group_id": "RINCON_A", "error": "speaker_error", "detail": "..."}` for a failed enqueue or scene play |
@@ -241,7 +241,7 @@ What `roomencore/request` may reach (copied from `custom_components/roomencore/p
 |---|---|---|---|
 | GET | `/state` | any user | none |
 | POST | `/groups/ID/play`, `pause`, `next`, `previous`, `seek`, `volume`, `play-mode` | any user | none |
-| POST | `/rooms/ID/volume`, `mute`, `ungroup` | any user | none |
+| POST | `/speakers/ID/volume`, `mute`, `ungroup` | any user | none |
 | PUT | `/groups` | any user | none |
 | GET | `/groups/ID/queue` | any user | `offset`, `limit` |
 | POST | `/groups/ID/queue` | any user | none |
@@ -254,7 +254,7 @@ What `roomencore/request` may reach (copied from `custom_components/roomencore/p
 | GET | `/music/services` | any user | none |
 | POST | `/music/services/ID/link` | HA admin | none |
 | POST | `/music/services/ID/link/complete` | HA admin | none |
-| GET | `/media` | any user | `sections`, `limit`, `room_id` |
+| GET | `/media` | any user | `sections`, `limit`, `speaker_id` |
 | GET | `/library/favorites` | any user | none |
 | GET | `/library/playlists` | any user | none |
 | POST | `/library/playlists` | any user | none |
@@ -312,41 +312,41 @@ customElements.define("favourites-card", FavouritesCard);
 
 ## Small cards
 
-Five small dashboard cards ship in the same `roomencore-panel.js` resource as the panel, so one resource covers them all. They share one connection to the server (through the integration's websocket commands) and each shows one room. The room is the one behind `entity` if set, else the room named by `room` (case-insensitive), else the group that is playing, else the first group. Unhandled actions (linking a service, adding to a playlist, group editing) show "Open RoomEncore to do that".
+Five small dashboard cards ship in the same `roomencore-panel.js` resource as the panel, so one resource covers them all. They share one connection to the server (through the integration's websocket commands) and each shows one speaker. The speaker is the one behind `entity` if set, else the speaker named by `speaker` (case-insensitive), else the group that is playing, else the first group. Unhandled actions (linking a service, adding to a playlist, group editing) show "Open RoomEncore to do that".
 
 | Option | Meaning |
 | --- | --- |
-| `entity` | A RoomEncore `media_player.` entity; its room is shown. |
-| `room` | A room name, used when `entity` is not set. |
+| `entity` | A RoomEncore `media_player.` entity; its speaker is shown. |
+| `speaker` | A speaker name, used when `entity` is not set. |
 | `entry_id` | The integration entry to use, if you have more than one. |
 
-Now playing (`roomencore-now-playing`): art, title, transport and volume. Tapping the card opens the full now-playing sheet, which shows the format badges (such as "Dolby Atmos" or "Hi-Res") as small chips under the title when the format is known; when nothing is playing it shows "Nothing playing in <room>".
+Now playing (`roomencore-now-playing`): art, title, transport and volume. Tapping the card opens the full now-playing sheet, which shows the format badges (such as "Dolby Atmos" or "Hi-Res") as small chips under the title when the format is known; when nothing is playing it shows "Nothing playing in <speaker>".
 
 ```yaml
 type: custom:roomencore-now-playing
 entity: media_player.roomencore_kitchen
 ```
 
-Queue (`roomencore-queue`): the room's queue, scrolling inside `height` pixels (default 420).
+Queue (`roomencore-queue`): the speaker's queue, scrolling inside `height` pixels (default 420).
 
 ```yaml
 type: custom:roomencore-queue
-room: Kitchen
+speaker: Kitchen
 height: 420
 ```
 
-Search (`roomencore-search`): search music and play it in the room.
+Search (`roomencore-search`): search music and play it on the speaker.
 
 ```yaml
 type: custom:roomencore-search
-room: Kitchen
+speaker: Kitchen
 ```
 
 Playlist (`roomencore-playlist`): one playlist, matched by `playlist` against its id or title (case-insensitive). Without `playlist` the card lists your playlists to pick from.
 
 ```yaml
 type: custom:roomencore-playlist
-room: Kitchen
+speaker: Kitchen
 playlist: Road trip
 ```
 
@@ -360,7 +360,7 @@ One call returns favourites, playlists, recent plays and suggestions, each item 
 |---|---|---|---|
 | `sections` | comma list | `favorites,playlists,recent` | Any of `favorites`, `playlists`, `recent`, `suggestions`. Order is kept, duplicates and blanks are dropped. |
 | `limit` | integer 1-50 | `12` | Items per section. |
-| `room_id` | string | none | Narrows `recent` and `suggestions` to that room, like `/history/recent`. An unknown room gives empty lists. `favorites` and `playlists` ignore it. |
+| `speaker_id` | string | none | Narrows `recent` and `suggestions` to that speaker, like `/history/recent`. An unknown speaker gives empty lists. `favorites` and `playlists` ignore it. |
 
 ```bash
 curl -s -H "Authorization: Bearer <token>" \
@@ -407,7 +407,7 @@ Item fields. The item is a plain Sonos item in `favorites` and `playlists`, and 
 | `metadata` | string or null | `favorites` and `playlists` | DIDL XML to send with `uri`. |
 | `queueable` | boolean | `favorites` and `playlists` | `false` for radio stations and similar: they can only be played with `play_now`. |
 | `id`, `service` | string | `favorites` and `playlists` | Sonos item id and service name. |
-| `playable`, `browsable`, `editable`, `duration_s`, `provider`, `entry_id` | various | `recent` and `suggestions` | Music-service item fields. `entry_id` only when set. The history extras `played_at`, `rooms` and `score` are removed. |
+| `playable`, `browsable`, `editable`, `duration_s`, `provider`, `entry_id` | various | `recent` and `suggestions` | Music-service item fields. `entry_id` only when set. The history extras `played_at`, `speakers` and `score` are removed. |
 
 Errors:
 
@@ -420,7 +420,7 @@ Errors:
 
 ### Playing an item
 
-Pick the route from what the item has. `{g}` is a group id from `/state` (a room's `group_id`), URL-encoded.
+Pick the route from what the item has. `{g}` is a group id from `/state` (a speaker's `group_id`), URL-encoded.
 
 1. The item has a `ref`: `POST /api/v1/groups/{g}/queue/items` with `{"ref": "spotify:album:abc", "mode": "play_now"}`.
 2. Otherwise it has a `uri`: `POST /api/v1/groups/{g}/queue` with `{"uri": "...", "metadata": "<DIDL-Lite/>", "mode": "play_now"}`.
@@ -433,7 +433,7 @@ Response action. Call with `return_response`.
 
 | Field | Required | Meaning |
 |---|---|---|
-| `entity_id` | no | One `media_player.roomencore_*`. Tailors `recent` and `suggestions` to that room (sent as `room_id`). |
+| `entity_id` | no | One `media_player.roomencore_*`. Tailors `recent` and `suggestions` to that speaker (sent as `speaker_id`). |
 | `sections` | no | List of `favorites`, `playlists`, `recent`, `suggestions`. Default: favorites, playlists and recent. |
 | `limit` | no | 1-50 items per section. Default 12. |
 | `config_entry_id` | with several servers | Which server. |
@@ -514,7 +514,7 @@ Errors: a bad `sections` entry or a `limit` outside 1-50 is a validation error b
 
 ### Card `custom:roomencore-party`
 
-The running party's QR code, join link and room, with pending requests (Approve calls `POST /party/requests/{id}/approve`, Reject `.../reject`). With no party, **Start party** calls `GET /music/providers` and then `PUT /party` with `{"group_id": <first group in /state>, "service": <first provider with status other than not_connected and capability search>}`. It calls `GET /party` on load, on `party_changed`, and every 5 seconds while the socket is open. Options: `title` (default `Party`) and `entry_id`. Starting a party is admin-only under the [route policy](#route-policy): the card hides **Start party** when `hass.user.is_admin` is false, and if HA still refuses the call it shows "Only Home Assistant admins can start a party." Guide: [party card](guides/dashboard-cards.md#party-card).
+The running party's QR code, join link and speaker, with pending requests (Approve calls `POST /party/requests/{id}/approve`, Reject `.../reject`). With no party, **Start party** calls `GET /music/providers` and then `PUT /party` with `{"group_id": <first group in /state>, "service": <first provider with status other than not_connected and capability search>}`. It calls `GET /party` on load, on `party_changed`, and every 5 seconds while the socket is open. Options: `title` (default `Party`) and `entry_id`. Starting a party is admin-only under the [route policy](#route-policy): the card hides **Start party** when `hass.user.is_admin` is false, and if HA still refuses the call it shows "Only Home Assistant admins can start a party." Guide: [party card](guides/dashboard-cards.md#party-card).
 
 ```yaml
 type: custom:roomencore-party
@@ -523,12 +523,12 @@ title: Party
 
 ### Card `custom:roomencore-media`
 
-A grid of cover tiles per section. Tap a tile to play it now in the card's room, by `ref` when it has one, otherwise by `uri`. Stations stay in the grid. It loads when the card appears and again when it is reconnected to the page, with no polling. Missing covers show an icon; an empty section shows "Nothing here yet" and a failed one "Couldn't load".
+A grid of cover tiles per section. Tap a tile to play it now in the card's speaker, by `ref` when it has one, otherwise by `uri`. Stations stay in the grid. It loads when the card appears and again when it is reconnected to the page, with no polling. Missing covers show an icon; an empty section shows "Nothing here yet" and a failed one "Couldn't load".
 
 | Option | Default | Meaning |
 |---|---|---|
-| `entity` | none | A RoomEncore `media_player.` entity; its room plays the tap and narrows `recent` and `suggestions`. The code also accepts `room` (a room name) like the other small cards, see the table above. |
-| `room` | none | Room name, used when `entity` is not set. |
+| `entity` | none | A RoomEncore `media_player.` entity; its speaker plays the tap and narrows `recent` and `suggestions`. The code also accepts `speaker` (a speaker name) like the other small cards, see the table above. |
+| `speaker` | none | Speaker name, used when `entity` is not set. |
 | `entry_id` | none | Integration entry, if you have more than one. |
 | `sections` | `[favorites]` | List of `favorites`, `playlists`, `recent`, `suggestions`. Unknown names are ignored. |
 | `limit` | `12` | Items per section, 1-50. |

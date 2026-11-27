@@ -58,11 +58,11 @@
     },
     "get_queue": {
       "name": "Get queue",
-      "description": "Returns the queue of a room's group, with positions.",
+      "description": "Returns the queue of a speaker's group, with positions.",
       "fields": {
         "entity_id": {
-          "name": "Room",
-          "description": "A RoomEncore room. Its group is used."
+          "name": "Speaker",
+          "description": "A RoomEncore speaker. Its group is used."
         }
       }
     },
@@ -71,8 +71,8 @@
       "description": "Returns what was played recently, newest first. Needs history to be on.",
       "fields": {
         "entity_id": {
-          "name": "Room",
-          "description": "Only what played in this RoomEncore room."
+          "name": "Speaker",
+          "description": "Only what played in this RoomEncore speaker."
         },
         "limit": {
           "name": "Limit",
@@ -89,8 +89,8 @@
       "description": "Returns favourites, playlists, recently played and suggestions in sections, each item with a cover image URL for dashboards.",
       "fields": {
         "entity_id": {
-          "name": "Room",
-          "description": "Tailor recent and suggestions to this RoomEncore room."
+          "name": "Speaker",
+          "description": "Tailor recent and suggestions to this RoomEncore speaker."
         },
         "sections": {
           "name": "Sections",
@@ -111,8 +111,8 @@
       "description": "Returns what is usually played around this time of day. Needs history to be on.",
       "fields": {
         "entity_id": {
-          "name": "Room",
-          "description": "Only suggestions for this RoomEncore room."
+          "name": "Speaker",
+          "description": "Only suggestions for this RoomEncore speaker."
         },
         "limit": {
           "name": "Limit",
@@ -146,11 +146,11 @@
     },
     "play": {
       "name": "Play",
-      "description": "Plays an item now in a room's group.",
+      "description": "Plays an item now in a speaker's group.",
       "fields": {
         "entity_id": {
-          "name": "Room",
-          "description": "A RoomEncore room. Its group is used."
+          "name": "Speaker",
+          "description": "A RoomEncore speaker. Its group is used."
         },
         "item": {
           "name": "Item",
@@ -168,11 +168,11 @@
     },
     "enqueue": {
       "name": "Enqueue",
-      "description": "Adds an item to a room's group queue.",
+      "description": "Adds an item to a speaker's group queue.",
       "fields": {
         "entity_id": {
-          "name": "Room",
-          "description": "A RoomEncore room. Its group is used."
+          "name": "Speaker",
+          "description": "A RoomEncore speaker. Its group is used."
         },
         "item": {
           "name": "Item",
@@ -220,7 +220,7 @@
     },
     "play_scene": {
       "name": "Play scene",
-      "description": "Plays a RoomEncore scene. Rooms outside it are not touched.",
+      "description": "Plays a RoomEncore scene. Speakers outside it are not touched.",
       "fields": {
         "scene_id": {
           "name": "Scene id",
@@ -314,11 +314,11 @@
     },
     "set_sleep_timer": {
       "name": "Set sleep timer",
-      "description": "Stops playback in a room's group after some minutes. 0 clears the timer.",
+      "description": "Stops playback in a speaker's group after some minutes. 0 clears the timer.",
       "fields": {
         "entity_id": {
-          "name": "Room",
-          "description": "A RoomEncore room. Its group is used."
+          "name": "Speaker",
+          "description": "A RoomEncore speaker. Its group is used."
         },
         "minutes": {
           "name": "Minutes",
@@ -332,11 +332,11 @@
     },
     "set_crossfade": {
       "name": "Set crossfade",
-      "description": "Turns crossfade on or off for a room's group.",
+      "description": "Turns crossfade on or off for a speaker's group.",
       "fields": {
         "entity_id": {
-          "name": "Room",
-          "description": "A RoomEncore room. Its group is used."
+          "name": "Speaker",
+          "description": "A RoomEncore speaker. Its group is used."
         },
         "enabled": {
           "name": "Enabled",
@@ -350,11 +350,11 @@
     },
     "set_eq": {
       "name": "Set EQ",
-      "description": "Sets bass, treble or loudness for a room. Give at least one.",
+      "description": "Sets bass, treble or loudness for a speaker. Give at least one.",
       "fields": {
         "entity_id": {
-          "name": "Room",
-          "description": "A RoomEncore room."
+          "name": "Speaker",
+          "description": "A RoomEncore speaker."
         },
         "bass": {
           "name": "Bass",

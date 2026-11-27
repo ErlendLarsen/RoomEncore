@@ -17,8 +17,8 @@ MORNING = "scene.roomencore_morning"
 
 
 def scene(sid: str, name: str) -> dict[str, Any]:
-    return {"id": sid, "name": name, "coordinator_room_id": "RINCON_A",
-            "rooms": [{"room_id": "RINCON_A", "volume": 20}], "source": None,
+    return {"id": sid, "name": name, "coordinator_speaker_id": "RINCON_A",
+            "speakers": [{"speaker_id": "RINCON_A", "volume": 20}], "source": None,
             "shuffle": False, "repeat": "off"}
 
 

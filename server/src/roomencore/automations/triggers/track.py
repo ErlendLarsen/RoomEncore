@@ -8,8 +8,8 @@ from roomencore.model import Group, HouseholdState
 
 
 def _groups(cfg: dict, state: HouseholdState) -> list[Group]:
-    if cfg.get("room"):
-        g = group_of(state, cfg["room"])
+    if cfg.get("speaker"):
+        g = group_of(state, cfg["speaker"])
         return [g] if g else []
     return list(state.groups.values())
 
@@ -30,7 +30,7 @@ def _check(cfg: dict) -> None:
 
 
 SPEC = TypeSpec("track", "Song matches", [
-    Field("room", "room", required=False, label="Room"),
+    Field("speaker", "speaker", required=False, label="Speaker"),
     Field("field", "enum", options=("title", "artist", "album"), label="Match on"),
     Field("match", "text", label="Contains"),
 ], extra_check=_check)

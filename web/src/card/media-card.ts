@@ -25,7 +25,7 @@ const STYLE = html`<style>
   .note { padding: var(--s2) 0; }
 </style>`;
 
-/** `custom:roomencore-media`: a cover grid of favourites, playlists, recently played or usual picks; tap plays it in the room. */
+/** `custom:roomencore-media`: a cover grid of favourites, playlists, recently played or usual picks; tap plays it in the speaker. */
 export class RoomEncoreMediaCard extends RoomEncoreCardBase {
   private data: MediaListSection[] | null = null;
   private failed = false;
@@ -51,15 +51,15 @@ export class RoomEncoreMediaCard extends RoomEncoreCardBase {
 
   private get limit() { return clamp(this.config.limit, 1, 50, 12); }
 
-  /** Loads once per session, section list, limit and room; no polling. */
+  /** Loads once per session, section list, limit and speaker; no polling. */
   private load(session: CardSession) {
-    const room = this.roomId ?? undefined;
-    const key = `${this.sections}|${this.limit}|${room ?? ""}`;
+    const speaker = this.speakerId ?? undefined;
+    const key = `${this.sections}|${this.limit}|${speaker ?? ""}`;
     if (this.loadedKey === key) return;
     this.loadedKey = key;
     this.data = null;
     this.failed = false;
-    session.api.media(this.sections, this.limit, room).then(
+    session.api.media(this.sections, this.limit, speaker).then(
       (d) => { if (this.loadedKey === key) { this.data = d; this.paint(); } },
       () => { if (this.loadedKey === key) { this.failed = true; this.paint(); } });
   }
@@ -104,4 +104,4 @@ export class RoomEncoreMediaCard extends RoomEncoreCardBase {
   }
 }
 
-registerCard("roomencore-media", RoomEncoreMediaCard, "RoomEncore media", "A cover grid of favourites, playlists and recent music; tap to play in a room.");
+registerCard("roomencore-media", RoomEncoreMediaCard, "RoomEncore media", "A cover grid of favourites, playlists and recent music; tap to play on a speaker.");

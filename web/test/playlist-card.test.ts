@@ -18,7 +18,7 @@ async function mount(config: Record<string, unknown>) {
     "GET /api/v1/library/playlists/SQ%3A3/items?offset=0&limit=100": { status: 200, body: { items: [], total: 0 } },
   } });
   const el = document.createElement("roomencore-playlist") as RoomEncoreCardBase & { getCardSize(): number };
-  el.setConfig({ room: "Kitchen", ...config });
+  el.setConfig({ speaker: "Kitchen", ...config });
   document.body.append(el);
   el.hass = f.hass;
   await settle();

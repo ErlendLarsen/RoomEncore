@@ -27,7 +27,7 @@ Each milestone goes brainstorm → spec → plan → TDD → review → release.
    - 8.1 Run log shows why a run was skipped, viewable in the app.
    - 8.2 Duplicate an automation; test run from the web app and HA.
    - 8.3 Away mode: one setting pauses all automations, plus an HA switch.
-   - 8.4 Ungroup when the TV turns on: an all-rooms option for ungroup, and a `restore_grouping` action for TV off.
+   - 8.4 Ungroup when the TV turns on: an all-speakers option for ungroup, and a `restore_grouping` action for TV off.
    - 8.5a Templates gallery ("New from template") in the web app. Comes after 8.3 and 8.4, since templates use them.
    - 8.5b HA presence blueprint (calls `roomencore.run_automation`) and a docs recipe. Presence stays in HA.
    - 8.6 Release 0.11.0 and update HA.
@@ -102,18 +102,18 @@ Collected 2026-11-26 from Sonify, the Sonos app and Music Assistant. Not agreed 
 | Idea | Seen in | Note |
 |---|---|---|
 | Like / save the current track to the service | Sonify | Spotify `PLAYLIST_EDIT` scope exists |
-| Group volume "sync" (match all rooms in one tap) | Sonify | |
+| Group volume "sync" (match all speakers in one tap) | Sonify | |
 | Startup page you pick (any service's browse page) | Sonify | overlaps 8a.3 editable Home |
 | Swipe actions: play next / add to queue | Sonify | |
 | Queue mass edit (multi-select, remove, move) | Sonify | |
 | Playlist management: create, rename, delete, sort, search | Sonify | per provider capability |
 | Lock screen / Control Center control, hardware volume keys | Sonify | PWA: Media Session API only; volume keys likely impossible on the web |
 | Announcements / TTS that pause, speak and resume | Music Assistant | the most-loved MA feature in HA; we never stream, so via Sonos clip/`play_uri` + snapshot |
-| Transfer playback to another room (move the queue) | Music Assistant, Sonos app | |
+| Transfer playback to another speaker (move the queue) | Music Assistant, Sonos app | |
 | "Don't stop the music" (refill the queue with similar tracks) | Music Assistant | Spotify recommendations |
 | Assist / voice: "play X in the kitchen" | Music Assistant | an HA intent or LLM tool on `roomencore.play` |
 | Household profiles (whose history, whose suggestions) | Music Assistant 2.7 | |
-| Volume limits per room / quiet hours | Sonos app | |
+| Volume limits per speaker / quiet hours | Sonos app | |
 | Line-in / TV source switch | Sonos app | |
 | Remote access without the HA tunnel | Music Assistant 2.7 (WebRTC) | |
 | Switch Spotify between the owner's Developer app and the Sonos-linked account | owner | review later |

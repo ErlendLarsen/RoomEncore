@@ -36,11 +36,11 @@ describe("<re-station-shelf>", () => {
     expect(el.shadowRoot!.textContent).not.toMatch(/add to queue/i);
   });
 
-  it("asks for a room first", async () => {
+  it("asks for a speaker first", async () => {
     const { actions, toasts, tiles } = await mount(null);
     tiles[0]!.click();
     expect(actions.playItem).not.toHaveBeenCalled();
-    expect(toasts).toEqual(["Choose a room first"]);
+    expect(toasts).toEqual(["Choose a speaker first"]);
   });
 
   it("renders nothing for an empty list", async () => {

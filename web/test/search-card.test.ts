@@ -16,7 +16,7 @@ async function mount() {
     "GET /api/v1/search?q=rum&limit=20": { status: 200, body: { groups: [{ provider: "fake", name: "Fake Music", status: "ok", sections: { album: [music] }, next: {} }] } },
   } });
   const el = document.createElement("roomencore-search") as RoomEncoreCardBase & { getCardSize(): number };
-  el.setConfig({ room: "Kitchen" });
+  el.setConfig({ speaker: "Kitchen" });
   document.body.append(el);
   el.hass = f.hass;
   await settle();

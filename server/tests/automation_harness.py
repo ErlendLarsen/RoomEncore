@@ -52,8 +52,8 @@ class Harness:
     def add(self, name="A", actions=None, **kw):
         return self.automations.create({
             "name": name, "triggers": kw.pop("triggers", []),
-            "actions": actions or [{"type": "mute", "rooms": ["RINCON_C"], "muted": True}],
+            "actions": actions or [{"type": "mute", "speakers": ["RINCON_C"], "muted": True}],
             **kw})
 
     def volume(self, rid: str) -> int:
-        return self.store.snapshot().rooms[rid].volume
+        return self.store.snapshot().speakers[rid].volume

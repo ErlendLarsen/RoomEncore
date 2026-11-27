@@ -14,7 +14,7 @@ RETENTION_S = 180 * 86400
 MAX_ROWS = 20_000
 PRUNE_EVERY_S = 3600
 
-_COLS = "at, ref, kind, title, provider, group_id, rooms, origin, subtitle, art_url, context"
+_COLS = "at, ref, kind, title, provider, group_id, speakers, origin, subtitle, art_url, context"
 
 
 @dataclass(frozen=True)
@@ -25,7 +25,7 @@ class Play:
     title: str
     provider: str
     group_id: str
-    rooms: tuple[str, ...]
+    speakers: tuple[str, ...]
     origin: str  # "roomencore" | "external"
     subtitle: str | None = None
     art_url: str | None = None
@@ -43,10 +43,10 @@ def ref_label(ref: str) -> str:
 
 
 def _decode(row: tuple[Any, ...]) -> Play:
-    at, ref, kind, title, provider, group_id, rooms, origin, subtitle, art_url, context = row
+    at, ref, kind, title, provider, group_id, speakers, origin, subtitle, art_url, context = row
     if title == ref.split(":", 2)[-1]:  # older rows used the raw id as title
         title = ref_label(ref)
-    return Play(at, ref, kind, title, provider, group_id, tuple(json.loads(rooms)), origin,
+    return Play(at, ref, kind, title, provider, group_id, tuple(json.loads(speakers)), origin,
                 subtitle, art_url, context)
 
 
@@ -62,18 +62,18 @@ class HistoryStore:
             self._conn.execute(
                 f"INSERT INTO plays ({_COLS}) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
                 (play.at, play.ref, play.kind, play.title, play.provider, play.group_id,
-                 json.dumps(list(play.rooms)), play.origin, play.subtitle, play.art_url,
+                 json.dumps(list(play.speakers)), play.origin, play.subtitle, play.art_url,
                  play.context))
         now = self._clock()
         if self._last_prune is None or now - self._last_prune >= PRUNE_EVERY_S:
             self.prune(now)
 
-    def recent(self, limit: int, room_id: str | None = None) -> list[Play]:
-        """Distinct by ref, newest first; each ref is its newest play (in `room_id` if given)."""
+    def recent(self, limit: int, speaker_id: str | None = None) -> list[Play]:
+        """Distinct by ref, newest first; each ref is its newest play (in `speaker_id` if given)."""
         where, args = "", []
-        if room_id is not None:
-            where = ("WHERE EXISTS (SELECT 1 FROM json_each(plays.rooms) WHERE value = ?)")
-            args.append(room_id)
+        if speaker_id is not None:
+            where = ("WHERE EXISTS (SELECT 1 FROM json_each(plays.speakers) WHERE value = ?)")
+            args.append(speaker_id)
         rows = self._conn.execute(
             f"SELECT {_COLS} FROM plays WHERE id IN"
             f" (SELECT id FROM (SELECT id, ref, MAX(at) FROM plays {where} GROUP BY ref))"

@@ -1,6 +1,6 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import type { Group, Room, Track } from "@roomencore/client";
+import type { Group, Speaker, Track } from "@roomencore/client";
 import type { Actions } from "../actions";
 import { artSrc } from "../art";
 import { icon } from "../icons";
@@ -28,7 +28,7 @@ export class NowPlaying extends LitElement {
     .panel { top: 0; max-height: none; display: flex; flex-direction: column; overflow: hidden auto; overscroll-behavior: contain;
       background: var(--bg); isolation: isolate;
       padding: calc(var(--sa-t) + var(--s2)) calc(var(--sa-r) + var(--s5)) calc(var(--sa-b) + var(--s4)) calc(var(--sa-l) + var(--s5)); }
-    /* The blur needs room past the edges; clip it so it never makes the panel scrollable. */
+    /* The blur needs speaker past the edges; clip it so it never makes the panel scrollable. */
     .ambwrap { position: fixed; inset: 0; overflow: hidden; z-index: -1; pointer-events: none; }
     .amb { position: absolute; inset: -80px; filter: blur(50px) saturate(1.3); opacity: .9;
       background: radial-gradient(60% 45% at 50% 30%, rgb(var(--art)) 0%, rgb(var(--art) / .3) 60%, transparent 100%); }
@@ -68,7 +68,7 @@ export class NowPlaying extends LitElement {
   @property({ type: Boolean, reflect: true }) house = false;
   @property({ type: Boolean, reflect: true }) open = false;
   @property({ attribute: false }) group: Group | null = null;
-  @property({ attribute: false }) rooms: Room[] = [];
+  @property({ attribute: false }) speakers: Speaker[] = [];
   @property({ attribute: false }) actions: Actions | null = null;
   @state() private dragging: number | null = null;
   @property({ attribute: false }) queue: QueueModel | null = null;
@@ -188,14 +188,14 @@ export class NowPlaying extends LitElement {
             <button class="mode" aria-label="Repeat: ${g.repeat}" aria-pressed=${g.repeat !== "off" ? "true" : "false"}
               @click=${() => this.actions?.cycleRepeat(g.id)}>${icon(g.repeat === "one" ? "repeatOne" : "repeat")}</button>
           </div>
-          <re-volume-panel .group=${g} .rooms=${this.rooms} .actions=${this.actions}></re-volume-panel>
+          <re-volume-panel .group=${g} .speakers=${this.speakers} .actions=${this.actions}></re-volume-panel>
           <re-sleep-sheet ?open=${this.sleepOpen} .group=${g} .actions=${this.actions}
             @close=${(e: Event) => { e.stopPropagation(); this.sleepOpen = false; }}></re-sleep-sheet>
           <re-player-menu ?open=${this.menuOpen} .heading=${t?.title ?? "this track"}
-            .items=${playerMenuItems(g, this.rooms, Date.now() / 1000)}
+            .items=${playerMenuItems(g, this.speakers, Date.now() / 1000)}
             @choose=${(e: CustomEvent<PlayerMenuId>) => { e.stopPropagation(); this.choose(e.detail); }}
             @close=${(e: Event) => { e.stopPropagation(); this.menuOpen = false; }}></re-player-menu>
-          <re-eq-sheet ?open=${this.eqOpen} .rooms=${this.rooms} .actions=${this.actions}
+          <re-eq-sheet ?open=${this.eqOpen} .speakers=${this.speakers} .actions=${this.actions}
             @close=${(e: Event) => { e.stopPropagation(); this.eqOpen = false; }}></re-eq-sheet>
         ` : nothing}
       </div>

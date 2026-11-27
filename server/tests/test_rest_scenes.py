@@ -1,7 +1,8 @@
 SCENE = {
     "name": "Dinner",
-    "rooms": [{"room_id": "RINCON_A", "volume": 20}, {"room_id": "RINCON_B", "volume": 30}],
-    "coordinator_room_id": "RINCON_A",
+    "speakers": [{"speaker_id": "RINCON_A", "volume": 20},
+                 {"speaker_id": "RINCON_B", "volume": 30}],
+    "coordinator_speaker_id": "RINCON_A",
     "source": {"id": "p1", "title": "Mix", "subtitle": None, "art_url": None,
                "kind": "playlist", "service": "Sonos", "uri": "uri:mix", "metadata": None,
                "queueable": True},
@@ -17,7 +18,7 @@ def test_crud_round_trip(client):
     assert created.status_code == 201
     scene = created.json()
     assert scene["id"] == "dinner"
-    assert scene["rooms"][1] == {"room_id": "RINCON_B", "volume": 30, "bass": None,
+    assert scene["speakers"][1] == {"speaker_id": "RINCON_B", "volume": 30, "bass": None,
                                  "treble": None, "loudness": None}
     assert client.get(URL).json() == [scene]
     updated = client.put(f"{URL}/dinner", json={**SCENE, "name": "Supper", "source": None})
@@ -34,10 +35,10 @@ def test_unknown_id_is_404(client):
 
 
 def test_invalid_draft_is_400(client):
-    response = client.post(URL, json={**SCENE, "rooms": []})
+    response = client.post(URL, json={**SCENE, "speakers": []})
     assert response.status_code == 400
     assert response.json()["error"] == "invalid_request"
-    assert client.post(URL, json={**SCENE, "coordinator_room_id": "X"}).status_code == 400
+    assert client.post(URL, json={**SCENE, "coordinator_speaker_id": "X"}).status_code == 400
 
 
 def test_malformed_body_is_422(client):
@@ -48,7 +49,7 @@ def test_requires_token(client):
     assert client.get(URL, headers={"Authorization": "Bearer nope"}).status_code == 401
 
 
-def test_play_groups_rooms(client):
+def test_play_groups_speakers(client):
     client.post(URL, json=SCENE)
     response = client.post(f"{URL}/dinner/play")
     assert response.status_code == 202
@@ -69,8 +70,9 @@ def test_play_failure_pushed_as_error(client, fake):
 
 
 EXTRAS = {
-    "rooms": [{"room_id": "RINCON_A", "volume": 20, "bass": 4, "treble": -3, "loudness": False},
-              {"room_id": "RINCON_B", "volume": 30}],
+    "speakers": [{"speaker_id": "RINCON_A", "volume": 20, "bass": 4, "treble": -3,
+                  "loudness": False},
+                 {"speaker_id": "RINCON_B", "volume": 30}],
     "crossfade": True,
     "sleep_timer_min": 30,
 }
@@ -81,8 +83,8 @@ def test_extras_round_trip(client):
     assert created.status_code == 201
     scene = created.json()
     assert scene["crossfade"] is True and scene["sleep_timer_min"] == 30
-    assert scene["rooms"][0] == EXTRAS["rooms"][0]
-    assert scene["rooms"][1]["bass"] is None
+    assert scene["speakers"][0] == EXTRAS["speakers"][0]
+    assert scene["speakers"][1]["bass"] is None
     assert client.get(URL).json() == [scene]
 
 
@@ -94,5 +96,5 @@ def test_scene_without_extras_has_null_extras(client):
 def test_out_of_range_extras_are_400(client):
     for minutes in (0, 1440):
         assert client.post(URL, json={**SCENE, "sleep_timer_min": minutes}).status_code == 400
-    bad = [{"room_id": "RINCON_A", "volume": 20, "bass": 11}]
-    assert client.post(URL, json={**SCENE, "rooms": bad}).status_code == 400
+    bad = [{"speaker_id": "RINCON_A", "volume": 20, "bass": 11}]
+    assert client.post(URL, json={**SCENE, "speakers": bad}).status_code == 400

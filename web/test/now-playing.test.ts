@@ -140,7 +140,7 @@ describe("now playing art swipe", () => {
     });
     it("EQ opens the EQ sheet", async () => {
       const { el } = await mount();
-      el.rooms = [{ id: "LR", name: "Living Room", eq_supported: true } as never];
+      el.speakers = [{ id: "LR", name: "Living Room", eq_supported: true } as never];
       await openMenu(el);
       row(el, "eq").click();
       await el.updateComplete;
@@ -149,7 +149,7 @@ describe("now playing art swipe", () => {
     });
     it("Escape in the EQ sheet closes only it", async () => {
       const { el } = await mount();
-      el.rooms = [{ id: "LR", name: "Living Room", eq_supported: true } as never];
+      el.speakers = [{ id: "LR", name: "Living Room", eq_supported: true } as never];
       const closed = vi.fn();
       el.addEventListener("close", closed);
       await openMenu(el);

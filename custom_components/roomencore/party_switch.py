@@ -1,5 +1,5 @@
 """The party switch: on means a party is running. Turning it on starts one with the last
-settings it saw (kept across restarts), else in the first room with the first provider that
+settings it saw (kept across restarts), else in the first speaker with the first provider that
 can search. Turning it off ends the party."""
 
 from __future__ import annotations
@@ -95,9 +95,9 @@ class PartySwitch(SwitchEntity, RestoreEntity):
     async def _start_body(self) -> dict[str, Any]:
         groups = (self._data.state or {}).get("groups") or {}
         body = dict(self._settings)
-        if body.get("group_id") not in groups:  # coordinators change when rooms regroup
+        if body.get("group_id") not in groups:  # coordinators change when speakers regroup
             if not groups:
-                raise HomeAssistantError("No RoomEncore room to start a party in")
+                raise HomeAssistantError("No RoomEncore speaker to start a party in")
             body["group_id"] = next(iter(groups))
         if not body.get("service"):
             providers = await call(self._data.client, "GET", "/music/providers")
