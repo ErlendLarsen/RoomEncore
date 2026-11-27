@@ -101,6 +101,9 @@ describe("layout styles", async () => {
     expect(text).toContain(":host([layout=compact][house]) nav button i");
     expect(text).toMatch(/:host\(\[layout=split\]:not\(\[house\]\)\)/);
     expect(text).toMatch(/:host\(\[layout=wide\]:not\(\[house\]\)\) nav \{ position: fixed/);
+    expect(text).toMatch(/:host\(\[layout=wide\]:not\(\[house\]\)\) \.stage\s*\{[^}]*padding-right:\s*calc\(var\(--sa-r\) \+ var\(--side-w\)\)/);
+    expect(text).toMatch(/:host\(\[layout=wide\]:not\(\[house\]\)\) nav\s*\{[^}]*right:\s*calc\(var\(--sa-r\) \+ var\(--s3\)\)/);
+    expect(text).not.toMatch(/\.stage\s*\{[^}]*padding-left:\s*calc\(var\(--sa-l\) \+ var\(--side-w\)\)/);
     expect(text).toContain("max-width: 1440px");
     expect(text).toContain("clamp(16px, 3vw, 40px)");
   });

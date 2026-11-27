@@ -315,3 +315,11 @@ corrected later. Each entry says what I decided, why, and how to undo it.
 156. **Claiming is limited to 5 failed tries per minute per IP, and 20 failed tries in total cancel all live codes.** A 6-digit code is guessable otherwise. Undo: relax the limits.
 157. **HA exposes the party routes through the integration: start, end and settings need admin; approve, reject, remove and block don't. Pairing routes are not exposed through HA.** Undo: edit `policy.py`.
 158. **The House dashboard gets the party QR from a `custom:roomencore-party` card, which needs the M6 server and integration on HA.** Undo: remove the card from the dashboard.
+
+## App layout (2026-11-26)
+
+161. **The PWA has four destinations, Home, Library, Discover and System; Search is a button in the header (or first in the wide side menu), not a tab.** Search is used often but from anywhere, and Discover and System need a place. Undo: restore the Search tab.
+162. **The HA panel keeps Playing / Search / Library.** It is a card with little room, and its House design from 8a.2a stays as it is. Undo: use the four destinations there too.
+163. **The wide side menu moves to the right edge, with Search first.** The thumb and the content both read better with the menu on the right; this supersedes "on the left" in decision 131. Undo: flip the wide block in `layout-styles.ts` back.
+164. **The wording rule allows borrowing structural layout patterns (where navigation, the mini player and sections sit), still never Spotify's or Sonify's look, logo, colours, icons, wording or assets.** The old ban on "layouts" ruled out a plain tab bar. Undo: restore "layouts" to the ban in `PRODUCT.md` and `web/DESIGN.md`.
+165. **Spacing gains `--s6` (32px) and `--s7` (48px).** The new pages need larger gaps than the old scale had. Undo: remove the two tokens.

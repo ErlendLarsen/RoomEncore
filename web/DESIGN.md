@@ -74,7 +74,7 @@ No raw pixel values for spacing in view CSS; use the tokens or the gutter var.
 ## Layouts
 
 - **Phone home**: compact now-playing card (art 64, title, group chip, progress with "Next:", play/pause), then a two-column grid of room tiles with inline volume, then Up next (2 rows with start times), then Recently played. It should fit on one screen without scrolling.
-- **Tablet landscape (≥ 900px wide)**: now playing on the left; rooms and the queue in glass panels on the right.
+- **Shell**: destinations Home, Library, Discover, System; bottom tabs on compact, phone and split; on wide, a 200px side menu on the right edge with Search on top; on the other layouts, Search in the header before the gear.
 - **Now playing (phone)**: full art, title, artist · album, seek bar with elapsed and remaining time, controls, room volume at the bottom.
 
 ## Icons
@@ -83,6 +83,6 @@ Tabler outline icons, inlined as SVG, with 1.75 stroke. Use one family only.
 
 ## Refuse
 
-- Spotify green on black, Spotify or Sonify layouts, wording or logo.
+- Spotify green on black; Spotify or Sonify look, logo, colours, icons, wording or assets. Borrowing structural layout patterns is allowed (8a.3).
 - Eyebrow labels above headings, gradient text, emoji icons, and same-size icon cards.
 - Glass on content that doesn't float.

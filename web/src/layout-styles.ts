@@ -27,16 +27,16 @@ export const layoutStyles = css`
   :host([layout=split]:not([house])) main { padding-left: calc(var(--sa-l) + var(--s5)); padding-right: calc(var(--sa-r) + var(--s5)); }
   :host([layout=split]:not([house])) .dock { left: 50%; right: auto; width: min(560px, calc(100% - var(--s4))); transform: translateX(-50%); }
 
-  /* Wide: a persistent side navigation, content beside it, capped at 1440px with fluid gutters, and an empty dock. */
+  /* Wide: a persistent side navigation on the right edge, content beside it, capped at 1440px with fluid gutters, and an empty dock. */
   :host([layout=wide]:not([house])) { --side-w: 200px; --gut: clamp(16px, 3vw, 40px); }
-  :host([layout=wide]:not([house])) .stage { padding-left: calc(var(--sa-l) + var(--side-w)); }
+  :host([layout=wide]:not([house])) .stage { padding-right: calc(var(--sa-r) + var(--side-w)); }
   :host([layout=wide]:not([house])) header,
   :host([layout=wide]:not([house])) main { box-sizing: border-box; max-width: 1440px; margin: 0;
-    padding-left: var(--gut); padding-right: calc(var(--sa-r) + var(--gut)); }
+    padding-left: calc(var(--sa-l) + var(--gut)); padding-right: var(--gut); }
   :host([layout=wide]:not([house])) header { padding-top: calc(var(--sa-t) + var(--s3)); }
-  :host([layout=wide]:not([house])) .push { left: calc(var(--sa-l) + var(--side-w));
-    padding-left: var(--gut); padding-right: calc(var(--sa-r) + var(--gut)); }
-  :host([layout=wide]:not([house])) nav { position: fixed; top: calc(var(--sa-t) + var(--s3)); left: calc(var(--sa-l) + var(--s3));
+  :host([layout=wide]:not([house])) .push { left: 0; right: calc(var(--sa-r) + var(--side-w));
+    padding-left: calc(var(--sa-l) + var(--gut)); padding-right: var(--gut); }
+  :host([layout=wide]:not([house])) nav { position: fixed; top: calc(var(--sa-t) + var(--s3)); right: calc(var(--sa-r) + var(--s3)); left: auto;
     width: calc(var(--side-w) - 2 * var(--s3)); box-sizing: border-box; flex-direction: column; justify-content: flex-start;
     gap: 2px; padding: var(--s2); }
   :host([layout=wide]:not([house])) nav button { flex-direction: row; justify-content: flex-start; gap: var(--s3);
