@@ -153,7 +153,7 @@ describe("status corner", () => {
     const host = document.createElement("div");
     render(statusCorner(undefined, "offline", () => {}), host);
     expect(host.querySelector("[role=status]")!.textContent).toContain("Offline");
-    expect(host.querySelector(".pill")!.getAttribute("aria-label")).toBe("Choose room: none");
+    expect(host.querySelector(".pill")!.getAttribute("aria-label")).toBe("Choose speaker: none");
     render(statusCorner("Kitchen", "online", () => {}), host);
     expect(host.querySelector("[role=status]")).toBeNull();
   });

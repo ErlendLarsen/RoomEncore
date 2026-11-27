@@ -6,7 +6,7 @@ import { SearchModel } from "../search-model";
 import type { CardSession } from "./card-session";
 import { registerCard, RoomEncoreCardBase } from "./base-card";
 
-/** `custom:roomencore-search`: search music and play it in one room. Opening a music item shows its detail in place. */
+/** `custom:roomencore-search`: search music and play it in one speaker. Opening a music item shows its detail in place. */
 export class RoomEncoreSearchCard extends RoomEncoreCardBase {
   private search: SearchModel | null = null;
   private searchFor: CardSession | null = null;
@@ -51,4 +51,4 @@ export class RoomEncoreSearchCard extends RoomEncoreCardBase {
   }
 }
 
-registerCard("roomencore-search", RoomEncoreSearchCard, "RoomEncore search", "Search music and play it in one room.");
+registerCard("roomencore-search", RoomEncoreSearchCard, "RoomEncore search", "Search music and play it in one speaker.");

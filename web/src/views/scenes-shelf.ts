@@ -36,9 +36,9 @@ export class ScenesShelf extends LitElement {
   }
 
   private sub(s: Scene) {
-    const n = s.rooms.length;
-    const rooms = `${n} ${n === 1 ? "room" : "rooms"}`;
-    return s.source ? `${s.source.title} · ${rooms}` : rooms;
+    const n = s.speakers.length;
+    const speakers = `${n} ${n === 1 ? "speaker" : "speakers"}`;
+    return s.source ? `${s.source.title} · ${speakers}` : speakers;
   }
 
   render() {

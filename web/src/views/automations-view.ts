@@ -1,7 +1,7 @@
 import { LitElement, css, html, nothing } from "lit";
 import { live } from "lit/directives/live.js";
 import { customElement, property, state } from "lit/decorators.js";
-import type { ApiClient, Automation, Room, Scene } from "@roomencore/client";
+import type { ApiClient, Automation, Speaker, Scene } from "@roomencore/client";
 import { summary } from "../automation-form";
 import { icon } from "../icons";
 import { TEMPLATES } from "../automation-templates";
@@ -38,7 +38,7 @@ export class AutomationsView extends LitElement {
   @property({ type: Boolean, reflect: true }) open = false;
   @property({ type: Boolean }) canEdit = true;
   @property({ attribute: false }) api: Api | null = null;
-  @property({ attribute: false }) rooms: Room[] = [];
+  @property({ attribute: false }) speakers: Speaker[] = [];
   @property({ attribute: false }) scenes: Scene[] = [];
   @state() private list: Automation[] = [];
   @state() private away = false;
@@ -88,7 +88,7 @@ export class AutomationsView extends LitElement {
         @change=${() => this.toggle(a)} />
       <button class="text" data-edit ?disabled=${!this.canEdit} @click=${() => this.fire("edit", a)}>
         <span class="name">${a.name}</span>
-        <span class="sum">${summary(a, this.rooms, this.scenes)}</span>
+        <span class="sum">${summary(a, this.speakers, this.scenes)}</span>
         ${fail ? html`<span class="fail">${fail}</span>` : nothing}
       </button>
       <button class="run" data-run aria-label="Run ${a.name} now" @click=${() => this.run(a)}>${icon("play")}</button>
@@ -109,7 +109,7 @@ export class AutomationsView extends LitElement {
       <button class="row" data-blank @click=${() => this.pick("edit", null)}>
         <span></span><span class="text"><span class="name">Blank</span><span class="sum">Start from scratch.</span></span><span></span></button>
       ${TEMPLATES.map((t) => html`<button class="row" data-template=${t.id}
-        @click=${() => this.pick("new-from-template", t.build({ rooms: this.rooms, scenes: this.scenes }))}>
+        @click=${() => this.pick("new-from-template", t.build({ speakers: this.speakers, scenes: this.scenes }))}>
         <span></span><span class="text"><span class="name">${t.name}</span><span class="sum">${t.blurb}</span></span><span></span></button>`)}
     </div>`;
   }

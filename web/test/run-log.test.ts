@@ -22,14 +22,14 @@ describe("run log", () => {
   it("shows ran, ran with a note, skipped and failed rows", async () => {
     const el = await mount(async () => [
       { at: 1, trigger: "time", ok: true, error: null },
-      { at: 2, trigger: "manual", ok: true, error: "skipped unavailable rooms: Kitchen" },
+      { at: 2, trigger: "manual", ok: true, error: "skipped unavailable speakers: Kitchen" },
       { at: 3, trigger: "time", ok: false, error: null, skipped: "cooldown" },
       { at: 4, trigger: "time", ok: false, error: "boom" },
       { at: 5, trigger: "time", ok: false, error: null },
     ]);
     const r = rows(el);
     expect(r[0]).toMatch(/time Ran$/);
-    expect(r[1]).toMatch(/manual Ran · skipped unavailable rooms: Kitchen$/);
+    expect(r[1]).toMatch(/manual Ran · skipped unavailable speakers: Kitchen$/);
     expect(r[2]).toMatch(/Skipped: cooldown$/);
     expect(r[3]).toMatch(/Failed: boom$/);
     expect(r[4]).toMatch(/Failed: unknown error$/);

@@ -9,10 +9,10 @@ import { group, household, storeWith } from "./fixtures";
 afterEach(() => { document.body.innerHTML = ""; });
 
 /** Living Room + Kitchen play together; Bathroom is alone and quiet. */
-function threeRooms(): HouseholdState {
+function threeSpeakers(): HouseholdState {
   const s = household();
   const bath = group({ id: "B", coordinator_id: "B", member_ids: ["B"], name: "Bathroom", playback: "stopped", track: null });
-  return { ...s, rooms: { ...s.rooms, B: { ...s.rooms.K!, id: "B", name: "Bathroom", group_id: "B", volume: 10 } },
+  return { ...s, speakers: { ...s.speakers, B: { ...s.speakers.K!, id: "B", name: "Bathroom", group_id: "B", volume: 10 } },
     groups: { ...s.groups, B: bath } };
 }
 
@@ -21,7 +21,7 @@ describe("House mode", () => {
     const el = document.createElement("re-app") as AppRoot;
     el.house = true;
     document.body.append(el);
-    el.attach(await storeWith(threeRooms()) as never);
+    el.attach(await storeWith(threeSpeakers()) as never);
     await el.updateComplete;
     const root = el.shadowRoot!;
     expect(root.querySelector("re-house-home")).not.toBeNull();
@@ -34,27 +34,27 @@ describe("House mode", () => {
     const el = document.createElement("re-app") as AppRoot;
     el.house = true;
     document.body.append(el);
-    el.attach((await storeWith(threeRooms())) as never);
+    el.attach((await storeWith(threeSpeakers())) as never);
     await el.updateComplete;
-    for (const tag of ["re-queue", "re-now-playing", "re-room-switcher", "re-playlist-sheet", "re-scene-editor"])
+    for (const tag of ["re-queue", "re-now-playing", "re-speaker-switcher", "re-playlist-sheet", "re-scene-editor"])
       expect(el.shadowRoot!.querySelector(tag)!.hasAttribute("house"), tag).toBe(true);
   });
 
-  it("showRoom selects the group holding that room, also when called before the state arrives", async () => {
+  it("showSpeaker selects the group holding that speaker, also when called before the state arrives", async () => {
     const el = document.createElement("re-app") as AppRoot;
     el.house = true;
     document.body.append(el);
-    el.showRoom("bathroom");
-    const store = await storeWith(threeRooms());
+    el.showSpeaker("bathroom");
+    const store = await storeWith(threeSpeakers());
     el.attach(store as never);
     expect(store.selectedGroupId).toBe("B");
-    el.showRoom("Kitchen");
+    el.showSpeaker("Kitchen");
     expect(store.selectedGroupId).toBe("LR");
   });
 
-  it("lists every speaker; the link button adds a room to the shown group", async () => {
+  it("lists every speaker; the link button adds a speaker to the shown group", async () => {
     const el = document.createElement("re-house-home") as HouseHome;
-    const s = threeRooms();
+    const s = threeSpeakers();
     const regroup = vi.fn();
     el.state = s;
     el.group = s.groups.LR!;
@@ -70,11 +70,11 @@ describe("House mode", () => {
 
   it("speaker and All volumes use re-volume and call the actions", async () => {
     const el = document.createElement("re-house-home") as HouseHome;
-    const s = threeRooms();
-    const setRoomVolume = vi.fn(), setGroupVolume = vi.fn();
+    const s = threeSpeakers();
+    const setSpeakerVolume = vi.fn(), setGroupVolume = vi.fn();
     el.state = s;
     el.group = s.groups.LR!;
-    el.actions = { setRoomVolume, setGroupVolume } as never;
+    el.actions = { setSpeakerVolume, setGroupVolume } as never;
     document.body.append(el);
     await el.updateComplete;
     const root = el.shadowRoot!;
@@ -83,7 +83,7 @@ describe("House mode", () => {
     const bath = root.querySelector(".spk re-volume") as HTMLElement;
     expect(bath.getAttribute("label")).toBe("Volume for Bathroom");
     bath.dispatchEvent(new CustomEvent("volume", { detail: 42 }));
-    expect(setRoomVolume).toHaveBeenCalledWith("B", 42);
+    expect(setSpeakerVolume).toHaveBeenCalledWith("B", 42);
     const all = vols[vols.length - 1]!;
     expect(all.getAttribute("label")).toBe(`Volume for ${s.groups.LR!.name}`);
     all.dispatchEvent(new CustomEvent("volume", { detail: 55 }));
@@ -94,7 +94,7 @@ describe("House mode", () => {
 describe("House stage cover and modes", () => {
   async function stage() {
     const el = document.createElement("re-house-home") as HouseHome;
-    const s = threeRooms();
+    const s = threeSpeakers();
     const calls: string[] = [];
     el.state = s;
     el.group = s.groups.LR!;
@@ -138,7 +138,7 @@ describe("House header row (decision 117)", () => {
     const el = document.createElement("re-app") as AppRoot;
     el.house = house;
     document.body.append(el);
-    el.attach(await storeWith(threeRooms()) as never);
+    el.attach(await storeWith(threeSpeakers()) as never);
     await el.updateComplete;
     (el.shadowRoot!.querySelectorAll("nav button")[1] as HTMLElement).click();
     await el.updateComplete;
@@ -188,7 +188,7 @@ describe("House mode suggestions", () => {
 
   it("shows the music home shelves below the stage, tied to the shown group", async () => {
     const el = document.createElement("re-house-home") as HouseHome;
-    const s = threeRooms();
+    const s = threeSpeakers();
     el.state = s;
     el.group = s.groups.LR!;
     el.shelves = [shelf];
@@ -203,7 +203,7 @@ describe("House mode suggestions", () => {
 
   it("leaves the section out when there are no shelves", async () => {
     const el = document.createElement("re-house-home") as HouseHome;
-    el.state = threeRooms();
+    el.state = threeSpeakers();
     document.body.append(el);
     await el.updateComplete;
     expect(el.shadowRoot!.querySelector("section.suggest")).toBeNull();
@@ -213,7 +213,7 @@ describe("House mode suggestions", () => {
     const el = document.createElement("re-app") as AppRoot;
     el.house = true;
     document.body.append(el);
-    el.attach(await storeWith(threeRooms()) as never);
+    el.attach(await storeWith(threeSpeakers()) as never);
     (el as unknown as { shelves: unknown[] }).shelves = [shelf];
     await el.updateComplete;
     const home = el.shadowRoot!.querySelector("re-house-home") as HouseHome;

@@ -4,7 +4,7 @@ import themeCss from "../theme.css?inline";
 import "../views/toast";
 import { acquireSession, type CardSession } from "./card-session";
 import type { HassLike } from "./ha-transport";
-import { lookupRoomId, pickGroup, type CardConfig } from "./resolve-group";
+import { lookupSpeakerId, pickGroup, type CardConfig } from "./resolve-group";
 
 export type { CardConfig };
 
@@ -41,7 +41,7 @@ export abstract class RoomEncoreCardBase extends HTMLElement {
   protected state: HouseholdState | null = null;
   private current: HassLike | null = null;
   private label: string | null = null;
-  private roomIds = new Map<string, string | null>();
+  private speakerIds = new Map<string, string | null>();
   private lookupGen = 0;
   private lookingUp = false;
   private pending = true;
@@ -98,12 +98,12 @@ export abstract class RoomEncoreCardBase extends HTMLElement {
   connectedCallback() { this.start(); }
   disconnectedCallback() { this.stop(); }
 
-  /** The room this card is about: the entity's room, else the named room, else the shown group's coordinator. */
-  protected get roomId(): string | null {
-    const { entity, room } = this.config;
-    const looked = entity ? this.roomIds.get(entity) : null;
+  /** The speaker this card is about: the entity's speaker, else the named speaker, else the shown group's coordinator. */
+  protected get speakerId(): string | null {
+    const { entity, speaker } = this.config;
+    const looked = entity ? this.speakerIds.get(entity) : null;
     if (looked) return looked;
-    const byName = room && this.state ? Object.values(this.state.rooms).find((r) => r.name.toLowerCase() === room.trim().toLowerCase()) : null;
+    const byName = speaker && this.state ? Object.values(this.state.speakers).find((r) => r.name.toLowerCase() === speaker.trim().toLowerCase()) : null;
     return byName?.id ?? this.group?.coordinator_id ?? null;
   }
 
@@ -133,23 +133,23 @@ export abstract class RoomEncoreCardBase extends HTMLElement {
     this.lookingUp = false;
   }
 
-  /** Resolve the entity's room id once (guarded against stale answers), then pick the group synchronously. */
+  /** Resolve the entity's speaker id once (guarded against stale answers), then pick the group synchronously. */
   private refresh() {
     const entity = this.config.entity;
-    if (entity && this.current && !this.roomIds.has(entity) && !this.lookingUp) {
+    if (entity && this.current && !this.speakerIds.has(entity) && !this.lookingUp) {
       const gen = this.lookupGen;
       this.lookingUp = true;
-      void lookupRoomId(this.current, entity, this.roomIds).then((id) => {
+      void lookupSpeakerId(this.current, entity, this.speakerIds).then((id) => {
         if (gen !== this.lookupGen) return;
         this.lookingUp = false;
-        this.roomIds.set(entity, id);
+        this.speakerIds.set(entity, id);
         this.refresh();
       });
     }
     this.state = this.session?.store.state ?? null;
     const prev = this.group;
-    this.pending = !this.state || (!!entity && !this.roomIds.has(entity));
-    const r = this.pending ? { group: null, label: null } : pickGroup(this.state!, this.current, this.config, entity ? this.roomIds.get(entity) ?? null : null);
+    this.pending = !this.state || (!!entity && !this.speakerIds.has(entity));
+    const r = this.pending ? { group: null, label: null } : pickGroup(this.state!, this.current, this.config, entity ? this.speakerIds.get(entity) ?? null : null);
     this.group = r.group;
     this.label = r.label;
     if (this.group?.id !== prev?.id) this.onGroupChange(prev);
@@ -160,8 +160,8 @@ export abstract class RoomEncoreCardBase extends HTMLElement {
     let content: TemplateResult;
     if (this.session?.refused) content = html`<div class="note">RoomEncore refused the connection. Check the integration.</div>`;
     else if (this.pending) content = WAIT;
-    else if (!this.group && this.label) content = html`<div class="note">Room not found: ${this.label}</div>`;
-    else if (!this.group) content = html`<div class="note">No rooms yet</div>`;
+    else if (!this.group && this.label) content = html`<div class="note">Speaker not found: ${this.label}</div>`;
+    else if (!this.group) content = html`<div class="note">No speakers yet</div>`;
     else content = this.renderBody();
     render(html`${content}<re-toast .message=${this.toastText} .seq=${this.toastSeq}></re-toast>`, this.body);
   }

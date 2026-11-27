@@ -1,6 +1,6 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
-import type { Group, HouseholdState, Room, Scene, Shelf } from "@roomencore/client";
+import type { Group, HouseholdState, Speaker, Scene, Shelf } from "@roomencore/client";
 import type { Actions } from "../actions";
 import { groupRequest } from "../grouping";
 import { icon } from "../icons";
@@ -97,7 +97,7 @@ export class HouseHome extends LitElement {
   }
 
   /** Join or leave the shown group: the same request the group sheet sends for that tick. */
-  private toggleIn(r: Room) {
+  private toggleIn(r: Speaker) {
     const s = this.state, g = this.group;
     if (!s || !g) return;
     const ticked = g.member_ids.includes(r.id) ? g.member_ids.filter((id) => id !== r.id) : [...g.member_ids, r.id];
@@ -105,14 +105,14 @@ export class HouseHome extends LitElement {
     if (req) this.actions?.regroup(req);
   }
 
-  private speaker(r: Room) {
+  private speaker(r: Speaker) {
     const s = this.state!, g = this.group;
     const own = s.groups[r.group_id];
     const inShown = !!g && g.member_ids.includes(r.id);
     const status = !r.available ? "Offline" : own && own.id !== g?.id && own.playback === "playing" ? (own.track?.title ?? "Playing") : "";
     return html`<div class="spk" ?data-in=${inShown} ?data-off=${!r.available}>
       <re-volume .value=${r.volume} label="Volume for ${r.name}" ?disabled=${!r.available}
-        @volume=${(e: CustomEvent<number>) => this.actions?.setRoomVolume(r.id, e.detail)}></re-volume>
+        @volume=${(e: CustomEvent<number>) => this.actions?.setSpeakerVolume(r.id, e.detail)}></re-volume>
       ${g ? html`<button class="lk" aria-pressed=${inShown ? "true" : "false"} ?disabled=${!r.available || (inShown && g.member_ids.length === 1)}
         aria-label="${inShown ? "Remove" : "Add"} ${r.name} ${inShown ? "from" : "to"} ${g.name}"
         @click=${() => this.toggleIn(r)}><i>${icon("link")}</i></button>` : nothing}
@@ -155,14 +155,14 @@ export class HouseHome extends LitElement {
 
   render() {
     const s = this.state;
-    if (!s) return html`<p class="empty muted">Loading rooms…</p>`;
-    const rooms = Object.values(s.rooms).sort((a, b) => a.name.localeCompare(b.name));
-    if (!rooms.length) return html`<p class="empty muted">No speakers found yet. They show up here when the server finds them on the network.</p>`;
+    if (!s) return html`<p class="empty muted">Loading speakers…</p>`;
+    const speakers = Object.values(s.speakers).sort((a, b) => a.name.localeCompare(b.name));
+    if (!speakers.length) return html`<p class="empty muted">No speakers found yet. They show up here when the server finds them on the network.</p>`;
     const g = this.group;
     const t = shownTrack(g, g?.track);
     const pos = g ? progressAt(g, Date.now()) ?? 0 : 0;
     const dur = g?.track?.duration_s ?? 0;
-    const playing = rooms.filter((r) => s.groups[r.group_id]?.playback === "playing").length;
+    const playing = speakers.filter((r) => s.groups[r.group_id]?.playback === "playing").length;
     return html`<div class="grid">
       <section class="stage" aria-label="Now playing">
         <div class="coverwrap" data-cover @pointerdown=${this.coverSwipe.down} @pointermove=${this.coverSwipe.move}
@@ -185,8 +185,8 @@ export class HouseHome extends LitElement {
       </section>
       <div class="side">
         <section class="panel glass" aria-label="Speakers">
-          <h3>Speakers <span>${playing} of ${rooms.length} playing</span></h3>
-          ${rooms.map((r) => this.speaker(r))}
+          <h3>Speakers <span>${playing} of ${speakers.length} playing</span></h3>
+          ${speakers.map((r) => this.speaker(r))}
           ${g && g.member_ids.length > 1 ? html`<div class="all">All
             <re-volume .value=${g.volume} label="Volume for ${g.name}"
               @volume=${(e: CustomEvent<number>) => this.actions?.setGroupVolume(g.id, e.detail)}></re-volume>

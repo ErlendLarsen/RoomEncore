@@ -31,32 +31,32 @@ afterEach(() => { document.body.innerHTML = ""; setArtBuilder(webArtSrc); vi.res
 
 describe("roomencore-now-playing", () => {
   it("shows mini player for resolved group", async () => {
-    const { el } = await mount({ room: "Kitchen" });
+    const { el } = await mount({ speaker: "Kitchen" });
     expect(q(el, "re-mini-player")!.group.id).toBe("g2");
   });
 
   it("idle shows nothing playing", async () => {
     const s = multiHousehold();
     s.groups.g2 = { ...s.groups.g2!, track: null };
-    const { el } = await mount({ room: "Kitchen" }, s);
+    const { el } = await mount({ speaker: "Kitchen" }, s);
     expect(el.shadowRoot!.textContent).toContain("Nothing playing in Kitchen");
     expect(q(el, "re-mini-player")).toBeNull();
   });
 
-  it("expand opens now playing with rooms", async () => {
-    const { el } = await mount({ room: "Kitchen" });
+  it("expand opens now playing with speakers", async () => {
+    const { el } = await mount({ speaker: "Kitchen" });
     fire(q(el, "re-mini-player")!, "expand");
     await settle();
     const np = q(el, "re-now-playing")!;
     expect(np.open).toBe(true);
-    expect(np.rooms.map((r: { id: string }) => r.id)).toEqual(["r2"]);
+    expect(np.speakers.map((r: { id: string }) => r.id)).toEqual(["r2"]);
     fire(np, "close");
     await settle();
     expect(q(el, "re-now-playing")!.open).toBe(false);
   });
 
   it("queue opens queue sheet", async () => {
-    const { f, el } = await mount({ room: "Kitchen" });
+    const { f, el } = await mount({ speaker: "Kitchen" });
     fire(q(el, "re-mini-player")!, "expand");
     await settle();
     fire(q(el, "re-now-playing")!, "queue");
@@ -70,7 +70,7 @@ describe("roomencore-now-playing", () => {
   });
 
   it("play button posts for resolved group", async () => {
-    const { f, el } = await mount({ room: "Kitchen" });
+    const { f, el } = await mount({ speaker: "Kitchen" });
     const mp = q(el, "re-mini-player")!;
     const btn = [...mp.shadowRoot!.querySelectorAll<HTMLButtonElement>("button")].find((b) => /^(Play|Pause)$/.test(b.getAttribute("aria-label") ?? ""))!;
     btn.click();
@@ -79,14 +79,14 @@ describe("roomencore-now-playing", () => {
   });
 
   it("toasts for unhandled events", async () => {
-    const { el } = await mount({ room: "Kitchen" });
+    const { el } = await mount({ speaker: "Kitchen" });
     fire(q(el, "re-mini-player")!, "group");
     await settle();
     expect(el.shadowRoot!.querySelector("re-toast")!.shadowRoot!.textContent).toContain("Open RoomEncore to do that");
   });
 
   it("getCardSize is 2", async () => {
-    const { el } = await mount({ room: "Kitchen" });
+    const { el } = await mount({ speaker: "Kitchen" });
     expect(el.getCardSize()).toBe(2);
   });
 });

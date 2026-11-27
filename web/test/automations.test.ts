@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { Automation, Catalog, Room } from "@roomencore/client";
+import type { Automation, Catalog, Speaker } from "@roomencore/client";
 import "../src/views/automations-view";
 import "../src/views/automation-editor";
 import type { AutomationsView } from "../src/views/automations-view";
@@ -21,13 +21,13 @@ const catalog: Catalog = {
   conditions: [],
   actions: [
     { type: "pause", label: "Pause", needs_location: false, fields: [
-      { name: "rooms", kind: "rooms", required: false, label: "Rooms" }] },
+      { name: "speakers", kind: "speakers", required: false, label: "Speakers" }] },
     { type: "set_volume", label: "Set volume", needs_location: false, fields: [
-      { name: "rooms", kind: "rooms", required: true, label: "Rooms" },
+      { name: "speakers", kind: "speakers", required: true, label: "Speakers" },
       { name: "volume", kind: "number", required: false, label: "Volume", min: 0, max: 100 }] },
   ],
 };
-const rooms: Room[] = [{ id: "K", name: "Kitchen", model: "One", ip: "", available: true, volume: 10, muted: false, group_id: "K", bass: 0, treble: 0, loudness: true, eq_supported: true }];
+const speakers: Speaker[] = [{ id: "K", name: "Kitchen", model: "One", ip: "", available: true, volume: 10, muted: false, group_id: "K", bass: 0, treble: 0, loudness: true, eq_supported: true }];
 const wake: Automation = { id: "a1", name: "Wake", enabled: true, conditions: [],
   triggers: [{ type: "time", at: "07:00", weekdays: [] }], actions: [{ type: "pause" }],
   last_run: { at: 1, trigger: "time", ok: false, error: "boom" } };
@@ -60,7 +60,7 @@ async function mount<T extends HTMLElement & { open: boolean; updateComplete: Pr
 describe("automations list", () => {
   it("lists automations with a summary and the last failure", async () => {
     const api = fakeApi();
-    const el = await mount<AutomationsView>("re-automations", { api, rooms, scenes: [] });
+    const el = await mount<AutomationsView>("re-automations", { api, speakers, scenes: [] });
     const row = $(el, "[data-automation=a1]");
     expect(row.textContent).toContain("Wake");
     expect(row.textContent).toContain("07:00 → pause");
@@ -70,7 +70,7 @@ describe("automations list", () => {
   it("shows the away switch from settings", async () => {
     const api = fakeApi();
     api.settings.mockResolvedValueOnce({ location: null, country: null, history_enabled: true, away_mode: true });
-    const el = await mount<AutomationsView>("re-automations", { api, rooms, scenes: [] });
+    const el = await mount<AutomationsView>("re-automations", { api, speakers, scenes: [] });
     expect(($(el, "input[name=away]") as HTMLInputElement).checked).toBe(true);
     expect(el.shadowRoot!.textContent).toContain("Away — automations paused");
     expect(el.shadowRoot!.textContent).toContain("Pauses all automations. Run now still works.");
@@ -78,7 +78,7 @@ describe("automations list", () => {
 
   it("toggles away mode", async () => {
     const api = fakeApi();
-    const el = await mount<AutomationsView>("re-automations", { api, rooms, scenes: [] });
+    const el = await mount<AutomationsView>("re-automations", { api, speakers, scenes: [] });
     expect(el.shadowRoot!.textContent).not.toContain("Away — automations paused");
     ($(el, "input[name=away]") as HTMLInputElement).click();
     await tick(); await el.updateComplete;
@@ -89,7 +89,7 @@ describe("automations list", () => {
   it("shows an error and re-reads when away mode fails", async () => {
     const api = fakeApi();
     api.setAwayMode.mockRejectedValueOnce(new Error("boom"));
-    const el = await mount<AutomationsView>("re-automations", { api, rooms, scenes: [] });
+    const el = await mount<AutomationsView>("re-automations", { api, speakers, scenes: [] });
     ($(el, "input[name=away]") as HTMLInputElement).click();
     await tick(); await tick(); await el.updateComplete;
     expect($(el, "[role=alert]").textContent).toContain("away mode");
@@ -99,7 +99,7 @@ describe("automations list", () => {
   it("toggles and runs", async () => {
     const api = fakeApi();
     const ran: string[] = [];
-    const el = await mount<AutomationsView>("re-automations", { api, rooms, scenes: [] });
+    const el = await mount<AutomationsView>("re-automations", { api, speakers, scenes: [] });
     el.addEventListener("ran", () => ran.push("x"));
     ($(el, "[data-automation=a1] input[type=checkbox]") as HTMLInputElement).click();
     $(el, "[data-automation=a1] [data-run]").click();
@@ -110,7 +110,7 @@ describe("automations list", () => {
   });
 
   it("asks to edit a row or make a new one", async () => {
-    const el = await mount<AutomationsView>("re-automations", { api: fakeApi(), rooms, scenes: [] });
+    const el = await mount<AutomationsView>("re-automations", { api: fakeApi(), speakers, scenes: [] });
     const edits: unknown[] = [];
     el.addEventListener("edit", (e) => edits.push((e as CustomEvent).detail));
     $(el, "[data-new]").click(); await el.updateComplete;
@@ -120,7 +120,7 @@ describe("automations list", () => {
   });
 
   it("New opens a chooser with Blank and every template; it can be dismissed", async () => {
-    const el = await mount<AutomationsView>("re-automations", { api: fakeApi(), rooms, scenes: [] });
+    const el = await mount<AutomationsView>("re-automations", { api: fakeApi(), speakers, scenes: [] });
     expect($(el, "[data-chooser]")).toBeNull();
     $(el, "[data-new]").click(); await el.updateComplete;
     expect($(el, "[data-blank]")).not.toBeNull();
@@ -131,7 +131,7 @@ describe("automations list", () => {
   });
 
   it("Escape closes only the chooser, and focus moves into it and back", async () => {
-    const el = await mount<AutomationsView>("re-automations", { api: fakeApi(), rooms, scenes: [] });
+    const el = await mount<AutomationsView>("re-automations", { api: fakeApi(), speakers, scenes: [] });
     const closed = vi.fn(); el.addEventListener("close", closed);
     $(el, "[data-new]").click(); await el.updateComplete; await el.updateComplete;
     expect(el.shadowRoot!.activeElement).toBe($(el, "[data-blank]"));
@@ -142,15 +142,15 @@ describe("automations list", () => {
     expect(el.shadowRoot!.activeElement).toBe($(el, "[data-new]"));
   });
 
-  it("a template fires new-from-template with a draft built from rooms and closes the chooser", async () => {
-    const el = await mount<AutomationsView>("re-automations", { api: fakeApi(), rooms, scenes: [] });
+  it("a template fires new-from-template with a draft built from speakers and closes the chooser", async () => {
+    const el = await mount<AutomationsView>("re-automations", { api: fakeApi(), speakers, scenes: [] });
     const got: unknown[] = [], edits: unknown[] = [];
     el.addEventListener("new-from-template", (e) => got.push((e as CustomEvent).detail));
     el.addEventListener("edit", (e) => edits.push((e as CustomEvent).detail));
     $(el, "[data-new]").click(); await el.updateComplete;
     $(el, "[data-template=tv-on]").click(); await el.updateComplete;
     expect(edits).toEqual([]);
-    expect(JSON.stringify(got)).toContain('"room":"K"');
+    expect(JSON.stringify(got)).toContain('"speaker":"K"');
     expect($(el, "[data-chooser]")).toBeNull();
   });
 });
@@ -158,22 +158,22 @@ describe("automations list", () => {
 describe("automation editor", () => {
   it("builds a new automation from dropdowns and saves it", async () => {
     const api = fakeApi();
-    const el = await mount<AutomationEditor>("re-automation-editor", { api, rooms, scenes: [], automation: null });
+    const el = await mount<AutomationEditor>("re-automation-editor", { api, speakers, scenes: [], automation: null });
     ($(el, "input[name=name]") as HTMLInputElement).value = "Quiet";
     $(el, "input[name=name]").dispatchEvent(new Event("input"));
     const add = $(el, "[data-add=actions]") as HTMLSelectElement;
     add.value = "set_volume"; add.dispatchEvent(new Event("change"));
     await el.updateComplete;
-    ($(el, "[data-step='actions.0'] [data-room=K] input") as HTMLInputElement).click();
+    ($(el, "[data-step='actions.0'] [data-speaker=K] input") as HTMLInputElement).click();
     await el.updateComplete;
     $(el, "[data-save]").click();
     await tick();
     expect(api.createAutomation).toHaveBeenCalledWith({ name: "Quiet", triggers: [{ type: "time", at: "07:00" }],
-      conditions: [], actions: [{ type: "set_volume", rooms: ["K"] }] });
+      conditions: [], actions: [{ type: "set_volume", speakers: ["K"] }] });
   });
 
   it("changing a step's type resets its fields", async () => {
-    const el = await mount<AutomationEditor>("re-automation-editor", { api: fakeApi(), rooms, scenes: [], automation: wake });
+    const el = await mount<AutomationEditor>("re-automation-editor", { api: fakeApi(), speakers, scenes: [], automation: wake });
     const sel = $(el, "[data-step='triggers.0'] select[name=type]") as HTMLSelectElement;
     expect(sel.value).toBe("time");
     sel.value = "manual"; sel.dispatchEvent(new Event("change"));
@@ -184,7 +184,7 @@ describe("automation editor", () => {
   it("shows the server's reason when a save is refused", async () => {
     const api = fakeApi();
     api.updateAutomation.mockRejectedValue(Object.assign(new Error("needs a location"), { status: 400 }));
-    const el = await mount<AutomationEditor>("re-automation-editor", { api, rooms, scenes: [], automation: wake });
+    const el = await mount<AutomationEditor>("re-automation-editor", { api, speakers, scenes: [], automation: wake });
     $(el, "[data-save]").click();
     await tick(); await el.updateComplete;
     expect($(el, ".err").textContent).toContain("needs a location");

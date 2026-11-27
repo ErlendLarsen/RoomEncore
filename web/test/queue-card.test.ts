@@ -29,23 +29,23 @@ afterEach(() => { document.body.innerHTML = ""; setArtBuilder(webArtSrc); vi.res
 
 describe("roomencore-queue", () => {
   it("shows the resolved group's queue at the configured height", async () => {
-    const { f, el } = await mount({ room: "Kitchen" });
+    const { f, el } = await mount({ speaker: "Kitchen" });
     expect(paths(f.sent).some((p) => p.startsWith("GET /api/v1/groups/g2/queue"))).toBe(true);
     const q = el.shadowRoot!.querySelector("re-queue") as HTMLElement;
     expect(q.style.height).toBe("420px");
     expect(q.hasAttribute("inline")).toBe(true);
     expect(el.getCardSize()).toBe(6);
-    el.setConfig({ room: "Kitchen", height: 300 });
+    el.setConfig({ speaker: "Kitchen", height: 300 });
     await settle();
     expect((el.shadowRoot!.querySelector("re-queue") as HTMLElement).style.height).toBe("300px");
   });
 
   it("follows a regroup", async () => {
-    const { f, el } = await mount({ room: "Kitchen" });
+    const { f, el } = await mount({ speaker: "Kitchen" });
     f.sent.length = 0;
     const next = multiHousehold();
     next.groups = { g9: { ...next.groups.g2!, id: "g9" }, g3: next.groups.g3! };
-    next.rooms.r2!.group_id = "g9";
+    next.speakers.r2!.group_id = "g9";
     f.push({ type: "state", state: next });
     await settle();
     expect(paths(f.sent).some((p) => p.startsWith("GET /api/v1/groups/g9/queue"))).toBe(true);
@@ -53,7 +53,7 @@ describe("roomencore-queue", () => {
   });
 
   it("actions use the resolved group", async () => {
-    const { f, el } = await mount({ room: "Kitchen" });
+    const { f, el } = await mount({ speaker: "Kitchen" });
     const q = el.shadowRoot!.querySelector("re-queue") as HTMLElement;
     const btn = [...q.shadowRoot!.querySelectorAll<HTMLButtonElement>("button.main")].find((b) => b.getAttribute("aria-label") === "Play t2")!;
     btn.click();
@@ -62,7 +62,7 @@ describe("roomencore-queue", () => {
   });
 
   it("toasts for events it can't handle", async () => {
-    const { el } = await mount({ room: "Kitchen" });
+    const { el } = await mount({ speaker: "Kitchen" });
     const q = el.shadowRoot!.querySelector("re-queue")!;
     q.dispatchEvent(new CustomEvent("playlist-add", { bubbles: true, composed: true }));
     await settle();

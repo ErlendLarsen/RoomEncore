@@ -46,17 +46,17 @@ describe("RoomEncoreCardBase", () => {
     expect(text(el)).toContain("B kitchen");
   });
 
-  it("room name config", async () => {
-    const { el } = await mount({ room: "KITCHEN" });
+  it("speaker name config", async () => {
+    const { el } = await mount({ speaker: "KITCHEN" });
     expect(text(el)).toContain("B kitchen");
   });
 
-  it("missing room shows notice", async () => {
-    const { el } = await mount({ room: "Attic" });
-    expect(text(el)).toContain("Room not found: Attic");
+  it("missing speaker shows notice", async () => {
+    const { el } = await mount({ speaker: "Attic" });
+    expect(text(el)).toContain("Speaker not found: Attic");
   });
 
-  it("no room picks playing first then name, ignoring selection", async () => {
+  it("no speaker picks playing first then name, ignoring selection", async () => {
     const { f, el } = await mount({});
     expect(text(el)).toContain("B kitchen");
     const { acquireSession } = await import("../src/card/card-session");

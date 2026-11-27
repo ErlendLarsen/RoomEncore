@@ -12,9 +12,9 @@ export function group(over: Partial<Group> = {}): Group {
 }
 
 export function household(g: Group = group()): HouseholdState {
-  const room = (id: string, name: string, volume: number) =>
+  const speaker = (id: string, name: string, volume: number) =>
     ({ id, name, model: "One", ip: "10.0.0.1", available: true, volume, muted: false, group_id: g.id, bass: 0, treble: 0, loudness: true, eq_supported: true });
-  return { version: 1, rooms: { LR: room("LR", "Living Room", 38), K: room("K", "Kitchen", 24) }, groups: { [g.id]: g } };
+  return { version: 1, speakers: { LR: speaker("LR", "Living Room", 38), K: speaker("K", "Kitchen", 24) }, groups: { [g.id]: g } };
 }
 
 /** A real store over a fixed state, with no socket. */
@@ -33,13 +33,13 @@ export function hangingApi() {
   };
 }
 
-/** Rooms Kitchen (r2) and Study (r3) in separate groups; Kitchen's group "B kitchen" is playing, Study's "A study" is idle. */
+/** Speakers Kitchen (r2) and Study (r3) in separate groups; Kitchen's group "B kitchen" is playing, Study's "A study" is idle. */
 export function multiHousehold(): HouseholdState {
-  const room = (id: string, name: string, group_id: string) =>
+  const speaker = (id: string, name: string, group_id: string) =>
     ({ id, name, model: "One", ip: "10.0.0.1", available: true, volume: 20, muted: false, group_id, bass: 0, treble: 0, loudness: true, eq_supported: true });
   return {
     version: 1,
-    rooms: { r2: room("r2", "Kitchen", "g2"), r3: room("r3", "Study", "g3") },
+    speakers: { r2: speaker("r2", "Kitchen", "g2"), r3: speaker("r3", "Study", "g3") },
     groups: {
       g2: group({ id: "g2", coordinator_id: "r2", member_ids: ["r2"], name: "B kitchen", playback: "playing" }),
       g3: group({ id: "g3", coordinator_id: "r3", member_ids: ["r3"], name: "A study", playback: "paused", track: null }),

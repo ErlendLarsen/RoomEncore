@@ -22,7 +22,7 @@ function fakeServer(routes: Record<string, Reply>) {
 }
 
 const status = (p: Partial<GuestParty> = {}): GuestParty => ({
-  room: "Kitchen", service: "spotify", approval: true, limits: { max_waiting: 3, max_total: null },
+  speaker: "Kitchen", service: "spotify", approval: true, limits: { max_waiting: 3, max_total: null },
   now_playing: { title: "Song A", artist: "Band", art: null }, mine: [], waiting: 0, total: 0, ...p });
 
 const tick = async (ms = 0) => { await new Promise((r) => setTimeout(r, ms)); for (let i = 0; i < 5; i++) await Promise.resolve(); };

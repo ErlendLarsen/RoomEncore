@@ -16,13 +16,13 @@ async function row(attrs: Record<string, unknown> = {}, child?: HTMLElement) {
 describe("<re-row-group>", () => {
   it("renders the heading and its rows", async () => {
     const g = document.createElement("re-row-group") as HTMLElement & { heading: string; updateComplete: Promise<boolean> };
-    g.heading = "Rooms";
+    g.heading = "Speakers";
     g.append(document.createElement("re-row"), document.createElement("re-row"));
     document.body.append(g);
     await g.updateComplete;
-    expect(g.shadowRoot!.querySelector("h3")!.textContent).toBe("Rooms");
+    expect(g.shadowRoot!.querySelector("h3")!.textContent).toBe("Speakers");
     const panel = g.shadowRoot!.querySelector("[role=group]")!;
-    expect(panel.getAttribute("aria-label")).toBe("Rooms");
+    expect(panel.getAttribute("aria-label")).toBe("Speakers");
     expect(g.querySelectorAll("re-row").length).toBe(2);
   });
 });

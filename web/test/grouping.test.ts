@@ -6,19 +6,19 @@ import { group, household } from "./fixtures";
 /** LR+K playing together; B (Bathroom) on its own, playing too. */
 function house(): HouseholdState {
   const s = household();
-  s.rooms.B = { id: "B", name: "Bathroom", model: "One", ip: "10.0.0.3", available: true, volume: 20, muted: false, group_id: "B", bass: 0, treble: 0, loudness: true, eq_supported: true };
+  s.speakers.B = { id: "B", name: "Bathroom", model: "One", ip: "10.0.0.3", available: true, volume: 20, muted: false, group_id: "B", bass: 0, treble: 0, loudness: true, eq_supported: true };
   s.groups.B = group({ id: "B", coordinator_id: "B", member_ids: ["B"], name: "Bathroom", playback: "playing" });
   s.groups.LR = group();
   return s;
 }
 
 describe("groupRequest", () => {
-  it("adding a room keeps the coordinator", () => {
+  it("adding a speaker keeps the coordinator", () => {
     const s = house();
     expect(groupRequest(s.groups.LR!, ["LR", "K", "B"], s)).toEqual({ kind: "regroup", coordinatorId: "LR", memberIds: ["K", "B"] });
   });
 
-  it("unticking the coordinator hands over to a ticked room that is playing", () => {
+  it("unticking the coordinator hands over to a ticked speaker that is playing", () => {
     const s = house();
     s.groups.LR!.playback = "paused";
     expect(groupRequest(s.groups.LR!, ["K", "B"], s)).toEqual({ kind: "regroup", coordinatorId: "B", memberIds: ["K"] });
@@ -41,13 +41,13 @@ describe("groupRequest", () => {
 });
 
 describe("regroupPatch", () => {
-  it("moves rooms into the coordinator's group and leaves dropped rooms on their own", () => {
+  it("moves speakers into the coordinator's group and leaves dropped speakers on their own", () => {
     const s = regroupPatch("LR", ["B"])(house());
     expect(s.groups.LR!.member_ids).toEqual(["LR", "B"]);
     expect(s.groups.LR!.name).toBe("Living Room + 1");
-    expect(s.rooms.B!.group_id).toBe("LR");
+    expect(s.speakers.B!.group_id).toBe("LR");
     expect(s.groups.B).toBeUndefined();
-    expect(s.rooms.K!.group_id).toBe("K");
+    expect(s.speakers.K!.group_id).toBe("K");
     expect(s.groups.K!.member_ids).toEqual(["K"]);
     expect(s.groups.K!.track).toBeNull();
   });

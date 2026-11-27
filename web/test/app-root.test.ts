@@ -310,10 +310,10 @@ describe("<re-app> full-screen search", () => {
     expect(layer(el)).toBeNull();
   });
 
-  it("showRoom closes search", async () => {
+  it("showSpeaker closes search", async () => {
     const el = await mountWithApi();
     await click(el, "[data-open-search]");
-    el.showRoom("Kitchen");
+    el.showSpeaker("Kitchen");
     await el.updateComplete;
     expect(layer(el)).toBeNull();
   });

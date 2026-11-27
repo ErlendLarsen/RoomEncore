@@ -71,7 +71,7 @@ export class PlaylistView extends LitElement {
 
   private add(e: Event, mode: EnqueueMode) {
     e.stopPropagation();
-    if (!this.group || !this.actions) return this.toast("Choose a room first");
+    if (!this.group || !this.actions) return this.toast("Choose a speaker first");
     this.toast(this.actions.playItem(this.group.id, (e as CustomEvent<MediaItem>).detail, mode, () => this.toast("Couldn't add that. Try again.")));
   }
 

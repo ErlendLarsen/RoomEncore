@@ -1,6 +1,6 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import type { ApiClient, Automation, AutomationDraft, Catalog, CatalogType, MediaItem, Room, Scene, Step, TestResult } from "@roomencore/client";
+import type { ApiClient, Automation, AutomationDraft, Catalog, CatalogType, MediaItem, Speaker, Scene, Step, TestResult } from "@roomencore/client";
 import { defaultConfig } from "../automation-form";
 import { icon } from "../icons";
 import { parts, shared } from "../shared";
@@ -64,7 +64,7 @@ export class AutomationEditor extends LitElement {
   /** Prefill for a new automation (ignored when `automation` is set). */
   @property({ attribute: false }) template: AutomationDraft | null = null;
   @property({ attribute: false }) automations: Automation[] = [];
-  @property({ attribute: false }) rooms: Room[] = [];
+  @property({ attribute: false }) speakers: Speaker[] = [];
   @property({ attribute: false }) scenes: Scene[] = [];
   @property({ attribute: false }) api: Api | null = null;
   @property({ type: Boolean }) hasLocation = true;
@@ -170,8 +170,8 @@ export class AutomationEditor extends LitElement {
   }
 
   private choices(): Choices {
-    const rooms = [...this.rooms].sort((a, b) => a.name.localeCompare(b.name));
-    return { rooms, scenes: this.scenes, media: [...this.favs, ...this.lists], playlists: this.lists,
+    const speakers = [...this.speakers].sort((a, b) => a.name.localeCompare(b.name));
+    return { speakers, scenes: this.scenes, media: [...this.favs, ...this.lists], playlists: this.lists,
       automations: this.automations.filter((a) => a.id !== this.automation?.id) };
   }
 

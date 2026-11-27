@@ -134,14 +134,14 @@ export class LibraryView extends LitElement {
 
   private add(e: Event, mode: EnqueueMode) {
     e.stopPropagation();
-    if (!this.group || !this.actions) return this.fire("toast", "Choose a room first");
+    if (!this.group || !this.actions) return this.fire("toast", "Choose a speaker first");
     this.fire("toast", this.actions.playItem(this.group.id, (e as CustomEvent<MediaItem>).detail, mode,
       () => this.fire("toast", "Couldn't add that. Try again.")));
   }
 
   private addRef(e: Event, mode: EnqueueMode) {
     e.stopPropagation();
-    if (!this.group || !this.actions) return this.fire("toast", "Choose a room first");
+    if (!this.group || !this.actions) return this.fire("toast", "Choose a speaker first");
     this.fire("toast", this.actions.playRef(this.group.id, (e as CustomEvent<MusicItem>).detail, mode,
       () => this.fire("toast", "Couldn't add that. Try again.")));
   }

@@ -23,7 +23,7 @@ export class StationShelf extends LitElement {
   }
 
   private tap(item: MediaItem) {
-    if (!this.groupId || !this.actions) return this.toast("Choose a room first");
+    if (!this.groupId || !this.actions) return this.toast("Choose a speaker first");
     this.toast(this.actions.playItem(this.groupId, item, "play_now", () => this.toast("Couldn't play that. Try again.")));
   }
 

@@ -43,7 +43,7 @@ export class SearchView extends LitElement {
 
   private add(e: Event, mode: EnqueueMode) {
     e.stopPropagation();
-    if (!this.group || !this.actions) return this.toast("Choose a room first");
+    if (!this.group || !this.actions) return this.toast("Choose a speaker first");
     this.toast(this.actions.playRef(this.group.id, (e as CustomEvent<MusicItem>).detail, mode,
       () => this.toast("Couldn't add that. Try again.")));
   }

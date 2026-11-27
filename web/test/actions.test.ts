@@ -90,10 +90,10 @@ describe("Actions.playItem", () => {
     const store = await storeWith(household());
     const { api } = hangingApi();
     const a = new Actions(store, api as never);
-    const room = Object.keys(store.state!.rooms)[0]!;
-    a.setRoomEq(room, { bass: 4 });
-    a.setRoomEq(room, { treble: -3 });
-    expect(store.state!.rooms[room]!.bass).toBe(4);
-    expect(store.state!.rooms[room]!.treble).toBe(-3);
+    const speaker = Object.keys(store.state!.speakers)[0]!;
+    a.setSpeakerEq(speaker, { bass: 4 });
+    a.setSpeakerEq(speaker, { treble: -3 });
+    expect(store.state!.speakers[speaker]!.bass).toBe(4);
+    expect(store.state!.speakers[speaker]!.treble).toBe(-3);
   });
 });

@@ -1,6 +1,6 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
-import type { Group, HouseholdState, Room, Scene, Shelf } from "@roomencore/client";
+import type { Group, HouseholdState, Speaker, Scene, Shelf } from "@roomencore/client";
 import type { Actions } from "../actions";
 import { icon } from "../icons";
 import { progressAt } from "../progress";
@@ -12,7 +12,7 @@ import "./row-group";
 import "./scenes-shelf";
 import "./shelf";
 
-/** The dashboard: what's playing, then every room with its volume, on one screen. */
+/** The dashboard: what's playing, then every speaker with its volume, on one screen. */
 @customElement("re-home")
 export class HomeView extends LitElement {
   static styles = [shared, parts, css`
@@ -27,7 +27,7 @@ export class HomeView extends LitElement {
     .bar { height: 3px; border-radius: 2px; background: var(--track); margin-top: var(--s2); }
     .bar i { display: block; height: 100%; border-radius: inherit; background: var(--fg); }
     h2 { margin: var(--s4) 0 0; font-size: 20px; font-weight: 600; letter-spacing: -.01em; }
-    .rooms { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr)); gap: var(--s2); }
+    .speakers { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr)); gap: var(--s2); }
     .tile { padding: var(--s1) var(--s3) var(--s2); border-radius: var(--r-tile); display: grid; gap: 0; min-width: 0; }
     .tile[data-here] { background: rgb(var(--art) / .32); }
     .tile[data-off] { opacity: .5; }
@@ -58,7 +58,7 @@ export class HomeView extends LitElement {
   @property({ type: Boolean }) canEdit = true;
   /** Offer the Edit Home row (off in the HA card, which has no Settings). */
   @property({ type: Boolean }) editable = false;
-  /** Music shelves from the connected accounts, shown under the room content. */
+  /** Music shelves from the connected accounts, shown under the speaker content. */
   @property({ attribute: false }) shelves: Shelf[] = [];
   constructor() { super(); new Ticker(this, () => this.group?.playback === "playing" && this.isConnected); }
 
@@ -66,7 +66,7 @@ export class HomeView extends LitElement {
     this.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
   }
 
-  private tile(r: Room) {
+  private tile(r: Speaker) {
     const s = this.state!;
     const g = s.groups[r.group_id];
     const grouped = (g?.member_ids.length ?? 0) > 1;
@@ -79,7 +79,7 @@ export class HomeView extends LitElement {
       <div class="vol">
         <input type="range" min="0" max="100" .value=${String(r.volume)} style=${pct(r.volume, 100)}
           aria-label="Volume for ${r.name}" ?disabled=${!r.available}
-          @input=${(e: Event) => this.actions?.setRoomVolume(r.id, Number((e.target as HTMLInputElement).value))} />
+          @input=${(e: Event) => this.actions?.setSpeakerVolume(r.id, Number((e.target as HTMLInputElement).value))} />
         <span class="n num">${r.volume}</span>
       </div>
     </div>`;
@@ -112,9 +112,9 @@ export class HomeView extends LitElement {
 
   render() {
     const s = this.state;
-    if (!s) return html`<p class="empty muted">Loading rooms…</p>`;
-    const rooms = Object.values(s.rooms).sort((a, b) => a.name.localeCompare(b.name));
-    if (!rooms.length) return html`<p class="empty muted">No speakers found yet. They show up here when the server finds them on the network.</p>${this.editHome()}`;
+    if (!s) return html`<p class="empty muted">Loading speakers…</p>`;
+    const speakers = Object.values(s.speakers).sort((a, b) => a.name.localeCompare(b.name));
+    if (!speakers.length) return html`<p class="empty muted">No speakers found yet. They show up here when the server finds them on the network.</p>${this.editHome()}`;
     const g = this.group;
     const pos = g ? progressAt(g, Date.now()) ?? 0 : 0;
     const dur = g?.track?.duration_s ?? 0;
@@ -130,8 +130,8 @@ export class HomeView extends LitElement {
         ${g.track ? playButton(g, () => this.actions?.togglePlay(g.id), 44) : nothing}
       </button>` : nothing}
       <re-scenes .scenes=${this.scenes} .canEdit=${this.canEdit}></re-scenes>
-      <h2>Rooms</h2>
-      <div class="rooms">${rooms.map((r) => this.tile(r))}</div>
+      <h2>Speakers</h2>
+      <div class="speakers">${speakers.map((r) => this.tile(r))}</div>
       ${this.upNext(g, pos)}
       ${this.shelves.map((sh) => html`<re-shelf .shelf=${sh} .groupId=${g?.id ?? null} .actions=${this.actions}></re-shelf>`)}
       ${this.editHome()}`;

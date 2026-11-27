@@ -14,9 +14,9 @@ const catalog: Catalog = {
     { name: "at", kind: "time", required: true, label: "Time" },
     { name: "weekdays", kind: "weekdays", required: false, label: "Days" }] }],
   conditions: [],
-  actions: [{ type: "pause", label: "Pause", needs_location: false, fields: [{ name: "rooms", kind: "rooms", required: false, label: "Rooms" }] }],
+  actions: [{ type: "pause", label: "Pause", needs_location: false, fields: [{ name: "speakers", kind: "speakers", required: false, label: "Speakers" }] }],
 };
-const bedtime = () => TEMPLATES.find((t) => t.id === "bedtime")!.build({ rooms: [], scenes: [] });
+const bedtime = () => TEMPLATES.find((t) => t.id === "bedtime")!.build({ speakers: [], scenes: [] });
 
 function fakeApi() {
   return {
@@ -28,7 +28,7 @@ function fakeApi() {
 
 async function mount(api: ReturnType<typeof fakeApi>, template: unknown) {
   const el = document.createElement("re-automation-editor") as AutomationEditor;
-  Object.assign(el, { api, rooms: [], scenes: [], automation: null, template });
+  Object.assign(el, { api, speakers: [], scenes: [], automation: null, template });
   document.body.append(el);
   el.open = true;
   await el.updateComplete; await tick(); await tick(); await el.updateComplete;

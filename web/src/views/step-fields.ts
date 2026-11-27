@@ -1,11 +1,11 @@
 import { html, nothing } from "lit";
-import type { Automation, CatalogField, MediaItem, Room, Scene, Step } from "@roomencore/client";
+import type { Automation, CatalogField, MediaItem, Speaker, Scene, Step } from "@roomencore/client";
 import { SOURCE_NAMES } from "../automation-form";
 
 const DAY = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 /** What the dropdowns pick from. */
-export interface Choices { rooms: Room[]; scenes: Scene[]; media: MediaItem[]; playlists: MediaItem[]; automations: Automation[] }
+export interface Choices { speakers: Speaker[]; scenes: Scene[]; media: MediaItem[]; playlists: MediaItem[]; automations: Automation[] }
 type Set = (patch: Record<string, unknown>) => void;
 
 const val = (e: Event) => (e.target as HTMLInputElement).value;
@@ -20,13 +20,13 @@ function pick(f: CatalogField, current: unknown, items: { id: string; name: stri
   </select>`;
 }
 
-function roomList(f: CatalogField, current: unknown, rooms: Room[], set: Set) {
+function speakerList(f: CatalogField, current: unknown, speakers: Speaker[], set: Set) {
   const on = new Set(Array.isArray(current) ? (current as string[]) : []);
   const flip = (id: string, yes: boolean) => {
-    const next = rooms.map((r) => r.id).filter((r) => (r === id ? yes : on.has(r)));
+    const next = speakers.map((r) => r.id).filter((r) => (r === id ? yes : on.has(r)));
     set({ [f.name]: next.length || f.required ? next : undefined });
   };
-  return html`<div class="chips">${rooms.map((r) => html`<label class="chip" data-room=${r.id}>
+  return html`<div class="chips">${speakers.map((r) => html`<label class="chip" data-speaker=${r.id}>
     <input type="checkbox" .checked=${on.has(r.id)} @change=${(e: Event) => flip(r.id, (e.target as HTMLInputElement).checked)} />
     ${r.name}</label>`)}</div>`;
 }
@@ -57,8 +57,8 @@ function media(f: CatalogField, current: unknown, items: MediaItem[], set: Set, 
 export function fieldInput(f: CatalogField, step: Step, c: Choices, set: Set) {
   const v = step[f.name];
   switch (f.kind) {
-    case "room": return pick(f, v, c.rooms, set);
-    case "rooms": return roomList(f, v, c.rooms, set);
+    case "speaker": return pick(f, v, c.speakers, set);
+    case "speakers": return speakerList(f, v, c.speakers, set);
     case "scene": return pick(f, v, c.scenes, set);
     case "automation": return pick(f, v, c.automations, set);
     case "weekdays": return weekdays(f, v, set);

@@ -50,7 +50,7 @@ describe("verifyToken", () => {
   });
 
   it("is true when state loads", async () => {
-    const api = { getState: () => Promise.resolve({ rooms: [], groups: [] } as never) };
+    const api = { getState: () => Promise.resolve({ speakers: [], groups: [] } as never) };
     expect(await verifyToken(api)).toBe(true);
   });
 

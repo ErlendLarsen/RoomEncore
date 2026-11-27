@@ -28,7 +28,7 @@ describe("<re-shelf>", () => {
     expect(tiles.map((t) => t.textContent!.trim())).toEqual(["Album 1", "Album 2"]);
   });
 
-  it("plays a playable item now in the current room with one tap", async () => {
+  it("plays a playable item now in the current speaker with one tap", async () => {
     const { actions, toasts, tiles } = await mount("G1");
     tiles[0]!.click();
     expect(actions.playRef).toHaveBeenCalledWith("G1", shelf.items[0], "play_now", expect.any(Function));
@@ -44,11 +44,11 @@ describe("<re-shelf>", () => {
     expect(opened).toEqual([shelf.items[1]]);
   });
 
-  it("asks for a room when none is chosen", async () => {
+  it("asks for a speaker when none is chosen", async () => {
     const { actions, toasts, tiles } = await mount(null);
     tiles[0]!.click();
     expect(actions.playRef).not.toHaveBeenCalled();
-    expect(toasts).toEqual(["Choose a room first"]);
+    expect(toasts).toEqual(["Choose a speaker first"]);
   });
 });
 

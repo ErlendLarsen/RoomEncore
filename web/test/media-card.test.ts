@@ -11,18 +11,18 @@ const calls = (sent: Array<Record<string, unknown>>) => sent.filter((m) => m.typ
 const fav = { title: "Jazz FM", subtitle: "Station", art_url: "http://10.0.0.5:1400/a.jpg?x=1&y=2", kind: "favorite", queueable: false, uri: "x-sonosapi:s1", metadata: "<d/>" };
 const rec = { title: "Rumours", subtitle: "Fleetwood Mac", art_url: null, kind: "album", queueable: true, ref: "fake:album:a1" };
 const sections = [{ id: "favorites", title: "Favourites", items: [fav] }, { id: "recent", title: "Recently played", items: [rec] }];
-const MEDIA = "GET /api/v1/media?sections=favorites%2Crecent&limit=12&room_id=r2";
+const MEDIA = "GET /api/v1/media?sections=favorites%2Crecent&limit=12&speaker_id=r2";
 
 async function mount(config: Record<string, unknown>, media: unknown = { status: 200, body: { sections } }) {
   const f = fakeHass({ routes: {
     "GET /api/v1/state": { status: 200, body: multiHousehold() },
     [MEDIA]: media as never,
-    "GET /api/v1/media?sections=favorites&limit=12&room_id=r2": { status: 200, body: { sections: [sections[0]] } },
+    "GET /api/v1/media?sections=favorites&limit=12&speaker_id=r2": { status: 200, body: { sections: [sections[0]] } },
     "POST /api/v1/groups/g2/queue": { status: 202, body: { accepted: true } },
     "POST /api/v1/groups/g2/queue/items": { status: 202, body: { accepted: true } },
   } });
   const el = document.createElement("roomencore-media") as RoomEncoreCardBase & { getCardSize(): number };
-  el.setConfig({ room: "Kitchen", sections: ["favorites", "recent"], ...config });
+  el.setConfig({ speaker: "Kitchen", sections: ["favorites", "recent"], ...config });
   document.body.append(el);
   el.hass = f.hass;
   await settle();
@@ -39,20 +39,20 @@ describe("roomencore-media", () => {
     expect((window as any).customCards.map((c: any) => c.type)).toContain("roomencore-media");
   });
 
-  it("asks for the sections, limit and room, once", async () => {
+  it("asks for the sections, limit and speaker, once", async () => {
     const { f } = await mount({});
     const reqs = calls(f.sent).filter((m) => String(m.path).startsWith("/api/v1/media"));
-    expect(reqs.map((m) => m.path)).toEqual(["/api/v1/media?sections=favorites%2Crecent&limit=12&room_id=r2"]);
+    expect(reqs.map((m) => m.path)).toEqual(["/api/v1/media?sections=favorites%2Crecent&limit=12&speaker_id=r2"]);
     await tick(50);
     expect(calls(f.sent).filter((m) => String(m.path).startsWith("/api/v1/media")).length).toBe(1);
   });
 
   it("defaults to favorites and drops unknown sections", async () => {
     const { f } = await mount({ sections: ["nope", "favorites", "bogus"] });
-    expect(calls(f.sent).map((m) => m.path)).toContain("/api/v1/media?sections=favorites&limit=12&room_id=r2");
+    expect(calls(f.sent).map((m) => m.path)).toContain("/api/v1/media?sections=favorites&limit=12&speaker_id=r2");
     document.body.innerHTML = "";
     const g = await mount({ sections: ["nope"] });
-    expect(calls(g.f.sent).map((m) => m.path)).toContain("/api/v1/media?sections=favorites&limit=12&room_id=r2");
+    expect(calls(g.f.sent).map((m) => m.path)).toContain("/api/v1/media?sections=favorites&limit=12&speaker_id=r2");
   });
 
   it("clamps columns to 2..8", async () => {

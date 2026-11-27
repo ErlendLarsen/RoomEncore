@@ -68,7 +68,7 @@ export class MusicDetailView extends LitElement {
   }
 
   private play(it: MusicItem, mode: EnqueueMode) {
-    if (!this.group || !this.actions) return this.fire("toast", "Choose a room first");
+    if (!this.group || !this.actions) return this.fire("toast", "Choose a speaker first");
     this.fire("toast", this.actions.playRef(this.group.id, it, mode, () => this.fire("toast", "Couldn't add that. Try again.")));
   }
 
