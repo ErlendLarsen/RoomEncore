@@ -30,7 +30,7 @@ const STYLES = `${themeCss.replaceAll(":root", ":host").replace(/@media \(prefer
 re-toast { position: absolute; bottom: var(--s2); }
 `;
 
-const UNHANDLED = ["link-service", "playlist-add", "playing-more", "group", "more"];
+const UNHANDLED = ["link-service", "playlist-add", "group", "more"];
 const WAIT = html`<div class="note">Connecting to RoomEncore…</div>`;
 
 /** Shared plumbing for the small cards: one shared session, resolving which group to show, theme, and toasts. */
