@@ -38,7 +38,21 @@ When a sheet opens, the layer behind shrinks to ~0.94 and dims. Kiosk/low-power 
 
 ## Shape and spacing
 
-- Spacing scale: 4 · 8 · 12 · 16 · 24. Dense by default: gaps of 8 between tiles and 12 inside them.
+- Spacing scale: 4 · 8 · 12 · 16 · 24 · 32 · 48 (`--s1`…`--s7`). Dense by default: gaps of 8 between tiles and 12 inside them.
+
+| Use | Value |
+|---|---|
+| Page gutter, compact / phone | 16px (`--s4`) + safe area (compact keeps `main`'s tighter value) |
+| Page gutter, split / wide | `main`'s `clamp(16px, 3vw, 40px)` + safe area |
+| Between sections on Home | 24px (`--s5`) phone, 32px (`--s6`) split / wide |
+| Section title to content | 8px (`--s2`) |
+| Between tiles / rows | 8px (`--s2`) |
+| Inside tiles / rows | 12px (`--s3`) |
+| Pill inset from gutter and tabs | 8px (`--s2`) |
+| Pane gap (panes and spare column) | 24px (`--s5`) |
+
+No raw pixel values for spacing in view CSS; use the tokens or the gutter var.
+
 - Radius: 8 small art · 12 rows/tiles · 16 glass panels · 20 hero art · 24 sheets · pill 999.
 - Touch targets are at least 44×44px, even when the icon is drawn at 20–24px.
 - Safe areas: the tab bar and sheets pad with `env(safe-area-inset-*)`.

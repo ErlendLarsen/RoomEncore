@@ -43,11 +43,11 @@ import { dockClearance, watchHeight } from "./measure";
 import { SearchModel } from "./search-model";
 import { watchLayout, type Layout } from "./device-layout";
 import { layoutStyles } from "./layout-styles";
+import { titleOf, type Tab } from "./destinations";
 
 const BANNER_DELAY_MS = 2000;
-const TABS = [["home", "Home"], ["search", "Search"], ["books", "Library"]] as const;
-const HOUSE_LABELS: Record<string, string> = { home: "Playing" };
-type Tab = (typeof TABS)[number][0];
+// Until the shell lands (plan 03, Task 2) the app still shows these three tabs in both modes.
+const TABS: readonly Tab[] = ["home", "search", "books"];
 
 type StoreLike = Pick<HouseholdStore, "subscribe" | "stop" | "start" | "status" | "state" | "selectedGroupId" | "select">;
 
@@ -488,7 +488,7 @@ export class AppRoot extends LitElement {
     const queue = this.queueFor(id);
     const openQueue = () => { this.sheet = "queue"; };
     const over = this.over;
-    const label = TABS.find(([t]) => t === this.tab)![1];
+    const label = titleOf(this.tab, this.house);
     return html`
       <div class="ambient">${art ? html`<img src=${artSrc(art)} alt="" />` : nothing}</div>
       ${this.offline ? html`<div role="status" class="glass">${icon("wifiOff")} Reconnecting…</div>` : nothing}
@@ -524,7 +524,7 @@ export class AppRoot extends LitElement {
         ${this.tab !== "home" && !this.panes ? html`<re-mini-player .group=${group} .actions=${this.actions} ?house=${this.house}
           @queue=${openQueue} @group=${() => { this.sheet = "group"; }} @expand=${() => { this.sheet = "player"; }}></re-mini-player>` : nothing}
         <nav class="glass" aria-label="Main">
-          ${TABS.map(([t, label]) => html`<button aria-current=${this.tab === t ? "page" : "false"} @click=${() => { this.tab = t; this.pushed = null; }}>${this.house ? html`<i>${icon(t)}</i>${HOUSE_LABELS[t] ?? label}` : html`${icon(t)}${label}`}</button>`)}
+          ${TABS.map((t) => html`<button aria-current=${this.tab === t ? "page" : "false"} @click=${() => { this.tab = t; this.pushed = null; }}>${this.house ? html`<i>${icon(t)}</i>${titleOf(t, true)}` : html`${icon(t)}${titleOf(t, false)}`}</button>`)}
         </nav>
       </div>
       <re-toast .message=${this.toast.text} .seq=${this.toast.seq}></re-toast>

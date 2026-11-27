@@ -27,10 +27,12 @@ import toTop from "@tabler/icons/outline/arrow-bar-to-up.svg?raw";
 import edit from "@tabler/icons/outline/pencil.svg?raw";
 import check from "@tabler/icons/outline/check.svg?raw";
 import settings from "@tabler/icons/outline/settings.svg?raw";
+import discover from "@tabler/icons/outline/compass.svg?raw";
+import system from "@tabler/icons/outline/adjustments.svg?raw";
 import close from "@tabler/icons/outline/x.svg?raw";
 
 const svgs = { close, home, search, books, speaker, chevronDown, chevronLeft, wifiOff, play, pause, prev, next, shuffle, repeat,
-  repeatOne, volume, volumeOff, link, music, queue, more, playNext, remove, toTop, album, plus, edit, check, settings };
+  repeatOne, volume, volumeOff, link, music, queue, more, playNext, remove, toTop, album, plus, edit, check, settings, discover, system };
 export type IconName = keyof typeof svgs;
 
 /** Decorative Tabler icon; the control around it carries the accessible name. */
