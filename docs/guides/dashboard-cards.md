@@ -46,7 +46,7 @@ entity: media_player.roomencore_kitchen
 | Card | Shows |
 | --- | --- |
 | `custom:roomencore-now-playing` | Art, title, transport and volume. Tap for the full sheet, which shows format badges such as "Dolby Atmos" or "Hi-Res" when the speaker reports them. |
-| `custom:roomencore-queue` | The room's queue (option `height`). |
+| `custom:roomencore-queue` | The room's queue (option `height`), with **Clear queue** (asks first; shows only when the queue has items). |
 | `custom:roomencore-search` | Search and play. |
 | `custom:roomencore-playlist` | One playlist (option `playlist`), or a list of playlists. |
 

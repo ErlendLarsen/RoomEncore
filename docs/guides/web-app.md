@@ -15,12 +15,16 @@ The app picks its layout from the space it has, its own width and the visible he
 
 ### Two columns (split and wide)
 
-- **Home tab:** the house (now playing, scenes, rooms, picks) on the left, the group's queue on the right.
-- **Library, Discover, System and Search:** the house stays on the left, the page fills the right.
+- **Home tab:** the house (now playing, scenes, rooms, picks) on the left. The queue on the right shows only when you turn it on (see below).
+- **Discover, System and Search:** the house stays on the left, the page fills the right. **Library** uses the full width, with no house beside it.
 - The mini player is a bar under the columns with previous, play, next, speakers, queue and volume. Tap the title to open the full player. The bar is absent while nothing is playing. On wide, the Home pane keeps its now-playing card while the bar shows.
 - Each column scrolls on its own.
 - On a dual-screen phone opened flat (iPhone Duo, Surface Duo), each column fills one screen and the player bar sits on the right screen, when the browser reports the two screens. Held sideways (screens stacked), and in pages or sheets that open over the app, the layout still spans the hinge.
 - On a wide window (1280px or more) a third column shows your Sonos favourites. Choose Radio (favourite stations, which play straight away and can't be queued) in Settings › Appearance › Side column; if you have no stations it shows Favourites. With no favourites the column is not shown. Saved on this device only.
+
+On split and wide layouts Home hides the queue column by default. The **Queue** button in the header (between Search and Settings; on wide, left of Settings) shows or hides it, and the choice is remembered on this device. Phone and House mode have no toggle.
+
+The queue (the sheet, the queue column and the House mode sheet) has **Clear queue**. It asks "Clear the queue? This can't be undone." before it empties the queue, and it shows only when the queue has items.
 
 ### Search, Discover and System
 
