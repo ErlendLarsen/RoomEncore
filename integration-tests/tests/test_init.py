@@ -50,9 +50,9 @@ async def test_old_server_raises_repair(hass: HomeAssistant, fake_server: FakeSe
     issue = ir.async_get(hass).async_get_issue(DOMAIN, issue_id)
     assert issue is not None
     assert issue.translation_key == "server_too_old"
-    assert issue.translation_placeholders == {"version": "0.3.0", "minimum": "0.12.0"}
+    assert issue.translation_placeholders == {"version": "0.3.0", "minimum": "0.14.0"}
 
-    fake_server.version = "0.12.0"
+    fake_server.version = "0.14.0"
     await hass.config_entries.async_reload(entry.entry_id)
     assert entry.state is ConfigEntryState.LOADED
     assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id) is None

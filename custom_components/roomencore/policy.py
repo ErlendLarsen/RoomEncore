@@ -25,7 +25,7 @@ ROUTES: list[tuple[str, re.Pattern[str], bool, frozenset[str]]] = [
         ("GET", "/state", False, frozenset()),
         ("POST", rf"/groups/{ID}/(play|pause|next|previous|seek|volume|play-mode"
                  r"|crossfade|sleep-timer)", False, frozenset()),
-        ("POST", rf"/rooms/{ID}/(volume|mute|ungroup|eq)", False, frozenset()),
+        ("POST", rf"/speakers/{ID}/(volume|mute|ungroup|eq)", False, frozenset()),
         ("PUT", "/groups", False, frozenset()),
         # api/queue.py
         ("GET", rf"/groups/{ID}/queue", False, PAGE),
@@ -71,9 +71,9 @@ ROUTES: list[tuple[str, re.Pattern[str], bool, frozenset[str]]] = [
         ("PUT", "/settings/country", True, frozenset()),
         ("PUT", "/settings/away", False, frozenset()),
         # api/history.py (M5b): reading is for anyone; clearing and the switch are admin
-        ("GET", "/history/recent", False, frozenset({"limit", "room_id"})),
-        ("GET", "/suggestions", False, frozenset({"limit", "room_id"})),
-        ("GET", "/media", False, frozenset({"sections", "limit", "room_id"})),
+        ("GET", "/history/recent", False, frozenset({"limit", "speaker_id"})),
+        ("GET", "/suggestions", False, frozenset({"limit", "speaker_id"})),
+        ("GET", "/media", False, frozenset({"sections", "limit", "speaker_id"})),
         ("DELETE", "/history", True, frozenset()),
         ("PUT", "/settings/history", True, frozenset()),
         # api/music_v2.py (music providers, 0.5)

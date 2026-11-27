@@ -142,9 +142,9 @@ def _entity(hass: HomeAssistant, entity_id: str,
 
 
 def _group_of(hass: HomeAssistant, entity_id: str) -> tuple[RoomEncoreConfigEntry, str]:
-    entry, room_id = _entity(hass, entity_id, "media_player")
-    room = entry.runtime_data.state.get("rooms", {}).get(room_id) or {}
-    if not (group_id := room.get("group_id")):
+    entry, speaker_id = _entity(hass, entity_id, "media_player")
+    speaker = entry.runtime_data.state.get("speakers", {}).get(speaker_id) or {}
+    if not (group_id := speaker.get("group_id")):
         raise ServiceValidationError(f"{entity_id} is not on the RoomEncore server right now")
     return entry, group_id
 
@@ -163,7 +163,7 @@ async def _get_media(hass: HomeAssistant, data: dict[str, Any]) -> ServiceRespon
     if "limit" in data:
         query["limit"] = data["limit"]
     if "entity_id" in data:
-        entry, query["room_id"] = _entity(hass, data["entity_id"], "media_player")
+        entry, query["speaker_id"] = _entity(hass, data["entity_id"], "media_player")
     else:
         entry = _entry(hass, data)
     path = "/media" + (f"?{urlencode(query)}" if query else "")
@@ -205,8 +205,8 @@ async def _library(hass: HomeAssistant, data: dict[str, Any], what: str) -> Serv
 async def _history(hass: HomeAssistant, data: dict[str, Any], path: str) -> ServiceResponse:
     query: dict[str, Any] = {"limit": data.get("limit", 10)}
     if "entity_id" in data:
-        entry, room_id = _entity(hass, data["entity_id"], "media_player")
-        query["room_id"] = room_id
+        entry, speaker_id = _entity(hass, data["entity_id"], "media_player")
+        query["speaker_id"] = speaker_id
     else:
         entry = _entry(hass, data)
     return _response(await call(entry.runtime_data.client, "GET", f"{path}?{urlencode(query)}"))
@@ -285,9 +285,9 @@ async def _set_crossfade(hass: HomeAssistant, data: dict[str, Any]) -> None:
 
 
 async def _set_eq(hass: HomeAssistant, data: dict[str, Any]) -> None:
-    entry, room_id = _entity(hass, data["entity_id"], "media_player")
+    entry, speaker_id = _entity(hass, data["entity_id"], "media_player")
     body = {key: data[key] for key in ("bass", "treble", "loudness") if key in data}
-    await call(entry.runtime_data.client, "POST", f"/rooms/{seg(room_id)}/eq", body)
+    await call(entry.runtime_data.client, "POST", f"/speakers/{seg(speaker_id)}/eq", body)
 
 
 def async_setup_services(hass: HomeAssistant) -> None:

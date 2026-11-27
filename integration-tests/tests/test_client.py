@@ -25,7 +25,7 @@ def statuses(messages: list[dict]) -> list[str]:
 
 async def test_health_and_state(fake_server: FakeServer, session) -> None:
     client = RoomEncoreClient(session, fake_server.url, fake_server.token)
-    assert await client.health() == {"status": "ok", "version": "0.12.0"}
+    assert await client.health() == {"status": "ok", "version": "0.14.0"}
     assert await client.get_state() == fake_server.state
 
 
@@ -44,9 +44,9 @@ async def test_unreachable_is_cannot_connect(fake_server: FakeServer, session) -
 
 
 async def test_request_returns_status_and_body(fake_server: FakeServer, session) -> None:
-    fake_server.reply("POST", "/api/v1/rooms/{room}/play", 409, {"error": "busy"})
+    fake_server.reply("POST", "/api/v1/speakers/{speaker}/play", 409, {"error": "busy"})
     client = RoomEncoreClient(session, fake_server.url, fake_server.token)
-    assert await client.request("POST", "/api/v1/rooms/kitchen/play", {"a": 1}) == (
+    assert await client.request("POST", "/api/v1/speakers/kitchen/play", {"a": 1}) == (
         409, {"error": "busy"})
     assert fake_server.requests[-1].body == {"a": 1}
     assert await client.request("POST", "/api/v1/nope") == (404, {"error": "not_found"})

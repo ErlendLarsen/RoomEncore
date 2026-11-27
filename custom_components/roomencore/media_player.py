@@ -1,4 +1,4 @@
-"""One media player per room. A room's transport controls its group, as in the Sonos app."""
+"""One media player per speaker. A speaker's transport controls its group, as in the Sonos app."""
 
 from __future__ import annotations
 
@@ -45,47 +45,47 @@ async def async_setup_entry(hass: HomeAssistant, entry: RoomEncoreConfigEntry,
                             async_add_entities: AddConfigEntryEntitiesCallback) -> None:
     data = entry.runtime_data
     known: set[str] = set()
-    players: dict[str, RoomPlayer] = {}  # the ones added to HA, for group_members refresh
+    players: dict[str, SpeakerPlayer] = {}  # the ones added to HA, for group_members refresh
 
     @callback
-    def add_new_rooms(_message: dict | None = None) -> None:
-        new = [rid for rid in data.state.get("rooms", {}) if rid not in known]
+    def add_new_speakers(_message: dict | None = None) -> None:
+        new = [rid for rid in data.state.get("speakers", {}) if rid not in known]
         known.update(new)
         if new:
-            async_add_entities(RoomPlayer(data, rid, players) for rid in new)
+            async_add_entities(SpeakerPlayer(data, rid, players) for rid in new)
 
-    add_new_rooms()
-    data.listeners.add(add_new_rooms)
-    entry.async_on_unload(lambda: data.listeners.discard(add_new_rooms))
+    add_new_speakers()
+    data.listeners.add(add_new_speakers)
+    entry.async_on_unload(lambda: data.listeners.discard(add_new_speakers))
 
 
-class RoomPlayer(MediaPlayerEntity):
+class SpeakerPlayer(MediaPlayerEntity):
     _attr_has_entity_name = True
-    _attr_name = None  # the device (the room) names the entity
+    _attr_name = None  # the device (the speaker) names the entity
     _attr_should_poll = False
     _attr_supported_features = FEATURES
     _attr_media_content_type = MediaType.MUSIC
 
-    def __init__(self, data: RoomEncoreData, room_id: str,
-                 players: dict[str, RoomPlayer]) -> None:
+    def __init__(self, data: RoomEncoreData, speaker_id: str,
+                 players: dict[str, SpeakerPlayer]) -> None:
         self._data = data
-        self._room_id = room_id
+        self._speaker_id = speaker_id
         self._players = players
-        name = self._room["name"]
-        self._attr_unique_id = room_id
+        name = self._speaker["name"]
+        self._attr_unique_id = speaker_id
         self.entity_id = f"media_player.{DOMAIN}_{slugify(name)}"
         self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, room_id)}, name=name, manufacturer="Sonos",
-            model=self._room.get("model"))
+            identifiers={(DOMAIN, speaker_id)}, name=name, manufacturer="Sonos",
+            model=self._speaker.get("model"))
 
     # ---- state ---------------------------------------------------------------------
     @property
-    def _room(self) -> dict[str, Any]:
-        return self._data.state.get("rooms", {}).get(self._room_id) or {}
+    def _speaker(self) -> dict[str, Any]:
+        return self._data.state.get("speakers", {}).get(self._speaker_id) or {}
 
     @property
     def _group(self) -> dict[str, Any]:
-        return self._data.state.get("groups", {}).get(self._room.get("group_id")) or {}
+        return self._data.state.get("groups", {}).get(self._speaker.get("group_id")) or {}
 
     @property
     def _track(self) -> dict[str, Any]:
@@ -93,7 +93,7 @@ class RoomPlayer(MediaPlayerEntity):
 
     @property
     def available(self) -> bool:
-        return self._data.connected and bool(self._room.get("available")) and bool(self._group)
+        return self._data.connected and bool(self._speaker.get("available")) and bool(self._group)
 
     @property
     def state(self) -> MediaPlayerState | None:
@@ -101,12 +101,12 @@ class RoomPlayer(MediaPlayerEntity):
 
     @property
     def volume_level(self) -> float | None:
-        volume = self._room.get("volume")
+        volume = self._speaker.get("volume")
         return None if volume is None else volume / 100
 
     @property
     def is_volume_muted(self) -> bool | None:
-        return self._room.get("muted")
+        return self._speaker.get("muted")
 
     @property
     def media_title(self) -> str | None:
@@ -155,13 +155,13 @@ class RoomPlayer(MediaPlayerEntity):
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        group, room = self._group, self._room
+        group, speaker = self._group, self._speaker
         seconds, at = group.get("sleep_timer_s"), group.get("sleep_timer_at")
         end = datetime.fromtimestamp(at + seconds, UTC).isoformat() if seconds and at else None
         fmt = group.get("audio_format")  # badges only; None when the format is unknown
         return {"sleep_timer_end": end, "crossfade": group.get("crossfade"),
-                "bass": room.get("bass"), "treble": room.get("treble"),
-                "loudness": room.get("loudness"),
+                "bass": speaker.get("bass"), "treble": speaker.get("treble"),
+                "loudness": speaker.get("loudness"),
                 "audio_format": list(fmt.get("badges") or []) if fmt else None}
 
     async def async_get_media_image(self) -> tuple[bytes | None, str | None]:
@@ -173,17 +173,17 @@ class RoomPlayer(MediaPlayerEntity):
 
     async def async_added_to_hass(self) -> None:
         self._data.listeners.add(self._on_message)
-        self._players[self._room_id] = self
+        self._players[self._speaker_id] = self
 
         @callback
         def removed() -> None:
             self._data.listeners.discard(self._on_message)
-            self._players.pop(self._room_id, None)
+            self._players.pop(self._speaker_id, None)
 
         self.async_on_remove(removed)
-        # Rooms already shown may list this one in group_members now that it has an id.
+        # Speakers already shown may list this one in group_members now that it has an id.
         for player in self._players.values():
-            if player is not self and self._room_id in player._group.get("member_ids", []):
+            if player is not self and self._speaker_id in player._group.get("member_ids", []):
                 player.async_write_ha_state()
 
     @callback
@@ -202,8 +202,8 @@ class RoomPlayer(MediaPlayerEntity):
             raise HomeAssistantError(f"RoomEncore server refused ({status} {error or ''})")
 
     async def _group_post(self, action: str, body: Any = None) -> None:
-        if not (group_id := self._room.get("group_id")):
-            raise HomeAssistantError("This room is not on the RoomEncore server right now")
+        if not (group_id := self._speaker.get("group_id")):
+            raise HomeAssistantError("This speaker is not on the RoomEncore server right now")
         await self._send("POST", f"/groups/{group_id}/{action}", body)
 
     async def async_media_play(self) -> None:
@@ -231,30 +231,30 @@ class RoomPlayer(MediaPlayerEntity):
         await self._group_post("play-mode", {"repeat": RepeatMode(repeat).value})
 
     async def async_set_volume_level(self, volume: float) -> None:
-        await self._send("POST", f"/rooms/{self._room_id}/volume",
+        await self._send("POST", f"/speakers/{self._speaker_id}/volume",
                          {"volume": round(volume * 100)})
 
     async def async_mute_volume(self, mute: bool) -> None:
-        await self._send("POST", f"/rooms/{self._room_id}/mute", {"muted": mute})
+        await self._send("POST", f"/speakers/{self._speaker_id}/mute", {"muted": mute})
 
     async def async_join_players(self, group_members: list[str]) -> None:
-        """This room leads; its current group stays together unless it was only a member."""
+        """This speaker leads; its current group stays together unless it was only a member."""
         registry = er.async_get(self.hass)
         joining = []
         for entity_id in group_members:
             entry = registry.async_get(entity_id)
             if entry is None or entry.platform != DOMAIN:
-                raise HomeAssistantError(f"{entity_id} is not a RoomEncore room")
+                raise HomeAssistantError(f"{entity_id} is not a RoomEncore speaker")
             joining.append(entry.unique_id)
         group = self._group
-        current = (list(group.get("member_ids", [self._room_id]))
-                   if group.get("coordinator_id") == self._room_id else [self._room_id])
+        current = (list(group.get("member_ids", [self._speaker_id]))
+                   if group.get("coordinator_id") == self._speaker_id else [self._speaker_id])
         members = list(dict.fromkeys([*current, *joining]))
         await self._send("PUT", "/groups",
-                         {"coordinator_id": self._room_id, "member_ids": members})
+                         {"coordinator_id": self._speaker_id, "member_ids": members})
 
     async def async_unjoin_player(self) -> None:
-        await self._send("POST", f"/rooms/{self._room_id}/ungroup")
+        await self._send("POST", f"/speakers/{self._speaker_id}/ungroup")
 
     async def async_play_media(self, media_type: MediaType | str, media_id: str,
                                **kwargs: Any) -> None:

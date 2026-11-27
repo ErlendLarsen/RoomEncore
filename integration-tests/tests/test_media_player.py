@@ -22,7 +22,7 @@ KITCHEN = "media_player.roomencore_kitchen"
 ART = "http://10.0.0.5:1400/getaa?s=1&u=x-sonos-spotify%3atrack"
 
 
-def room(rid: str, name: str, group: str, volume: int = 20) -> dict[str, Any]:
+def speaker(rid: str, name: str, group: str, volume: int = 20) -> dict[str, Any]:
     return {"id": rid, "name": name, "model": "One", "ip": "10.0.0.5", "available": True,
             "volume": volume, "muted": False, "group_id": group}
 
@@ -39,15 +39,15 @@ def group(gid: str, members: list[str], **over: Any) -> dict[str, Any]:
 
 def household(**group_over: Any) -> dict[str, Any]:
     return {"version": 1,
-            "rooms": {"RINCON_A": room("RINCON_A", "Living Room", "RINCON_A", 25),
-                      "RINCON_B": room("RINCON_B", "Kitchen", "RINCON_A", 40)},
+            "speakers": {"RINCON_A": speaker("RINCON_A", "Living Room", "RINCON_A", 25),
+                      "RINCON_B": speaker("RINCON_B", "Kitchen", "RINCON_A", 40)},
             "groups": {"RINCON_A": group("RINCON_A", ["RINCON_A", "RINCON_B"], **group_over)}}
 
 
 @pytest.fixture
 async def loaded(hass: HomeAssistant, fake_server: FakeServer):
     fake_server.state = household()
-    for path in ("/api/v1/groups/{g}/{action}", "/api/v1/rooms/{r}/{action}",
+    for path in ("/api/v1/groups/{g}/{action}", "/api/v1/speakers/{r}/{action}",
                  "/api/v1/groups/{g}/queue"):
         fake_server.reply("POST", path, 204)
     fake_server.reply("PUT", "/api/v1/groups", 200, {"group_id": "RINCON_A"})
@@ -104,9 +104,9 @@ async def test_new_state_updates_entities(hass: HomeAssistant, fake_server: Fake
                                           loaded) -> None:
     state = household(playback="paused", shuffle=True, repeat="all",
                       member_ids=["RINCON_A"])
-    state["rooms"]["RINCON_A"]["volume"] = 60
+    state["speakers"]["RINCON_A"]["volume"] = 60
     state["groups"]["RINCON_A"]["track"]["title"] = "Other"
-    state["rooms"]["RINCON_B"]["group_id"] = "RINCON_B"
+    state["speakers"]["RINCON_B"]["group_id"] = "RINCON_B"
     state["groups"]["RINCON_B"] = group("RINCON_B", ["RINCON_B"], playback="stopped",
                                         track=None)
     await push(hass, fake_server, state)
@@ -122,13 +122,13 @@ async def test_new_state_updates_entities(hass: HomeAssistant, fake_server: Fake
     assert "media_title" not in kitchen.attributes
 
 
-async def test_rooms_added_later_get_entities(hass: HomeAssistant, fake_server: FakeServer,
+async def test_speakers_added_later_get_entities(hass: HomeAssistant, fake_server: FakeServer,
                                               loaded) -> None:
     state = household()
-    state["rooms"]["RINCON_C"] = room("RINCON_C", "Bathroom", "RINCON_C")
+    state["speakers"]["RINCON_C"] = speaker("RINCON_C", "Bathspeaker", "RINCON_C")
     state["groups"]["RINCON_C"] = group("RINCON_C", ["RINCON_C"], playback="stopped")
     await push(hass, fake_server, state)
-    assert hass.states.get("media_player.roomencore_bathroom").state == "idle"
+    assert hass.states.get("media_player.roomencore_bathspeaker").state == "idle"
 
 
 async def test_unavailable_while_server_closed(hass: HomeAssistant, fake_server: FakeServer,
@@ -165,8 +165,8 @@ async def test_volume_mute_and_modes(hass: HomeAssistant, fake_server: FakeServe
     await call(hass, "shuffle_set", KITCHEN, shuffle=True)
     await call(hass, "repeat_set", KITCHEN, repeat="one")
     assert posted(fake_server) == [
-        ("POST", "/api/v1/rooms/RINCON_B/volume", {"volume": 30}),
-        ("POST", "/api/v1/rooms/RINCON_B/mute", {"muted": True}),
+        ("POST", "/api/v1/speakers/RINCON_B/volume", {"volume": 30}),
+        ("POST", "/api/v1/speakers/RINCON_B/mute", {"muted": True}),
         ("POST", "/api/v1/groups/RINCON_A/play-mode", {"shuffle": True}),
         ("POST", "/api/v1/groups/RINCON_A/play-mode", {"repeat": "one"}),
     ]
@@ -174,15 +174,15 @@ async def test_volume_mute_and_modes(hass: HomeAssistant, fake_server: FakeServe
 
 async def test_join_and_unjoin(hass: HomeAssistant, fake_server: FakeServer, loaded) -> None:
     state = household()
-    state["rooms"]["RINCON_C"] = room("RINCON_C", "Bathroom", "RINCON_C")
+    state["speakers"]["RINCON_C"] = speaker("RINCON_C", "Bathspeaker", "RINCON_C")
     state["groups"]["RINCON_C"] = group("RINCON_C", ["RINCON_C"], playback="stopped")
     await push(hass, fake_server, state)
-    await call(hass, "join", LIVING, group_members=["media_player.roomencore_bathroom"])
+    await call(hass, "join", LIVING, group_members=["media_player.roomencore_bathspeaker"])
     await call(hass, "unjoin", KITCHEN)
     assert posted(fake_server) == [
         ("PUT", "/api/v1/groups",
          {"coordinator_id": "RINCON_A", "member_ids": ["RINCON_A", "RINCON_B", "RINCON_C"]}),
-        ("POST", "/api/v1/rooms/RINCON_B/ungroup", None),
+        ("POST", "/api/v1/speakers/RINCON_B/ungroup", None),
     ]
 
 
@@ -260,8 +260,8 @@ async def test_scene_extras_attributes(hass: HomeAssistant, fake_server: FakeSer
     assert living["sleep_timer_end"] is None
 
     state = household(crossfade=True, sleep_timer_s=600, sleep_timer_at=1_700_000_000.0)
-    state["rooms"]["RINCON_A"].update(bass=4, treble=-2, loudness=False)
-    state["rooms"]["RINCON_B"].update(bass=0, treble=0, loudness=True)
+    state["speakers"]["RINCON_A"].update(bass=4, treble=-2, loudness=False)
+    state["speakers"]["RINCON_B"].update(bass=0, treble=0, loudness=True)
     await push(hass, fake_server, state)
     living = hass.states.get(LIVING).attributes
     assert living["sleep_timer_end"] == datetime.fromtimestamp(1_700_000_600.0, UTC).isoformat()

@@ -32,10 +32,10 @@ class Recorded:
 
 
 class FakeServer:
-    def __init__(self, token: str = "test-token", version: str = "0.12.0") -> None:
+    def __init__(self, token: str = "test-token", version: str = "0.14.0") -> None:
         self.token = token
         self.version = version
-        self.state: dict[str, Any] = {"rooms": {}, "groups": {}, "version": 1}
+        self.state: dict[str, Any] = {"speakers": {}, "groups": {}, "version": 1}
         self.requests: list[Recorded] = []
         self.ws_connects = 0
         self._sockets: set[web.WebSocketResponse] = set()
