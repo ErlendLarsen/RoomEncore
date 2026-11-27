@@ -50,6 +50,7 @@ import { spareItems } from "./spare-items";
 import "./views/spare-column";
 import { watchLayout, type Layout } from "./device-layout";
 import { layoutStyles } from "./layout-styles";
+import { hingeStyles } from "./hinge-styles";
 import { destinations, titleOf, type SheetName, type Tab } from "./destinations";
 
 const OFFLINE_DELAY_MS = 2000;
@@ -134,7 +135,7 @@ export class AppRoot extends LitElement {
       :host([house]) nav button { font-size: 13px; }
       :host([house]) nav button i { width: 62px; height: 62px; --icon: 26px; }
     }
-  `, layoutStyles];
+  `, layoutStyles, hingeStyles];
 
   /** False hides scene New/Edit (Task 7: non-admin Home Assistant users). */
   @property({ type: Boolean }) canEdit = true;
