@@ -552,7 +552,7 @@ export class AppRoot extends LitElement {
       <re-accounts ?open=${this.sheet === "accounts"} .api=${this.api} .canEdit=${this.canEdit} @close=${close}
         @changed=${() => { this.libraryRev++; this.search?.refresh(); void this.loadShelves(); }}
         @services=${(e: Event) => { e.stopPropagation(); this.sheet = "services"; }}></re-accounts>
-      <re-settings ?open=${this.sheet === "settings"} .api=${this.api} .canEdit=${this.canEdit} @close=${close}
+      <re-settings ?open=${this.sheet === "settings"} .api=${this.api} .canEdit=${this.canEdit} ?house=${this.house} @close=${close}
         @automations=${(e: Event) => { e.stopPropagation(); this.sheet = "automations"; }}
         @party=${(e: Event) => { e.stopPropagation(); this.sheet = "party"; }} .pairing=${!this.embedded}
         @pair-phone=${(e: Event) => { e.stopPropagation(); this.sheet = "pair-phone"; }}></re-settings>

@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import "../src/views/settings-panel";
+import { APPEARANCE_KEY } from "../src/appearance";
 import type { SettingsPanel } from "../src/views/settings-panel";
 
-afterEach(() => { document.body.innerHTML = ""; vi.unstubAllGlobals(); });
+afterEach(() => { document.body.innerHTML = ""; vi.unstubAllGlobals(); vi.restoreAllMocks(); localStorage.clear(); });
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
 const $ = (el: Element, sel: string) => el.shadowRoot!.querySelector<HTMLElement>(sel)!;
@@ -22,12 +23,13 @@ function fakeApi() {
   };
 }
 
-async function panel() {
+async function panel({ house = false } = {}) {
   const api = fakeApi();
   const el = document.createElement("re-settings") as SettingsPanel;
   el.api = api as never;
+  el.house = house;
   const events: string[] = [];
-  for (const n of ["close", "automations", "party", "pair-phone"]) el.addEventListener(n, () => events.push(n));
+  for (const n of ["close", "automations", "party", "pair-phone", "appearance-change"]) el.addEventListener(n, () => events.push(n));
   document.body.append(el);
   el.open = true;
   await el.updateComplete; await tick(); await el.updateComplete;
@@ -35,6 +37,42 @@ async function panel() {
 }
 
 describe("settings panel", () => {
+  it("shows Appearance → Background with Artwork picked by default", async () => {
+    const { el } = await panel();
+    expect(el.shadowRoot!.textContent).toContain("Appearance");
+    expect($(el, '[data-background="artwork"]').getAttribute("aria-pressed")).toBe("true");
+    expect($(el, '[data-background="plain"]').getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("picking Plain saves it and tells the app", async () => {
+    const { el, events } = await panel();
+    $(el, '[data-background="plain"]').click();
+    await el.updateComplete;
+    expect(JSON.parse(localStorage.getItem(APPEARANCE_KEY)!)).toEqual({ background: "plain" });
+    expect(events).toContain("appearance-change");
+    expect($(el, '[data-background="plain"]').getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("keeps unknown appearance keys when saving", async () => {
+    localStorage.setItem(APPEARANCE_KEY, JSON.stringify({ background: "artwork", side: "left" }));
+    const { el } = await panel();
+    $(el, '[data-background="plain"]').click();
+    expect(JSON.parse(localStorage.getItem(APPEARANCE_KEY)!)).toEqual({ background: "plain", side: "left" });
+  });
+
+  it("still switches for the session when storage throws", async () => {
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("private"); });
+    const { el, events } = await panel();
+    $(el, '[data-background="plain"]').click();
+    await el.updateComplete;
+    expect(events).toContain("appearance-change");
+  });
+
+  it("hides Appearance in the HA panel", async () => {
+    const { el } = await panel({ house: true });
+    expect(el.shadowRoot!.querySelector("[data-background]")).toBeNull();
+  });
+
   it("embeds the Home editor and refreshes it with the panel", async () => {
     const { el, api } = await panel();
     const home = $(el, "re-home-editor");
