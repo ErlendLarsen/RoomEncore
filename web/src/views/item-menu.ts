@@ -4,6 +4,15 @@ import type { MusicItem } from "@roomencore/client";
 import { icon } from "../icons";
 import { parts, shared } from "../shared";
 
+/** Sheet chrome and row styling, shared with the player menu. */
+export const menuStyles = css`
+    .panel { border-radius: var(--r-sheet) var(--r-sheet) 0 0; padding: var(--s2) var(--s2) calc(var(--sa-b) + var(--s2)); }
+    .grip { width: 36px; height: 4px; border-radius: 2px; background: var(--track); margin: 0 auto var(--s2); }
+    p { margin: 0; padding: 0 var(--s3) var(--s2); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .go { width: 100%; justify-content: flex-start; gap: var(--s3); padding: 0 var(--s3); border-radius: var(--r-tile);
+      font-size: 17px; --icon: 22px; }
+  `;
+
 export type MenuChoice = "play_now" | "next" | "end" | "playlist" | "save";
 
 /** Menu rows for a provider item: play rows when it plays, Save when its provider can save. */
@@ -17,13 +26,7 @@ export function musicChoices(item: MusicItem, caps: string[]): MenuChoice[] {
  *  Fires `choose` (detail: MenuChoice) and `close`. */
 @customElement("re-item-menu")
 export class ItemMenu extends LitElement {
-  static styles = [shared, parts, css`
-    .panel { border-radius: var(--r-sheet) var(--r-sheet) 0 0; padding: var(--s2) var(--s2) calc(var(--sa-b) + var(--s2)); }
-    .grip { width: 36px; height: 4px; border-radius: 2px; background: var(--track); margin: 0 auto var(--s2); }
-    p { margin: 0; padding: 0 var(--s3) var(--s2); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .go { width: 100%; justify-content: flex-start; gap: var(--s3); padding: 0 var(--s3); border-radius: var(--r-tile);
-      font-size: 17px; --icon: 22px; }
-  `];
+  static styles = [shared, parts, menuStyles];
 
   @property({ type: Boolean, reflect: true }) open = false;
   @property() heading = "";
