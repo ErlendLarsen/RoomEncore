@@ -49,9 +49,11 @@ export class NowPlaying extends LitElement {
     .ctl .mode { width: 44px; height: 44px; border-radius: 50%; --icon: 20px; color: var(--fg-2); }
     .ctl .mode[aria-pressed=true] { color: var(--fg); }
     .ctl .play { --icon: 28px; }
-    /* Free space splits above the title and above the volume, like the system player. */
-    .deck { overflow-x: clip; overflow-y: visible; margin: 0 calc(-1 * var(--s5)) auto; padding: var(--s4) var(--s5) var(--s5); }
-    .rail { position: relative; width: min(100%, 52vh); margin: 0 auto; touch-action: pan-y; --gap: ${GAP}px;
+    /* The deck takes the height the controls leave, and the art is the largest square that fits it, so the controls
+       never need a scroll. Below 140px of art the panel scrolls instead. */
+    .deck { flex: 1 1 0; min-height: 180px; container-type: size; display: grid; place-items: center;
+      overflow-x: clip; overflow-y: visible; margin: 0 calc(-1 * var(--s5)); padding: var(--s4) var(--s5) var(--s5); }
+    .rail { position: relative; width: min(100%, 100cqh); margin: 0 auto; touch-action: pan-y; --gap: ${GAP}px;
       transition: transform var(--t-sheet-out) var(--ease-out); }
     .rail[data-drag] { transition: none; }
     /* iOS: a touch on the image itself starts a callout or image drag and cancels the swipe */

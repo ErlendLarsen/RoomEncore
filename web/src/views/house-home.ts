@@ -25,10 +25,14 @@ export class HouseHome extends LitElement {
     .grid > * { min-width: 0; }
     @container (min-width: 720px) {
       .grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 32px; align-items: start; }
-      .stage { position: sticky; top: var(--s2); width: min(100%, 400px, 46vh); }
+      .stage { position: sticky; top: var(--s2); width: min(100%, 400px); }
     }
     /* Everything on the stage shares the cover's width, so the controls sit centred under it. */
     .stage { display: grid; gap: 0; width: min(100%, 440px); }
+    .stage .coverwrap { width: min(100%, var(--fit)); justify-self: center; }
+    /* The cover's largest size that keeps the controls on screen: the card's height (--card-h, set by the panel)
+       less the header, the tab bar, the rest of the stage (--rest, measured) and main's padding. */
+    :host { --fit: max(160px, var(--card-h, 100dvh) - var(--head-h, 64px) - var(--dock-h, 0px) - var(--rest, 240px) - 40px); }
     @container (max-width: 719px) { .title { font-size: 34px; margin-top: 20px; } }
     .stage .art { width: 100%; aspect-ratio: 1; height: auto; border-radius: var(--r-art);
       box-shadow: var(--shadow-art); --icon: 48px; }
@@ -90,7 +94,25 @@ export class HouseHome extends LitElement {
   @property({ type: Boolean }) canEdit = true;
   /** The `/music/home` shelves, shown as suggestions under the grid. */
   @property({ attribute: false }) shelves: Shelf[] = [];
+  private ro: ResizeObserver | null = null;
   constructor() { super(); new Ticker(this, () => this.group?.playback === "playing" && this.isConnected); }
+
+  disconnectedCallback() { super.disconnectedCallback(); this.ro?.disconnect(); this.ro = null; }
+
+  /** --rest: the stage's height without the cover (title, times, controls), which --fit leaves room for. */
+  private measureRest = () => {
+    const stage = this.shadowRoot?.querySelector<HTMLElement>(".stage");
+    const cover = stage?.querySelector<HTMLElement>("[data-cover]");
+    if (!stage || !cover) return;
+    const rest = Math.round(stage.offsetHeight - cover.offsetHeight);
+    if (this.style.getPropertyValue("--rest") !== `${rest}px`) this.style.setProperty("--rest", `${rest}px`);
+  };
+
+  protected updated() {
+    const stage = this.shadowRoot?.querySelector(".stage");
+    if (stage && typeof ResizeObserver !== "undefined" && !this.ro) { this.ro = new ResizeObserver(this.measureRest); this.ro.observe(stage); }
+    this.measureRest();
+  }
 
   private emit(type: string, detail?: string) {
     this.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));

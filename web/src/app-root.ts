@@ -113,8 +113,7 @@ export class AppRoot extends LitElement {
     /* Pushed pages start below the header row, so Back never shares the pill's slot. */
     :host([house]) .push { padding-top: var(--head-h, calc(var(--sa-t) + 64px)); }
     :host([house]) .dock { left: 0; right: 0; bottom: 0;
-      padding: var(--s5) calc(var(--sa-r) + var(--s2)) calc(var(--sa-b) + var(--s2)) calc(var(--sa-l) + var(--s2));
-      background: linear-gradient(rgb(14 17 24 / 0), var(--bg) 28px); }
+      padding: var(--s2) calc(var(--sa-r) + var(--s2)) calc(var(--sa-b) + var(--s2)) calc(var(--sa-l) + var(--s2)); }
     :host([house]) nav { background: none; box-shadow: none; gap: var(--s2); }
     :host([house]) nav button { gap: 6px; font-size: 11px; font-weight: 600; min-width: 62px; }
     :host([house]) nav button i { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%;

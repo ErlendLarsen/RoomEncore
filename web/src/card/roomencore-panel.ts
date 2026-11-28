@@ -21,7 +21,9 @@ const STYLES = `${themeCss.replaceAll(":root", ":host").replace(/html, body \{[^
   container-type: inline-size;
   /* HA's view container pads by header + safe-top above us and by safe-bottom below us. Fit under the first and
      pull over the second, so the Music page (not HA's background) reaches the bottom edge on iPhone. */
-  height: calc(100dvh - var(--header-height, 56px) - var(--safe-area-inset-top, env(safe-area-inset-top, 0px)));
+  /* --card-h: the dashboard's stage sizes its cover from it, so the controls always fit. */
+  --card-h: calc(100dvh - var(--header-height, 56px) - var(--safe-area-inset-top, env(safe-area-inset-top, 0px)));
+  height: var(--card-h);
   margin-bottom: calc(-1 * var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));
   color-scheme: dark;
   --font: -apple-system, "SF Pro Text", system-ui, sans-serif;
