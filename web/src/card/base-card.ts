@@ -1,9 +1,12 @@
-import { html, render, type TemplateResult } from "lit";
+import { html, nothing, render, type TemplateResult } from "lit";
 import type { Group, HouseholdState } from "@roomencore/client";
 import themeCss from "../theme.css?inline";
 import "../views/toast";
+import "../views/speaker-switcher";
+import { icon } from "../icons";
 import { acquireSession, type CardSession } from "./card-session";
 import type { HassLike } from "./ha-transport";
+import { pickPill, pillSpeakers, watchPill } from "./pill-store";
 import { lookupSpeakerId, pickGroup, type CardConfig } from "./resolve-group";
 
 export type { CardConfig };
@@ -27,6 +30,9 @@ const STYLES = `${themeCss.replaceAll(":root", ":host").replace(/@media \(prefer
   --glass: rgb(255 255 255 / .72); --glass-edge: rgb(255 255 255 / .9); --danger: #B4483C; --scrim: rgb(15 26 34 / .25);
 }
 .note { padding: var(--s4); color: var(--fg-2); font-size: 15px; }
+.pick-speaker { display: inline-flex; align-items: center; gap: 6px; height: 36px; margin: var(--s2); padding: 0 var(--s4); border: 0;
+  border-radius: 999px; font: inherit; font-size: 13px; color: var(--fg); background: var(--glass); box-shadow: var(--shadow-glass); cursor: pointer; }
+.pick-speaker svg { width: 16px; height: 16px; }
 re-toast { position: absolute; bottom: var(--s2); }
 `;
 
@@ -40,6 +46,10 @@ export abstract class RoomEncoreCardBase extends HTMLElement {
   protected group: Group | null = null;
   protected state: HouseholdState | null = null;
   private current: HassLike | null = null;
+  /** The speaker picked on the card (not the group, whose id changes on regrouping); in memory only. */
+  private chosen: string | null = null;
+  private choosing = false;
+  private unwatchPill: (() => void) | null = null;
   private label: string | null = null;
   private speakerIds = new Map<string, string | null>();
   private lookupGen = 0;
@@ -77,11 +87,17 @@ export abstract class RoomEncoreCardBase extends HTMLElement {
     if (config.entry_id !== undefined && (typeof config.entry_id !== "string" || !config.entry_id)) {
       throw new Error("entry_id must be a non-empty string");
     }
+    if (config.pill !== undefined && (typeof config.pill !== "string" || !config.pill)) {
+      throw new Error("pill must be a non-empty string");
+    }
     const entryChanged = this.session !== null && this.config.entry_id !== config.entry_id;
     this.config = { ...config };
+    this.chosen = null;
+    this.choosing = false;
     this.lookupGen++;
     this.lookingUp = false;
     if (entryChanged) this.stop();
+    this.bindPill();
     this.start();
     this.refresh();
   }
@@ -95,16 +111,55 @@ export abstract class RoomEncoreCardBase extends HTMLElement {
 
   get hass(): HassLike | null { return this.current; }
 
-  connectedCallback() { this.start(); }
-  disconnectedCallback() { this.stop(); }
+  connectedCallback() {
+    this.bindPill();
+    this.start();
+  }
 
-  /** The speaker this card is about: the entity's speaker, else the named speaker, else the shown group's coordinator. */
+  disconnectedCallback() {
+    this.unwatchPill?.();
+    this.unwatchPill = null;
+    this.stop();
+  }
+
+  /** The named pill this card shares its pick with, if any. */
+  protected get pillName(): string | undefined { return this.config.pill as string | undefined; }
+
+  /** Whether the card draws its own speaker button: a linked card leaves that to the pill card. */
+  protected get hasButton(): boolean { return !this.pillName && this.config.show_selector !== false; }
+
+  private bindPill() {
+    this.unwatchPill?.();
+    this.unwatchPill = this.pillName && this.isConnected ? watchPill(this.pillName, () => this.refresh()) : null;
+  }
+
+  /** The picked speaker (the card's own pick, or its pill's), while it exists. */
+  protected get pickedSpeaker(): string | null {
+    const ids = this.pillName ? pillSpeakers(this.pillName) : [this.chosen];
+    return ids.find((id): id is string => !!id && !!this.state?.speakers[id]) ?? null;
+  }
+
+  /** Switch the card (and its pill) to this speaker's group, as picking it from the speaker button does. */
+  protected follow(speakerId: string) {
+    if (this.pillName) pickPill(this.pillName, speakerId);
+    else this.chosen = speakerId;
+    this.refresh();
+  }
+
+  /** Called with the speaker the card's own settings point at, whatever is picked. */
+  protected onOwnSpeaker(_speakerId: string) {}
+
+  /** The speaker this card is about: the picked one, else the entity's speaker, else the named speaker, else the shown group's coordinator. */
   protected get speakerId(): string | null {
+    return this.pickedSpeaker ?? this.ownSpeaker(this.group);
+  }
+
+  private ownSpeaker(group: Group | null): string | null {
     const { entity, speaker } = this.config;
     const looked = entity ? this.speakerIds.get(entity) : null;
     if (looked) return looked;
     const byName = speaker && this.state ? Object.values(this.state.speakers).find((r) => r.name.toLowerCase() === speaker.trim().toLowerCase()) : null;
-    return byName?.id ?? this.group?.coordinator_id ?? null;
+    return byName?.id ?? group?.coordinator_id ?? null;
   }
 
   protected abstract renderBody(): TemplateResult;
@@ -149,11 +204,33 @@ export abstract class RoomEncoreCardBase extends HTMLElement {
     this.state = this.session?.store.state ?? null;
     const prev = this.group;
     this.pending = !this.state || (!!entity && !this.speakerIds.has(entity));
-    const r = this.pending ? { group: null, label: null } : pickGroup(this.state!, this.current, this.config, entity ? this.speakerIds.get(entity) ?? null : null);
+    const own = this.pending ? { group: null, label: null }
+      : pickGroup(this.state!, this.current, this.config, entity ? this.speakerIds.get(entity) ?? null : null);
+    const start = this.pending ? null : this.ownSpeaker(own.group);
+    if (start) this.onOwnSpeaker(start);
+    const picked = this.pickedSpeaker ? this.state!.groups[this.state!.speakers[this.pickedSpeaker]!.group_id] : undefined;
+    const r = picked ? { group: picked, label: null } : own;
     this.group = r.group;
     this.label = r.label;
     if (this.group?.id !== prev?.id) this.onGroupChange(prev);
     this.paint();
+  }
+
+  /** The pill naming the shown group, and the speakers sheet it opens to switch what the card controls. */
+  private selector() {
+    const groups = Object.values(this.state?.groups ?? {}).sort((a, b) => a.name.localeCompare(b.name));
+    if (!this.hasButton || this.session?.refused || this.pending || !groups.length) return nothing;
+    const choose = (open: boolean) => { this.choosing = open; this.paint(); };
+    return html`<button class="pick-speaker" aria-label="Choose speaker" @click=${() => choose(true)}>${this.group?.name ?? "Choose speaker"}${icon("chevronDown")}</button>
+      <re-speaker-switcher .noGroup=${true} .open=${this.choosing} .groups=${groups} .selected=${this.group?.id ?? null}
+        @close=${(e: Event) => { e.stopPropagation(); choose(false); }}
+        @select=${(e: CustomEvent<string>) => {
+          e.stopPropagation();
+          this.choosing = false;
+          const id = this.state?.groups[e.detail]?.coordinator_id;
+          if (id) this.follow(id);
+          else this.refresh();
+        }}></re-speaker-switcher>`;
   }
 
   protected paint() {
@@ -163,7 +240,7 @@ export abstract class RoomEncoreCardBase extends HTMLElement {
     else if (!this.group && this.label) content = html`<div class="note">Speaker not found: ${this.label}</div>`;
     else if (!this.group) content = html`<div class="note">No speakers yet</div>`;
     else content = this.renderBody();
-    render(html`${content}<re-toast .message=${this.toastText} .seq=${this.toastSeq}></re-toast>`, this.body);
+    render(html`${this.selector()}${content}<re-toast .message=${this.toastText} .seq=${this.toastSeq}></re-toast>`, this.body);
   }
 }
 

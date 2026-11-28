@@ -47,6 +47,20 @@ describe("re-queue clear", () => {
     }
   });
 
+  it("styles clear as a glass button", async () => {
+    expect((await make(3, true)).btn()!.classList.contains("glass")).toBe(true);
+  });
+
+  it("drops an open row menu when the group changes", async () => {
+    const { el } = await make(3, true);
+    (el as unknown as { menu: number | null }).menu = 1;
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector(".menu")).not.toBeNull();
+    el.group = { id: "g2" } as never;
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector(".menu")).toBeNull();
+  });
+
   it("clears then reloads after confirm", async () => {
     const { calls, btn } = await make(3, true);
     const orig = window.confirm; window.confirm = () => true;

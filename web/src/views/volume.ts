@@ -14,7 +14,7 @@ export class Volume extends LitElement {
     :host(:focus-visible) { outline: 2px solid var(--fg); }
     .fill { position: absolute; inset: 0 auto 0 0; width: var(--pct, 0%); background: var(--fill, rgb(255 255 255 / .16)); }
     .thumb { position: absolute; top: 0; bottom: 0; left: var(--pct, 0%); width: 2px; margin-left: -2px;
-      background: rgb(255 255 255 / .5); }
+      background: var(--thumb, rgb(255 255 255 / .5)); }
   `;
 
   @property({ type: Number }) value = 0;

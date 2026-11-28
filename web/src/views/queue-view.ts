@@ -31,6 +31,7 @@ export class QueueView extends LitElement {
     .head { touch-action: none; display: flex; align-items: center; justify-content: space-between; padding: var(--s2) var(--s2) 0 var(--s4); }
     h2 { margin: 0; font-size: 17px; font-weight: 500; }
     .count { font-size: 11px; }
+    [data-clear] { min-height: 36px; padding: 0 var(--s4); border-radius: 999px; font-size: 13px; }
     .list { flex: 1; overflow-y: auto; overscroll-behavior: contain; position: relative;
       padding-bottom: var(--sa-b); }
     .spacer { position: relative; }
@@ -132,6 +133,9 @@ export class QueueView extends LitElement {
   }
 
   protected willUpdate(changed: Map<string, unknown>) {
+    // Another group: the menu's row position and the scroll belong to the old queue.
+    const before = changed.get("group") as Group | null | undefined;
+    if (before && before.id !== this.group?.id) { this.menu = null; this.scrolledOnOpen = false; this.top = 0; }
     if (changed.has("open") && this.open) this.settings = loadSwipeSettings();
     if (this.open && this.model) {
       const [from, to] = this.range();
@@ -288,7 +292,7 @@ export class QueueView extends LitElement {
         <div class="head" @pointerdown=${inline ? nothing : this.headDown} @pointermove=${inline ? nothing : this.headMove}
           @pointerup=${inline ? nothing : this.headUp} @pointercancel=${inline ? nothing : this.headUp}>
           <h2>Queue <span class="count num muted">${total}</span></h2>
-          ${total ? html`<button data-clear @click=${this.clear}>Clear queue</button>` : nothing}
+          ${total ? html`<button class="glass" data-clear @click=${this.clear}>Clear queue</button>` : nothing}
           ${inline ? nothing : html`<button aria-label="Close queue" @click=${this.close}>${icon("chevronDown")}</button>`}
         </div>
         <div class="list" @scroll=${() => { this.top = this.list.scrollTop; }}>

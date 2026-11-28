@@ -1,4 +1,4 @@
-import { LitElement, css, html } from "lit";
+import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import type { Group } from "@roomencore/client";
 import { icon } from "../icons";
@@ -29,6 +29,8 @@ export class SpeakerSwitcher extends LitElement {
   /** House mode (the HA card): no scrollbars. */
   @property({ type: Boolean, reflect: true }) house = false;
   @property({ type: Boolean, reflect: true }) open = false;
+  /** Switch only: hide "Group speakers" (the dashboard cards). */
+  @property({ type: Boolean }) noGroup = false;
   @property({ attribute: false }) groups: Group[] = [];
   @property({ attribute: false }) selected: string | null = null;
 
@@ -42,9 +44,9 @@ export class SpeakerSwitcher extends LitElement {
       <div class="panel glass" role="dialog" aria-modal="true" aria-label="Choose speaker"
         @keydown=${(e: KeyboardEvent) => e.key === "Escape" && this.emit("close")}>
         <div class="grip"></div>
-        <div style="display:flex;justify-content:space-between;align-items:center">
+        <div style="display:flex;justify-content:space-between;align-items:center;min-height:52px">
           <h2 style="margin:0">Speakers</h2>
-          <button class="grp" @click=${() => this.emit("group")}>${icon("link")}Group speakers</button></div>
+          ${this.noGroup ? nothing : html`<button class="grp" @click=${() => this.emit("group")}>${icon("link")}Group speakers</button>`}</div>
         <ul>${this.groups.map((g) => html`<li><button aria-current=${g.id === this.selected ? "true" : "false"}
             @click=${() => this.emit("select", g.id)}>
           ${cover(g.track)}

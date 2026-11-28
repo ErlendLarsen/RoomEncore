@@ -126,6 +126,74 @@ describe("RoomEncoreCardBase", () => {
     expect((el.shadowRoot!.querySelector("re-toast") as unknown as { message: string }).message).toBe("Open RoomEncore to do that");
   });
 
+  const pill = (el: HTMLElement) => el.shadowRoot!.querySelector<HTMLButtonElement>(".pick-speaker")!;
+  const sheet = (el: HTMLElement) => el.shadowRoot!.querySelector("re-speaker-switcher") as HTMLElement & { open: boolean; noGroup: boolean; groups: Array<{ id: string; name: string }>; updateComplete: Promise<boolean> };
+  const pick = async (el: HTMLElement, id: string) => {
+    sheet(el).dispatchEvent(new CustomEvent("select", { detail: id }));
+    await settle();
+  };
+
+  it("shows a pill with the group's name that opens the speakers sheet without grouping", async () => {
+    const { el } = await mount({ speaker: "Kitchen" });
+    expect(pill(el).textContent).toContain("B kitchen");
+    expect(sheet(el).open).toBe(false);
+    pill(el).click();
+    expect(sheet(el).open).toBe(true);
+    expect(sheet(el).groups.map((g) => g.name)).toEqual(["A study", "B kitchen"]);
+    await sheet(el).updateComplete;
+    expect(sheet(el).shadowRoot!.querySelector(".grp")).toBeNull();
+  });
+
+  it("show_selector: false hides the pill and the sheet", async () => {
+    const { el } = await mount({ speaker: "Kitchen", show_selector: false });
+    expect(pill(el)).toBeNull();
+    expect(sheet(el)).toBeNull();
+    expect(el.shadowRoot!.querySelector(".g")!.textContent).toBe("B kitchen");
+  });
+
+  it("picking a group switches the card and closes the sheet; setConfig forgets the pick", async () => {
+    const { el } = await mount({ speaker: "Kitchen" });
+    pill(el).click();
+    await pick(el, "g3");
+    expect(el.shadowRoot!.querySelector(".g")!.textContent).toBe("A study");
+    expect(sheet(el).open).toBe(false);
+    el.setConfig({ speaker: "Kitchen" });
+    await settle();
+    expect(el.shadowRoot!.querySelector(".g")!.textContent).toBe("B kitchen");
+  });
+
+  it("follows the picked speaker into a new group, and falls back when it is gone", async () => {
+    const { f, el } = await mount({ speaker: "Kitchen" });
+    await pick(el, "g3");
+    const s = multiHousehold();
+    s.groups.g9 = { ...s.groups.g3!, id: "g9", name: "Joined" };
+    delete s.groups.g3;
+    s.speakers.r3!.group_id = "g9";
+    f.push({ type: "state", state: s });
+    await settle();
+    expect(el.shadowRoot!.querySelector(".g")!.textContent).toBe("Joined");
+    const gone = multiHousehold();
+    delete gone.speakers.r3;
+    delete gone.groups.g3;
+    f.push({ type: "state", state: gone });
+    await settle();
+    expect(el.shadowRoot!.querySelector(".g")!.textContent).toBe("B kitchen");
+  });
+
+  it("still offers the pill when the configured speaker is missing", async () => {
+    const { el } = await mount({ speaker: "Attic" });
+    expect(pill(el).textContent).toContain("Choose speaker");
+    await pick(el, "g3");
+    expect(el.shadowRoot!.querySelector(".g")!.textContent).toBe("A study");
+  });
+
+  it("a select event from the card body does not switch speaker", async () => {
+    const { el } = await mount({ speaker: "Kitchen" });
+    el.shadowRoot!.querySelector(".g")!.dispatchEvent(new Event("select", { bubbles: true }));
+    await settle();
+    expect(el.shadowRoot!.querySelector(".g")!.textContent).toBe("B kitchen");
+  });
+
   it("registerCard twice adds one customCards entry", () => {
     registerCard("test-re-card", TestCard, "Test", "t");
     const w = window as unknown as { customCards: Array<{ type: string }> };
