@@ -21,6 +21,10 @@ describe("music dashboard fits its controls", () => {
     expect(c).toMatch(/\.stage \.coverwrap \{ width: min\(100%, var\(--fit\)\)/);
   });
 
+  it("dash: the side column never grows past its track (a long Scenes row scrolls inside it)", () => {
+    expect(css("re-house-home")).toMatch(/\.side \{[^}]*grid-template-columns: minmax\(0, 1fr\)/);
+  });
+
   it("house tab bar has no dark backdrop", () => {
     const c = css("re-app");
     const dock = c.match(/:host\(\[house\]\) \.dock \{([^}]*)\}/)![1]!;

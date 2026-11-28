@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.14.1
+
+**Fixed (Home Assistant Music page):**
+
+- The cover on Home and in Now playing shrinks to fit the screen, so the playback controls are always visible without scrolling.
+- With scenes saved, the Speakers and Up next panels no longer run past the screen edge or under the tab rail.
+- The dark bar behind the bottom tab bar is gone.
+
 ## 0.14.0
 
 **New:**

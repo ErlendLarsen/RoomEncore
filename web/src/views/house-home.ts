@@ -80,7 +80,8 @@ export class HouseHome extends LitElement {
     .row .t { min-width: 0; flex: 1; }
     .row b { display: block; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .row small { font-size: 13px; color: var(--fg-2); }
-    .side { display: grid; gap: var(--s4); min-width: 0; }
+    /* minmax(0, 1fr): the Scenes row's tiles would otherwise widen the column past the screen (it scrolls instead). */
+    .side { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s4); min-width: 0; }
     .empty { padding: var(--s5); text-align: center; }
     .suggest { margin-top: var(--s5); --section-top: var(--s4); }
   `];
