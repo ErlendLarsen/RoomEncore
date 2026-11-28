@@ -64,4 +64,19 @@ describe("<re-volume-panel>", () => {
     expect(el.shadowRoot!.querySelector("[data-eq-toggle]")).toBeNull();
     expect(el.shadowRoot!.querySelector("re-eq-controls")).toBeNull();
   });
+
+  it("show splits the group slider from the speaker sliders", async () => {
+    const s = household();
+    const g = s.groups.LR!;
+    const speakers = g.member_ids.map((id) => s.speakers[id]!);
+    const labels = async (show: "group" | "speakers") => {
+      const el = document.createElement("re-volume-panel") as VolumePanel;
+      el.group = g; el.speakers = speakers; el.show = show;
+      document.body.append(el);
+      await el.updateComplete;
+      return [...el.shadowRoot!.querySelectorAll("re-volume")].map((v) => v.getAttribute("label"));
+    };
+    expect(await labels("group")).toEqual([`Group volume for ${g.name}`]);
+    expect(await labels("speakers")).toEqual(speakers.map((r) => `Volume for ${r.name}`));
+  });
 });

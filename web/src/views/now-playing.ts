@@ -36,6 +36,9 @@ export class NowPlaying extends LitElement {
     /* House (iPad 6): the same glow without blurring a full-size image every frame. */
     :host([house]) .amb { inset: 0; filter: none; background: radial-gradient(60% 45% at 50% 30%, rgb(var(--art) / .55) 0%, rgb(var(--art) / .15) 60%, transparent 100%); }
     :host([house]) .amb img { display: none; }
+    /* The first screen: everything down to the group slider (or the only speaker's). More sliders scroll below it. */
+    .fold { flex: 0 0 auto; min-height: 100%; display: flex; flex-direction: column; }
+    re-volume-panel[show=speakers] { margin-top: calc(var(--sa-b) + var(--s4)); }
     .top { display: flex; justify-content: space-between; align-items: center; font-size: 13px; }
     .acts { display: flex; }
     .big { width: min(100%, 52vh); aspect-ratio: 1; margin: var(--s4) auto var(--s5); border-radius: var(--r-art);
@@ -63,7 +66,7 @@ export class NowPlaying extends LitElement {
     [data-slot=prev], [data-slot=next] { position: absolute; top: 0; width: 100%; }
     [data-slot=prev] { right: calc(100% + var(--gap)); }
     [data-slot=next] { left: calc(100% + var(--gap)); }
-    re-volume-panel { margin-top: auto; }
+    .fold re-volume-panel { margin-top: auto; }
   `];
 
   /** House mode (the HA card): no scrollbars. */
@@ -158,6 +161,7 @@ export class NowPlaying extends LitElement {
       <div class="panel" role="dialog" aria-modal="true" aria-label="Now playing"
         @keydown=${(e: KeyboardEvent) => e.key === "Escape" && this.close()}>
         <div class="ambwrap"><div class="amb">${t?.art_url ? html`<img src=${artSrc(t.art_url)} alt="" />` : nothing}</div></div>
+        <div class="fold">
         <div class="top">
           <button aria-label="Close now playing" @click=${this.close}>${icon("chevronDown")}</button>
           <span class="muted">${g?.name ?? ""}</span>
@@ -190,7 +194,11 @@ export class NowPlaying extends LitElement {
             <button class="mode" aria-label="Repeat: ${g.repeat}" aria-pressed=${g.repeat !== "off" ? "true" : "false"}
               @click=${() => this.actions?.cycleRepeat(g.id)}>${icon(g.repeat === "one" ? "repeatOne" : "repeat")}</button>
           </div>
-          <re-volume-panel .group=${g} .speakers=${this.speakers} .actions=${this.actions}></re-volume-panel>
+          <re-volume-panel show=${this.speakers.length > 1 ? "group" : nothing} .group=${g} .speakers=${this.speakers} .actions=${this.actions}></re-volume-panel>
+        ` : nothing}
+        </div>
+        ${g ? html`
+          ${this.speakers.length > 1 ? html`<re-volume-panel show="speakers" .group=${g} .speakers=${this.speakers} .actions=${this.actions}></re-volume-panel>` : nothing}
           <re-sleep-sheet ?open=${this.sleepOpen} .group=${g} .actions=${this.actions}
             @close=${(e: Event) => { e.stopPropagation(); this.sleepOpen = false; }}></re-sleep-sheet>
           <re-player-menu ?open=${this.menuOpen} .heading=${t?.title ?? "this track"}

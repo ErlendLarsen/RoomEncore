@@ -176,3 +176,27 @@ describe("now playing art swipe", () => {
     });
   });
 });
+
+describe("now playing with several speakers", () => {
+  const speaker = (id: string) => ({ id, name: id, volume: 20, muted: false }) as never;
+
+  it("fits only the group slider on the first screen; the speaker sliders scroll below", async () => {
+    const { el } = await mount();
+    el.speakers = [speaker("A"), speaker("B")];
+    await el.updateComplete;
+    const root = el.shadowRoot!;
+    const fold = root.querySelector(".fold")!;
+    const [group, each] = [...root.querySelectorAll("re-volume-panel")];
+    expect([group!.getAttribute("show"), each!.getAttribute("show")]).toEqual(["group", "speakers"]);
+    expect([fold.contains(group!), fold.contains(each!)]).toEqual([true, false]);
+  });
+
+  it("keeps a single speaker's slider on the first screen", async () => {
+    const { el } = await mount();
+    el.speakers = [speaker("A")];
+    await el.updateComplete;
+    const panels = el.shadowRoot!.querySelectorAll(".fold re-volume-panel");
+    expect(panels.length).toBe(1);
+    expect(el.shadowRoot!.querySelectorAll("re-volume-panel").length).toBe(1);
+  });
+});

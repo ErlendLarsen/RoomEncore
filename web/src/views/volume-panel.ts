@@ -24,17 +24,20 @@ export class VolumePanel extends LitElement {
   @property({ attribute: false }) speakers: Speaker[] = [];
   @property({ attribute: false }) actions: Actions | null = null;
 
+  /** One part of the panel, so now playing can fit the group slider and scroll the speakers. Unset shows both. */
+  @property({ reflect: true }) show?: "group" | "speakers";
+
   render() {
     const g = this.group;
     const many = this.speakers.length > 1;
     return html`
-      ${many ? html`<div class="row">
+      ${many && this.show !== "speakers" ? html`<div class="row">
         <span>${icon("volume")}</span>
         <span class="name">Group</span>
         <re-volume .value=${g.volume} label="Group volume for ${g.name}"
             @volume=${(e: CustomEvent<number>) => this.actions?.setGroupVolume(g.id, e.detail)}></re-volume>
         <span class="n num">${g.volume}</span></div>` : ""}
-      ${this.speakers.map((r) => html`
+      ${(this.show === "group" ? [] : this.speakers).map((r) => html`
         <div class="row">
           <button aria-label="Mute ${r.name}" aria-pressed=${r.muted ? "true" : "false"}
             @click=${() => this.actions?.toggleMute(r.id)}>${icon(r.muted ? "volumeOff" : "volume")}</button>
