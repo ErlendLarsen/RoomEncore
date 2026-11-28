@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.15.0
+
+The cards come with the integration: update it in HACS too, then reload the browser.
 
 **New:**
 
