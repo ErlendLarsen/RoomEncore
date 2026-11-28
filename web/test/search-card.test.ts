@@ -55,6 +55,20 @@ describe("roomencore-search", () => {
     expect(q(el, "re-search")!.shadowRoot!.querySelector("input")!.value).toBe("rum");
   });
 
+  it("scrolls inside a 420px box by default, or the configured height, also for a detail", async () => {
+    const { el } = await mount();
+    const box = () => q(el, ".scroll")!;
+    expect(box().style.height).toBe("420px");
+    expect(box().querySelector("re-search")).not.toBeNull();
+    el.setConfig({ speaker: "Kitchen", height: 300 });
+    await settle();
+    expect(box().style.height).toBe("300px");
+    await open(el, music);
+    expect(box().style.height).toBe("300px");
+    expect(box().querySelector("re-music-detail")).not.toBeNull();    el.setConfig({ speaker: "Kitchen", height: "tall" });
+    await settle();
+    expect(box().style.height).toBe("420px");  });
+
   it("detail play uses the resolved group", async () => {
     const { el } = await mount();
     await open(el, music);

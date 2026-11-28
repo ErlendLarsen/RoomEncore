@@ -43,6 +43,13 @@ describe("roomencore-now-playing", () => {
     expect(q(el, "re-mini-player")).toBeNull();
   });
 
+  it("names the picked speaker when it is idle, not the configured one", async () => {
+    const { el } = await mount({ speaker: "Kitchen" });
+    q(el, "re-speaker-switcher")!.dispatchEvent(new CustomEvent("select", { detail: "g3" }));
+    await settle();
+    expect(el.shadowRoot!.textContent).toContain("Nothing playing in Study");
+  });
+
   it("expand opens now playing with speakers", async () => {
     const { el } = await mount({ speaker: "Kitchen" });
     fire(q(el, "re-mini-player")!, "expand");

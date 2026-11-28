@@ -1,8 +1,7 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
-import type { Group, HouseholdState, Speaker, Scene, Shelf } from "@roomencore/client";
+import type { Group, HouseholdState, Scene, Shelf } from "@roomencore/client";
 import type { Actions } from "../actions";
-import { groupRequest } from "../grouping";
 import { icon } from "../icons";
 import { clock, progressAt } from "../progress";
 import { type QueueModel, startTimes } from "../queue-model";
@@ -12,6 +11,7 @@ import { Ticker } from "../ticker";
 import { cover, formatBadges, isTv, playButton, shownTrack } from "./bits";
 import "./scenes-shelf";
 import "./shelf";
+import { sortedSpeakers, speakerPanel, speakerPanelStyles } from "./speaker-panel";
 import "./volume";
 
 /** The card's home in the House dashboard's style: the playing group on a stage at the left, and glass panels at the
@@ -19,7 +19,7 @@ import "./volume";
  *  shelves as suggestions below (decision 120). Stacks on a phone. Fires the same events as `re-home`. */
 @customElement("re-house-home")
 export class HouseHome extends LitElement {
-  static styles = [shared, parts, css`
+  static styles = [shared, parts, speakerPanelStyles, css`
     :host { display: block; container-type: inline-size; --section-title: 17px; --section-top: 0px; }
     .grid { display: grid; gap: var(--s5); }
     .grid > * { min-width: 0; }
@@ -55,25 +55,6 @@ export class HouseHome extends LitElement {
     .next { all: unset; box-sizing: border-box; cursor: pointer; display: block; width: 100%; text-align: left; }
     .next:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
     .panel { padding: var(--s4) 18px; border-radius: 18px; background: rgb(255 255 255 / .07); box-shadow: none; }
-    h3 { display: flex; align-items: baseline; justify-content: space-between; margin: 0 0 var(--s3);
-      font: 600 17px/1.2 var(--font); letter-spacing: -.01em; }
-    h3 span { font-size: 13px; font-weight: 600; color: var(--fg-2); }
-    .spk { position: relative; height: 58px; border-radius: 14px; background: rgb(255 255 255 / .06); margin-bottom: var(--s2);
-      overflow: hidden; display: flex; align-items: center; gap: 10px; padding: 0 var(--s3) 0 var(--s2); }
-    .spk { --fill: rgb(255 255 255 / .16); }
-    .spk[data-in] { --fill: rgb(201 141 107 / .34); }
-    .spk[data-off] { opacity: .5; }
-    .spk re-volume { position: absolute; inset: 0; z-index: 0; border-radius: inherit; }
-    .spk re-volume[disabled] { opacity: 1; }
-    .spk .lk { position: relative; z-index: 1; width: 44px; height: 44px; border-radius: 50%; --icon: 18px; }
-    .spk .lk i { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: rgb(0 0 0 / .25); }
-    .spk .lk[aria-pressed=true] i { background: var(--fg); color: var(--bg); }
-    .spk .who { position: relative; z-index: 1; pointer-events: none; min-width: 0; display: flex; gap: var(--s2); align-items: baseline; }
-    .spk .who b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .spk .who small { font-size: 13px; color: var(--fg-2); white-space: nowrap; }
-    .spk .v { position: relative; z-index: 1; pointer-events: none; margin-left: auto; font: 200 24px/1 var(--font-display); }
-    .all { display: flex; align-items: center; gap: var(--s3); font-size: 13px; color: var(--fg-2); margin-top: var(--s1); }
-    .all re-volume { flex: 1; height: 28px; border-radius: 14px; background: var(--track); --fill: var(--fg-2); }
     .row { display: flex; gap: var(--s3); align-items: center; min-height: 48px; }
     .row .at { order: 1; margin-left: auto; text-align: right; font: 300 20px/1 var(--font-display); flex: none; white-space: nowrap; font-variant-numeric: tabular-nums; }
     .row .art { width: 36px; height: 36px; --icon: 16px; }
@@ -119,31 +100,6 @@ export class HouseHome extends LitElement {
     this.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
   }
 
-  /** Join or leave the shown group: the same request the group sheet sends for that tick. */
-  private toggleIn(r: Speaker) {
-    const s = this.state, g = this.group;
-    if (!s || !g) return;
-    const ticked = g.member_ids.includes(r.id) ? g.member_ids.filter((id) => id !== r.id) : [...g.member_ids, r.id];
-    const req = groupRequest(g, ticked, s);
-    if (req) this.actions?.regroup(req);
-  }
-
-  private speaker(r: Speaker) {
-    const s = this.state!, g = this.group;
-    const own = s.groups[r.group_id];
-    const inShown = !!g && g.member_ids.includes(r.id);
-    const status = !r.available ? "Offline" : own && own.id !== g?.id && own.playback === "playing" ? (own.track?.title ?? "Playing") : "";
-    return html`<div class="spk" ?data-in=${inShown} ?data-off=${!r.available}>
-      <re-volume .value=${r.volume} label="Volume for ${r.name}" ?disabled=${!r.available}
-        @volume=${(e: CustomEvent<number>) => this.actions?.setSpeakerVolume(r.id, e.detail)}></re-volume>
-      ${g ? html`<button class="lk" aria-pressed=${inShown ? "true" : "false"} ?disabled=${!r.available || (inShown && g.member_ids.length === 1)}
-        aria-label="${inShown ? "Remove" : "Add"} ${r.name} ${inShown ? "from" : "to"} ${g.name}"
-        @click=${() => this.toggleIn(r)}><i>${icon("link")}</i></button>` : nothing}
-      <span class="who"><b>${r.name}</b>${status ? html`<small>${status}</small>` : nothing}</span>
-      <span class="v num" aria-hidden="true">${r.volume}</span>
-    </div>`;
-  }
-
   private coverSwipe = swipeHandlers((dir) => {
     const g = this.group;
     if (!g) return;
@@ -179,13 +135,12 @@ export class HouseHome extends LitElement {
   render() {
     const s = this.state;
     if (!s) return html`<p class="empty muted">Loading speakers…</p>`;
-    const speakers = Object.values(s.speakers).sort((a, b) => a.name.localeCompare(b.name));
+    const speakers = sortedSpeakers(s);
     if (!speakers.length) return html`<p class="empty muted">No speakers found yet. They show up here when the server finds them on the network.</p>`;
     const g = this.group;
     const t = shownTrack(g, g?.track);
     const pos = g ? progressAt(g, Date.now()) ?? 0 : 0;
     const dur = g?.track?.duration_s ?? 0;
-    const playing = speakers.filter((r) => s.groups[r.group_id]?.playback === "playing").length;
     return html`<div class="grid">
       <section class="stage" aria-label="Now playing">
         <div class="coverwrap" data-cover @pointerdown=${this.coverSwipe.down} @pointermove=${this.coverSwipe.move}
@@ -208,12 +163,7 @@ export class HouseHome extends LitElement {
       </section>
       <div class="side">
         <section class="panel glass" aria-label="Speakers">
-          <h3>Speakers <span>${playing} of ${speakers.length} playing</span></h3>
-          ${speakers.map((r) => this.speaker(r))}
-          ${g && g.member_ids.length > 1 ? html`<div class="all">All
-            <re-volume .value=${g.volume} label="Volume for ${g.name}"
-              @volume=${(e: CustomEvent<number>) => this.actions?.setGroupVolume(g.id, e.detail)}></re-volume>
-            <span class="num">${g.volume}</span></div>` : nothing}
+          ${speakerPanel(s, g, this.actions)}
         </section>
         ${this.upNext(g, pos)}
         <re-scenes .scenes=${this.scenes} .canEdit=${this.canEdit}></re-scenes>

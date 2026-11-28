@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+**New:**
+
+- A room player card (`custom:roomencore-player`) with transport and the room's volume.
+- A speaker volume card (`custom:roomencore-volume`) with grouping buttons.
+- A speaker button card (`custom:roomencore-pill`) that drives every card with `pill: <name>`.
+- Every small dashboard card has a button to switch which speaker or group it controls (hide it with `show_selector: false`).
+- **Clear queue** is a rounded button.
+- The search card has a fixed height (`height`, default 420) and scrolls its results.
+
 ## 0.14.2
 
 **Fixed:**

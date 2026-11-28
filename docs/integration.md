@@ -312,13 +312,15 @@ customElements.define("favourites-card", FavouritesCard);
 
 ## Small cards
 
-Five small dashboard cards ship in the same `roomencore-panel.js` resource as the panel, so one resource covers them all. They share one connection to the server (through the integration's websocket commands) and each shows one speaker. The speaker is the one behind `entity` if set, else the speaker named by `speaker` (case-insensitive), else the group that is playing, else the first group. Unhandled actions (linking a service, adding to a playlist, group editing) show "Open RoomEncore to do that".
+Nine small dashboard cards ship in the same `roomencore-panel.js` resource as the panel, so one resource covers them all. They share one connection to the server (through the integration's websocket commands) and each shows one speaker (the media and party cards below included). The starting speaker is the one behind `entity` if set, else the speaker named by `speaker` (case-insensitive), else the group that is playing, else the first group. (The party card takes no `entity` or `speaker`.) A button at the top of every small card names the shown group and switches the card to another group, until the page reloads (the card follows that group's coordinator through regrouping; if it disappears, the configured speaker shows again). Switching calls no server route. `show_selector: false` hides the button. Unhandled actions (linking a service, adding to a playlist, group editing) show "Open RoomEncore to do that".
 
 | Option | Meaning |
 | --- | --- |
 | `entity` | A RoomEncore `media_player.` entity; its speaker is shown. |
 | `speaker` | A speaker name, used when `entity` is not set. |
 | `entry_id` | The integration entry to use, if you have more than one. |
+| `show_selector` | `false` hides the speaker button at the top (default `true`). |
+| `pill` | The `name` of a pill card to follow. The card hides its own button. Must be non-empty text. |
 
 Now playing (`roomencore-now-playing`): art, title, transport and volume. Tapping the card opens the full now-playing sheet, which shows the format badges (such as "Dolby Atmos" or "Hi-Res") as small chips under the title when the format is known; when nothing is playing it shows "Nothing playing in <speaker>".
 
@@ -326,6 +328,49 @@ Now playing (`roomencore-now-playing`): art, title, transport and volume. Tappin
 type: custom:roomencore-now-playing
 entity: media_player.roomencore_kitchen
 ```
+
+Room player (`roomencore-player`): cover, title, artist (" · paused"), "Grouped with …" naming the other speakers, previous, play, next and a volume slider. The slider changes only this card's speaker, also in a group, and then shows its name. Tapping the cover or title opens the now-playing sheet. On the TV input it shows "TV sound" without transport buttons. With nothing playing the card stays, showing "Nothing playing" and the play button.
+
+```yaml
+type: custom:roomencore-player
+entity: media_player.roomencore_kitchen
+```
+
+Speaker volumes (`roomencore-volume`): every speaker by name with its volume as the row's slider (offline ones dimmed), and the title of what another group is playing. The shown group's speakers are highlighted. Each row's link button adds the speaker to that group or removes it (`PUT /api/v1/groups`; the last member can't be removed); the card stays on the group you are editing. With two or more members, **All** sets the group volume.
+
+```yaml
+type: custom:roomencore-volume
+entity: media_player.roomencore_kitchen
+```
+
+#### Speaker button card
+
+`roomencore-pill` is only the speaker button. Cards with `pill: <name>` follow it and hide their own button.
+
+| Option | Default | Meaning |
+|---|---|---|
+| `name` | required | What linked cards put in `pill`. Missing or empty is a card error ("name is required"). |
+| `entity`, `speaker` | none | Where the pill starts, until someone picks; else the playing group, else the first. |
+| `entry_id` | none | Integration entry, if you have more than one. |
+
+```yaml
+type: custom:roomencore-pill
+name: downstairs
+entity: media_player.roomencore_kitchen
+```
+
+```yaml
+type: custom:roomencore-queue
+pill: downstairs
+```
+
+- The pick is stored in the browser (`localStorage`, `roomencore.pill.<name>`): it survives reloads and is not shared between devices, and automations can't set it. Pill cards with the same name share one pick.
+- A picked speaker that no longer exists is ignored: the pill's start applies.
+- With no pill card of that name on the view and nothing picked before, a linked card uses its own `entity` or `speaker`.
+- A link change on a linked volume card moves the pill to the edited group.
+- A remembered pick wins over a changed `entity` or `speaker` on the pill card; pick again or rename the pill.
+
+Setup and troubleshooting: [one button for several cards](guides/dashboard-cards.md#one-button-for-several-cards).
 
 Queue (`roomencore-queue`): the speaker's queue, scrolling inside `height` pixels (default 420).
 
@@ -335,11 +380,12 @@ speaker: Kitchen
 height: 420
 ```
 
-Search (`roomencore-search`): search music and play it on the speaker.
+Search (`roomencore-search`): search music and play it on the speaker. The search field, results and an opened album or playlist scroll inside `height` pixels (default 420; anything that isn't a positive number gives the default). The speaker button sits above that height.
 
 ```yaml
 type: custom:roomencore-search
 speaker: Kitchen
+height: 420
 ```
 
 Playlist (`roomencore-playlist`): one playlist, matched by `playlist` against its id or title (case-insensitive). Without `playlist` the card lists your playlists to pick from.
@@ -514,7 +560,7 @@ Errors: a bad `sections` entry or a `limit` outside 1-50 is a validation error b
 
 ### Card `custom:roomencore-party`
 
-The running party's QR code, join link and speaker, with pending requests (Approve calls `POST /party/requests/{id}/approve`, Reject `.../reject`). With no party, **Start party** calls `GET /music/providers` and then `PUT /party` with `{"group_id": <first group in /state>, "service": <first provider with status other than not_connected and capability search>}`. It calls `GET /party` on load, on `party_changed`, and every 5 seconds while the socket is open. Options: `title` (default `Party`) and `entry_id`. Starting a party is admin-only under the [route policy](#route-policy): the card hides **Start party** when `hass.user.is_admin` is false, and if HA still refuses the call it shows "Only Home Assistant admins can start a party." Guide: [party card](guides/dashboard-cards.md#party-card).
+The running party's QR code, join link and speaker, with pending requests (Approve calls `POST /party/requests/{id}/approve`, Reject `.../reject`). With no party, **Start party** calls `GET /music/providers` and then `PUT /party` with `{"group_id": <the group named on the card's selector button>, "service": <first provider with status other than not_connected and capability search>}`. It calls `GET /party` on load, on `party_changed`, and every 5 seconds while the socket is open. Options: `title` (default `Party`), `entry_id` and `show_selector` (without the button, a party starts on the playing group, else the first). With `pill`, it starts on the pill's group. Starting a party is admin-only under the [route policy](#route-policy): the card hides **Start party** when `hass.user.is_admin` is false, and if HA still refuses the call it shows "Only Home Assistant admins can start a party." Guide: [party card](guides/dashboard-cards.md#party-card).
 
 ```yaml
 type: custom:roomencore-party
@@ -530,6 +576,8 @@ A grid of cover tiles per section. Tap a tile to play it now in the card's speak
 | `entity` | none | A RoomEncore `media_player.` entity; its speaker plays the tap and narrows `recent` and `suggestions`. The code also accepts `speaker` (a speaker name) like the other small cards, see the table above. |
 | `speaker` | none | Speaker name, used when `entity` is not set. |
 | `entry_id` | none | Integration entry, if you have more than one. |
+| `show_selector` | `true` | `false` hides the speaker button. |
+| `pill` | none | Follow the [pill card](#speaker-button-card) with this name. |
 | `sections` | `[favorites]` | List of `favorites`, `playlists`, `recent`, `suggestions`. Unknown names are ignored. |
 | `limit` | `12` | Items per section, 1-50. |
 | `columns` | `4` | Tiles per row, 2-8. |

@@ -36,7 +36,7 @@ function errorText(e: unknown, what: string): string {
 }
 
 /** `custom:roomencore-party`: the running party's QR code and link, with pending requests to approve or reject;
- *  with no party, a button that starts one in the first speaker with the first service that can search. */
+ *  with no party, a button that starts one in the shown speaker with the first service that can search. */
 export class RoomEncorePartyCard extends RoomEncoreCardBase {
   private party: HostParty | null = null;
   private error = "";      // the last action's failure
@@ -53,7 +53,7 @@ export class RoomEncorePartyCard extends RoomEncoreCardBase {
   setConfig(config: CardConfig) {
     if (!config || typeof config !== "object") throw new Error("Invalid configuration");
     if (config.title !== undefined && typeof config.title !== "string") throw new Error("title must be a string");
-    super.setConfig({ type: config.type, title: config.title, entry_id: config.entry_id }); // the speaker comes from the party
+    super.setConfig({ type: config.type, title: config.title, entry_id: config.entry_id, show_selector: config.show_selector, pill: config.pill }); // no entity or speaker: the pill or what's playing
   }
 
   disconnectedCallback() {
@@ -109,7 +109,7 @@ export class RoomEncorePartyCard extends RoomEncoreCardBase {
 
   private startParty() {
     return this.act("start a party", async (s) => {
-      const group_id = Object.keys(this.state?.groups ?? {})[0];
+      const group_id = this.group?.id;
       if (!group_id) throw new Error("No speaker to start a party in.");
       const providers = await s.api.providers();
       const service = providers.find((p) => p.status !== "not_connected" && p.capabilities.includes("search"))?.id;

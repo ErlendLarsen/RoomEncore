@@ -79,6 +79,16 @@ describe("roomencore-party", () => {
     expect(root(el).querySelector(".qr")).not.toBeNull();
   });
 
+  it("starts the party in the picked group", async () => {
+    const { f, el } = await mount({ active: false });
+    root(el).querySelector("re-speaker-switcher")!.dispatchEvent(new CustomEvent("select", { detail: "g3" }));
+    await settle();
+    btn(el, ".start").click();
+    await settle();
+    const put = f.sent.find((m) => m.method === "PUT" && m.path === "/api/v1/party");
+    expect(put?.body).toEqual({ group_id: "g3", service: "spotify" });
+  });
+
   it("shows the server's error when starting fails", async () => {
     const { el } = await mount({ active: false }, {}, {
       "PUT /api/v1/party": { status: 400, body: { error: "invalid_request", detail: "spotify cannot search" } } });
@@ -160,5 +170,10 @@ describe("roomencore-party", () => {
     expect(ctor.getStubConfig({})).toEqual({});
     const cards = (window as unknown as { customCards: Array<{ type: string }> }).customCards;
     expect(cards.some((c) => c.type === "roomencore-party")).toBe(true);
+  });
+
+  it("passes show_selector: false on to the card", async () => {
+    const { el } = await mount(null, { show_selector: false });
+    expect(el.shadowRoot!.querySelector(".pick-speaker")).toBeNull();
   });
 });
