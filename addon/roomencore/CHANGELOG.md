@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.14.2
+
+**Fixed:**
+
+- Now playing with grouped speakers: the cover is sized around the Group slider only; scroll down for each speaker's slider.
+
 ## 0.14.1
 
 **Fixed (Home Assistant Music page):**
