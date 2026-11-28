@@ -336,7 +336,7 @@ type: custom:roomencore-player
 entity: media_player.roomencore_kitchen
 ```
 
-Speaker volumes (`roomencore-volume`): every speaker by name with its volume as the row's slider (offline ones dimmed), and the title of what another group is playing. The shown group's speakers are highlighted. Each row's link button adds the speaker to that group or removes it (`PUT /api/v1/groups`; the last member can't be removed); the card stays on the group you are editing. With two or more members, **All** sets the group volume.
+Speaker volumes (`roomencore-volume`): every speaker by name with its volume as the row's slider (offline ones dimmed), and the title of what another group is playing. The shown group's speakers are highlighted. Each row's link button adds the speaker to that group or removes it (`PUT /api/v1/groups`; the last member can't be removed); the card stays on its speaker, or on the group you are editing if you remove that speaker. With two or more members, **All** sets the group volume.
 
 ```yaml
 type: custom:roomencore-volume
@@ -367,7 +367,7 @@ pill: downstairs
 - The pick is stored in the browser (`localStorage`, `roomencore.pill.<name>`): it survives reloads and is not shared between devices, and automations can't set it. Pill cards with the same name share one pick.
 - A picked speaker that no longer exists is ignored: the pill's start applies.
 - With no pill card of that name on the view and nothing picked before, a linked card uses its own `entity` or `speaker`.
-- A link change on a linked volume card moves the pill to the edited group.
+- After a link change on a linked volume card the pill stays on its speaker; if that speaker was removed, it moves to the edited group.
 - A remembered pick wins over a changed `entity` or `speaker` on the pill card; pick again or rename the pill.
 
 Setup and troubleshooting: [one button for several cards](guides/dashboard-cards.md#one-button-for-several-cards).

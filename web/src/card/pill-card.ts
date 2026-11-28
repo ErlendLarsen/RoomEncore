@@ -13,11 +13,23 @@ export class RoomEncorePillCard extends RoomEncoreCardBase {
     super.setConfig({ ...config, pill: undefined });
   }
 
+  private announced = "";
+
   getCardSize() { return 1; }
 
   protected get pillName() { return this.config.name as string | undefined; }
   protected get hasButton() { return true; }
-  protected onOwnSpeaker(speakerId: string) { startPill(this.pillName!, speakerId); }
+  protected onOwnSpeaker(speakerId: string) {
+    const start = `${this.pillName} ${speakerId}`;
+    if (start === this.announced) return; // only a change of its own: two cards sharing a name would answer each other for ever
+    this.announced = start;
+    startPill(this.pillName!, speakerId);
+  }
+
+  disconnectedCallback() {
+    super.disconnectedCallback();
+    this.announced = "";
+  }
   protected renderBody() { return html``; }
 }
 

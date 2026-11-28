@@ -75,6 +75,17 @@ describe("roomencore-volume", () => {
     expect(inGroup()).toEqual(["Study"]);
   });
 
+  it("a link change keeps a linked card on its speaker when that speaker stays in the group", async () => {
+    const s = grouped();
+    s.speakers.r4 = { ...s.speakers.r3!, id: "r4", name: "Hall", group_id: "g4" };
+    s.groups.g4 = { ...s.groups.g2!, id: "g4", coordinator_id: "r4", member_ids: ["r4"], name: "Hall", playback: "stopped" };
+    localStorage.setItem("roomencore.pill.vol", "r3");
+    const { link } = await mount({ pill: "vol" }, s);
+    await link("Hall");
+    expect(localStorage.getItem("roomencore.pill.vol")).toBe("r3");
+    localStorage.clear();
+  });
+
   it("the speaker button switches which group is marked", async () => {
     const { el, inGroup } = await mount();
     el.shadowRoot!.querySelector("re-speaker-switcher")!.dispatchEvent(new CustomEvent("select", { detail: "g3" }));

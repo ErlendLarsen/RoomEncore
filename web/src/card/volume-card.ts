@@ -19,8 +19,11 @@ export class RoomEncoreVolumeCard extends RoomEncoreCardBase {
 
   protected renderBody(): TemplateResult {
     const s = this.state!;
-    // Follow the new coordinator, so the card stays on the group being edited even when its own speaker leaves.
-    return html`${STYLE}<div class="box">${speakerPanel(s, this.group, this.session?.actions ?? null, (req) => this.follow(req.coordinatorId))}</div>`;
+    // Stay on this speaker; if it leaves, follow the new coordinator, so the card stays on the group being edited.
+    return html`${STYLE}<div class="box">${speakerPanel(s, this.group, this.session?.actions ?? null, (req) => {
+      const own = this.speakerId;
+      this.follow(own && [req.coordinatorId, ...req.memberIds].includes(own) ? own : req.coordinatorId);
+    })}</div>`;
   }
 }
 

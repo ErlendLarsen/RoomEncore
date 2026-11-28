@@ -104,7 +104,7 @@ cards:
 - They hide their own speaker button, whatever `show_selector` says.
 - The pill's speaker replaces the card's own `entity` or `speaker`.
 - The pick follows that speaker when it is grouped or ungrouped elsewhere.
-- Linking or unlinking speakers on a linked volume card moves the pill to the group you are editing.
+- Linking or unlinking speakers on a linked volume card keeps the pill on its speaker. If you remove that speaker, the pill moves to the group you are editing.
 - A linked party card starts a new party on the pill's group. A running party stays where it is.
 - The full panel (`custom:roomencore-panel`) can't be linked.
 

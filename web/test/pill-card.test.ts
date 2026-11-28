@@ -4,6 +4,7 @@ import "../src/card/pill-card";
 import "../src/card/party-card";
 import { RoomEncoreCardBase, registerCard } from "../src/card/base-card";
 import { setArtBuilder, webArtSrc } from "../src/art";
+import { watchPill } from "../src/card/pill-store";
 import { fakeHass } from "./ha-fake";
 import { multiHousehold } from "./fixtures";
 
@@ -94,6 +95,18 @@ describe("roomencore-pill", () => {
     linked.go("r3");
     await settle();
     expect(button(pill)!.textContent).toContain("A study");
+  });
+
+  it("two pill cards sharing a name with different starts settle on one, without looping", async () => {
+    const name = fresh();
+    const linked = await mount("test-linked-card", { pill: name });
+    let told = 0;
+    const stop = watchPill(name, () => { told++; });
+    await mount("roomencore-pill", { name, speaker: "Kitchen" });
+    await mount("roomencore-pill", { name, speaker: "Study" });
+    stop();
+    expect(told).toBeLessThan(5);
+    expect(shows(linked)).toBe("A study");
   });
 
   it("the party card can be linked", async () => {

@@ -20,7 +20,7 @@ export function pickPill(name: string, speakerId: string) {
 }
 
 export function startPill(name: string, speakerId: string) {
-  if (starts.get(name) === speakerId) return; // also stops the pill card hearing itself for ever
+  if (starts.get(name) === speakerId) return; // also stops the pill card hearing itself
   starts.set(name, speakerId);
   tell(name);
 }
