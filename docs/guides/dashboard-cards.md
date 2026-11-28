@@ -25,7 +25,7 @@ The integration loads the card file itself, so there is no dashboard resource to
 
 The pages leave room for the player bar at the bottom by measuring it, so nothing hides under it and no gap is left. The panel switches to the wide layout when the card is 700px or wider, whatever the screen size. On a narrow, short card it uses the compact sizing; it never uses the web app's two-column split ([Web app layouts](web-app.md#layouts)).
 
-The cover on the Music home page and in Now playing shrinks to fit the screen's height, so the title, progress and playback controls (and in Now playing the volume) are always on screen without scrolling. On very short screens the cover stops at 160px (140px in Now playing) and the page scrolls instead. The tab bar floats over the page with no backdrop.
+The cover on the Music home page and in Now playing shrinks to fit the screen's height, so the title, progress and playback controls (and in Now playing the volume) are always on screen without scrolling. With grouped speakers, Now playing fits only the **Group** slider; scroll down for each speaker's slider. On very short screens the cover stops at 160px (140px in Now playing) and the page scrolls instead. The tab bar floats over the page with no backdrop.
 
 What the panel's Music pages add in the house layout:
 
