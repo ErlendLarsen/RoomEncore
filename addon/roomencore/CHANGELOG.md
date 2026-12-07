@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.16.0
 
-Update the integration in HACS too.
+Update the integration in HACS too, then reload the browser.
 
 **New:**
 
