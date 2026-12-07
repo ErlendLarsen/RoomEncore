@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+**New:**
+
+- Home shows Spotify suggestions (Made for you, Your mixes). With a customised Home, add them in Settings › Home.
+
+**Fixed:**
+
+- The Spotify library lists your own playlists, albums and liked songs, not Spotify's Popular Playlists.
+
 ## 0.15.0
 
 The cards come with the integration: update it in HACS too, then reload the browser.

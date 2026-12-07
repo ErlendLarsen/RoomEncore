@@ -7,8 +7,8 @@ from __future__ import annotations
 
 LIBRARY_KINDS = ["playlists", "albums", "tracks"]
 
-_LIBRARY_TITLES = ("your library", "library", "my music")
-_LIBRARY_IDS = ("library", "mymusic")
+_LIBRARY_TITLES = ("your library", "library", "my music", "your music")
+_LIBRARY_IDS = ("library", "mymusic", "yourmusic")
 _TITLES = {"playlists": ("playlist",), "albums": ("album",),
            "tracks": ("liked songs", "songs", "tracks", "saved")}
 _IDS = {"playlists": ("playlist",), "albums": ("album",),
@@ -35,9 +35,13 @@ def _kind(cid: str, title: str) -> str | None:
 
 
 def match_library(root: list[Container], library: list[Container]) -> dict[str, str]:
-    """{kind: container id}; library children win over root children, first match wins."""
+    """{kind: container id} from the library, or from root when there is none; first wins.
+
+    Never both: root holds the service's own menus (Spotify's "Popular Playlists"), which
+    would pass for the user's.
+    """
     found: dict[str, str] = {}
-    for cid, title in [*library, *root]:
+    for cid, title in library or root:
         kind = _kind(cid, title)
         if kind and kind not in found:
             found[kind] = cid

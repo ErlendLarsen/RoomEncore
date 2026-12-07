@@ -6,13 +6,14 @@ When the web sign-in is revoked the slot drops to the Sonos link and sends a not
 """
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 from .accounts import AccountStore
 from .connect import Build
-from .model import PlayTarget, ProviderStatus, parse_ref
+from .model import Capability, PlayTarget, ProviderStatus, Shelf, parse_ref
 from .providers.apple.client import AppleClient
 from .providers.apple.devtoken import DevToken
 from .providers.apple.provider import AppleProvider
@@ -26,7 +27,7 @@ from .sonos_accounts import SonosAccounts
 Notify = Callable[[dict], None]
 FALLBACK = {"type": "notice", "code": "spotify_fallback"}
 
-_DELEGATED = ("search", "library", "item", "home", "sonos_target",
+_DELEGATED = ("search", "library", "item", "sonos_target",
               "create_playlist", "rename_playlist", "delete_playlist", "add_to_playlist",
               "remove_from_playlist", "reorder_playlist", "save", "unsave")
 
@@ -60,6 +61,15 @@ class SpotifySlot(ProviderBase):
         """Discover is Sonos-linked Spotify's only, whether or not the web API is signed in."""
         return await self.smapi.discover()
 
+    async def home(self) -> list[Shelf]:
+        """The web API's recent plays plus the Sonos link's suggestions, whichever are linked.
+
+        The web API has no recommendations for new apps, so those only come from Sonos.
+        """
+        linked = [p for p in (self.web, self.smapi) if p.status() == "connected"]
+        found = await asyncio.gather(*(p.home() for p in linked), return_exceptions=True)
+        return [sh for shelves in found if isinstance(shelves, list) for sh in shelves]
+
     def _web_expired(self) -> None:
         if self.smapi.status() == "connected":
             self._notify(dict(FALLBACK))
@@ -69,7 +79,8 @@ class SpotifySlot(ProviderBase):
 
     @property
     def capabilities(self):  # type: ignore[override]
-        return self._active().capabilities
+        extra = ({Capability.RECOMMENDATIONS} if self.smapi.status() == "connected" else set())
+        return self._active().capabilities | extra
 
     @property
     def library_kinds(self):  # type: ignore[override]
