@@ -107,7 +107,7 @@ export class PartySheet extends LitElement {
         <input name="public_url" type="url" inputmode="url" placeholder="http://192.168.1.5:8584" aria-label="Public address"
           .value=${this.publicUrl} ?disabled=${off} />
         <button class="act" ?disabled=${off}>Save</button></form>
-      <p class="hint muted">Optional. The join link starts with this address. Leave empty to use the one this app is open on.</p>`;
+      <p class="hint muted">Optional. The join link starts with this address. Leave empty to use the server's own.</p>`;
   }
 
   render() {

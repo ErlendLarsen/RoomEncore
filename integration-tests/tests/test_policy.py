@@ -95,6 +95,7 @@ ADMIN = [
     ("PUT", "/api/v1/settings/country"),
     ("DELETE", "/api/v1/history"),
     ("PUT", "/api/v1/settings/history"),
+    ("PUT", "/api/v1/settings/public-url"),
     ("POST", "/api/v1/music/services/spotify/link"),
     ("POST", "/api/v1/music/services/spotify/link/complete"),
     ("POST", "/api/v1/scenes"),

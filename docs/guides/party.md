@@ -28,7 +28,7 @@ A running party shows its QR code and the join link under it, with:
 
 ### When the link says localhost
 
-The link uses the address the app is open on. Phones can't open `localhost` (or Home Assistant's ingress address), and the sheet warns you when the link says localhost. Under **Public address**, type the address phones should use, such as `http://192.168.1.5:8584`, and tap **Save**. Use `http` or `https` with no path. Save it empty to go back to the automatic address.
+The link uses the address the app is open on. When that is `localhost` (as in Home Assistant, which reaches the add-on that way), the server puts its own network address in the link. If it still says localhost, or phones need another address, then under **Public address** (also **Settings › Address for QR codes**) type the address phones should use, such as `http://192.168.1.5:8584`, and tap **Save**. Use `http` or `https` with no path. Save it empty to go back to the automatic address.
 
 ## Host: approve songs and manage guests
 

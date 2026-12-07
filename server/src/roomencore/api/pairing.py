@@ -5,6 +5,7 @@ from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field
 
 from roomencore.errors import NotFound, RateLimited
+from roomencore.settings.public_url import link_base
 
 router = APIRouter(prefix="/pairing")
 public_router = APIRouter(prefix="/pairing")
@@ -17,7 +18,7 @@ class ClaimIn(BaseModel):
 @router.post("")
 async def create(request: Request) -> dict:
     code, expires_at = request.app.state.pairing.create()
-    base = request.app.state.settings_store.public_url() or str(request.base_url).rstrip("/")
+    base = link_base(request.app.state.settings_store.public_url(), str(request.base_url))
     return {"code": code, "expires_at": expires_at, "pair_url": f"{base}/#pair={code}"}
 
 
