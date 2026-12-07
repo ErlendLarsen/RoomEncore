@@ -924,6 +924,15 @@ curl -H "Authorization: Bearer $TOKEN" $BASE/music/home
 
 `shelves[].title` is the shelf's English label, `provider` the provider id (`roomencore` for the two local shelves, "Usually played now" and "Recently played", built from play history), `section` the layout kind it belongs to (`recent`, `suggestions`, `playlists` or `favourites`) and `items` a list of items. One section can give more than one shelf (Apple Music's suggestions are a station and recommendations); a `playlists` or `favourites` section gives one shelf titled with the provider's name, such as "Sonos favourites". A failing history lookup is left out, and a provider that fails or takes more than 5 seconds is skipped, as is an empty shelf, so the call returns `200` with what it has.
 
+Spotify's `suggestions` section gives "Made for you" and "Your mixes", from the Spotify account linked in the Sonos app, so it needs that link even when the web API is signed in (the web API only gives `recent`). A custom [Home layout](#get-apiv1settingshome) shows them only if it includes `{"kind": "suggestions", "provider": "spotify"}`.
+
+```json
+{"title": "Made for you", "provider": "spotify", "section": "suggestions", "items": [
+  {"ref": "spotify:playlist:spotify:playlist:37i9dQZEVXcDW", "kind": "playlist", "title": "Discover Weekly",
+   "subtitle": "Spotify", "art_url": null, "duration_s": null, "playable": true, "browsable": false,
+   "editable": false, "provider": "spotify"}]}
+```
+
 Errors: none besides `401`.
 
 ### GET /api/v1/music/{provider}/home

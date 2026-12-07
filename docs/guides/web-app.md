@@ -51,7 +51,7 @@ Home shows a list of sections. Each section is one kind of shelf from one source
 | Section | Sources | Shows |
 | --- | --- | --- |
 | Recently played | Play history, or any service that reports it (Spotify, Apple Music) | What was played lately |
-| Suggestions | Play history, or any service with recommendations | Picks for you |
+| Suggestions | Play history, or any service with recommendations | Picks for you. Spotify (linked through Sonos) gives Made for you (Discover Weekly, Release Radar) and the Spotify mixes saved in your playlists |
 | Playlists | Any service with a playlist library (Sonos, Spotify, Apple Music) | Up to 20 of your playlists |
 | Favourites | Sonos | Up to 20 Sonos favourites |
 

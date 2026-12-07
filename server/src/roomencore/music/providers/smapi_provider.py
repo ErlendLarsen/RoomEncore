@@ -24,7 +24,7 @@ SPOTIFY_MADE = "37i9dQZ"  # playlist ids Spotify itself makes (mixes, Discover W
 
 
 class SmapiProvider(ProviderBase):
-    capabilities = {Capability.SEARCH, Capability.LIBRARY}
+    capabilities = {Capability.SEARCH, Capability.LIBRARY, Capability.RECOMMENDATIONS}
     library_kinds = LIBRARY_KINDS
 
     def __init__(self, service, sonos_accounts, id: str = "spotify",  # noqa: A002
@@ -75,8 +75,22 @@ class SmapiProvider(ProviderBase):
         items = [i for i in map(self._item, found) if i and i.kind == _ITEM_KIND[kind]]
         return Page(items, str(index + PAGE) if raw >= PAGE else None)
 
+    async def home(self) -> list[Shelf]:
+        """The personal Discover shelves, as Home suggestions."""
+        return await self._build_shelves("suggestions", (
+            ("Made for you", self._made_for_you), ("Your mixes", self._mixes)))
+
     async def discover(self) -> list[Shelf]:
-        """Spotify's own shelves, each built on its own: a failing one is skipped."""
+        """Spotify's own shelves."""
+        return await self._build_shelves("discover", (
+            ("Made for you", self._made_for_you), ("Your mixes", self._mixes),
+            ("Popular playlists", lambda r: self._menu(r, "featured_pls")),
+            ("Charts", lambda r: self._menu(r, "charts")),
+            ("New releases", lambda r: self._menu(r, "new_releases")),
+            ("Genres and moods", self._genres)))
+
+    async def _build_shelves(self, section: str, wanted) -> list[Shelf]:
+        """Each shelf is built on its own: a failing one is skipped."""
         try:
             root = {cid: cid for cid, _ in await self._guard(self.service.containers("root"))}
         except ProviderAuthExpired:
@@ -85,11 +99,7 @@ class SmapiProvider(ProviderBase):
             log.warning("discover: root menu failed for %s", self.id, exc_info=True)
             return []
         out: list[Shelf] = []
-        for title, build in (("Made for you", self._made_for_you), ("Your mixes", self._mixes),
-                             ("Popular playlists", lambda r: self._menu(r, "featured_pls")),
-                             ("Charts", lambda r: self._menu(r, "charts")),
-                             ("New releases", lambda r: self._menu(r, "new_releases")),
-                             ("Genres and moods", self._genres)):
+        for title, build in wanted:
             try:
                 items = await build(root)
             except NeedsLink:
@@ -99,7 +109,7 @@ class SmapiProvider(ProviderBase):
                 log.warning("discover: skipped %r shelf for %s", title, self.id, exc_info=True)
                 continue
             if items:
-                out.append(Shelf(title, self.id, items[:SHELF], section="discover"))
+                out.append(Shelf(title, self.id, items[:SHELF], section=section))
         self._expired = False
         return out
 

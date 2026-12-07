@@ -36,3 +36,19 @@ def test_library_root_finds_the_library_container():
     assert library_root([("a", "Browse"), ("b", "Your Library")]) == "b"
     assert library_root([("a", "Browse"), ("root:mymusic", "Min musikk")]) == "root:mymusic"
     assert library_root([("a", "Browse")]) is None
+
+
+# Spotify's real Sonos menu (checked 2026-11-27)
+ROOT = [("featured_pls", "Popular Playlists"), ("charts", "Charts"),
+        ("yourmusic_root", "Your Music")]
+
+
+def test_your_music_is_the_library_not_popular_playlists():
+    assert library_root(ROOT) == "yourmusic_root"
+    mine = [("playlists", "Playlists"), ("your_songs", "Songs"), ("your_albums", "Albums")]
+    assert match_library(ROOT, mine) == {"playlists": "playlists", "tracks": "your_songs",
+                                         "albums": "your_albums"}
+
+
+def test_a_kind_missing_from_the_library_is_not_taken_from_root():
+    assert match_library(ROOT, [("your_albums", "Albums")]) == {"albums": "your_albums"}

@@ -7,11 +7,13 @@ Update the integration in HACS too.
 **New:**
 
 - Set the address for QR codes in Settings.
+- Home shows Spotify suggestions (Made for you, Your mixes). With a customised Home, add them in Settings › Home.
 
 **Fixed:**
 
 - Party and pairing QR codes no longer point at localhost in Home Assistant.
 - Saving the public address works in the Home Assistant panel.
+- The Spotify library lists your own playlists, albums and liked songs, not Spotify's Popular Playlists.
 
 ## 0.15.0
 
