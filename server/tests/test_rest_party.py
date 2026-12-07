@@ -71,6 +71,19 @@ def test_join_url_uses_public_url(client, party):
     assert client.get(URL).json()["join_url"] == f"https://m.example.com/party#c={party['code']}"
 
 
+@pytest.mark.parametrize("host", ["localhost", "127.0.0.1", "[::1]"])
+def test_join_url_swaps_loopback_for_lan_address(client, party, monkeypatch, host):
+    monkeypatch.setattr("roomencore.settings.public_url.lan_ip", lambda: "192.168.1.5")
+    body = client.get(URL, headers={"host": f"{host}:8584"}).json()
+    assert body["join_url"] == f"http://192.168.1.5:8584/party#c={party['code']}"
+
+
+def test_join_url_keeps_loopback_without_a_lan_address(client, party, monkeypatch):
+    monkeypatch.setattr("roomencore.settings.public_url.lan_ip", lambda: None)
+    body = client.get(URL, headers={"host": "localhost:8584"}).json()
+    assert body["join_url"] == f"http://localhost:8584/party#c={party['code']}"
+
+
 def test_start_with_settings(client):
     body = client.put(URL, json={**BODY, "approval": False, "max_waiting": 5,
                                  "max_total": 20}).json()

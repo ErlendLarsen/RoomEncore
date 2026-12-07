@@ -2238,7 +2238,7 @@ curl -H "Authorization: Bearer $TOKEN" $BASE/party
 | `max_waiting`, `max_total` | integer, integer or null | The per-guest limits. |
 | `started_at` | number | Unix time. |
 | `join_path` | string | `/party#c=<code>`; the code is in the fragment so it is never sent to a server. |
-| `join_url` | string | The full link for a QR code: the [`public_url`](#put-apiv1settingspublic-url) setting if set, else the address of this request. |
+| `join_url` | string | The full link for a QR code: the [`public_url`](#put-apiv1settingspublic-url) setting if set, else the address of this request, with a `localhost`, `127.0.0.1` or `::1` host replaced by the server's network address. |
 | `guests` | array | Joined guests: `id`, `name`, `blocked`, `joined_at`. |
 | `requests` | array | The latest 100 requests, newest first, as in [`POST /guest/requests`](#post-apiv1guestrequests). |
 
@@ -2445,7 +2445,7 @@ curl -X POST -H "Authorization: Bearer $TOKEN" $BASE/pairing
 | --- | --- | --- |
 | `code` | string | Six digits, leading zeros kept. Valid for 5 minutes and one claim. |
 | `expires_at` | number | Unix time when the code stops working. |
-| `pair_url` | string | A link for a QR code: the [`public_url`](#put-apiv1settingspublic-url) setting if set, else the address of this request, then `/#pair=<code>`. Opening it in the web app claims the code. |
+| `pair_url` | string | A link for a QR code: the [`public_url`](#put-apiv1settingspublic-url) setting if set, else the address of this request (a loopback host is replaced by the server's network address), then `/#pair=<code>`. Opening it in the web app claims the code. |
 
 At most 5 codes are live at once; making a sixth cancels the oldest.
 

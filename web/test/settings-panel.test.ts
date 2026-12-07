@@ -16,6 +16,7 @@ function fakeApi() {
     setCountry: vi.fn(async () => ({ location: null, country: "NO" })),
     setHistoryEnabled: vi.fn(async (enabled: boolean) => ({ location: null, country: "NO", history_enabled: enabled })),
     clearHistory: vi.fn(async () => undefined),
+    setPublicUrl: vi.fn(async (url: string | null) => ({ location: null, country: "NO", history_enabled: true, public_url: url })),
     homeLayout: vi.fn(async () => ({ sections: [{ kind: "recent", provider: "roomencore" }], custom: false,
       options: [{ kind: "recent", provider: "roomencore", provider_name: "Play history", status: "connected" }] })),
     setHomeLayout: vi.fn(),
@@ -200,7 +201,7 @@ describe("settings panel", () => {
 
   it("groups appear in order", async () => {
     const { el } = await panel();
-    expect(groups(el).map((g) => g.heading)).toEqual(["Appearance", "Home", "Location", "Play history", "Queue", "Party", "Phones", "Automations", "About"]);
+    expect(groups(el).map((g) => g.heading)).toEqual(["Appearance", "Home", "Location", "Play history", "Queue", "Party", "Address for QR codes", "Phones", "Automations", "About"]);
   });
 
   it("contains the queue group after Play history", async () => {
@@ -268,5 +269,28 @@ describe("settings panel", () => {
   it("no Appearance group in the HA panel", async () => {
     const { el } = await panel({ house: true });
     expect(el.shadowRoot!.querySelector("[data-group=appearance]")).toBeNull();
+  });
+});
+
+describe("settings public address", () => {
+  const save = async (el: SettingsPanel, value: string) => {
+    ($(el, "input[name=public_url]") as HTMLInputElement).value = value;
+    $(el, "form.public").dispatchEvent(new Event("submit", { cancelable: true }));
+    await tick(); await el.updateComplete;
+  };
+
+  it("saves the address links and QR codes start with, and clears it when empty", async () => {
+    const { el, api } = await panel();
+    await save(el, " http://192.168.1.5:8584 ");
+    expect(api.setPublicUrl).toHaveBeenLastCalledWith("http://192.168.1.5:8584");
+    await save(el, "");
+    expect(api.setPublicUrl).toHaveBeenLastCalledWith(null);
+  });
+
+  it("says so when saving fails", async () => {
+    const { el, api } = await panel();
+    api.setPublicUrl.mockRejectedValueOnce(new Error("nope"));
+    await save(el, "http://x");
+    expect(el.shadowRoot!.textContent).toContain("Couldn't save the address");
   });
 });

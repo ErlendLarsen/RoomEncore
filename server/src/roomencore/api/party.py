@@ -13,6 +13,7 @@ from roomencore.music.ref_registry import Registry
 from roomencore.party.model import Party, PartyRequest
 from roomencore.party.queueing import queue_at_end, remove_waiting
 from roomencore.party.store import PartyStore
+from roomencore.settings.public_url import link_base
 from roomencore.sonos.backend import SonosBackend
 from roomencore.state import StateStore
 
@@ -39,7 +40,7 @@ def _party_json(request: Request, parties: PartyStore) -> dict:
     party = parties.get()
     if party is None:
         return {"active": False}
-    base = request.app.state.settings_store.public_url() or str(request.base_url).rstrip("/")
+    base = link_base(request.app.state.settings_store.public_url(), str(request.base_url))
     path = f"/party#c={party.code}"
     return {"active": True, **party.to_json(), "join_path": path, "join_url": base + path,
             "guests": [g.to_json() for g in parties.guests()],

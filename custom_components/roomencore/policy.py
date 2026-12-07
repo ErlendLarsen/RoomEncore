@@ -76,6 +76,7 @@ ROUTES: list[tuple[str, re.Pattern[str], bool, frozenset[str]]] = [
         ("GET", "/media", False, frozenset({"sections", "limit", "speaker_id"})),
         ("DELETE", "/history", True, frozenset()),
         ("PUT", "/settings/history", True, frozenset()),
+        ("PUT", "/settings/public-url", True, frozenset()),
         # api/music_v2.py (music providers, 0.5)
         ("GET", "/search", False, frozenset({"q", "kinds", "providers", "limit"})),
         ("GET", "/search/more", False, frozenset({"provider", "kind", "q", "cursor", "limit"})),

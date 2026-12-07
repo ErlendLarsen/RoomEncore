@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+Update the integration in HACS too.
+
+**New:**
+
+- Set the address for QR codes in Settings.
+
+**Fixed:**
+
+- Party and pairing QR codes no longer point at localhost in Home Assistant.
+- Saving the public address works in the Home Assistant panel.
+
 ## 0.15.0
 
 The cards come with the integration: update it in HACS too, then reload the browser.

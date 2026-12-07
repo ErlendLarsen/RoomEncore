@@ -12,7 +12,7 @@ import "./home-editor";
 import type { HomeEditor } from "./home-editor";
 
 type Api = Pick<ApiClient, "settings" | "timezones" | "setLocation" | "setHistoryEnabled" | "clearHistory"
-  | "health" | "homeLayout" | "setHomeLayout" | "resetHomeLayout">;
+  | "setPublicUrl" | "health" | "homeLayout" | "setHomeLayout" | "resetHomeLayout">;
 
 const SOURCE: Record<Location["source"], string> = {
   ha: "From Home Assistant", device: "From this device", manual: "Set by hand",
@@ -37,6 +37,9 @@ export class SettingsPanel extends LitElement {
     re-home-editor { display: block; padding: var(--s2) var(--s3); }
     .hint { margin: calc(-1 * var(--s4)) var(--s3) var(--s5); font-size: 13px; }
     .err { margin: calc(-1 * var(--s4)) var(--s3) var(--s5); font-size: 13px; color: var(--danger); }
+    .public { display: flex; gap: var(--s2); padding: var(--s2) var(--s3); }
+    .public input { flex: 1; min-width: 0; min-height: 44px; padding: 0 var(--s3); border-radius: 12px; border: 0;
+      background: var(--track); color: var(--fg); font: inherit; }
   `];
 
   @property({ type: Boolean, reflect: true }) open = false;
@@ -54,9 +57,10 @@ export class SettingsPanel extends LitElement {
   @state() private zones: string[] = [];
   @state() private busy = false;
   @state() private error = "";
+  @state() private addressError = "";
 
   willUpdate(changed: Map<string, unknown>) {
-    if (changed.has("open") && this.open) { const a = loadAppearance(); this.background = a.background; this.side = a.side; this.error = ""; void this.refresh(); }
+    if (changed.has("open") && this.open) { const a = loadAppearance(); this.background = a.background; this.side = a.side; this.error = ""; this.addressError = ""; void this.refresh(); }
   }
 
   /** Reload (also called by the app on `settings_changed`). */
@@ -160,6 +164,27 @@ export class SettingsPanel extends LitElement {
     </re-row-group>`;
   }
 
+  private async saveAddress(e: Event) {
+    e.preventDefault();
+    const url = this.renderRoot.querySelector<HTMLInputElement>("[name=public_url]")!.value.trim();
+    this.busy = true; this.addressError = "";
+    try { this.data = await this.api!.setPublicUrl(url || null); }
+    catch { this.addressError = "Couldn't save the address. Use http:// or https:// with no path."; }
+    finally { this.busy = false; }
+  }
+
+  private address() {
+    const off = !this.canEdit || this.busy || !this.data;
+    return html`<re-row-group heading="Address for QR codes" data-group="address">
+        <form class="public" @submit=${this.saveAddress}>
+          <input name="public_url" type="url" inputmode="url" placeholder="http://192.168.1.5:8584" aria-label="Address for QR codes"
+            .value=${this.data?.public_url ?? ""} ?disabled=${off} />
+          <button class="act" ?disabled=${off}>Save</button></form>
+      </re-row-group>
+      <p class="muted hint">Party links and phone pairing start with this. Leave empty to find the server's address automatically.</p>
+      ${this.addressError ? html`<p class="err" role="alert">${this.addressError}</p>` : nothing}`;
+  }
+
   /** Scroll the sheet to a group, such as "home". */
   async showGroup(name: string): Promise<void> {
     await this.updateComplete;
@@ -183,6 +208,7 @@ export class SettingsPanel extends LitElement {
         <re-row-group heading="Party" data-group="party">
           <re-row label="Party mode" chevron data-party @click=${() => this.emit("party")}></re-row>
         </re-row-group>
+        ${this.address()}
         ${this.pairing ? html`<re-row-group heading="Phones" data-group="phones">
           <re-row label="Add a phone" chevron data-pair-phone @click=${() => this.emit("pair-phone")}></re-row>
         </re-row-group>` : nothing}

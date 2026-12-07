@@ -195,7 +195,7 @@ Connect another phone without copying the API token. On a device that is already
 | Wrong tries | 5 a minute per device, then "Too many tries" for a minute. 20 wrong tries in all cancel every open code |
 | Access | The phone gets the household token: full access, like the device that made the code |
 
-The QR link starts with the public address from **Settings › Party mode › Public address** when one is set, otherwise with the address the app is open on. A phone can't open `localhost`, so make the code from the server's network address (for example `http://192.168.1.5:8584`) or set the public address.
+The QR link starts with the address from **Settings › Address for QR codes** when one is set, otherwise with the address the app is open on. A phone can't open `localhost`, so the server replaces that with its own network address. If phones need a different one (for example an `https` name), set it there.
 
 Messages on the Connect screen:
 
