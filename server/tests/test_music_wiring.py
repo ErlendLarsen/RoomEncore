@@ -1,9 +1,11 @@
 """The shipped server's provider set: Apple, Spotify (web API or Sonos link) and Sonos."""
+import pytest
 from fastapi.testclient import TestClient
 
 from roomencore.app import create_app
 from roomencore.config import Settings
 from roomencore.model import MediaItem
+from roomencore.music.model import Item, Shelf
 from roomencore.music.ref_registry import Registry
 from roomencore.music.wiring import real_build
 
@@ -53,7 +55,7 @@ def test_spotify_is_connected_through_the_sonos_link(tmp_path, fake, music):
     with c:
         assert statuses(c)["spotify"] == "connected"
         caps = {p["id"]: p["capabilities"] for p in c.get("/api/v1/music/providers").json()}
-        assert caps["spotify"] == ["library", "search"]
+        assert caps["spotify"] == ["library", "recommendations", "search"]
 
 
 def test_the_sonos_link_has_a_spotify_library(tmp_path, fake, music):
@@ -95,5 +97,27 @@ def test_expired_web_sign_in_falls_back_to_the_sonos_link_with_a_notice(tmp_path
         slot.web._on_expired()
         assert statuses(c)["spotify"] == "connected"
         caps = {p["id"]: p["capabilities"] for p in c.get("/api/v1/music/providers").json()}
-        assert caps["spotify"] == ["library", "search"]
+        assert caps["spotify"] == ["library", "recommendations", "search"]
         assert events == [{"type": "notice", "code": "spotify_fallback"}]
+
+
+@pytest.mark.parametrize("web", [False, True])
+def test_home_shows_spotify_suggestions_from_the_sonos_link(tmp_path, fake, music, web):
+    c, app = make(tmp_path, fake, music, linked=True)
+    with c:
+        slot = app.state.registry.peek("spotify")
+        shelf = Shelf("Made for you", "spotify",
+                      [Item(ref="spotify:playlist:x", kind="playlist", title="Discover Weekly",
+                            provider="spotify")], "suggestions")
+
+        async def mine():
+            return [shelf]
+
+        async def broken():
+            raise RuntimeError("web down")
+
+        slot.smapi.home, slot.web.home = mine, broken
+        if web:
+            app.state.accounts.set("spotify_web", {"refresh_token": "r", "client_id": "x"})
+        titles = [s["title"] for s in c.get("/api/v1/music/home").json()["shelves"]]
+        assert titles == ["Made for you"]

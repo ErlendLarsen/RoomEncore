@@ -66,7 +66,7 @@ def svc():
 def test_identity(svc):
     p = SmapiProvider(svc, Accs())
     assert (p.id, p.name) == ("spotify", "Spotify")
-    assert p.capabilities == {Capability.SEARCH, Capability.LIBRARY}
+    assert p.capabilities == {Capability.SEARCH, Capability.LIBRARY, Capability.RECOMMENDATIONS}
     assert p.library_kinds == ["playlists", "albums", "tracks"]
     assert SPOTIFY_SID == 9
 

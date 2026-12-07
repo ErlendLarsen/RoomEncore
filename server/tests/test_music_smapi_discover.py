@@ -109,3 +109,9 @@ async def test_children_of_a_category_are_its_playlists(svc):
     assert [i.ref for i in page.items] == ["spotify:playlist:spotify:playlist:ROCK1"]
     assert page.next is None
     assert ("spotify:category:rock", 0, 50) in svc.calls
+
+
+async def test_home_suggests_the_personal_shelves(svc):
+    shelves = await SmapiProvider(svc, Accs()).home()
+    assert [(s.title, s.section) for s in shelves] == [
+        ("Made for you", "suggestions"), ("Your mixes", "suggestions")]
