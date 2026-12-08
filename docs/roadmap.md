@@ -22,6 +22,7 @@ Each milestone goes brainstorm → spec → plan → TDD → review → release.
 | 8a.3 | PWA layout: shell with four destinations, mini player everywhere, Library chips, Discover/System/Search page, Settings rows, player menu, wide side column, Duo hinge, pop-up backdrop fix | 0.13.0 | PRs #51–#60 |
 | 10 | View album and View artist, artist page | 0.17.0 | PR #82 |
 | 11 | Albums open from every screen with one-tap play; Start Radio | 0.18.0 | PRs #84, #85 |
+| 12 | View album, View artist and Start Radio for Apple Music | 0.19.0 | PR #87 |
 
 ## Next
 

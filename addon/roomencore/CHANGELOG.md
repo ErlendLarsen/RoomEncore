@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.19.0
+
+Update the integration too, then reload the browser.
+
+**New:**
+
+- **View album**, **View artist** and **Start Radio** for Apple Music songs, without signing in to Apple Music in RoomEncore. Apple radio plays Apple's own station and leaves your queue as it is.
+
+**Fixed:**
+
+- "Add to playlist" offers Sonos playlists for services RoomEncore can't edit, instead of failing.
+- Party requests are refused once the party's music service is disconnected.
+
 ## 0.18.0
 
 Update the integration too, then reload the browser.
