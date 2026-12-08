@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.17.0
+
+Update the integration too, then reload the browser.
+
+**New:**
+
+- **View album** and **View artist** in the "…" menu on Spotify songs and in the player. Needs Spotify linked through Sonos.
+- An artist page with image, top songs, singles and albums. Singles and albums are split when your own Spotify developer app is connected.
+
+**Fixed:**
+
+- Albums with more than 50 tracks show all of them.
+
 ## 0.16.1
 
 Update the integration too, then reload the browser.

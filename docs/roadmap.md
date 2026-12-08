@@ -20,14 +20,14 @@ Each milestone goes brainstorm → spec → plan → TDD → review → release.
 | 9 | M6: party queue, guest page, phone pairing, HA party switch + card | 0.12.0 | PRs #44–#47 |
 | 8a.3d | Layout pass (side pane, wide cap, quiet empty states); Library All + per-service suggestions | 0.12.1 | PR #49 |
 | 8a.3 | PWA layout: shell with four destinations, mini player everywhere, Library chips, Discover/System/Search page, Settings rows, player menu, wide side column, Duo hinge, pop-up backdrop fix | 0.13.0 | PRs #51–#60 |
+| 10 | View album and View artist, artist page | 0.17.0 | PR #82 |
 
 ## Next
 
 Agreed 2026-12-08, in this order:
 
-1. **View album and View artist** from the player and song menus. The artist page has an image, top songs, singles, then albums.
-2. **Start Radio** from a song's "…" menu and the player's.
-3. **Managing songs in playlists (add/remove).** Add, remove and reorder already work for Sonos playlists and for Spotify through your own developer app; scope the gap (e.g. Spotify linked only through Sonos) when this is brainstormed.
+1. **Start Radio** from a song's "…" menu and the player's ([spec](superpowers/specs/2026-12-08-artist-album-radio-design.md)).
+2. **Managing songs in playlists (add/remove).** Add, remove and reorder already work for Sonos playlists and for Spotify through your own developer app; scope the gap (e.g. Spotify linked only through Sonos) when this is brainstormed.
 
 ### Running a slice
 
