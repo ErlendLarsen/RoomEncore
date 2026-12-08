@@ -120,6 +120,14 @@ describe("roomencore-search", () => {
     expect(q(el, "re-music-detail")!.group.id).toBe("g2");
   });
 
+  it("opens an album listed inside an opened page", async () => {
+    const { el } = await mount();
+    await open(el, music);
+    q(el, "re-music-detail")!.dispatchEvent(new CustomEvent("open", { detail: { ...music, ref: "fake:album:a2" }, bubbles: true, composed: true }));
+    await settle();
+    expect(el.shadowRoot!.querySelectorAll("re-music-detail")).toHaveLength(2);
+  });
+
   it("opening something that isn't a music item toasts", async () => {
     const { el } = await mount();
     await open(el, { kind: "playlist", service: "Sonos", title: "P" });

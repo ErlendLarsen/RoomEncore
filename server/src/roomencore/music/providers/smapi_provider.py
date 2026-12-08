@@ -9,7 +9,6 @@ from __future__ import annotations
 import logging
 import re
 from collections import Counter
-from dataclasses import replace
 from typing import Any
 from urllib.parse import unquote
 
@@ -230,8 +229,7 @@ class SmapiProvider(ProviderBase):
         for index in range(0, MAX_RELEASES * 5, PAGE):
             found, raw = await self._guard(
                 self.service.browse(f"spotify:artist:{bare}", index, PAGE))
-            out += [replace(i, browsable=True)
-                    for i in map(self._item, found) if i and i.kind == "album"]
+            out += [i for i in map(self._item, found) if i and i.kind == "album"]
             if raw < PAGE or len(out) >= MAX_RELEASES:
                 break
         return out[:MAX_RELEASES]
@@ -261,7 +259,7 @@ class SmapiProvider(ProviderBase):
         kind = uri.split(":")[1]
         return Item(ref=make_ref(self.id, kind, uri), kind=kind, title=m.title,
                     subtitle=m.subtitle, art_url=m.art_url, duration_s=None,
-                    provider=self.id)
+                    browsable=kind == "album", provider=self.id)
 
     async def sonos_target(self, ref: str) -> PlayTarget:
         _, _, uri = parse_ref(ref)

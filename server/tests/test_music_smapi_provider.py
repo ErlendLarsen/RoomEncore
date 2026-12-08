@@ -77,6 +77,8 @@ async def test_search_gives_spotify_refs_grouped_by_kind(svc):
     assert [i.ref for i in res["track"].items] == ["spotify:track:spotify:track:1"]
     assert [i.ref for i in res["album"].items] == ["spotify:album:spotify:album:2"]
     assert not res["playlist"].items[0].browsable  # no children() here
+    assert res["album"].items[0].browsable
+    assert not res["track"].items[0].browsable
     t = res["track"].items[0]
     assert (t.title, t.subtitle, t.art_url, t.provider) == (
         "Hello", "Adele - 25", "http://a/1.jpg", "spotify")

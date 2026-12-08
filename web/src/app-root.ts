@@ -61,6 +61,12 @@ const OFFLINE_DELAY_MS = 2000;
 
 type Pushed = { kind: "album" | "playlist"; item: MediaItem } | { kind: "music" | "artist"; item: MusicItem };
 
+/** The Spotify album page behind a Sonos favourite. */
+const albumOf = (it: MediaItem | MusicItem, ref: string): MusicItem => ({
+  ref, kind: "album", title: it.title, subtitle: it.subtitle, art_url: it.art_url,
+  playable: true, browsable: true, editable: false, provider: "spotify",
+});
+
 type StoreLike = Pick<HouseholdStore, "subscribe" | "stop" | "start" | "status" | "state" | "selectedGroupId" | "select">;
 
 /** Pairing until a token works, then the shell: speaker pill, content, mini player slot, bottom tabs. */
@@ -327,14 +333,15 @@ export class AppRoot extends LitElement {
     this.searching = true;
   }
 
-  private onOpen = (e: CustomEvent<MediaItem | MusicItem>) => {
+  /** `below` is the stack an opened page goes on: empty from a tab or Search, the open pages from a page. */
+  private onOpen = (e: CustomEvent<MediaItem | MusicItem>, below: Pushed[] = []) => {
     const item = e.detail;
-    if (!("ref" in item)) return this.push({ kind: item.kind === "playlist" && item.service === "Sonos" ? "playlist" : "album", item });
-    if (item.kind === "artist") return void this.openArtist(item);
-    this.push({ kind: "music", item });
+    if (item.album_ref) return this.push({ kind: "music", item: albumOf(item, item.album_ref) }, below);
+    if (!("ref" in item)) return this.push({ kind: item.kind === "playlist" && item.service === "Sonos" ? "playlist" : "album", item }, below);
+    if (item.kind === "artist") return void this.openArtist(item, below);
+    this.push({ kind: "music", item }, below);
   };
 
-  /** A page opened from the tab or Search starts over; one opened from a page goes on top of `below`. */
   private push(page: Pushed, below: Pushed[] = []) {
     this.pages = [...below, page];
   }
@@ -342,11 +349,11 @@ export class AppRoot extends LitElement {
   private back = () => { this.pages = this.pages.slice(0, -1); };
 
   /** Asking which page the artist gets takes a moment; if the user has moved on by then, nothing opens. */
-  private async openArtist(item: MusicItem) {
+  private async openArtist(item: MusicItem, below: Pushed[]) {
     const { pages, searching, tab } = this;
     const page = await hasArtistPage(this.api, item);
     if (this.pages !== pages || this.searching !== searching || this.tab !== tab) return;
-    this.push({ kind: page ? "artist" : "music", item });
+    this.push({ kind: page ? "artist" : "music", item }, below);
   }
 
   private onViewLinks = (e: Event) => {
@@ -386,8 +393,7 @@ export class AppRoot extends LitElement {
   private pushedView(p: Pushed, group: Group | null) {
     const toast = (e: CustomEvent<string>) => this.say(e.detail);
     if (p.kind === "artist") {
-      return html`<re-artist .api=${this.api} .item=${p.item} .group=${group} .actions=${this.actions} @back=${this.back} @toast=${toast}
-        @open=${(e: CustomEvent<MusicItem>) => { e.stopPropagation(); this.push({ kind: "music", item: e.detail }, this.pages); }}></re-artist>`;
+      return html`<re-artist .api=${this.api} .item=${p.item} .group=${group} .actions=${this.actions} @back=${this.back} @toast=${toast}></re-artist>`;
     }
     if (p.kind === "music") {
       return html`<re-music-detail .api=${this.api} .item=${p.item} .group=${group} .actions=${this.actions}
@@ -711,7 +717,7 @@ export class AppRoot extends LitElement {
           @back=${() => { this.searching = false; }}></re-search-page></div>` : nothing}
       ${repeat(this.pages, (p) => p, (p) =>
         html`<div class="push" ?inert=${over || p !== this.pages[this.pages.length - 1]}
-          @link-service=${() => this.relink()}>${this.pushedView(p, group)}</div>`)}
+          @link-service=${() => this.relink()} @open=${(e: CustomEvent<MediaItem | MusicItem>) => this.onOpen(e, this.pages)}>${this.pushedView(p, group)}</div>`)}
       <div class="dock" ?data-back=${this.sheet !== "none"} ?inert=${this.sheet !== "none"}>
         ${!this.house || this.tab !== "home" ? html`<re-mini-player .group=${group} .actions=${this.actions} ?house=${this.house} ?bar=${this.panes}
           @queue=${openQueue} @group=${() => { this.sheet = "group"; }} @expand=${() => { this.sheet = "player"; }}></re-mini-player>` : nothing}

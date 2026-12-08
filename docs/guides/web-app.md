@@ -73,9 +73,15 @@ A section stays in your layout when its service is disconnected or removed. It s
 
 For scripts, the layout is `GET`/`PUT`/`DELETE /api/v1/settings/home` ([API](../api.md#get-apiv1settingshome)).
 
+## Open or play an album
+
+Tap an album to see its songs. To play it without opening it, tap the play button: on the cover in a shelf (Home, Discover and the Library suggestions), or beside **…** in a list (Search, Library, an artist's releases). The same goes for playlists that can be opened. Songs, stations and Spotify playlists linked through Sonos have no song list, so a tap plays them.
+
+A Sonos favourite that is a Spotify album opens the Spotify album page; its play button plays the favourite. While Spotify isn't connected, a tap plays the favourite instead.
+
 ## Library
 
-**Library** opens on **All**, then has a tab for each connected service with a library. The tabs run across the top (they scroll sideways when there are many) with a link button at their right end that opens **Music accounts**. Each tab starts with suggestion shelves, then a row of chips that choose which list to show (they scroll sideways on a phone); tap a row to play it on the chosen speaker, or use **Show more** at the bottom of a long list.
+**Library** opens on **All**, then has a tab for each connected service with a library. The tabs run across the top (they scroll sideways when there are many) with a link button at their right end that opens **Music accounts**. Each tab starts with suggestion shelves, then a row of chips that choose which list to show (they scroll sideways on a phone); tap a song to play it on the chosen speaker or an album to [open it](#open-or-play-an-album), and use **Show more** at the bottom of a long list.
 
 | Tab | Suggestions | Lists |
 | --- | --- | --- |
@@ -91,7 +97,7 @@ A service whose suggestions fail or time out shows just its lists. The tabs only
 
 Spotify through the Sonos link:
 
-- Playlists and albums play whole. Opening one to see its tracks needs the developer-app sign-in for now.
+- Albums open to show their songs. Playlists play whole: opening one to see its songs needs the developer-app sign-in for now.
 - The lists come from the folders Sonos shows for your Spotify library, found by name. If a list says "Nothing here yet." while you know it isn't empty, the folder likely has a name RoomEncore doesn't recognise.
 - The same Spotify playlists can also be a Home section (Settings › Home › **Add a section…** › Playlists, source Spotify).
 

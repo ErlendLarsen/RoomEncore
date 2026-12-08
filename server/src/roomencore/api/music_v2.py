@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 
 from roomencore.api.deps import get_editor, get_factory, get_registry
 from roomencore.errors import InvalidRequest, NotSupported, ProviderAuthExpired
-from roomencore.history.shelves import local_shelves
+from roomencore.history.shelves import local_shelves, with_album_refs
 from roomencore.music.artist_page import artist_page
 from roomencore.music.connect import ProviderFactory
 from roomencore.music.home import build_home, provider_home
@@ -88,6 +88,7 @@ async def home(request: Request, registry: Reg) -> dict:
     st = request.app.state
     try:
         local = local_shelves(st.history, st.settings_store, st.store, registry, time.time())
+        local = await with_album_refs(local, registry)
     except Exception:  # noqa: BLE001 - history trouble must not sink Home
         logger.exception("local history shelves failed")
         local = []

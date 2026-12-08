@@ -778,11 +778,12 @@ Item:
 | `art_url` | string or null | |
 | `duration_s` | integer or null | Tracks only. |
 | `playable` | boolean | Can be sent to the queue. |
-| `browsable` | boolean | Has children, see `GET /music/items/{ref}/children`. |
+| `browsable` | boolean | Has children, see `GET /music/items/{ref}/children`. Albums are browsable, Spotify albums through the Sonos link included; playlists through the Sonos link are not. |
 | `editable` | boolean | A playlist RoomEncore can edit. |
 | `provider` | string | Provider id. |
 | `entry_id` | string | Only on playlist entries; identifies one entry for removal. |
 | `track_ref` | string | Only on Sonos favourites and Sonos playlist entries that are Spotify songs: the song's `spotify:track:...` ref, for [links](#get-apiv1musicitemsreflinks). |
+| `album_ref` | string | Only on Sonos favourites that are Spotify albums, and only while Spotify is connected: the album's `spotify:album:...` ref, for [children](#get-apiv1musicitemsrefchildren). The favourite itself still plays by its own `ref`. Left out otherwise. |
 
 Errors: `400 invalid_request` (`"unknown kind: foo"`), `422` (`q` missing, empty or too long; `limit` out of range).
 
@@ -924,6 +925,8 @@ curl -H "Authorization: Bearer $TOKEN" $BASE/music/home
 ```
 
 `shelves[].title` is the shelf's English label, `provider` the provider id (`roomencore` for the two local shelves, "Usually played now" and "Recently played", built from play history), `section` the layout kind it belongs to (`recent`, `suggestions`, `playlists` or `favourites`) and `items` a list of items. One section can give more than one shelf (Apple Music's suggestions are a station and recommendations); a `playlists` or `favourites` section gives one shelf titled with the provider's name, such as "Sonos favourites". A failing history lookup is left out, and a provider that fails or takes more than 5 seconds is skipped, as is an empty shelf, so the call returns `200` with what it has.
+
+In the two local shelves an album has `browsable: true` while its service is connected. A played Sonos favourite stays `browsable: false` and carries `album_ref` when it is a Spotify album (see the item fields under [search](#get-apiv1search)), for example `{"ref": "sonos:album:fav:FV:2/1", "kind": "album", "browsable": false, "album_ref": "spotify:album:spotify:album:4LH4d3cOWNNsVw41Gqt2kv", "...": ""}`.
 
 Spotify's `suggestions` section gives "Made for you" and "Your mixes", from the Spotify account linked in the Sonos app, so it needs that link even when the web API is signed in (the web API only gives `recent`). A custom [Home layout](#get-apiv1settingshome) shows them only if it includes `{"kind": "suggestions", "provider": "spotify"}`.
 
@@ -1476,6 +1479,7 @@ A Sonos item:
 | `uri` | string | Sonos URI. |
 | `metadata` | string or null | DIDL-Lite XML to send with `uri`. |
 | `queueable` | boolean | `false` for radio stations and similar: they can only be played with the `play_now` mode. |
+| `album_ref` | string | Only from `/library/favorites`, on a favourite that is a Spotify album while Spotify is connected: its `spotify:album:...` ref, for `GET /music/items/{ref}/children`. Left out otherwise. Play the favourite with `uri` and `metadata` as usual. |
 
 ### GET /api/v1/library/favorites
 
@@ -1493,7 +1497,12 @@ curl -H "Authorization: Bearer $TOKEN" $BASE/library/favorites
 {"items": [{"id": "FV:2/1", "title": "Jazz FM", "subtitle": null,
             "art_url": "http://192.168.1.20:1400/getaa?s=1&u=x-sonosapi-radio%3ajazz",
             "kind": "favorite", "service": "Sonos", "uri": "x-sonosapi-radio:jazz",
-            "metadata": "<DIDL-Lite/>", "queueable": false}]}
+            "metadata": "<DIDL-Lite/>", "queueable": false},
+           {"id": "FV:2/2", "title": "Rumours", "subtitle": null, "art_url": null,
+            "kind": "favorite", "service": "Sonos",
+            "uri": "x-rincon-cpcontainer:1004206cspotify%3Aalbum%3A4LH4d3cOWNNsVw41Gqt2kv?sid=9&flags=8300&sn=1",
+            "metadata": "<DIDL-Lite/>", "queueable": true,
+            "album_ref": "spotify:album:spotify:album:4LH4d3cOWNNsVw41Gqt2kv"}]}
 ```
 
 Errors: `502 speaker_error`, `503 unavailable` (no speaker backend).

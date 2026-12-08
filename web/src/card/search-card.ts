@@ -73,7 +73,7 @@ export class RoomEncoreSearchCard extends RoomEncoreCardBase {
       ? html`<re-artist .api=${session.api} .item=${p.item} .group=${this.group} .actions=${session.actions}
         @back=${() => this.back()} @open=${(e: CustomEvent<unknown>) => this.onOpen(e)}></re-artist>`
       : html`<re-music-detail .api=${session.api} .item=${p.item} .group=${this.group} .actions=${session.actions}
-        @back=${() => this.back()}></re-music-detail>`;
+        @back=${() => this.back()} @open=${(e: CustomEvent<unknown>) => this.onOpen(e)}></re-music-detail>`;
   }
 
   protected renderBody(): TemplateResult {
