@@ -45,6 +45,7 @@ from roomencore.sonos.queues import (
     play_from_active_queue,
     queue_total,
     remove_from_active_queue,
+    remove_range_from_active_queue,
     reorder_active_queue,
 )
 from roomencore.sonos.sound import check_eq, check_ht, check_ht_present, check_sleep
@@ -576,11 +577,7 @@ class SocoBackend:
             # Writes go to the queue that is playing, even another app's private one.
             if mode == "replace":
                 clear_active_queue(coord)
-            item_uri, item_meta = uri, metadata or ""
-            if ShareLinkPlugin(coord).is_share_link(uri):
-                item_uri, item_meta = library.share_link_didl(coord, uri)
-            first = add_to_active_queue(coord, item_uri, item_meta, position,
-                                        timeout=ENQUEUE_TIMEOUT_S)
+            first = _add_to_queue(coord, uri, metadata, position)
             if mode in ("play_now", "replace"):
                 play_from_active_queue(coord, first - 1)
 
@@ -636,6 +633,24 @@ class SocoBackend:
         await self._checked_queue_cmd(group_id, [position],
                                       lambda c: play_from_active_queue(c, position))
 
+    async def queue_remove_range(self, group_id: str, start: int, end: int) -> None:
+        await self._checked_queue_cmd(group_id, [],
+                                      lambda c: remove_range_from_active_queue(c, start, end))
+
+    async def queue_extend(self, group_id: str, items: list[tuple[str, str | None]]) -> None:
+        coord = self._coordinator(group_id)
+
+        def apply() -> None:
+            for uri, metadata in items:
+                _add_to_queue(coord, uri, metadata, 0)
+
+        try:
+            await self._run(group_id, apply)
+        finally:  # a failure part way still changed the queue
+            if self._store:
+                self._store.queue_changed(group_id)
+        await self._refresh()
+
     # ---------- Sonos library (household-wide, any speaker answers) ----------
 
     async def _library(self, fn: Callable[..., Any], *args: Any) -> Any:
@@ -680,6 +695,12 @@ class SocoBackend:
 
     async def delete_playlist(self, playlist_id: str) -> None:
         await self._library(library.delete_playlist, playlist_id)
+
+
+def _add_to_queue(coord: SoCoSpeaker, uri: str, metadata: str | None, position: int) -> int:
+    if ShareLinkPlugin(coord).is_share_link(uri):
+        uri, metadata = library.share_link_didl(coord, uri)
+    return add_to_active_queue(coord, uri, metadata or "", position, timeout=ENQUEUE_TIMEOUT_S)
 
 
 def _queue_track(item: Any) -> Track:

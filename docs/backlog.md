@@ -15,9 +15,6 @@ Small things found while using the app. Not scheduled; pick up in a polish pass.
 - Switching source without a pause in between (e.g. TV straight to Spotify) isn't recorded until the 30 s timer sees a new track.
 - Home still shows the history shelves when "Remember what's played" is off. Decide whether off should also hide them.
 
-## Player menu (8a.3)
-- **Radio from this track**: needs an API that starts a station seeded from a track.
-
 ## Not checked yet
 - Speaker switcher, queue and group sheets on a real iPhone after the 17pt body change (checked at 390×844 in a browser only).
 - Landscape safe-area insets.

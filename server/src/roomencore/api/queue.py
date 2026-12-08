@@ -12,6 +12,7 @@ from roomencore.api.deps import get_backend, get_registry, get_store
 from roomencore.errors import RoomEncoreError, error_code
 from roomencore.model import to_jsonable
 from roomencore.music.play import Run, play_ref
+from roomencore.music.radio import radio_ref
 from roomencore.music.ref_registry import Registry
 from roomencore.music.refs import annotate_refs
 from roomencore.sonos.backend import EnqueueMode, SonosBackend
@@ -19,6 +20,7 @@ from roomencore.state import StateStore
 
 log = logging.getLogger(__name__)
 router = APIRouter(prefix="/groups/{group_id}/queue")
+radio_router = APIRouter(prefix="/groups/{group_id}")  # fills the queue, lives beside it
 Backend = Annotated[SonosBackend, Depends(get_backend)]
 Store = Annotated[StateStore, Depends(get_store)]
 Reg = Annotated[Registry, Depends(get_registry)]
@@ -35,6 +37,10 @@ class PlayItem(BaseModel):
     mode: EnqueueMode = "play_now"
     context: str | None = Field(default=None, max_length=500)
     start: int | None = Field(default=None, ge=0)
+
+
+class Radio(BaseModel):
+    ref: str = Field(min_length=1, max_length=500)
 
 
 class Move(BaseModel):
@@ -74,6 +80,14 @@ async def play_item(group_id: str, body: PlayItem, backend: Backend, store: Stor
                     registry: Reg, tasks: BackgroundTasks) -> dict:
     run = await play_ref(backend, store, registry, group_id, body.ref, body.mode,
                          body.context, body.start)
+    tasks.add_task(_guarded, store, group_id, run)
+    return {"accepted": True}
+
+
+@radio_router.post("/radio", status_code=202)
+async def radio(group_id: str, body: Radio, backend: Backend, store: Store,
+                registry: Reg, tasks: BackgroundTasks) -> dict:
+    run = await radio_ref(backend, store, registry, group_id, body.ref)
     tasks.add_task(_guarded, store, group_id, run)
     return {"accepted": True}
 

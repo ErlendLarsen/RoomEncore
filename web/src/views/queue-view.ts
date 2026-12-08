@@ -279,7 +279,8 @@ export class QueueView extends LitElement {
         ${pos !== cur ? html`<button role="menuitem" @click=${() => this.run("play_next", pos)}>${icon("playNext")}Play next</button>` : nothing}
         <button role="menuitem" @click=${() => this.addToPlaylist(pos)}>${icon("plus")}Add to playlist</button>
         ${ref ? html`<button role="menuitem" @click=${() => this.viewLinks(ref, "album")}>${icon("album")}View album</button>
-          <button role="menuitem" @click=${() => this.viewLinks(ref, "artist")}>${icon("music")}View artist</button>` : nothing}
+          <button role="menuitem" @click=${() => this.viewLinks(ref, "artist")}>${icon("music")}View artist</button>
+          <button role="menuitem" @click=${() => this.viewLinks(ref, "radio")}>${icon("radio")}Start Radio</button>` : nothing}
         ${pos !== 0 ? html`<button role="menuitem" @click=${() => this.run("top", pos)}>${icon("toTop")}Move to top</button>` : nothing}
         <button role="menuitem" class="danger" @click=${() => this.run("remove", pos)}>${icon("remove")}Remove</button>
       </div>`;

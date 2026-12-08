@@ -27,6 +27,7 @@ ANYONE = [
     ("DELETE", f"{G}/queue/3"),
     ("POST", f"{G}/queue/move"),
     ("POST", f"{G}/queue/3/play"),
+    ("POST", f"{G}/radio"),
     ("GET", "/api/v1/music/search?q=AC%2FDC%20live&kinds=track%2Calbum&limit=20"),
     ("GET", "/api/v1/music/search?q=x"),
     ("GET", "/api/v1/music/albums/spotify/spotify%3Aalbum%3Aabc"),
@@ -192,6 +193,8 @@ DENIED = [
     ("GET", "/api/v1/search?q=x&token=y"),
     ("GET", "/api/v1/search/more?provider=spotify&kind=track&q=x&cursor=a&next=b"),
     ("POST", f"{G}/queue/items?x=1"),
+    ("GET", f"{G}/radio"),
+    ("POST", f"{G}/radio?x=1"),
     ("GET", f"/api/v1/music/playlists/{SP}"),
     ("DELETE", "/api/v1/music/accounts/spotify?which=web&x=1"),
     # party: pairing and guest routes never go through HA (token leak paths)

@@ -147,6 +147,7 @@ def create_app(settings: Settings, backend: SonosBackend | None = None,
     protected = APIRouter(prefix="/api/v1", dependencies=[Depends(require_token)])
     protected.include_router(rest.router)
     protected.include_router(queue.router)
+    protected.include_router(queue.radio_router)
     protected.include_router(music_api.router)
     protected.include_router(library.router)
     protected.include_router(scenes.router)

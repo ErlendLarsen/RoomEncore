@@ -33,9 +33,10 @@ import sliders from "@tabler/icons/outline/adjustments-horizontal.svg?raw";
 import crossfade from "@tabler/icons/outline/arrows-exchange.svg?raw";
 import close from "@tabler/icons/outline/x.svg?raw";
 import tv from "@tabler/icons/outline/device-tv.svg?raw";
+import radio from "@tabler/icons/outline/radio.svg?raw";
 
 const svgs = { close, home, search, books, speaker, chevronDown, chevronLeft, play, pause, prev, next, shuffle, repeat,
-  repeatOne, volume, volumeOff, link, music, queue, more, playNext, remove, toTop, album, plus, edit, check, settings, discover, system, moon, sliders, crossfade, tv };
+  repeatOne, volume, volumeOff, link, music, queue, more, playNext, remove, toTop, album, plus, edit, check, settings, discover, system, moon, sliders, crossfade, tv, radio };
 export type IconName = keyof typeof svgs;
 
 /** Decorative Tabler icon; the control around it carries the accessible name. */

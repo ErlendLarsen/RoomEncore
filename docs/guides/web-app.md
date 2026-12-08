@@ -159,8 +159,9 @@ Tap the **…** button in the player's header (next to Queue) to open a menu. It
 | Add to playlist | | Adds the current track to a playlist. Only shown for music playing from the queue, not for radio or TV. |
 | View album | | Opens the song's album. Spotify songs only, see [View album and View artist](#view-album-and-view-artist). |
 | View artist | | Opens the song's [artist page](#artist-page). Spotify songs only. |
+| Start Radio | | Queues the song and similar ones, see [Start Radio](#start-radio). Spotify songs only. |
 
-If the track changes while the menu is open, its heading, View album and View artist stay with the song you opened it on.
+If the track changes while the menu is open, its heading, View album, View artist and Start Radio stay with the song you opened it on.
 
 Rows that do not apply are not shown, rather than greyed out. The rows show the live state: if someone else toggles crossfade while the menu is open, the row follows. EQ used to sit under each speaker's volume slider; it now lives only here.
 
@@ -179,6 +180,23 @@ The web app and the full Home Assistant panel have them; the dashboard cards do 
 |---|---|
 | "Spotify doesn't name that for this song" | Spotify gave no album, or no artist, for this song. |
 | "Couldn't load this. Try again." | The lookup failed ([API](../api.md#get-apiv1musicitemsreflinks)). |
+| The Music accounts sheet opens | The Spotify link has expired or is gone; relink it. |
+
+## Start Radio
+
+**Start Radio** is in the same menus as View album and View artist, with the same needs. It fills the speaker's queue with the song and about 49 similar ones ([API](../api.md#post-apiv1groupsgroup_idradio)), and turns shuffle off (and repeat one, if it was on). A second tap while the first is still being looked up does nothing.
+
+- If that song is playing (or paused) from the queue, it carries on and the radio replaces the songs after it.
+- Otherwise the queue is replaced: the song starts at once and the radio is added after it.
+
+The player or queue you started it from stays open.
+
+| Message | Why |
+|---|---|
+| "Starting radio" | The radio was found; the speaker is filling its queue. |
+| "Choose a speaker first" | No speaker is selected. |
+| "There's no radio for this song" | Spotify has no similar songs for it. Nothing was changed. |
+| "Couldn't start the radio. Try again." | The lookup failed. Nothing was changed. |
 | The Music accounts sheet opens | The Spotify link has expired or is gone; relink it. |
 
 ## Search

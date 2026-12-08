@@ -645,6 +645,45 @@ Errors:
 - `422`: `ref` empty or too long, `start` negative, unknown `mode`.
 - Later, on the WebSocket: `error` messages for failures at the speaker.
 
+### POST /api/v1/groups/{group_id}/radio
+
+Start Radio: fill the queue with a song and up to 49 similar ones. Spotify songs only, answered by the account linked in the Sonos app.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `group_id` | string (path) | yes | Group id. |
+| `ref` | string (body) | yes | The seed track's ref, 1 to 500 characters. |
+
+What happens to the queue:
+
+| The group is | Effect |
+| --- | --- |
+| Playing or paused on this song from the queue | The song keeps playing. The radio is added, then the songs that were after it are removed. Earlier songs stay. |
+| Anything else (another song, TV, a station, stopped, empty queue) | The queue is cleared, the song is added and played at once, then its radio is added after it. |
+
+Shuffle is turned off in both cases, and repeat "one" is turned off (repeat "all" is left as it is). The radio never lists the song twice. Several requests for one group are carried out one at a time.
+
+```bash
+curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"ref": "spotify:track:spotify:track:abc"}' \
+  $BASE/groups/RINCON_DEMO_A/radio
+```
+
+```json
+{"accepted": true}
+```
+
+The radio is looked up before the response, so these errors leave the speakers untouched:
+
+- `400 invalid_request`: bad ref.
+- `400 not_supported`: not a Spotify song, or the song has no radio.
+- `409 provider_not_connected`: the provider is not connected.
+- `409 provider_auth_expired`: the Spotify link in the Sonos app is missing or needs relinking.
+- `422`: `ref` missing, empty or too long.
+- `502 service_error`, `503 busy`.
+
+The speaker work then runs in the background. Failures (unknown group `not_found`, `speaker_error`) arrive as WebSocket `error` messages. A failure part way can leave the queue partly filled: if the song was already playing, the old upcoming songs are kept (with any radio songs added so far after them); otherwise the song itself keeps playing once it has started.
+
 ### DELETE /api/v1/groups/{group_id}/queue
 
 Empty the queue. Playback stops.

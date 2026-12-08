@@ -249,6 +249,7 @@ What `roomencore/request` may reach (copied from `custom_components/roomencore/p
 | DELETE | `/groups/ID/queue/N` | any user | none |
 | POST | `/groups/ID/queue/move` | any user | none |
 | POST | `/groups/ID/queue/N/play` | any user | none |
+| POST | `/groups/ID/radio` | any user | none |
 | GET | `/music/search` | any user | `q`, `kinds`, `limit` |
 | GET | `/music/albums/ID/ID` | any user | none |
 | GET | `/music/items/ID/links` | any user | none |

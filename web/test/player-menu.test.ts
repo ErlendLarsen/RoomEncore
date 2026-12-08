@@ -40,9 +40,9 @@ describe("playerMenuItems", () => {
   });
 
   it("View album and View artist show only with a Spotify track ref (the caller passes none without links)", () => {
-    expect(ids(group(), speakers(), 0, "spotify:track:spotify:track:abc").slice(-2)).toEqual(["album", "artist"]);
-    expect(playerMenuItems(group(), speakers(), 0, "spotify:track:spotify:track:abc").slice(-2).map((i) => i.label))
-      .toEqual(["View album", "View artist"]);
+    expect(ids(group(), speakers(), 0, "spotify:track:spotify:track:abc").slice(-3)).toEqual(["album", "artist", "radio"]);
+    expect(playerMenuItems(group(), speakers(), 0, "spotify:track:spotify:track:abc").slice(-3).map((i) => i.label))
+      .toEqual(["View album", "View artist", "Start Radio"]);
     expect(ids(group(), speakers(), 0, null)).not.toContain("album");
     expect(ids(group(), speakers(), 0)).not.toContain("artist");
   });
@@ -152,5 +152,11 @@ describe("<re-now-playing> View album and View artist", () => {
     expect(menu().heading).toBe("Dreams");
     row("artist")!.click();
     expect(on).toHaveBeenCalledWith({ ref: "spotify:track:spotify:track:one", to: "artist" });
+    el.shadowRoot!.querySelector<HTMLElement>("[data-more]")!.click();
+    el.group = spotify("three", "Sara");
+    await el.updateComplete;
+    await menu().updateComplete;
+    row("radio")!.click();
+    expect(on).toHaveBeenLastCalledWith({ ref: "spotify:track:spotify:track:two", to: "radio" });
   });
 });

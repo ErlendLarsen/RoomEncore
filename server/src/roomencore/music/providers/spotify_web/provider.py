@@ -16,7 +16,7 @@ from ...accounts import AccountStore
 from ...model import Capability, Item, Page, PlayTarget, ProviderStatus, Shelf, parse_ref
 from ..base import ProviderBase
 from ..smapi_provider import MAX_RELEASES
-from ..spotify_sonos import SPOTIFY_SID, spotify_ref_for_uri, spotify_target
+from ..spotify_sonos import SPOTIFY_SID, spotify_ref_for_uri, spotify_targets
 from . import pkce
 from .client import ACCOUNT, SpotifyClient, SpotifyHTTPError
 from .mapping import spotify_id, to_item
@@ -180,8 +180,10 @@ class SpotifyWebProvider(ProviderBase):
         return [Shelf(title, self.id, items, section="recent")] if items else []
 
     async def sonos_target(self, ref: str) -> PlayTarget:
-        _, _, id_ = parse_ref(ref)
-        return spotify_target(id_, "", await self._sonos.get(SPOTIFY_SID))
+        return (await self.sonos_targets([ref]))[0]
+
+    async def sonos_targets(self, refs: list[str]) -> list[PlayTarget]:
+        return await spotify_targets(refs, self._sonos)
 
     # -- playlists and saves ---------------------------------------------------------------
     async def create_playlist(self, name: str) -> Item:

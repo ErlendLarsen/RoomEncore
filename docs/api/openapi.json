@@ -602,6 +602,21 @@
         "title": "PublicUrlIn",
         "type": "object"
       },
+      "Radio": {
+        "properties": {
+          "ref": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Ref",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ref"
+        ],
+        "title": "Radio",
+        "type": "object"
+      },
       "Regroup": {
         "properties": {
           "coordinator_id": {
@@ -2045,6 +2060,57 @@
           }
         },
         "summary": "Play Position"
+      }
+    },
+    "/api/v1/groups/{group_id}/radio": {
+      "post": {
+        "operationId": "radio_api_v1_groups__group_id__radio_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "group_id",
+            "required": true,
+            "schema": {
+              "title": "Group Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Radio"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Radio Api V1 Groups  Group Id  Radio Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Radio"
       }
     },
     "/api/v1/groups/{group_id}/seek": {

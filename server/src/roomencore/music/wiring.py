@@ -28,7 +28,7 @@ from .sonos_accounts import SonosAccounts
 Notify = Callable[[dict], None]
 FALLBACK = {"type": "notice", "code": "spotify_fallback"}
 
-_DELEGATED = ("search", "library", "sonos_target",
+_DELEGATED = ("search", "library", "sonos_target", "sonos_targets",
               "create_playlist", "rename_playlist", "delete_playlist", "add_to_playlist",
               "remove_from_playlist", "reorder_playlist", "save", "unsave")
 
@@ -69,6 +69,9 @@ class SpotifySlot(ProviderBase):
 
     async def artist(self, ref: str):
         return await self.smapi.artist(ref)
+
+    async def radio(self, ref: str):
+        return await self.smapi.radio(ref)
 
     def discover_status(self) -> ProviderStatus:
         return self.smapi.status()

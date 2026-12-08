@@ -1,5 +1,5 @@
-/** What `view-links` carries: a Spotify song and which of its pages to open. */
-export interface ViewLinks { ref: string; to: "album" | "artist" }
+/** What `view-links` carries: a Spotify song and which of its pages to open, or "radio" to start its radio. */
+export interface ViewLinks { ref: string; to: "album" | "artist" | "radio" }
 
 // The same two forms the server reads (a song URI carries the track id); sid 9 is Spotify.
 const URI = /^x-sonos(?:prog)?-spotify:(spotify%3Atrack%3A[A-Za-z0-9]+)\?(.*)$/i;

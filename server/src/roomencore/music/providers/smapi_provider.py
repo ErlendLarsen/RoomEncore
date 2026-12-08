@@ -16,7 +16,7 @@ from ...errors import InvalidRequest, NeedsLink, NotSupported, ProviderAuthExpir
 from ..model import Capability, Item, Page, PlayTarget, ProviderStatus, Shelf, make_ref, parse_ref
 from .base import ProviderBase
 from .smapi_library import LIBRARY_KINDS, library_root, match_library
-from .spotify_sonos import SPOTIFY_SID, spotify_ref_for_uri, spotify_target, spotify_uri_in
+from .spotify_sonos import SPOTIFY_SID, spotify_ref_for_uri, spotify_targets, spotify_uri_in
 
 log = logging.getLogger(__name__)
 _SEARCHABLE = ("track", "album", "playlist")
@@ -195,6 +195,19 @@ class SmapiProvider(ProviderBase):
             "artist": self._link("artist", info["artist_id"], info["artist"], playable=False),
         }
 
+    async def radio(self, ref: str) -> list[Item]:
+        """A song's radio: the song itself first, then similar ones, none twice."""
+        _, kind, id_ = parse_ref(ref)
+        if kind != "track":
+            raise NotSupported(f"{self.name} {kind} has no radio")
+        bare = id_.rsplit(":", 1)[-1]
+        found = await self._guard(self._items(f"spotify:trackRadio:{bare}", PAGE))
+        self._expired = False
+        tracks = {i.ref: i for i in found if i.kind == "track"}
+        seed = make_ref(self.id, "track", f"spotify:track:{bare}")
+        head = tracks.pop(seed, None) or Item(ref=seed, kind="track", title="", provider=self.id)
+        return [head, *tracks.values()]
+
     def _link(self, kind, raw_id: str | None, title: str | None, **extra) -> Item | None:
         found = re.search(rf"spotify:{kind}:[A-Za-z0-9]+", unquote(raw_id or ""))
         if not found:
@@ -262,8 +275,10 @@ class SmapiProvider(ProviderBase):
                     browsable=kind == "album", provider=self.id)
 
     async def sonos_target(self, ref: str) -> PlayTarget:
-        _, _, uri = parse_ref(ref)
-        return spotify_target(uri, "", await self.sonos_accounts.get(self.sid))
+        return (await self.sonos_targets([ref]))[0]
+
+    async def sonos_targets(self, refs: list[str]) -> list[PlayTarget]:
+        return await spotify_targets(refs, self.sonos_accounts, self.sid)
 
     async def connect(self, body: dict[str, Any]) -> dict[str, Any]:
         return {"step": "open_url", "url": await self.service.begin_link()}

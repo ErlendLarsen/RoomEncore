@@ -271,6 +271,16 @@ class FakeBackend:
         g.queue_position, g.playback = position, "playing"
         self._publish()
 
+    async def queue_remove_range(self, group_id: str, start: int, end: int) -> None:
+        del self._cmd(group_id).queue[start:end]
+        self._publish()
+        self._queue_changed(group_id)
+
+    async def queue_extend(self, group_id: str, items: list[tuple[str, str | None]]) -> None:
+        self._cmd(group_id).queue.extend(_track(uri) for uri, _ in items)
+        self._publish()
+        self._queue_changed(group_id)
+
     # --- library ---
     async def get_favorites(self) -> list[MediaItem]:
         self._check_fail()
