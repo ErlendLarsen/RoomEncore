@@ -19,6 +19,7 @@ from ....errors import (
 from ...accounts import AccountStore
 from ...model import Capability, Item, Page, PlayTarget, ProviderStatus, Shelf, parse_ref
 from ..base import ProviderBase
+from . import catalog
 from .client import AppleClient
 from .mapping import TYPES, is_library, to_item, to_items
 from .sonos import APPLE_SID, apple_ref_for_uri, apple_target
@@ -33,13 +34,23 @@ class AppleProvider(ProviderBase):
     library_kinds = ["playlists", "albums", "artists", "songs", "stations"]
 
     def __init__(self, accounts: AccountStore, sonos_accounts: Any,
-                 client_factory: Callable[[str], AppleClient]) -> None:
+                 client_factory: Callable[[str], AppleClient],
+                 country: Callable[[], str] = lambda: "us") -> None:
         self._accounts = accounts
         self._sonos = sonos_accounts
         self._factory = client_factory
+        self._country = country  # the storefront while signed out
         self._clients: dict[str, AppleClient] = {}
         self._expired = False
-        self.capabilities = set(Capability)
+
+    works_signed_out = True  # see Registry.for_ref
+    # The Home editor keeps listing Apple's sections while it is signed out.
+    layout_capabilities = frozenset(Capability)
+
+    @property
+    def capabilities(self) -> set[Capability]:  # type: ignore[override]
+        """Signed out, only the catalogue lookups work."""
+        return {Capability.LINKS} if self.status() == "not_connected" else set(Capability)
 
     # -- account ---------------------------------------------------------------------------
     def _account(self) -> dict:
@@ -50,20 +61,21 @@ class AppleProvider(ProviderBase):
             return "not_connected"
         return "needs_reconnect" if self._expired else "connected"
 
-    def _client(self, token: str | None = None) -> AppleClient:
-        token = token or self._account().get("user_token")
-        if not token:
+    def _client(self, path: str) -> AppleClient:
+        """Signed out, only the catalogue answers (the client then sends no user token)."""
+        token = self._account().get("user_token") or ""
+        if not token and not path.startswith("/v1/catalog/"):
             raise ProviderNotConnected("Apple Music is not connected")
         if token not in self._clients:
             self._clients = {token: self._factory(token)}
         return self._clients[token]
 
     def _sf(self) -> str:
-        return self._account().get("storefront") or "us"
+        return self._account().get("storefront") or self._country()
 
     async def _do(self, method: str, path: str, **kw) -> dict:
         try:
-            return await getattr(self._client(), method)(path, **kw)
+            return await getattr(self._client(path), method)(path, **kw)
         except ProviderAuthExpired:
             self._expired = True
             raise
@@ -178,6 +190,21 @@ class AppleProvider(ProviderBase):
             if items := to_items(contents or []):
                 shelves.append(Shelf(title, self.id, items))
         return shelves
+
+    # -- links, artist page, radio ---------------------------------------------------------
+    async def _catalog(self, path: str, params: dict | None = None) -> dict:
+        if not path.startswith("/"):
+            path = f"/v1/catalog/{self._sf()}/{path}"
+        return await self._do("get", path, params=params)
+
+    async def links(self, ref: str) -> dict[str, Item | None]:
+        return await catalog.links(self._catalog, ref)
+
+    async def artist_sections(self, ref: str):
+        return await catalog.artist_sections(self._catalog, ref)
+
+    async def radio(self, ref: str) -> list[Item]:
+        return await catalog.radio(self._catalog, ref)
 
     # -- play ------------------------------------------------------------------------------
     async def sonos_target(self, ref: str) -> PlayTarget:

@@ -12,12 +12,19 @@ logger = logging.getLogger(__name__)
 
 
 async def artist_page(provider: Provider, ref: str) -> dict[str, Any]:
+    if sectioned := getattr(provider, "artist_sections", None):  # Apple knows singles itself
+        return _page(*await sectioned(ref))
     head, top, releases = await provider.artist(ref)
     # Spotify's developer app, when signed in: only it knows a single from an album.
     web = getattr(provider, "web", None)
     sections = await _split(web, ref) or [("Albums and singles", releases)]
     if head.art_url is None:
         head = replace(head, art_url=await _art(web, ref))
+    return _page(head, top, sections)
+
+
+def _page(head: Item, top: list[Item],
+          sections: list[tuple[str, list[Item]]]) -> dict[str, Any]:
     return {"artist": head.to_json(), "top": _json(top),
             "sections": [{"title": t, "items": _json(items)} for t, items in sections if items]}
 

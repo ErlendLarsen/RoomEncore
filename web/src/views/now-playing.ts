@@ -8,7 +8,7 @@ import { playerMenuItems, type PlayerMenuId } from "../player-menu";
 import { clock, progressAt } from "../progress";
 import type { QueueModel } from "../queue-model";
 import { parts, shared } from "../shared";
-import { spotifyTrackRef, type ViewLinks } from "../spotify-ref";
+import { songRef, type ViewLinks } from "../song-ref";
 import { Ticker } from "../ticker";
 import { classifySwipe } from "../swipe";
 import { cover, formatBadges, isTv, pct, playButton, shownTrack } from "./bits";
@@ -76,10 +76,10 @@ export class NowPlaying extends LitElement {
   @property({ attribute: false }) group: Group | null = null;
   @property({ attribute: false }) speakers: Speaker[] = [];
   @property({ attribute: false }) actions: Actions | null = null;
-  /** Spotify can show a song's album and artist. Off by default, so the HA cards offer neither. */
-  @property({ type: Boolean }) links = false;
+  /** Providers that can show a song's album and artist. Empty by default, so the HA cards offer neither. */
+  @property({ attribute: false }) links: string[] = [];
   /** The song the "…" menu was opened on: it keeps naming that one when the track changes under it. */
-  @state() private menuSong: { title: string; ref: string | null } | null = null;
+  @state() private menuSong: { title: string; uri: string | null | undefined } | null = null;
   @state() private dragging: number | null = null;
   @property({ attribute: false }) queue: QueueModel | null = null;
   @property({ type: Number }) rev = 0;
@@ -96,6 +96,8 @@ export class NowPlaying extends LitElement {
 
   private close = () => this.dispatchEvent(new CustomEvent("close", { bubbles: true, composed: true }));
 
+  private get songRef() { return songRef({ uri: this.menuSong?.uri }, this.links); }
+
   private choose(id: PlayerMenuId) {
     const g = this.group;
     this.menuOpen = false;
@@ -104,7 +106,7 @@ export class NowPlaying extends LitElement {
     else if (id === "sleep") this.sleepOpen = true;
     else if (id === "eq") this.eqOpen = true;
     else if (id === "album" || id === "artist" || id === "radio") {
-      const ref = this.menuSong?.ref;
+      const ref = this.songRef;
       if (ref) this.dispatchEvent(new CustomEvent<ViewLinks>("view-links", { detail: { ref, to: id }, bubbles: true, composed: true }));
     }
     else if (g.queue_position != null)
@@ -175,7 +177,7 @@ export class NowPlaying extends LitElement {
           <button aria-label="Close now playing" @click=${this.close}>${icon("chevronDown")}</button>
           <span class="muted">${g?.name ?? ""}</span>
           <span class="acts">${g ? html`<button data-more aria-label="More for ${t?.title ?? "this track"}"
-            @click=${() => { this.menuSong = { title: t?.title ?? "this track", ref: spotifyTrackRef({ uri: t?.uri }) }; this.menuOpen = true; }}>${icon("more")}</button>` : nothing}
+            @click=${() => { this.menuSong = { title: t?.title ?? "this track", uri: t?.uri }; this.menuOpen = true; }}>${icon("more")}</button>` : nothing}
           <button aria-label="Queue" @click=${() => this.dispatchEvent(new CustomEvent("queue", { bubbles: true, composed: true }))}>${icon("queue")}</button></span>
         </div>
         ${g ? html`
@@ -211,7 +213,7 @@ export class NowPlaying extends LitElement {
           <re-sleep-sheet ?open=${this.sleepOpen} .group=${g} .actions=${this.actions}
             @close=${(e: Event) => { e.stopPropagation(); this.sleepOpen = false; }}></re-sleep-sheet>
           <re-player-menu ?open=${this.menuOpen} .heading=${this.menuSong?.title ?? t?.title ?? "this track"}
-            .items=${playerMenuItems(g, this.speakers, Date.now() / 1000, this.links ? this.menuSong?.ref : null)}
+            .items=${playerMenuItems(g, this.speakers, Date.now() / 1000, this.songRef)}
             @choose=${(e: CustomEvent<PlayerMenuId>) => { e.stopPropagation(); this.choose(e.detail); }}
             @close=${(e: Event) => { e.stopPropagation(); this.menuOpen = false; }}></re-player-menu>
           <re-eq-sheet ?open=${this.eqOpen} .speakers=${this.speakers} .actions=${this.actions}

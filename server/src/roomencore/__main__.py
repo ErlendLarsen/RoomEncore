@@ -70,9 +70,11 @@ def main() -> None:
                  for n in settings.smapi_services}
         spotify = smapi.get("Spotify") or SmapiService("Spotify", device=backend.any_speaker,
                                                        tokens=tokens)
-        music = Music([AppleCatalog(_country(settings)), *smapi.values()])
+        country = _country(settings)
+        music = Music([AppleCatalog(country), *smapi.values()])
         build = real_build(backend, settings.data_dir, registry, spotify,
-                           lambda ev: holder["app"].state.store.music_event(ev))
+                           lambda ev: holder["app"].state.store.music_event(ev),
+                           lambda: holder["app"].state.settings_store.country() or country)
     app = create_app(settings, backend, music, registry=registry, build=build)
     holder["app"] = app
     redact = RedactToken()

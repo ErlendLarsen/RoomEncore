@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 
 from roomencore.api.deps import get_backend, get_party, get_registry, get_store
 from roomencore.auth import Unauthorized
-from roomencore.errors import Blocked, InvalidRequest, NotFound
+from roomencore.errors import Blocked, InvalidRequest, NotFound, ProviderNotConnected
 from roomencore.music.model import parse_ref
 from roomencore.music.ref_registry import Registry
 from roomencore.music.search import search_all
@@ -95,6 +95,8 @@ async def add_request(body: RequestIn, request: Request, me: Me, parties: Partie
     if kind != "track" or provider_id != party.service:
         raise InvalidRequest(f"only {party.service} tracks can be requested")
     provider = registry.for_ref(body.ref)
+    if provider.status() == "not_connected":  # some answer lookups signed out; a party needs more
+        raise ProviderNotConnected(f"{provider.name} is not connected")
     async with _lock_for(request, me.id):  # check and add as one step, or a burst skips limits
         limits.check(party, parties.guest_requests(me.id),
                      await upcoming_uris(backend, store, party.group_id))

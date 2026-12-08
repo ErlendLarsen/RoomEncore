@@ -75,7 +75,7 @@ def _share_target(kind: str, id_: str, storefront: str) -> PlayTarget:
 
 
 _URI = re.compile(
-    r"^(?:x-sonos-http:(?:song|librarytrack)%3A(?P<sid>[^?]+?)\.mp4"
+    r"^(?:x-sonos(?:prog)?-http:(?:song|librarytrack)%3A(?P<sid>[^?]+?)\.mp4"
     r"|x-sonosapi-hls-static:(?:song|librarytrack)%3A(?P<hid>[^?]+)"
     r"|x-rincon-cpcontainer:100[46]206c(?P<cont>album|libraryalbum|playlist|libraryplaylist)"
     r"%3A(?P<cid>[^?]+)"

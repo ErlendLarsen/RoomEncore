@@ -7,7 +7,7 @@ import { progressAt } from "../progress";
 import { type QueueModel, playNextTarget, startTimes } from "../queue-model";
 import { type QueueAction, loadSwipeSettings } from "../settings";
 import { parts, shared } from "../shared";
-import { spotifyTrackRef, type ViewLinks } from "../spotify-ref";
+import { songRef, type ViewLinks } from "../song-ref";
 import { classifySwipe } from "../swipe";
 import { cover } from "./bits";
 
@@ -86,8 +86,8 @@ export class QueueView extends LitElement {
   @property({ attribute: false }) group: Group | null = null;
   @property({ attribute: false }) model: QueueModel | null = null;
   @property({ attribute: false }) actions: Actions | null = null;
-  /** Spotify can show a song's album and artist. Off by default, so the HA cards offer neither. */
-  @property({ type: Boolean }) links = false;
+  /** Providers that can show a song's album and artist. Empty by default, so the HA cards offer neither. */
+  @property({ attribute: false }) links: string[] = [];
   /** Bumped by the owner when the model's data changes. */
   @property({ type: Number }) rev = 0;
   @state() private top = 0;
@@ -270,7 +270,7 @@ export class QueueView extends LitElement {
   private menuView(pos: number) {
     const t = this.model?.item(pos)?.track;
     const cur = this.group?.queue_position ?? -1;
-    const ref = this.links && t ? spotifyTrackRef({ uri: t.uri }) : null;
+    const ref = t ? songRef({ uri: t.uri }, this.links) : null;
     return html`<div class="menuScrim" @click=${() => { this.menu = null; }}></div>
       <div class="menu glass" role="menu" aria-label="Actions for ${t?.title ?? "track"}"
         @keydown=${(e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); this.menu = null; } }}>

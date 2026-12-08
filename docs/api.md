@@ -647,21 +647,26 @@ Errors:
 
 ### POST /api/v1/groups/{group_id}/radio
 
-Start Radio: fill the queue with a song and up to 49 similar ones. Spotify songs only, answered by the account linked in the Sonos app.
+Start Radio from a song. What it does depends on the song's service:
+
+| Song | Radio |
+| --- | --- |
+| Spotify | The queue is filled with the song and up to 49 similar ones, answered by the account linked in the Sonos app (below). |
+| Apple Music catalogue | Apple's station for the song is played at once. It is endless and has no visible queue; the queue, shuffle and repeat are left as they are. No Apple Music sign-in is needed in RoomEncore, but Apple Music must be linked in the Sonos app and one Apple Music song or station saved as a Sonos favourite (or recently played), which is how RoomEncore finds the account. |
 
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
 | `group_id` | string (path) | yes | Group id. |
 | `ref` | string (body) | yes | The seed track's ref, 1 to 500 characters. |
 
-What happens to the queue:
+What happens to the queue with a Spotify song:
 
 | The group is | Effect |
 | --- | --- |
 | Playing or paused on this song from the queue | The song keeps playing. The radio is added, then the songs that were after it are removed. Earlier songs stay. |
 | Anything else (another song, TV, a station, stopped, empty queue) | The queue is cleared, the song is added and played at once, then its radio is added after it. |
 
-Shuffle is turned off in both cases, and repeat "one" is turned off (repeat "all" is left as it is). The radio never lists the song twice. Several requests for one group are carried out one at a time.
+For Spotify, shuffle is turned off in both cases, and repeat "one" is turned off (repeat "all" is left as it is). The radio never lists the song twice. Several requests for one group are carried out one at a time.
 
 ```bash
 curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
@@ -676,9 +681,10 @@ curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/jso
 The radio is looked up before the response, so these errors leave the speakers untouched:
 
 - `400 invalid_request`: bad ref.
-- `400 not_supported`: not a Spotify song, or the song has no radio.
-- `409 provider_not_connected`: the provider is not connected.
-- `409 provider_auth_expired`: the Spotify link in the Sonos app is missing or needs relinking.
+- `400 not_supported`: not a Spotify or Apple Music catalogue song (Apple library-only songs, `apple:track:i.…`, have no radio), the song has no radio, or Apple Music is not linked in the Sonos app.
+- `404 not_found`: Apple has no such song in the storefront.
+- `409 provider_not_connected`: the provider is not connected (never for Apple Music).
+- `409 provider_auth_expired`: the Spotify link in the Sonos app is missing or needs relinking, or the Apple Music sign-in has expired.
 - `422`: `ref` missing, empty or too long.
 - `502 service_error`, `503 busy`.
 
@@ -905,6 +911,8 @@ The provider-based music routes. A music item is addressed by a **ref**, `provid
 
 In the paths below a `{ref}` may contain `:` and `/`, so the examples leave it as is. A ref that is not `provider:kind:id` with a known kind gives `400 invalid_request` (`bad ref: 'x'`). A provider that is unknown or not connected gives `409 provider_not_connected`.
 
+Apple Music works partly without sign-in: item, children, links, artist page, playing and Start Radio answer from Apple's catalogue for catalogue refs. Library refs (`i.`, `l.`, `p.`, `r.`) and everything about your library (search, library, shelves, playlists, save) still need the sign-in. The catalogue storefront is the signed-in account's, else the [country setting](#put-apiv1settingscountry), else the server's `country` option or Home Assistant's country, else `us`.
+
 The last five routes (`/music/search`, `/music/albums/...` and `/music/services/...`) belong to the first music implementation. They take no refs, and are kept for existing clients.
 
 ### GET /api/v1/music/providers
@@ -934,7 +942,7 @@ curl -H "Authorization: Bearer $TOKEN" $BASE/music/providers
 | `id` | string | Provider id. |
 | `name` | string | Display name. |
 | `status` | string | `connected`, `needs_reconnect` (sign-in expired) or `not_connected`. |
-| `capabilities` | string[] | Sorted subset of `library`, `playlist_edit`, `save`, `search`, `stations`, `recommendations`, `recent`, `links`. A route that needs a capability the provider lacks gives `400 not_supported`. `links` means [links](#get-apiv1musicitemsreflinks) and the [artist page](#get-apiv1musicartistsref) work; Spotify has it only while the Spotify account linked in the Sonos app is `connected`. |
+| `capabilities` | string[] | Sorted subset of `library`, `playlist_edit`, `save`, `search`, `stations`, `recommendations`, `recent`, `links`. A route that needs a capability the provider lacks gives `400 not_supported`. `links` means [links](#get-apiv1musicitemsreflinks) and the [artist page](#get-apiv1musicartistsref) work; Spotify has it only while the Spotify account linked in the Sonos app is `connected`. Apple Music always has it, and while `not_connected` it is the only capability listed. |
 | `library_kinds` | string[] | The kinds `GET /music/{provider}/library/{kind}` accepts. |
 | `sonos_account` | boolean or null | Whether the matching service is linked in the Sonos app, so speakers can play it. `null` when that does not apply or the speakers could not be asked. |
 
@@ -1083,6 +1091,12 @@ Errors: as for [`GET /music/items/{ref}`](#get-apiv1musicitemsref).
 
 The album and artist of a song, for "View album" and "View artist". Spotify answers from the account linked in the Sonos app, also when the web API is signed in. A song with several artists gives the first one Spotify names.
 
+Apple Music songs answer from Apple's catalogue, signed in or not, with the song's first album and first artist. Their refs look like `apple:album:1440857781`:
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" $BASE/music/items/apple:track:1440857786/links
+```
+
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
 | `ref` | string (path) | yes | A track's ref. |
@@ -1110,9 +1124,10 @@ curl -H "Authorization: Bearer $TOKEN" $BASE/music/items/spotify:track:spotify:t
 Errors:
 
 - `400 invalid_request`: bad ref.
-- `400 not_supported`: the provider has no links (Apple Music, Sonos), or the ref is not a track.
+- `400 not_supported`: the provider has no links (Sonos), the ref is not a track, or it is an Apple library-only song (`apple:track:i.…`).
+- `404 not_found`: Apple Music has no such id in this storefront.
 - `409 provider_not_connected`: the provider is not connected.
-- `409 provider_auth_expired`: the Spotify link in the Sonos app is missing or needs relinking.
+- `409 provider_auth_expired`: the Spotify link in the Sonos app is missing or needs relinking, or the Apple Music sign-in has expired.
 - `502 service_error`, `503 busy`.
 
 ### GET /api/v1/music/artists/{ref}
@@ -1152,7 +1167,13 @@ curl -H "Authorization: Bearer $TOKEN" $BASE/music/artists/spotify:artist:spotif
 | `sections[].title` | string | `Singles`, `Albums` or `Albums and singles`. |
 | `sections[].items` | item[] | Albums; open one with [`children`](#get-apiv1musicitemsrefchildren). |
 
-Errors: as for [links](#get-apiv1musicitemsreflinks), with `400 not_supported` when the ref is not an artist. A failing web API never gives an error here.
+Apple Music artists answer from Apple's catalogue, signed in or not: the artist with its picture, up to 10 top songs, and the sections `Singles` and `Albums` (up to 100 of each; an empty section is left out).
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" $BASE/music/artists/apple:artist:909253
+```
+
+Errors: as for [links](#get-apiv1musicitemsreflinks), with `400 not_supported` when the ref is not an artist or is an Apple library artist (`apple:artist:r.…`). A failing Spotify web API never gives an error here.
 
 ### GET /api/v1/music/{provider}/library/{kind}
 
@@ -2180,7 +2201,7 @@ Errors: `400 invalid_request` (`unknown time zone: x`), `422` (`lat` or `lon` ou
 
 ### PUT /api/v1/settings/country
 
-Set or clear the country.
+Set or clear the country. It also picks the Apple Music catalogue storefront while Apple Music is signed out (it applies at once, ahead of the server's `country` option and Home Assistant's country).
 
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |

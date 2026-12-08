@@ -6,9 +6,17 @@ import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestServer
 
-from roomencore.errors import InvalidRequest, NotFound, NotSupported, ProviderAuthExpired
+from roomencore.errors import (
+    InvalidRequest,
+    NotFound,
+    NotSupported,
+    ProviderAuthExpired,
+    ProviderNotConnected,
+    ServiceError,
+)
 from roomencore.music.accounts import AccountStore
 from roomencore.music.model import Capability
+from roomencore.music.providers.apple import catalog
 from roomencore.music.providers.apple.client import AppleClient
 from roomencore.music.providers.apple.provider import AppleProvider
 from roomencore.music.providers.fake import FakeProvider
@@ -20,6 +28,49 @@ GOOD = "good-user-token"
 
 def _fix(name):
     return json.loads((FIX / name).read_text())
+
+
+def _res(type_, id_, name, **extra):
+    return {"id": id_, "type": type_, "attributes": {"name": name}, **extra}
+
+
+def _songs(q):
+    rel = {"albums": {"data": [_res("albums", "20", "Blue"), _res("albums", "21", "Hits")]},
+           "artists": {"data": [_res("artists", "30", "Joni")]},
+           "station": {"data": [_res("stations", "ra.10", "Song Station")]}}
+    wanted = q.get("include", "").split(",")
+    return {"data": [_res("songs", "10", "River",
+                          relationships={k: v for k, v in rel.items() if k in wanted})]}
+
+
+def _releases(view, start, count, more):
+    page = {"data": [_res("albums", f"{view}{n}", f"{view} {n}")
+                     for n in range(start, start + count)]}
+    if more:
+        page["next"] = f"/v1/catalog/no/artists/30/view/{view}?offset={start + count}"
+    return page
+
+
+def _artist(q):
+    views = {"top-songs": {"data": [_res("songs", str(n), f"Top {n}") for n in range(12)]},
+             "singles": _releases("singles", 0, 2, True),
+             "full-albums": _releases("full-albums", 0, 60, True)}
+    return {"data": [_res("artists", "30", "Joni", views=views)]}
+
+
+CATALOG = {
+    "no/songs/10": _songs,
+    "us/songs/10": _songs,
+    "se/songs/10": _songs,
+    "no/songs/11": lambda q: {"data": [_res("songs", "11", "Alone")]},
+    "no/artists/30": _artist,
+    "no/artists/30/view/singles": lambda q: _releases("singles", int(q["offset"]), 1, False),
+    "no/artists/30/view/full-albums":
+        lambda q: _releases("full-albums", int(q["offset"]), 60, True),
+    "no/albums/20/tracks": lambda q: {"data": [_res("songs", "10", "River")]},
+    "no/albums/20": lambda q: {"data": [_res("albums", "20", "Blue")]},
+    "no/stations/ra.10": lambda q: {"data": [_res("stations", "ra.10", "Song Station")]},
+}
 
 
 class Dev:
@@ -46,9 +97,13 @@ class Api:
     async def handle(self, req: web.Request):
         body = await req.json() if req.can_read_body else None
         self.calls.append((req.method, req.path, dict(req.query), body))
-        if self.unauthorised or req.headers.get("Music-User-Token") != GOOD:
+        token = req.headers.get("Music-User-Token")
+        anonymous = token is None and req.path.startswith("/v1/catalog/")
+        if self.unauthorised or not (token == GOOD or anonymous):
             return web.Response(status=401)
         p = req.path
+        if found := CATALOG.get(p.partition("/v1/catalog/")[2]):
+            return web.json_response(found(dict(req.query)))
         if p == "/v1/me/storefront":
             return web.json_response(_fix("storefront.json"))
         if p == "/v1/catalog/no/search":
@@ -270,3 +325,103 @@ async def test_home_one_shelf_failing_keeps_others(prov, monkeypatch):
         return _shelf_data(path)
     monkeypatch.setattr(prov, "_do", flaky)
     assert [s.title for s in await prov.home()] == ["Your station", "Made for you"]
+
+
+# -- links, artist page and radio -------------------------------------------------------------
+def anonymous(api, tmp_path, country="no", sonos=None):
+    return AppleProvider(AccountStore(tmp_path / "a.json"), SonosAccs(sonos),
+                         lambda t: AppleClient(Dev(), t, api.url), lambda: country)
+
+
+async def test_links_are_the_first_album_and_artist(prov):
+    found = await prov.links("apple:track:10")
+    assert (found["album"].ref, found["artist"].ref) == ("apple:album:20", "apple:artist:30")
+
+
+async def test_links_missing_are_none(prov):
+    assert await prov.links("apple:track:11") == {"album": None, "artist": None}
+
+
+@pytest.mark.parametrize("method,ref", [
+    ("links", "apple:album:20"), ("links", "apple:track:i.Lib1"), ("radio", "apple:album:20"),
+    ("radio", "apple:track:i.Lib1"), ("artist_sections", "apple:track:10"),
+    ("artist_sections", "apple:artist:r.Lib"), ("links", "apple:track:10/../x"),
+])
+async def test_catalogue_lookups_refuse_other_refs(prov, api, method, ref):
+    with pytest.raises(NotSupported):
+        await getattr(prov, method)(ref)
+    assert api.calls == []
+
+
+async def test_artist_sections_follow_next_up_to_100(prov, api):
+    head, top, sections = await prov.artist_sections("apple:artist:30")
+    assert (head.ref, head.title) == ("apple:artist:30", "Joni")
+    assert [i.title for i in top] == [f"Top {n}" for n in range(10)]
+    assert [(title, len(items)) for title, items in sections] == [("Singles", 3), ("Albums", 100)]
+    assert api.calls[0][2] == {"views": "top-songs,singles,full-albums"}
+    assert len(api.calls) == 3  # the artist, one more page of singles, one of albums
+
+
+async def test_radio_is_the_songs_station(prov):
+    assert [(i.ref, i.kind) for i in await prov.radio("apple:track:10")] == [
+        ("apple:station:ra.10", "station")]
+    assert await prov.radio("apple:track:11") == []
+
+
+async def test_signed_out_offers_only_links_and_reads_the_catalogue(api, tmp_path):
+    p = anonymous(api, tmp_path)
+    assert p.capabilities == {Capability.LINKS}
+    assert (await p.links("apple:track:10"))["album"].ref == "apple:album:20"
+    assert (await p.item("apple:album:20")).title == "Blue"
+    assert [i.ref for i in (await p.children("apple:album:20")).items] == ["apple:track:10"]
+    assert (await p.sonos_target("apple:track:10")).uri == \
+        "https://music.apple.com/no/song/_/10"
+    assert p.status() == "not_connected"
+
+
+async def test_signed_out_station_plays_through_the_sonos_link(api, tmp_path):
+    p = anonymous(api, tmp_path, sonos=ServiceAccount(204, 3, "SA_X"))
+    t = await p.sonos_target("apple:station:ra.10")
+    assert t.how == "set_uri" and "<dc:title>Song Station</dc:title>" in t.metadata
+
+
+async def test_signed_out_library_calls_are_not_connected(api, tmp_path):
+    p = anonymous(api, tmp_path)
+    with pytest.raises(ProviderNotConnected):
+        await p.library("playlists")
+    with pytest.raises(ProviderNotConnected):
+        await p.item("apple:track:i.Lib1")
+    assert api.calls == []
+
+
+async def test_signed_out_401_is_a_service_error(api, tmp_path):
+    p = anonymous(api, tmp_path)
+    api.unauthorised = True
+    with pytest.raises(ServiceError):
+        await p.links("apple:track:10")
+    assert p.status() == "not_connected"
+
+
+@pytest.mark.parametrize("country,account,path", [
+    ("se", {}, "/v1/catalog/se/songs/10"),
+    ("se", {"user_token": GOOD, "storefront": "no"}, "/v1/catalog/no/songs/10"),
+])
+async def test_storefront_is_the_accounts_else_the_country(api, tmp_path, country, account,
+                                                           path):
+    p = anonymous(api, tmp_path, country)
+    if account:
+        p._accounts.set("apple", account)
+    await p.links("apple:track:10")
+    assert api.calls[-1][1] == path
+
+
+async def test_artist_sections_keep_what_loaded_when_a_later_page_fails():
+    async def get(path, params=None):
+        if params is None:
+            raise ServiceError("Apple Music returned 429")
+        single = {"id": "1", "type": "albums", "attributes": {"name": "One"}}
+        return {"data": [{"id": "30", "type": "artists", "attributes": {"name": "Joni"},
+                          "views": {"singles": {"data": [single], "next": "/v1/more"}}}]}
+
+    _, _, sections = await catalog.artist_sections(get, "apple:artist:30")
+    assert [(title, len(items)) for title, items in sections] == [("Singles", 1), ("Albums", 0)]

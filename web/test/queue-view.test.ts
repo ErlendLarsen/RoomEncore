@@ -81,7 +81,7 @@ describe("re-queue clear", () => {
 });
 
 describe("re-queue View album and View artist", () => {
-  async function menuFor(links: boolean, uri: string) {
+  async function menuFor(links: string[], uri: string) {
     const el = document.createElement("re-queue") as QueueView;
     el.inline = true;
     el.open = true;
@@ -98,7 +98,7 @@ describe("re-queue View album and View artist", () => {
   const spotify = "x-sonos-spotify:spotify%3Atrack%3Aabc?sid=9&flags=8232&sn=1";
 
   it("shows both with links on a Spotify row, and fires view-links", async () => {
-    const { el, row } = await menuFor(true, spotify);
+    const { el, row } = await menuFor(["spotify"], spotify);
     expect(row("View artist")).toBeDefined();
     let detail: unknown;
     el.addEventListener("view-links", (e) => { detail = (e as CustomEvent).detail; });
@@ -109,7 +109,7 @@ describe("re-queue View album and View artist", () => {
   });
 
   it("Start Radio fires with the row's song", async () => {
-    const { el, row } = await menuFor(true, spotify);
+    const { el, row } = await menuFor(["spotify"], spotify);
     let detail: unknown;
     el.addEventListener("view-links", (e) => { detail = (e as CustomEvent).detail; });
     row("Start Radio")!.click();
@@ -118,9 +118,18 @@ describe("re-queue View album and View artist", () => {
     expect(el.shadowRoot!.querySelector(".menu")).toBeNull();
   });
 
+  it("offers them on an Apple row when apple has links", async () => {
+    const { el, row } = await menuFor(["apple"], "x-sonosapi-hls-static:song%3A123?sid=204&sn=2");
+    let detail: unknown;
+    el.addEventListener("view-links", (e) => { detail = (e as CustomEvent).detail; });
+    row("View album")!.click();
+    expect(detail).toEqual({ ref: "apple:track:123", to: "album" });
+  });
+
   it("shows neither without links, or on another service's row", async () => {
-    for (const [links, uri] of [[false, spotify], [true, "x-sonos-http:song.mp4?sid=204"]] as const) {
-      const { row } = await menuFor(links, uri);
+    const apple = "x-sonos-http:song%3a123.mp4?sid=204&sn=2";
+    for (const [links, uri] of [[[], spotify], [["apple"], spotify], [["spotify"], apple], [["spotify", "apple"], "x-sonos-http:song.mp4?sid=204"]] as const) {
+      const { row } = await menuFor([...links], uri);
       expect(row("Remove")).toBeDefined();
       expect(row("View album")).toBeUndefined();
       expect(row("View artist")).toBeUndefined();

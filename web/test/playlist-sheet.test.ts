@@ -265,3 +265,16 @@ describe("<re-app> item menu", () => {
     expect(($(el, "re-playlist-sheet") as PlaylistSheet).source).toEqual({ group_id: "LR", queue_position: 2 });
   });
 });
+
+describe("<re-playlist-sheet> for a service that can't edit playlists", () => {
+  it("lists only Sonos playlists, without asking the service", async () => {
+    const library = vi.fn(async (p: string) => {
+      if (p !== "sonos") throw new Error("not connected");
+      return { items: [{ ref: "sonos:playlist:1", title: "Kitchen", editable: true }], next: null };
+    });
+    const providers = vi.fn(async () => [{ id: "apple", capabilities: ["links"] }]);
+    const { el } = await sheet(makeApi({ library, providers }), { ref: "apple:track:10", provider: "apple" });
+    expect($$(el, "[data-pl]").map((b) => b.textContent!.trim())).toEqual(["Kitchen"]);
+    expect(library).toHaveBeenCalledTimes(1);
+  });
+});
