@@ -14,6 +14,8 @@ export interface MusicItem {
   entry_id?: string | null;
   /** The Spotify song behind a Sonos favourite or playlist entry. */
   track_ref?: string;
+  /** The Spotify album behind a Sonos favourite: where it opens. */
+  album_ref?: string;
 }
 
 /** A song's album and artist; null when the service doesn't name one. */

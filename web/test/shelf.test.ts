@@ -6,7 +6,8 @@ import type { ShelfView } from "../src/views/shelf";
 const item = (id: string, playable = true): MusicItem => ({
   ref: `apple:album:${id}`, kind: "album", title: `Album ${id}`, playable, browsable: true, editable: false, provider: "apple",
 });
-const shelf: Shelf = { title: "Recently played", provider: "apple", items: [item("1"), item("2", false)] };
+const song: MusicItem = { ...item("1"), ref: "apple:track:1", kind: "track", browsable: false };
+const shelf: Shelf = { title: "Recently played", provider: "apple", items: [song, item("2", false)] };
 
 async function mount(groupId: string | null) {
   const el = document.createElement("re-shelf") as ShelfView;
@@ -60,5 +61,37 @@ describe("shelf rows bleed", () => {
       const t = [C.styles].flat(3).map((s) => (s as { cssText: string }).cssText).join(" ");
       expect(t).toContain("calc(-1 * var(--bleed, var(--s4)))");
     }
+  });
+});
+
+describe("<re-shelf> items that open", () => {
+  const album = item("3");
+  const fav: MusicItem = { ...item("4"), ref: "sonos:album:fav:1", browsable: false, album_ref: "spotify:album:spotify:album:x", provider: "sonos" };
+
+  async function mountOpenable() {
+    const el = document.createElement("re-shelf") as ShelfView;
+    const actions = { playRef: vi.fn(() => "Playing on Kitchen") };
+    el.shelf = { title: "S", provider: "apple", items: [album, fav] }; el.groupId = "G1"; el.actions = actions as never;
+    document.body.append(el);
+    await el.updateComplete;
+    const opened: MusicItem[] = [];
+    el.addEventListener("open", (e) => opened.push((e as CustomEvent<MusicItem>).detail));
+    const press = (label: string) => el.shadowRoot!.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!.click();
+    return { el, actions, opened, press };
+  }
+
+  it("opens an album, or a favourite that names one, on tap", async () => {
+    const { actions, opened, press } = await mountOpenable();
+    press("Open Album 3");
+    press("Open Album 4");
+    expect(opened).toEqual([album, fav]);
+    expect(actions.playRef).not.toHaveBeenCalled();
+  });
+
+  it("plays it with the round button on the cover", async () => {
+    const { actions, opened, press } = await mountOpenable();
+    press("Play Album 4");
+    expect(actions.playRef).toHaveBeenCalledWith("G1", fav, "play_now", expect.any(Function));
+    expect(opened).toEqual([]);
   });
 });

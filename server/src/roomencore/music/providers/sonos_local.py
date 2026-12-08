@@ -24,8 +24,10 @@ class SonosLocalProvider(ProviderBase):
     name = "Sonos"
     positional_entries = True  # "{pos}@{update_id}"
 
-    def __init__(self, backend: SonosBackend, resolve: Resolve) -> None:
+    def __init__(self, backend: SonosBackend, resolve: Resolve,
+                 lists_albums: Callable[[], bool] = lambda: False) -> None:
         self._backend = backend
+        self._lists_albums = lists_albums  # can the Spotify provider show an album's songs?
         self._resolve = resolve
         self.capabilities = {Capability.LIBRARY, Capability.PLAYLIST_EDIT}
         self.library_kinds = ["favourites", "playlists"]
@@ -120,6 +122,11 @@ class SonosLocalProvider(ProviderBase):
             out.append(int(pos))
         return out
 
+    def album_ref(self, uri: str | None) -> str | None:
+        """The Spotify album a favourite points at, only when its page can be listed."""
+        ref = spotify_ref_for_uri(uri or "")
+        return ref if ref and ref.startswith("spotify:album:") and self._lists_albums() else None
+
     async def favourite_ref(self, fid: str) -> str | None:
         """The ref the favourites listing gives for a Sonos favourite id, else None."""
         try:
@@ -143,7 +150,8 @@ class SonosLocalProvider(ProviderBase):
         kind = "station" if is_stream(m.uri or "") else _fav_kind(m.metadata or "")
         return Item(ref=make_ref(self.id, kind, f"fav:{m.id}"), kind=kind, title=m.title,
                     subtitle=m.subtitle, art_url=m.art_url, duration_s=None,
-                    provider=self.id, track_ref=_spotify_track(m.uri))
+                    provider=self.id, track_ref=_spotify_track(m.uri),
+                    album_ref=self.album_ref(m.uri))
 
     def _pl_item(self, m: MediaItem) -> Item:
         return Item(ref=make_ref(self.id, "playlist", m.id), kind="playlist", title=m.title,

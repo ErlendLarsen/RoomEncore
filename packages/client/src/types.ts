@@ -95,6 +95,8 @@ export interface MediaItem {
   uri: string;
   metadata: string | null;
   queueable: boolean;
+  /** `/library/favorites` only: the Spotify album behind a favourite. */
+  album_ref?: string;
 }
 
 /** One tile of `GET /media`. `ref` plays through the music provider; without it, `uri` (and `metadata`) go to the queue. */

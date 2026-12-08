@@ -7,12 +7,14 @@ from typing import Annotated, Self
 from fastapi import APIRouter, Depends, Query, Response
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-from roomencore.api.deps import get_backend
+from roomencore.api.deps import get_backend, get_registry
 from roomencore.model import to_jsonable
+from roomencore.music.ref_registry import Registry
 from roomencore.sonos.backend import SonosBackend
 
 router = APIRouter(prefix="/library")
 Backend = Annotated[SonosBackend, Depends(get_backend)]
+Reg = Annotated[Registry, Depends(get_registry)]
 
 
 class NewPlaylist(BaseModel):
@@ -46,8 +48,13 @@ class AddItem(BaseModel):
 
 
 @router.get("/favorites")
-async def favorites(backend: Backend) -> dict:
-    return {"items": to_jsonable(await backend.get_favorites())}
+async def favorites(backend: Backend, registry: Reg) -> dict:
+    items = to_jsonable(await backend.get_favorites())
+    album_ref = getattr(registry.peek("sonos"), "album_ref", None)
+    for item in items if album_ref else []:
+        if ref := album_ref(item["uri"]):
+            item["album_ref"] = ref
+    return {"items": items}
 
 
 @router.get("/playlists")

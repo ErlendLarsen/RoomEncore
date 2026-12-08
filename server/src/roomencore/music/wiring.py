@@ -144,5 +144,9 @@ def real_build(backend: Any, data_dir: Path, registry: Registry, smapi_service: 
         return SpotifySlot(SpotifyWebProvider(acc, sonos_accts),
                            SmapiProvider(smapi_service, sonos_accts), notify)
 
+    def lists_albums() -> bool:
+        found = registry.peek("spotify")
+        return found is not None and found.status() == "connected"
+
     return {"apple": apple, "spotify": spotify,
-            "sonos": lambda acc: SonosLocalProvider(backend, resolve)}
+            "sonos": lambda acc: SonosLocalProvider(backend, resolve, lists_albums)}

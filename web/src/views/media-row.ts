@@ -11,11 +11,13 @@ const ARM = 80;
 
 /** Albums and music-service playlists open their track list on tap; Sonos playlists have their own chevron.
  *  A provider item (it has a ref) opens when it is browsable. */
-export const opens = (it: MediaItem | MusicItem) =>
-  "ref" in it ? it.browsable : it.kind === "album" || (it.kind === "playlist" && it.service !== "Sonos");
+export const opens = (it: MediaItem | MusicItem) => !!it.album_ref
+  || ("ref" in it ? it.browsable : it.kind === "album" || (it.kind === "playlist" && it.service !== "Sonos"));
 
-/** One search result or library item. Tap plays (an album or service playlist opens); swipe right = play next, left = add to queue;
- *  ⋯ asks for the menu. Events: play, open, next, end, more. */
+const playable = (it: MediaItem | MusicItem) => "ref" in it ? it.playable : it.queueable;
+
+/** One search result or library item. Tap plays (an album or service playlist opens, and gets its own play button);
+ *  swipe right = play next, left = add to queue; ⋯ asks for the menu. Events: play, open, next, end, more. */
 @customElement("re-media-row")
 export class MediaRow extends LitElement {
   static styles = [shared, parts, css`
@@ -36,7 +38,7 @@ export class MediaRow extends LitElement {
     .t b, .t span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .t b { font-weight: 500; font-size: 17px; }
     .t span { font-size: 13px; }
-    .more { --icon: 20px; color: var(--fg-2); }
+    .more, .go { --icon: 20px; color: var(--fg-2); }
     @media (prefers-reduced-motion: reduce) { .row { transition: none; } }
   `];
 
@@ -46,11 +48,11 @@ export class MediaRow extends LitElement {
   private x0 = 0; private y0 = 0; private t0 = 0; private dx = 0;
   private down = false; private swiping = false; private swallow = false;
 
-  private get swipeable() { return this.actionsAllowed && ("ref" in this.item ? this.item.playable : this.item.queueable); }
+  private get swipeable() { return this.actionsAllowed && playable(this.item); }
   private emit(name: string) { this.dispatchEvent(new CustomEvent(name, { detail: this.item, bubbles: true, composed: true })); }
 
   private onDown(e: PointerEvent) {
-    if (e.button !== 0 || !this.swipeable || (e.target as HTMLElement).closest(".more")) return;
+    if (e.button !== 0 || !this.swipeable || (e.target as HTMLElement).closest(".more, .go")) return;
     this.x0 = e.clientX; this.y0 = e.clientY; this.t0 = e.timeStamp; this.dx = 0;
     this.down = true; this.swiping = false; this.swallow = false;
   }
@@ -102,6 +104,8 @@ export class MediaRow extends LitElement {
             ? html`<img src=${artSrc(it.art_url)} alt="" loading="lazy" @error=${(e: Event) => (e.target as HTMLElement).remove()} />` : nothing}</div>
           <div class="t"><b>${it.title}</b>${it.subtitle ? html`<span class="muted">${it.subtitle}</span>` : nothing}</div>
         </button>
+        ${opens(it) && playable(it)
+          ? html`<button class="go" aria-label="Play ${it.title}" @click=${() => this.emit("play")}>${icon("play")}</button>` : nothing}
         <button class="more" aria-label="More for ${it.title}" @click=${() => this.emit("more")}>${icon("more")}</button>
       </div>`;
   }
