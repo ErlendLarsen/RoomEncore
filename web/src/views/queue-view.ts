@@ -7,6 +7,7 @@ import { progressAt } from "../progress";
 import { type QueueModel, playNextTarget, startTimes } from "../queue-model";
 import { type QueueAction, loadSwipeSettings } from "../settings";
 import { parts, shared } from "../shared";
+import { spotifyTrackRef, type ViewLinks } from "../spotify-ref";
 import { classifySwipe } from "../swipe";
 import { cover } from "./bits";
 
@@ -85,6 +86,8 @@ export class QueueView extends LitElement {
   @property({ attribute: false }) group: Group | null = null;
   @property({ attribute: false }) model: QueueModel | null = null;
   @property({ attribute: false }) actions: Actions | null = null;
+  /** Spotify can show a song's album and artist. Off by default, so the HA cards offer neither. */
+  @property({ type: Boolean }) links = false;
   /** Bumped by the owner when the model's data changes. */
   @property({ type: Number }) rev = 0;
   @state() private top = 0;
@@ -180,6 +183,11 @@ export class QueueView extends LitElement {
     if (g) this.dispatchEvent(new CustomEvent("playlist-add", { detail: { group_id: g.id, queue_position: pos }, bubbles: true, composed: true }));
   }
 
+  private viewLinks(ref: string, to: ViewLinks["to"]) {
+    this.menu = null;
+    this.dispatchEvent(new CustomEvent<ViewLinks>("view-links", { detail: { ref, to }, bubbles: true, composed: true }));
+  }
+
   private down(e: PointerEvent, pos: number) {
     if (e.button !== 0 || (e.target as HTMLElement).closest(".more")) return;
     const el = e.currentTarget as HTMLElement;
@@ -262,6 +270,7 @@ export class QueueView extends LitElement {
   private menuView(pos: number) {
     const t = this.model?.item(pos)?.track;
     const cur = this.group?.queue_position ?? -1;
+    const ref = this.links && t ? spotifyTrackRef({ uri: t.uri }) : null;
     return html`<div class="menuScrim" @click=${() => { this.menu = null; }}></div>
       <div class="menu glass" role="menu" aria-label="Actions for ${t?.title ?? "track"}"
         @keydown=${(e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); this.menu = null; } }}>
@@ -269,6 +278,8 @@ export class QueueView extends LitElement {
         <button role="menuitem" @click=${() => this.run("play", pos)}>${icon("play")}Play now</button>
         ${pos !== cur ? html`<button role="menuitem" @click=${() => this.run("play_next", pos)}>${icon("playNext")}Play next</button>` : nothing}
         <button role="menuitem" @click=${() => this.addToPlaylist(pos)}>${icon("plus")}Add to playlist</button>
+        ${ref ? html`<button role="menuitem" @click=${() => this.viewLinks(ref, "album")}>${icon("album")}View album</button>
+          <button role="menuitem" @click=${() => this.viewLinks(ref, "artist")}>${icon("music")}View artist</button>` : nothing}
         ${pos !== 0 ? html`<button role="menuitem" @click=${() => this.run("top", pos)}>${icon("toTop")}Move to top</button>` : nothing}
         <button role="menuitem" class="danger" @click=${() => this.run("remove", pos)}>${icon("remove")}Remove</button>
       </div>`;

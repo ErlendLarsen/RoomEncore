@@ -151,8 +151,29 @@ Tap the **…** button in the player's header (next to Queue) to open a menu. It
 | Sleep timer | Off, or "23 min left" | Opens the picker (Off, 15, 30, 45, 60, 90 min) ([API](../api.md#post-apiv1groupsgroup_idsleep-timer)). |
 | EQ | | Opens the EQ sheet: bass, treble and loudness per speaker, plus sub and surround levels where a speaker has them, and a **Reset** button for each ([API](../api.md#post-apiv1speakersspeaker_ideq)). Only shown when a speaker in the group supports EQ. |
 | Add to playlist | | Adds the current track to a playlist. Only shown for music playing from the queue, not for radio or TV. |
+| View album | | Opens the song's album. Spotify songs only, see [View album and View artist](#view-album-and-view-artist). |
+| View artist | | Opens the song's [artist page](#artist-page). Spotify songs only. |
+
+If the track changes while the menu is open, its heading, View album and View artist stay with the song you opened it on.
 
 Rows that do not apply are not shown, rather than greyed out. The rows show the live state: if someone else toggles crossfade while the menu is open, the row follows. EQ used to sit under each speaker's volume slider; it now lives only here.
+
+## View album and View artist
+
+A Spotify song's menu offers **View album** and **View artist**: the player's **…**, a queue row's **…**, and the **…** on a song in Search, the Library, an album, a playlist or a Sonos favourite. The page opens on top of what you were doing (the player or queue closes), and Back returns to the page underneath.
+
+Needed:
+
+- Spotify linked in the Sonos app and shown as connected. The developer app alone is not enough.
+- A Spotify song: radio, TV and other services never get the rows.
+
+The web app and the full Home Assistant panel have them; the dashboard cards do not.
+
+| Message | Why |
+|---|---|
+| "Spotify doesn't name that for this song" | Spotify gave no album, or no artist, for this song. |
+| "Couldn't load this. Try again." | The lookup failed ([API](../api.md#get-apiv1musicitemsreflinks)). |
+| The Music accounts sheet opens | The Spotify link has expired; relink it. |
 
 ## Search
 
