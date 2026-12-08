@@ -63,10 +63,10 @@ def remove_from_active_queue(spk: Any, position: int) -> None:
         ("NumberOfTracks", 1)])
 
 
-def truncate_active_queue(spk: Any, start: int) -> None:
-    """Remove every track from 0-based `start` on."""
+def remove_range_from_active_queue(spk: Any, start: int, end: int) -> None:
+    """Remove the tracks from 0-based `start` up to (not including) `end`."""
     queue_id = active_queue_id(spk)
-    count = queue_total(spk, queue_id) - start
+    count = min(end, queue_total(spk, queue_id)) - start
     if count > 0:
         _queue(spk).RemoveTrackRange([
             ("QueueID", queue_id), ("UpdateID", 0), ("StartingIndex", start + 1),

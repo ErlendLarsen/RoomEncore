@@ -184,10 +184,10 @@ The web app and the full Home Assistant panel have them; the dashboard cards do 
 
 ## Start Radio
 
-**Start Radio** is in the same menus as View album and View artist, with the same needs. It fills the speaker's queue with the song and about 49 similar ones ([API](../api.md#post-apiv1groupsgroup_idradio)), and turns shuffle off.
+**Start Radio** is in the same menus as View album and View artist, with the same needs. It fills the speaker's queue with the song and about 49 similar ones ([API](../api.md#post-apiv1groupsgroup_idradio)), and turns shuffle off (and repeat one, if it was on). A second tap while the first is still being looked up does nothing.
 
 - If that song is playing (or paused) from the queue, it carries on and the radio replaces the songs after it.
-- Otherwise the queue is replaced and the song plays first.
+- Otherwise the queue is replaced: the song starts at once and the radio is added after it.
 
 The player or queue you started it from stays open.
 
@@ -195,7 +195,8 @@ The player or queue you started it from stays open.
 |---|---|
 | "Starting radio" | The radio was found; the speaker is filling its queue. |
 | "Choose a speaker first" | No speaker is selected. |
-| "Couldn't start the radio. Try again." | The lookup failed, or the song has no radio. Nothing was changed. |
+| "There's no radio for this song" | Spotify has no similar songs for it. Nothing was changed. |
+| "Couldn't start the radio. Try again." | The lookup failed. Nothing was changed. |
 | The Music accounts sheet opens | The Spotify link has expired or is gone; relink it. |
 
 ## Search

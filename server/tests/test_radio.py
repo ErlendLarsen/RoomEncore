@@ -1,4 +1,5 @@
 """Start Radio: POST /groups/{group_id}/radio, and the radio of a Spotify song (fakes only)."""
+import asyncio
 from dataclasses import replace
 
 import pytest
@@ -13,10 +14,11 @@ from roomencore.music.providers.base import ProviderBase
 from roomencore.music.providers.fake import FakeProvider
 from roomencore.music.providers.smapi_provider import SmapiProvider
 from roomencore.music.providers.spotify_web.provider import SpotifyWebProvider
+from roomencore.music.radio import radio_ref
 from roomencore.music.ref_registry import Registry
 from roomencore.music.sonos_accounts import SonosAccounts
 from roomencore.music.wiring import SpotifySlot
-from roomencore.state import SourceStarted
+from roomencore.state import SourceStarted, StateStore
 
 from .conftest import AUTH, TOKEN
 from .test_music_smapi_artist import Svc, media
@@ -181,8 +183,71 @@ def test_speaker_failure_part_way_is_pushed(api, fake, seen):
 
     fake.queue_extend = broken
     assert start(api).status_code == 202
-    assert queue(fake) == ["x-fake:t2"]  # the current song stays
+    assert queue(fake) == ["x-fake:t2", "old"]  # nothing is removed before the add worked
     assert seen["errors"] == [(G, "speaker_error", "timeout")]
+
+
+def test_failure_adding_the_rest_leaves_the_seed_playing(api, fake, seen):
+    load(api, fake, ["old"], 0)
+    extend = fake.queue_extend
+
+    async def seed_only(group_id, items):
+        if len(items) > 1:
+            raise SpeakerError("timeout")
+        await extend(group_id, items)
+
+    fake.queue_extend = seed_only
+    start(api)
+    g = fake._group(G)
+    assert (queue(fake), g.queue_position, g.playback) == (["x-fake:t2"], 0, "playing")
+    assert seen["errors"] == [(G, "speaker_error", "timeout")]
+
+
+def test_position_is_read_after_the_play_mode_is_set(api, fake):
+    load(api, fake, ["x-fake:t2", "old"], 0)
+    set_mode = fake.set_play_mode
+
+    async def moves_the_row(group_id, shuffle, repeat):
+        await set_mode(group_id, shuffle, repeat)
+        g = fake._group(G)
+        g.queue.insert(0, Track("n", None, None, None, 180, "new", None))
+        g.queue_position = 1
+        fake._publish()
+
+    fake.set_play_mode = moves_the_row
+    start(api)
+    assert queue(fake) == ["new", "x-fake:t2", *FILL]
+
+
+@pytest.mark.parametrize("uris", [["x-fake:t2", "old"], ["old"]])
+@pytest.mark.parametrize("repeat,after", [("one", "off"), ("all", "all"), ("off", "off")])
+def test_repeat_one_is_turned_off(api, fake, uris, repeat, after):
+    load(api, fake, uris, 0)
+    fake._group(G).repeat = repeat
+    fake._publish()
+    start(api)
+    assert fake._group(G).repeat == after
+
+
+@pytest.mark.parametrize("uris", [["x-fake:t2", "old"], ["old"]])
+async def test_two_radios_on_one_group_do_not_interleave(fake, provider, uris):
+    store, registry = StateStore(), Registry()
+    registry.add(provider)
+    await fake.start(store)
+    fake.external_queue_edit(G, [Track(u, None, None, None, 180, u, None) for u in uris])
+    await fake.queue_play(G, 0)
+
+    def yielding(command):
+        async def slow(*args):
+            await asyncio.sleep(0)
+            await command(*args)
+        return slow
+
+    for name in ("queue_clear", "queue_extend", "queue_play", "set_play_mode"):
+        setattr(fake, name, yielding(getattr(fake, name)))
+    runs = [await radio_ref(fake, store, registry, G, SEED) for _ in range(2)]
+    await asyncio.gather(*(run() for run in runs))
+    assert queue(fake) == FULL
 
 
 def test_unknown_group_is_pushed(api, seen):

@@ -45,8 +45,8 @@ from roomencore.sonos.queues import (
     play_from_active_queue,
     queue_total,
     remove_from_active_queue,
+    remove_range_from_active_queue,
     reorder_active_queue,
-    truncate_active_queue,
 )
 from roomencore.sonos.sound import check_eq, check_ht, check_ht_present, check_sleep
 from roomencore.state import StateStore
@@ -633,8 +633,9 @@ class SocoBackend:
         await self._checked_queue_cmd(group_id, [position],
                                       lambda c: play_from_active_queue(c, position))
 
-    async def queue_truncate(self, group_id: str, start: int) -> None:
-        await self._checked_queue_cmd(group_id, [], lambda c: truncate_active_queue(c, start))
+    async def queue_remove_range(self, group_id: str, start: int, end: int) -> None:
+        await self._checked_queue_cmd(group_id, [],
+                                      lambda c: remove_range_from_active_queue(c, start, end))
 
     async def queue_extend(self, group_id: str, items: list[tuple[str, str | None]]) -> None:
         coord = self._coordinator(group_id)

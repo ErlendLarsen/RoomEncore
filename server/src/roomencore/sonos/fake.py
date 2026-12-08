@@ -271,8 +271,8 @@ class FakeBackend:
         g.queue_position, g.playback = position, "playing"
         self._publish()
 
-    async def queue_truncate(self, group_id: str, start: int) -> None:
-        del self._cmd(group_id).queue[start:]
+    async def queue_remove_range(self, group_id: str, start: int, end: int) -> None:
+        del self._cmd(group_id).queue[start:end]
         self._publish()
         self._queue_changed(group_id)
 

@@ -373,19 +373,28 @@ export class AppRoot extends LitElement {
 
   private uncover() { this.sheet = "none"; this.queueBack = false; this.menuOpen = false; this.addOpen = false; }
 
+  /** Groups with a Start Radio request still waiting for its answer. */
+  private radioStarting = new Set<string>();
+
   /** The player and queue stay open: that's where the radio shows up. */
   private async startRadio(ref: string) {
     const api = this.api, id = this.store?.selectedGroupId;
     if (!api) return;
     if (!id || !this.store?.state?.groups[id]) return this.say("Choose a speaker first");
+    if (this.radioStarting.has(id)) return;
+    this.radioStarting.add(id);
     const moved = this.watchMove();
     try {
       await api.radio(id, ref);
       this.say("Starting radio");
     } catch (e) {
+      // Only Spotify songs offer Start Radio, so "not supported" means this one has none.
+      if ((e as { code?: string }).code === "not_supported") return this.say("There's no radio for this song");
       if (!needsRelink(e) || moved()) return this.say("Couldn't start the radio. Try again.");
       this.uncover();
       this.relink();
+    } finally {
+      this.radioStarting.delete(id);
     }
   }
 

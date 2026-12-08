@@ -658,10 +658,10 @@ What happens to the queue:
 
 | The group is | Effect |
 | --- | --- |
-| Playing or paused on this song from the queue | The song keeps playing. Everything after it is removed and the radio is appended. Earlier songs stay. |
-| Anything else (another song, TV, a station, stopped, empty queue) | The queue is replaced by the song and its radio, and plays from the top. |
+| Playing or paused on this song from the queue | The song keeps playing. The radio is added, then the songs that were after it are removed. Earlier songs stay. |
+| Anything else (another song, TV, a station, stopped, empty queue) | The queue is cleared, the song is added and played at once, then its radio is added after it. |
 
-Shuffle is turned off in both cases. The song is never listed twice.
+Shuffle is turned off in both cases, and repeat "one" is turned off (repeat "all" is left as it is). The radio never lists the song twice. Several requests for one group are carried out one at a time.
 
 ```bash
 curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
@@ -682,7 +682,7 @@ The radio is looked up before the response, so these errors leave the speakers u
 - `422`: `ref` missing, empty or too long.
 - `502 service_error`, `503 busy`.
 
-The speaker work then runs in the background. Failures (unknown group `not_found`, `speaker_error`) arrive as WebSocket `error` messages; a failure part way can leave the queue partly filled.
+The speaker work then runs in the background. Failures (unknown group `not_found`, `speaker_error`) arrive as WebSocket `error` messages. A failure part way can leave the queue partly filled: if the song was already playing, the old upcoming songs are kept (with any radio songs added so far after them); otherwise the song itself keeps playing once it has started.
 
 ### DELETE /api/v1/groups/{group_id}/queue
 

@@ -662,7 +662,23 @@ describe("<re-app> View album and View artist", () => {
     const { el, api } = await mountWith();
     api.radio.mockRejectedValueOnce(Object.assign(new Error("boom"), { code: "not_supported" }));
     await view(el, "main", "radio");
+    expect(toast(el)).toBe("There's no radio for this song");
+    api.radio.mockRejectedValueOnce(Object.assign(new Error("boom"), { code: "service_error" }));
+    await view(el, "main", "radio");
     expect(toast(el)).toBe("Couldn't start the radio. Try again.");
+  });
+
+  it("ignores a second Start Radio while one is in flight", async () => {
+    const { el, api } = await mountWith();
+    let done!: (v: { accepted: boolean }) => void;
+    api.radio.mockImplementationOnce(() => new Promise<{ accepted: boolean }>((r) => { done = r; }));
+    await view(el, "main", "radio");
+    await view(el, "main", "radio");
+    expect(api.radio).toHaveBeenCalledTimes(1);
+    done({ accepted: true });
+    await settle(el);
+    await view(el, "main", "radio");
+    expect(api.radio).toHaveBeenCalledTimes(2);
   });
 
   it("Start Radio with an expired link asks to relink", async () => {

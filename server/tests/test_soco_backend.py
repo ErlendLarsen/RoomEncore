@@ -896,18 +896,20 @@ async def test_unknown_stream_has_no_audio_format():
         await backend.stop()
 
 
-async def test_queue_truncate_removes_the_tail_in_one_call():
+async def test_queue_remove_range_removes_the_rows_in_one_call():
     a = LibrarySpeaker("A", "Bathroom", "10.0.0.5")
     a.media_uri = "x-rincon-queue:RINCON_C#16"  # 5 tracks
     removed = []
     a.queue_service.RemoveTrackRange = lambda args: removed.append(dict(args))
     backend, store = await start([a], poll=60)
     try:
-        await backend.queue_truncate("A", 2)
+        await backend.queue_remove_range("A", 2, 4)
         assert store.snapshot().groups["A"].queue_version == 1
-        await backend.queue_truncate("A", 5)  # nothing after the end
-        assert removed == [{"QueueID": 16, "UpdateID": 0, "StartingIndex": 3,
-                            "NumberOfTracks": 3}]
+        await backend.queue_remove_range("A", 5, 9)  # nothing there
+        await backend.queue_remove_range("A", 3, 9)  # only what exists
+        assert removed == [
+            {"QueueID": 16, "UpdateID": 0, "StartingIndex": 3, "NumberOfTracks": 2},
+            {"QueueID": 16, "UpdateID": 0, "StartingIndex": 4, "NumberOfTracks": 2}]
     finally:
         await backend.stop()
 
