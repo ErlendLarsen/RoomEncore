@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.18.0
+
+Update the integration too, then reload the browser.
+
+**New:**
+
+- **Start Radio** in the song, queue and player menus: fills the queue with the song and similar ones. On the song that is playing, only the upcoming songs are replaced.
+- Albums open on tap from Home, Discover, Library and Search, with a play button for one-tap play.
+
+**Fixed:**
+
+- Opening something from an already opened page works every time.
+
 ## 0.17.0
 
 Update the integration too, then reload the browser.
