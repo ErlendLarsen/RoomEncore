@@ -103,7 +103,7 @@ export class NowPlaying extends LitElement {
     if (id === "crossfade") this.actions?.setCrossfade(g.id, !g.crossfade);
     else if (id === "sleep") this.sleepOpen = true;
     else if (id === "eq") this.eqOpen = true;
-    else if (id === "album" || id === "artist") {
+    else if (id === "album" || id === "artist" || id === "radio") {
       const ref = this.menuSong?.ref;
       if (ref) this.dispatchEvent(new CustomEvent<ViewLinks>("view-links", { detail: { ref, to: id }, bubbles: true, composed: true }));
     }

@@ -524,6 +524,7 @@ describe("<re-app> View album and View artist", () => {
       links: vi.fn(async (): Promise<{ album: unknown; artist: unknown }> => ({ album, artist })),
       artist: vi.fn(async () => ({ artist, top: [], sections: [] })),
       item: vi.fn(async () => album), children: vi.fn(async () => ({ items: [], next: null })),
+      radio: vi.fn(async () => ({ accepted: true })),
       searchAll: vi.fn(async () => []), queue: vi.fn(async () => ({ items: [], total: 0, version: 1 })),
     };
     const state = household(group({ track: { ...group().track!, uri } }));
@@ -561,18 +562,20 @@ describe("<re-app> View album and View artist", () => {
     expect($(el, "re-now-playing")!.links).toBe(true);
   });
 
-  it("the item menu offers both for a search row and a legacy favourite, only with links", async () => {
+  it("the item menu offers all three for a search row and a legacy favourite, only with links", async () => {
     const { el } = await mountWith();
-    expect(await more(el, song)).toEqual(["play_now", "next", "end", "playlist", "album", "artist"]);
-    expect(await more(el, favourite)).toEqual(["play_now", "next", "end", "playlist", "album", "artist"]);
+    expect(await more(el, song)).toEqual(["play_now", "next", "end", "playlist", "album", "artist", "radio"]);
+    expect(await more(el, favourite)).toEqual(["play_now", "next", "end", "playlist", "album", "artist", "radio"]);
     expect(await more(el, album)).not.toContain("album");
     const menu = $(el, "re-item-menu")!;
     await more(el, song);
     await menu.updateComplete;
     expect(menu.shadowRoot!.textContent).toContain("View album");
     expect(menu.shadowRoot!.textContent).toContain("View artist");
+    expect(menu.shadowRoot!.textContent).toContain("Start Radio");
     const off = (await mountWith(["search"])).el;
     expect(await more(off, song)).not.toContain("artist");
+    expect(await more(off, song)).not.toContain("radio");
     expect(await more(off, favourite)).not.toContain("album");
   });
 
@@ -623,6 +626,52 @@ describe("<re-app> View album and View artist", () => {
     await settle(el);
     expect($(el, "re-artist")).toBeNull();
     expect($(el, "re-music-detail")).toBe(below);
+  });
+
+  it("Start Radio from an item menu asks the selected group and says so", async () => {
+    const { el, api } = await mountWith();
+    await more(el, favourite);
+    $(el, "re-item-menu")!.dispatchEvent(new CustomEvent("choose", { detail: "radio" }));
+    await settle(el);
+    expect(api.radio).toHaveBeenCalledWith(group().id, ref);
+    expect(api.links).not.toHaveBeenCalled();
+    expect($(el, "re-item-menu")!.open).toBe(false);
+    expect(toast(el)).toBe("Starting radio");
+  });
+
+  it("Start Radio from the queue or the player leaves it open", async () => {
+    const { el, api } = await mountWith();
+    (el as unknown as { sheet: string }).sheet = "queue";
+    await el.updateComplete;
+    await view(el, "re-queue", "radio");
+    expect(api.radio).toHaveBeenCalledWith(group().id, ref);
+    expect($(el, "re-queue")!.open).toBe(true);
+  });
+
+  it("Start Radio with no speaker says to choose one", async () => {
+    const el = await mount();
+    const api = { providers: vi.fn(async () => []), radio: vi.fn() };
+    el.attach(fakeStore() as never, null, api as never);
+    el.dispatchEvent(new CustomEvent("view-links", { detail: { ref, to: "radio" } }));
+    await settle(el);
+    expect(toast(el)).toBe("Choose a speaker first");
+    expect(api.radio).not.toHaveBeenCalled();
+  });
+
+  it("toasts when the radio can't start", async () => {
+    const { el, api } = await mountWith();
+    api.radio.mockRejectedValueOnce(Object.assign(new Error("boom"), { code: "not_supported" }));
+    await view(el, "main", "radio");
+    expect(toast(el)).toBe("Couldn't start the radio. Try again.");
+  });
+
+  it("Start Radio with an expired link asks to relink", async () => {
+    const { el, api } = await mountWith();
+    api.radio.mockRejectedValueOnce(Object.assign(new Error("x"), { code: "provider_auth_expired" }));
+    (el as unknown as { sheet: string }).sheet = "player";
+    await el.updateComplete;
+    await view(el, "re-now-playing", "radio");
+    expect((el as unknown as { sheet: string }).sheet).toBe("accounts");
   });
 
   it("toasts when Spotify names no target, and on failure; nothing opens", async () => {

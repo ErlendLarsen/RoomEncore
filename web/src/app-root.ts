@@ -161,7 +161,7 @@ export class AppRoot extends LitElement {
   private stopLayout: (() => void) | null = null;
   /** The wide layout has speaker for the third column (1280px or more). */
   @state() private spare = false;
-  /** The spotify provider has `links`: songs offer View album and View artist. */
+  /** The spotify provider has `links`: songs offer View album, View artist and Start Radio. */
   @state() private links = false;
   @state() private queueOpen = false;
   @state() private side: Side = "favourites";
@@ -358,29 +358,56 @@ export class AppRoot extends LitElement {
 
   private onViewLinks = (e: Event) => {
     const { ref, to } = (e as CustomEvent<ViewLinks>).detail;
-    void this.viewLinks(ref, to);
+    this.songAction(ref, to);
   };
 
+  private songAction(ref: string, to: ViewLinks["to"]) {
+    void (to === "radio" ? this.startRadio(ref) : this.viewLinks(ref, to));
+  }
+
+  /** True once the user has gone elsewhere (or the app reconnected) since this was called. */
+  private watchMove() {
+    const { api, pages, searching, tab, sheet } = this;
+    return () => this.api !== api || this.pages !== pages || this.searching !== searching || this.tab !== tab || this.sheet !== sheet;
+  }
+
+  private uncover() { this.sheet = "none"; this.queueBack = false; this.menuOpen = false; this.addOpen = false; }
+
+  /** The player and queue stay open: that's where the radio shows up. */
+  private async startRadio(ref: string) {
+    const api = this.api, id = this.store?.selectedGroupId;
+    if (!api) return;
+    if (!id || !this.store?.state?.groups[id]) return this.say("Choose a speaker first");
+    const moved = this.watchMove();
+    try {
+      await api.radio(id, ref);
+      this.say("Starting radio");
+    } catch (e) {
+      if (!needsRelink(e) || moved()) return this.say("Couldn't start the radio. Try again.");
+      this.uncover();
+      this.relink();
+    }
+  }
+
   /** Open a song's album or artist over whatever is showing. As with openArtist, nothing opens if the user has moved on. */
-  private async viewLinks(ref: string, to: ViewLinks["to"]) {
+  private async viewLinks(ref: string, to: Exclude<ViewLinks["to"], "radio">) {
     const api = this.api;
     if (!api) return;
-    const { pages, searching, tab, sheet } = this;
-    const moved = () => this.api !== api || this.pages !== pages || this.searching !== searching || this.tab !== tab || this.sheet !== sheet;
-    const uncover = () => { this.sheet = "none"; this.queueBack = false; this.menuOpen = false; this.addOpen = false; };
+    const { pages } = this;
+    const moved = this.watchMove();
     let item: MusicItem | null;
     try {
       item = (await api.links(ref))[to];
     } catch (e) {
       if (moved()) return;
       if (!needsRelink(e)) return this.say("Couldn't load this. Try again.");
-      uncover();
+      this.uncover();
       this.relink();
       return;
     }
     if (moved()) return;
     if (!item) return this.say("Spotify doesn't name that for this song");
-    uncover();
+    this.uncover();
     this.push({ kind: to === "artist" ? "artist" : "music", item }, pages);
   }
 
@@ -483,7 +510,7 @@ export class AppRoot extends LitElement {
   }
 
   private viewChoices(item: MediaItem | MusicItem): MenuChoice[] {
-    return this.links && spotifyTrackRef(item) ? ["album", "artist"] : [];
+    return this.links && spotifyTrackRef(item) ? ["album", "artist", "radio"] : [];
   }
 
   private onSide = (e: Event) => {
@@ -534,9 +561,9 @@ export class AppRoot extends LitElement {
     if (!m) return;
     if (c === "playlist") { this.adding = m.source; this.addOpen = true; return; }
     const item = m.item;
-    if (c === "album" || c === "artist") {
+    if (c === "album" || c === "artist" || c === "radio") {
       const ref = item && spotifyTrackRef(item);
-      if (ref) void this.viewLinks(ref, c);
+      if (ref) this.songAction(ref, c);
       return;
     }
     if (c === "save") {

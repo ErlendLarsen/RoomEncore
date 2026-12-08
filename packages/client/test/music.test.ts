@@ -34,6 +34,14 @@ describe("music API", () => {
     expect(f.calls[0]!.url).toBe("http://h/api/v1/music/spotify/discover");
   });
 
+  it("starts a radio on a group", async () => {
+    const f = fakeFetch([{ status: 202, body: { accepted: true } }]);
+    await new ApiClient("http://h", "t", f.fn).radio("G 1", "spotify:track:spotify:track:T");
+    expect(f.calls[0]!.url).toBe("http://h/api/v1/groups/G%201/radio");
+    expect(f.calls[0]!.init.method).toBe("POST");
+    expect(JSON.parse(String(f.calls[0]!.init.body))).toEqual({ ref: "spotify:track:spotify:track:T" });
+  });
+
   it("plays a ref with context and start", async () => {
     const f = fakeFetch([{ status: 202, body: { accepted: true } }]);
     await new ApiClient("http://h", "t", f.fn)

@@ -238,6 +238,10 @@ export class ApiClient {
     const c = cursor ? `?cursor=${enc(cursor)}` : "";
     return this.req<MusicPage>("GET", `/music/${enc(provider)}/library/${enc(kind)}${c}`);
   }
+  /** Queue a song and similar ones. */
+  radio(groupId: string, ref: string) {
+    return this.req<{ accepted: boolean }>("POST", `/groups/${enc(groupId)}/radio`, { ref });
+  }
   playRef(groupId: string, ref: string, mode: EnqueueMode = "play_now", context?: string,
           start?: number) {
     const body: Record<string, unknown> = { ref, mode };

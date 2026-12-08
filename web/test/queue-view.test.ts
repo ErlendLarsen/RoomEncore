@@ -108,12 +108,23 @@ describe("re-queue View album and View artist", () => {
     expect(el.shadowRoot!.querySelector(".menu")).toBeNull();
   });
 
+  it("Start Radio fires with the row's song", async () => {
+    const { el, row } = await menuFor(true, spotify);
+    let detail: unknown;
+    el.addEventListener("view-links", (e) => { detail = (e as CustomEvent).detail; });
+    row("Start Radio")!.click();
+    await el.updateComplete;
+    expect(detail).toEqual({ ref: "spotify:track:spotify:track:abc", to: "radio" });
+    expect(el.shadowRoot!.querySelector(".menu")).toBeNull();
+  });
+
   it("shows neither without links, or on another service's row", async () => {
     for (const [links, uri] of [[false, spotify], [true, "x-sonos-http:song.mp4?sid=204"]] as const) {
       const { row } = await menuFor(links, uri);
       expect(row("Remove")).toBeDefined();
       expect(row("View album")).toBeUndefined();
       expect(row("View artist")).toBeUndefined();
+      expect(row("Start Radio")).toBeUndefined();
     }
   });
 });
