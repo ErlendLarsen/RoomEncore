@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.16.1
+
+Update the integration too, then reload the browser.
+
+**Fixed:**
+
+- The media card loads again after the connection to the server drops and comes back.
+- The accounts sheet explains how to switch Spotify to your own developer app, and which address to paste when signing in.
+- The server still starts if play history can't be recorded.
+
 ## 0.16.0
 
 Update the integration in HACS too, then reload the browser.
