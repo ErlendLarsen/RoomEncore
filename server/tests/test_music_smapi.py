@@ -306,3 +306,52 @@ async def test_browse_needs_a_link(make):
     svc, _ = make()
     with pytest.raises(NeedsLink):
         await svc.browse("root", 0, 10)
+
+
+class Extended(StandIn):
+    result = None
+
+    def get_extended_metadata(self, item_id):
+        self.calls.append(("extended", item_id))
+        return Extended.result
+
+
+async def test_track_info_reads_extended_metadata(tmp_path):
+    StandIn.instances = []
+    tokens = TokenFile(tmp_path / "t.json")
+    tokens.save_token_pair(9, "hh", ("t", "k"))
+    svc = SmapiService("Spotify", lambda: object(), tokens, factory=Extended)
+    Extended.result = {"mediaMetadata": {"trackMetadata": {
+        "artistId": "spotify:artist:AR", "artist": "Adele", "albumId": "spotify:album:AL",
+        "album": "25", "albumArtURI": "http://art/1.jpg"}}}
+    assert await svc.track_info("spotify:track:1") == {
+        "artist_id": "spotify:artist:AR", "artist": "Adele", "album_id": "spotify:album:AL",
+        "album": "25", "album_art_uri": "http://art/1.jpg"}
+    assert StandIn.instances[0].calls == [("extended", "spotify:track:1")]
+    Extended.result = None
+    assert await svc.track_info("spotify:track:1") == dict.fromkeys(
+        ("artist_id", "artist", "album_id", "album", "album_art_uri"))
+
+
+async def test_track_info_needs_a_link(make):
+    svc, _ = make()
+    with pytest.raises(NeedsLink):
+        await svc.track_info("spotify:track:1")
+
+
+async def test_artist_search_does_not_make_artists_browse_items(make):
+    svc, tokens = make()
+    tokens.save_token_pair(9, "hh", ("t", "k"))
+    artist = get_class("MediaCollectionArtist").from_music_service(Svc(), {
+        "id": "spotify:artist:AR", "itemType": "artist", "title": "Adele",
+        "albumArtURI": "http://art/a.jpg"})
+    StandIn.metadata = [artist]
+    try:
+        assert await svc.browse("root", 0, 10) == ([], 1)
+        assert await svc.containers("root") == [("spotify:artist:AR", "Adele")]
+        StandIn.instances[0].search = lambda category, *a: [artist] if category == "artists" else []
+        [found] = await svc.search("adele", ["artist"], 10)
+    finally:
+        StandIn.metadata = None
+    assert (found.id, found.kind, found.art_url) == (
+        "spotify:artist:AR", "artist", "http://art/a.jpg")
