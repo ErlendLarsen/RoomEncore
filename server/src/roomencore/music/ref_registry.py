@@ -32,11 +32,18 @@ class Registry:
         return provider
 
     def for_ref(self, ref: str) -> Provider:
-        return self.get(parse_ref(ref)[0])
+        """Apple answers for its refs even signed out: its catalogue needs no account."""
+        id_ = parse_ref(ref)[0]
+        found = self._providers.get(id_)
+        if getattr(found, "works_signed_out", False):
+            return found
+        return self.get(id_)
 
     def require(self, ref_or_id: str, cap: Capability) -> Provider:
         provider = self.for_ref(ref_or_id) if ":" in ref_or_id else self.get(ref_or_id)
         if cap not in provider.capabilities:
+            if provider.status() == "not_connected":
+                raise ProviderNotConnected(f"{provider.id} is not connected")
             raise NotSupported(f"{provider.name} does not support {cap.value}")
         return provider
 

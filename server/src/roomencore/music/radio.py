@@ -1,4 +1,4 @@
-"""Start Radio: queue a song and similar ones on a group."""
+"""Start Radio: queue a song and similar ones on a group, or play the song's station."""
 from __future__ import annotations
 
 import asyncio
@@ -8,7 +8,7 @@ from weakref import WeakKeyDictionary
 from roomencore.errors import NotFound, NotSupported
 from roomencore.model import Group
 from roomencore.music.model import parse_ref
-from roomencore.music.play import Run
+from roomencore.music.play import Run, play_ref
 from roomencore.music.ref_registry import Registry
 from roomencore.sonos.backend import SonosBackend
 from roomencore.state import StateStore
@@ -21,11 +21,14 @@ async def radio_ref(backend: SonosBackend, store: StateStore, registry: Registry
                     group_id: str, ref: str) -> Run:
     """Look everything up now (so failures leave the speaker alone), return the speaker work.
 
-    If the song is what the queue is playing, it keeps playing and the radio takes the place
-    of what comes after it. Otherwise the queue is replaced and played from the top."""
+    A provider that answers with a station (Apple Music) has it played, queue untouched.
+    Otherwise, if the song is what the queue is playing, it keeps playing and the radio takes
+    the place of what comes after it. Else the queue is replaced and played from the top."""
     parse_ref(ref)
     provider = registry.for_ref(ref)
-    songs = await provider.radio(ref)  # the seed first
+    songs = await provider.radio(ref)  # the seed first, or one station
+    if len(songs) == 1 and songs[0].kind == "station":
+        return await play_ref(backend, store, registry, group_id, songs[0].ref, "play_now")
     if len(songs) < 2:
         raise NotSupported("this song has no radio")
     targets = await provider.sonos_targets([song.ref for song in songs])

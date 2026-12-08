@@ -28,6 +28,8 @@ If the token expires, the sheet shows "needs reconnecting" and a **Reconnect** b
 
 A phone-friendly sign-in is planned (roadmap item 8a.4), so you will not need the browser tools.
 
+Without signing in, an Apple Music song still has **View album**, **View artist** and **Start Radio** ([web app guide](web-app.md#view-album-and-view-artist)). Playing from those pages uses the Apple Music link in the Sonos app; without that link songs and albums play through share links and Start Radio does not work.
+
 If a connected account shows "Save one Apple Music favourite in the Sonos app", do that (shown for any connected account whose service is not yet linked in the Sonos app) so speakers can play from your account; until then it plays through share links.
 
 ## Other Sonos-linked services
@@ -44,7 +46,7 @@ Which services are searched is set by `ROOMENCORE_SMAPI_SERVICES`, see [Settings
 
 ## Settings that matter
 
-- `ROOMENCORE_COUNTRY` (add-on option `country`) picks the Apple Music storefront, a two-letter code. When it is unset the server asks Home Assistant for its country, then uses `us`.
+- `ROOMENCORE_COUNTRY` (add-on option `country`) picks the Apple Music storefront, a two-letter code. When it is unset the server asks Home Assistant for its country, then uses `us`. For album and artist pages a signed-in account's own storefront comes first, then the country set in RoomEncore's settings, then this.
 - `ROOMENCORE_SMAPI_SERVICES` is a comma list of linked services to search (default `Spotify`). "Apple Music" is skipped there because that service does not work this way; use the Apple Music account above.
 - Apple Music catalogue search is cached for 10 minutes, because Apple allows about 20 requests a minute per IP.
 

@@ -6,7 +6,7 @@ export type PlayerMenuId = "crossfade" | "sleep" | "eq" | "playlist" | "album" |
 export interface PlayerMenuItem { id: PlayerMenuId; label: string; value?: string; checked?: boolean }
 
 /** Rows of the player's "…" menu. Only what the API can serve now; the rest is hidden, not greyed out.
- *  `songRef`: the Spotify song the menu was opened on, or null when it gets no song rows. */
+ *  `songRef`: the song the menu was opened on, or null when it gets no song rows. */
 export function playerMenuItems(group: Group | null, speakers: Speaker[], nowSec: number, songRef: string | null = null): PlayerMenuItem[] {
   if (!group) return [];
   const left = sleepLeftMin(group, nowSec);

@@ -358,6 +358,16 @@ describe("<re-app> artist page", () => {
     }
   });
 
+  it("opens an Apple catalog artist as the artist page, a library artist as the detail page", async () => {
+    const { el, api } = await mountWith([]);
+    api.providers.mockResolvedValue([{ id: "apple", capabilities: ["links"] }]);
+    await openFrom(el, "main", { ...artist, ref: "apple:artist:r.AbC", provider: "apple" });
+    expect($(el, "re-artist")).toBeNull();
+    expect($(el, "re-music-detail")).not.toBeNull();
+    await openFrom(el, "main", { ...artist, ref: "apple:artist:1", provider: "apple" });
+    expect($(el, "re-artist")).not.toBeNull();
+  });
+
   it("Back from a release returns to the same artist page", async () => {
     const { el, api } = await mountWith(["links"]);
     await openFrom(el, "main", artist);
@@ -544,9 +554,33 @@ describe("<re-app> View album and View artist", () => {
   const toast = (el: AppRoot) => $(el, "re-toast")!.message as string;
   const flags = (el: AppRoot) => [$(el, "re-now-playing")!.links, $(el, "re-queue")!.links];
 
-  it("hands the player and queue the Spotify links capability", async () => {
-    expect(flags((await mountWith()).el)).toEqual([true, true]);
-    expect(flags((await mountWith(["search"])).el)).toEqual([false, false]);
+  it("hands the player and queue the providers that have links", async () => {
+    expect(flags((await mountWith()).el)).toEqual([["spotify"], ["spotify"]]);
+    expect(flags((await mountWith(["search"])).el)).toEqual([[], []]);
+  });
+
+  it("keeps the same links array between renders", async () => {
+    const { el } = await mountWith();
+    const [before] = flags(el);
+    el.requestUpdate();
+    await settle(el);
+    expect(flags(el)[0]).toBe(before);
+  });
+
+  it("offers an Apple song the three items only when apple has links, even signed out", async () => {
+    const row = { ...favourite, service: "Apple Music", uri: "x-sonos-http:song%3a123.mp4?sid=204&sn=2" };
+    const { el, api } = await mountWith();
+    expect(await more(el, row)).not.toContain("album");
+    const on = await mount();
+    api.providers.mockResolvedValue([{ id: "apple", status: "not_connected", capabilities: ["links"] }] as never);
+    on.attach(await storeWith(household()) as never, null, api as never);
+    await settle(on);
+    expect(await more(on, row)).toEqual(["play_now", "next", "end", "playlist", "album", "artist", "radio"]);
+    expect(await more(on, song)).not.toContain("album"); // Spotify isn't linked
+    api.links.mockResolvedValueOnce({ album: null, artist: null });
+    on.dispatchEvent(new CustomEvent("view-links", { detail: { ref: "apple:track:123", to: "album" } }));
+    await settle(on);
+    expect(toast(on)).toBe("Apple Music doesn't name that for this song");
   });
 
   it("asks again when the music accounts change", async () => {
@@ -559,7 +593,7 @@ describe("<re-app> View album and View artist", () => {
     capabilities = ["links"];
     store.fire({ type: "music_accounts_changed" } as StoreEvent);
     await settle(el);
-    expect($(el, "re-now-playing")!.links).toBe(true);
+    expect($(el, "re-now-playing")!.links).toEqual(["spotify"]);
   });
 
   it("the item menu offers all three for a search row and a legacy favourite, only with links", async () => {
@@ -708,7 +742,7 @@ describe("<re-app> View album and View artist", () => {
     await view(el, "main", "artist");
     expect($(el, "re-accounts")!.open).toBe(true);
     expect($(el, ".push")).toBeNull();
-    expect(flags(el)).toEqual([false, false]);
+    expect(flags(el)).toEqual([[], []]);
   });
 
   it("opens the accounts sheet when the pushed artist page needs a relink", async () => {
@@ -750,9 +784,9 @@ describe("<re-app> View album and View artist", () => {
     providers.mockRejectedValueOnce(new Error("down"));
     el.attach(fakeStore() as never, null, { providers } as never);
     await settle(el);
-    expect(flags(el)).toEqual([false, false]);
+    expect(flags(el)).toEqual([[], []]);
     expect(await more(el, song)).toContain("artist");
-    expect(flags(el)).toEqual([true, true]);
+    expect(flags(el)).toEqual([["spotify"], ["spotify"]]);
   });
 
   it("asks for the providers again on reconnect", async () => {
@@ -768,7 +802,7 @@ describe("<re-app> View album and View artist", () => {
     store.status = "open"; store.fire({ type: "change" });
     await settle(el);
     expect(providers).toHaveBeenCalledTimes(2);
-    expect(flags(el)).toEqual([true, true]);
+    expect(flags(el)).toEqual([["spotify"], ["spotify"]]);
   });
 
   it("opens nothing when the user has moved on before the answer", async () => {

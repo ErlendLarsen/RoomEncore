@@ -39,7 +39,7 @@ describe("playerMenuItems", () => {
     expect(ids(group({ queue_position: null }), speakers(), 0)).not.toContain("playlist");
   });
 
-  it("View album and View artist show only with a Spotify track ref (the caller passes none without links)", () => {
+  it("View album and View artist show only with a song ref (the caller passes none without links)", () => {
     expect(ids(group(), speakers(), 0, "spotify:track:spotify:track:abc").slice(-3)).toEqual(["album", "artist", "radio"]);
     expect(playerMenuItems(group(), speakers(), 0, "spotify:track:spotify:track:abc").slice(-3).map((i) => i.label))
       .toEqual(["View album", "View artist", "Start Radio"]);
@@ -124,7 +124,7 @@ describe("<re-player-menu>", () => {
 describe("<re-now-playing> View album and View artist", () => {
   const spotify = (id: string, title: string) => group({
     track: { ...group().track!, title, uri: `x-sonos-spotify:spotify%3Atrack%3A${id}?sid=9&flags=8232&sn=1` } });
-  async function player(links: boolean, g = spotify("one", "Dreams")) {
+  async function player(links: string[], g = spotify("one", "Dreams")) {
     const el = document.createElement("re-now-playing") as NowPlaying;
     el.group = g; el.speakers = speakers(); el.links = links; el.open = true;
     document.body.append(el);
@@ -137,13 +137,23 @@ describe("<re-now-playing> View album and View artist", () => {
     return { el, menu, row };
   }
 
-  it("has no rows without links, or for a song that isn't Spotify's", async () => {
-    expect((await player(false)).row("album")).toBeNull();
-    expect((await player(true, group())).row("artist")).toBeNull();
+  it("has no rows without links, or for a song of no known service", async () => {
+    expect((await player([])).row("album")).toBeNull();
+    expect((await player(["spotify"], group())).row("artist")).toBeNull();
+  });
+
+  it("offers an Apple song the rows only when apple has links", async () => {
+    const apple = group({ track: { ...group().track!, uri: "x-sonos-http:song%3a123.mp4?sid=204&sn=2" } });
+    expect((await player(["spotify"], apple)).row("album")).toBeNull();
+    const { el, row } = await player(["apple"], apple);
+    const on = vi.fn();
+    el.addEventListener("view-links", (e) => on((e as CustomEvent).detail));
+    row("album")!.click();
+    expect(on).toHaveBeenCalledWith({ ref: "apple:track:123", to: "album" });
   });
 
   it("asks for the song the menu was opened on, even after the track changes", async () => {
-    const { el, menu, row } = await player(true);
+    const { el, menu, row } = await player(["spotify"]);
     const on = vi.fn();
     el.addEventListener("view-links", (e) => on((e as CustomEvent).detail));
     el.group = spotify("two", "Landslide");

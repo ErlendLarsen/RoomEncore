@@ -1,5 +1,7 @@
 """amp-api.music.apple.com with the web player's developer token and the user's token.
 
+An empty user token makes an anonymous client, which can only read the catalogue.
+
 Error messages never include either token.
 """
 from __future__ import annotations
@@ -53,7 +55,7 @@ class AppleClient:
         if status == 401:
             dev = await self._dev.refresh()
             status, data = await self._send(method, path, params, body, dev)
-            if status in (401, 403):
+            if status in (401, 403) and self._user:
                 raise ProviderAuthExpired("Apple Music sign-in expired; reconnect")
         if status == 404:
             raise NotFound(f"Apple Music has no {path}")
@@ -63,8 +65,9 @@ class AppleClient:
 
     async def _send(self, method: str, path: str, params: dict | None, body: Any,
                     dev: str) -> tuple[int, dict]:
-        headers = {"Authorization": f"Bearer {dev}", "Music-User-Token": self._user,
-                   "Origin": WEB, "Referer": WEB + "/"}
+        headers = {"Authorization": f"Bearer {dev}", "Origin": WEB, "Referer": WEB + "/"}
+        if self._user:
+            headers["Music-User-Token"] = self._user
         timeout = aiohttp.ClientTimeout(total=10)
         try:
             async with aiohttp.ClientSession(timeout=timeout) as s:

@@ -27,16 +27,21 @@ class Section:
         return {"kind": self.kind, "provider": self.provider}
 
 
+def _capabilities(p: Provider) -> set[Capability]:
+    """What the provider's sections need, which a signed-out provider may not report."""
+    return getattr(p, "layout_capabilities", p.capabilities)
+
+
 def library_kind(p: Provider, kind: str) -> str | None:
     """The provider's library kind behind a playlists/favourites section, else None."""
-    if Capability.LIBRARY not in p.capabilities:
+    if Capability.LIBRARY not in _capabilities(p):
         return None
     return next((k for k in LIBRARY_KINDS.get(kind, ()) if k in p.library_kinds), None)
 
 
 def offers(p: Provider, kind: str) -> bool:
     if kind in HOME_KINDS:
-        return HOME_KINDS[kind] in p.capabilities
+        return HOME_KINDS[kind] in _capabilities(p)
     return library_kind(p, kind) is not None
 
 

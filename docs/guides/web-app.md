@@ -157,9 +157,9 @@ Tap the **…** button in the player's header (next to Queue) to open a menu. It
 | Sleep timer | Off, or "23 min left" | Opens the picker (Off, 15, 30, 45, 60, 90 min) ([API](../api.md#post-apiv1groupsgroup_idsleep-timer)). |
 | EQ | | Opens the EQ sheet: bass, treble and loudness per speaker, plus sub and surround levels where a speaker has them, and a **Reset** button for each ([API](../api.md#post-apiv1speakersspeaker_ideq)). Only shown when a speaker in the group supports EQ. |
 | Add to playlist | | Adds the current track to a playlist. Only shown for music playing from the queue, not for radio or TV. |
-| View album | | Opens the song's album. Spotify songs only, see [View album and View artist](#view-album-and-view-artist). |
-| View artist | | Opens the song's [artist page](#artist-page). Spotify songs only. |
-| Start Radio | | Queues the song and similar ones, see [Start Radio](#start-radio). Spotify songs only. |
+| View album | | Opens the song's album. Spotify and Apple Music songs only, see [View album and View artist](#view-album-and-view-artist). |
+| View artist | | Opens the song's [artist page](#artist-page). Spotify and Apple Music songs only. |
+| Start Radio | | Plays the song and similar ones, see [Start Radio](#start-radio). Spotify and Apple Music songs only. |
 
 If the track changes while the menu is open, its heading, View album, View artist and Start Radio stay with the song you opened it on.
 
@@ -167,24 +167,29 @@ Rows that do not apply are not shown, rather than greyed out. The rows show the 
 
 ## View album and View artist
 
-A Spotify song's menu offers **View album** and **View artist**: the player's **…**, a queue row's **…**, and the **…** on a song in Search, the Library, an album, a playlist or a Sonos favourite. The page opens on top of what you were doing (the player or queue closes), and Back returns to the page underneath.
+A Spotify or Apple Music song's menu offers **View album** and **View artist**: the player's **…**, a queue row's **…**, and the **…** on a song in Search, the Library, an album, a playlist or a Sonos favourite. The page opens on top of what you were doing (the player or queue closes), and Back returns to the page underneath.
 
 Needed:
 
-- Spotify linked in the Sonos app and shown as connected. The developer app alone is not enough.
-- A Spotify song: radio, TV and other services never get the rows.
+- For Spotify songs: Spotify linked in the Sonos app and shown as connected. The developer app alone is not enough.
+- For Apple Music songs: nothing, no sign-in needed. Without sign-in you can open the album and artist pages and play from them, but not save or add to a playlist. Songs that exist only in your library get no rows. [Accounts](accounts.md#apple-music) has what playing needs.
+- Radio, TV and other services never get the rows.
 
 The web app and the full Home Assistant panel have them; the dashboard cards do not.
 
 | Message | Why |
 |---|---|
-| "Spotify doesn't name that for this song" | Spotify gave no album, or no artist, for this song. |
+| "Spotify doesn't name that for this song" (or "Apple Music …") | The service gave no album, or no artist, for this song. |
 | "Couldn't load this. Try again." | The lookup failed ([API](../api.md#get-apiv1musicitemsreflinks)). |
-| The Music accounts sheet opens | The Spotify link has expired or is gone; relink it. |
+| The Music accounts sheet opens | The Spotify link or the Apple Music sign-in has expired or is gone; renew it. |
 
 ## Start Radio
 
-**Start Radio** is in the same menus as View album and View artist, with the same needs. It fills the speaker's queue with the song and about 49 similar ones ([API](../api.md#post-apiv1groupsgroup_idradio)), and turns shuffle off (and repeat one, if it was on). A second tap while the first is still being looked up does nothing.
+**Start Radio** is in the same menus as View album and View artist, with the same needs.
+
+For an Apple Music song it plays Apple's station for the song at once. The station is endless and has no visible queue; it replaces what is playing, and your queue is left as it is. Apple Music must be linked in the Sonos app; if it is and you still get "There's no radio for this song", save one Apple Music song as a Sonos favourite.
+
+For a Spotify song it fills the speaker's queue with the song and about 49 similar ones ([API](../api.md#post-apiv1groupsgroup_idradio)), and turns shuffle off (and repeat one, if it was on). A second tap while the first is still being looked up does nothing, for either service.
 
 - If that song is playing (or paused) from the queue, it carries on and the radio replaces the songs after it.
 - Otherwise the queue is replaced: the song starts at once and the radio is added after it.
@@ -195,9 +200,9 @@ The player or queue you started it from stays open.
 |---|---|
 | "Starting radio" | The radio was found; the speaker is filling its queue. |
 | "Choose a speaker first" | No speaker is selected. |
-| "There's no radio for this song" | Spotify has no similar songs for it. Nothing was changed. |
+| "There's no radio for this song" | The service has none for it, or (Apple Music) it isn't linked in the Sonos app. Nothing was changed. |
 | "Couldn't start the radio. Try again." | The lookup failed. Nothing was changed. |
-| The Music accounts sheet opens | The Spotify link has expired or is gone; relink it. |
+| The Music accounts sheet opens | The Spotify link (or the Apple Music sign-in) has expired or is gone; renew it. |
 
 ## Search
 
@@ -205,7 +210,9 @@ The search button opens Search as a full page. Back returns to the page you were
 
 ### Artist page
 
-Opening a Spotify artist shows its picture and name, top songs, then its releases: **Singles** and **Albums**, or one list called **Albums and singles** when Spotify's developer app isn't connected ([API](../api.md)). Tap a song to play it, or a release to open it; Back steps through the pages you opened, one at a time. If the Spotify link has expired or is gone, the Music accounts sheet opens (the dashboard card says "Open RoomEncore to do that"); relink, then **Try again**. The `roomencore-search` dashboard card does the same. This needs Spotify linked through Sonos; without that link, and for other services, an artist opens as a plain list.
+Opening a Spotify artist shows its picture and name, top songs, then its releases: **Singles** and **Albums**, or one list called **Albums and singles** when Spotify's developer app isn't connected ([API](../api.md)). Tap a song to play it, or a release to open it; Back steps through the pages you opened, one at a time. If the Spotify link has expired or is gone, the Music accounts sheet opens (the dashboard card says "Open RoomEncore to do that"); relink, then **Try again**. The `roomencore-search` dashboard card does the same. This needs Spotify linked through Sonos; without that link, and for other services except Apple Music, an artist opens as a plain list.
+
+An Apple Music artist shows its picture and name, up to 10 top songs, then **Singles** and **Albums** (up to 100 of each), signed in or not. An artist that exists only in your library opens as a plain list.
 ## Background
 
 Open **Settings** (the gear) › **Appearance** › **Background** to choose what sits behind the app.

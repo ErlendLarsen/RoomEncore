@@ -10,6 +10,7 @@ from roomencore.audio_format import TV_URI_PREFIX
 from roomencore.config import Settings
 from roomencore.errors import NeedsLink, NotSupported, ProviderAuthExpired, SpeakerError
 from roomencore.model import Track
+from roomencore.music.model import Item
 from roomencore.music.providers.base import ProviderBase
 from roomencore.music.providers.fake import FakeProvider
 from roomencore.music.providers.smapi_provider import SmapiProvider
@@ -358,3 +359,32 @@ def test_row_with_the_seed_but_another_source_replaces(tmp_path, fake, music, pl
         load(api, fake, [sonos_uri(1), "after"], 0, current=playing)
         assert start(api, SEED_REF).status_code == 202
         assert len(queue(fake)) == 2 and sonos_uri(1) not in queue(fake)
+
+
+# --- a station radio (Apple Music) ---
+class StationRadio(FakeProvider):
+    async def radio(self, ref):
+        return [Item(ref="fake:station:s1", kind="station", title="Station", provider="fake")]
+
+
+@pytest.mark.parametrize("uris,position", [(["x-fake:t2", "old"], 0), (["old"], 0), ([], None)])
+async def test_a_station_plays_now_and_leaves_the_queue_alone(fake, uris, position):
+    store, registry = StateStore(), Registry()
+    registry.add(StationRadio("fake"))
+    await fake.start(store)
+    fake.external_queue_edit(G, [Track(u, None, None, None, 180, u, None) for u in uris])
+    fake._group(G).queue_position = position
+    fake._group(G).shuffle = True
+    asked = []
+
+    def spy(name):
+        async def call(*args):
+            asked.append((name, *args))
+        return call
+
+    for name in ("enqueue", "queue_clear", "queue_extend", "queue_play", "queue_remove_range",
+                 "set_play_mode"):
+        setattr(fake, name, spy(name))
+    await (await radio_ref(fake, store, registry, G, SEED))()
+    assert asked == [("enqueue", G, "x-fake:s1", "<DIDL/>", "play_now")]
+    assert queue(fake) == uris and fake._group(G).shuffle is True

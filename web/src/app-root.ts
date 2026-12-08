@@ -42,7 +42,7 @@ import "./party/guest-page";
 import type { AutomationsView } from "./views/automations-view";
 import type { SettingsPanel } from "./views/settings-panel";
 import { musicChoices, type MenuChoice } from "./views/item-menu";
-import { spotifyTrackRef, type ViewLinks } from "./spotify-ref";
+import { songRef, type ViewLinks } from "./song-ref";
 import type { PlaylistSource } from "./views/playlist-sheet";
 import type { Automation, AutomationDraft, Group, MediaItem, MusicItem, MusicProvider, Scene, Shelf } from "@roomencore/client";
 import { artSrc, setArtToken } from "./art";
@@ -161,8 +161,8 @@ export class AppRoot extends LitElement {
   private stopLayout: (() => void) | null = null;
   /** The wide layout has speaker for the third column (1280px or more). */
   @state() private spare = false;
-  /** The spotify provider has `links`: songs offer View album, View artist and Start Radio. */
-  @state() private links = false;
+  /** Providers with `links`: their songs offer View album, View artist and Start Radio. */
+  @state() private links: string[] = [];
   @state() private queueOpen = false;
   @state() private side: Side = "favourites";
   @state() private favs: MediaItem[] = [];
@@ -312,7 +312,7 @@ export class AppRoot extends LitElement {
     this.applySpeaker();
     void this.loadScenes();
     void this.loadShelves();
-    this.links = false;
+    this.links = [];
     this.loadProviders();
   }
 
@@ -388,7 +388,7 @@ export class AppRoot extends LitElement {
       await api.radio(id, ref);
       this.say("Starting radio");
     } catch (e) {
-      // Only Spotify songs offer Start Radio, so "not supported" means this one has none.
+      // Start Radio shows only for songs of a service with `links`, so "not supported" means this one has none.
       if ((e as { code?: string }).code === "not_supported") return this.say("There's no radio for this song");
       if (!needsRelink(e) || moved()) return this.say("Couldn't start the radio. Try again.");
       this.uncover();
@@ -415,7 +415,7 @@ export class AppRoot extends LitElement {
       return;
     }
     if (moved()) return;
-    if (!item) return this.say("Spotify doesn't name that for this song");
+    if (!item) return this.say(`${ref.startsWith("apple:") ? "Apple Music" : "Spotify"} doesn't name that for this song`);
     this.uncover();
     this.push({ kind: to === "artist" ? "artist" : "music", item }, pages);
   }
@@ -502,7 +502,7 @@ export class AppRoot extends LitElement {
 
   private providersP: Promise<MusicProvider[]> | null = null;
 
-  /** Ask for the provider list again: linking or unlinking changes what Spotify can do. */
+  /** Ask for the provider list again: linking or unlinking changes what a service can do. */
   private loadProviders() {
     this.providersP = null;
     if (this.api) void this.providers(this.api).catch(() => {});
@@ -513,13 +513,13 @@ export class AppRoot extends LitElement {
     if (this.providersP) return this.providersP;
     const asked = this.providersP = (async () => api.providers())();
     asked.then(
-      (ps) => { if (this.providersP === asked) this.links = ps.some((p) => p.id === "spotify" && p.capabilities.includes("links")); },
+      (ps) => { if (this.providersP === asked) this.links = ps.filter((p) => p.capabilities.includes("links")).map((p) => p.id); },
       () => { if (this.providersP === asked) this.providersP = null; });
     return asked;
   }
 
   private viewChoices(item: MediaItem | MusicItem): MenuChoice[] {
-    return this.links && spotifyTrackRef(item) ? ["album", "artist", "radio"] : [];
+    return songRef(item, this.links) ? ["album", "artist", "radio"] : [];
   }
 
   private onSide = (e: Event) => {
@@ -571,7 +571,7 @@ export class AppRoot extends LitElement {
     if (c === "playlist") { this.adding = m.source; this.addOpen = true; return; }
     const item = m.item;
     if (c === "album" || c === "artist" || c === "radio") {
-      const ref = item && spotifyTrackRef(item);
+      const ref = item && songRef(item, this.links);
       if (ref) this.songAction(ref, c);
       return;
     }

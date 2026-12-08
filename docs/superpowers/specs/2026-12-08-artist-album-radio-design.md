@@ -9,7 +9,7 @@ From a song you like, you should be able to go to its album or artist, or keep g
 - Start Radio fills the Sonos queue with the song and about 49 similar ones.
 
 ## Not in this work
-Apple Music (later), TV controls, play-history grouping, HA actions and cards, the party guest page, endless radio.
+TV controls, play-history grouping, HA actions and cards, the party guest page, endless radio.
 
 ## Approaches (picked: A, 2026-12-08)
 - **A. Sonos-linked Spotify, developer app only to split singles from albums.** Has top songs and song radio. Checked live.
@@ -46,3 +46,11 @@ Constraints: tests use fakes only; we never stream; docs (`docs/api.md`, `docs/g
 
 ## Left to the builder
 API shapes, caching, batching the queue writes, and the artist page layout (follow the album page).
+
+## Apple Music (added 2026-12-08)
+The same three menu items for Apple Music songs, with the same rules unless said here.
+- **No sign-in needed.** Lookups use Apple's catalog with the web player's token. Storefront: the signed-in account's, else the country setting, else Home Assistant's country, else `us`. Without sign-in the provider offers only `links`.
+- **Which songs.** Catalog songs only (numeric id). Library-only songs (`i.`) and library artists (`r.`) have no catalog id: no items, plain artist page.
+- **Artist page.** Image, name, top songs (10), Singles, Albums (up to 100 of each).
+- **Start Radio** plays Apple's station for the song at once (endless, no visible queue). It replaces what is playing; the queue is left as it is. Needs Apple Music linked in the Sonos app.
+- Ruled out: filling the queue from Apple's undocumented station next-tracks call (needs a user token, unverified).

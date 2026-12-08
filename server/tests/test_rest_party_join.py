@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 
 from roomencore.app import create_app
 from roomencore.config import Settings
+from roomencore.music.providers.fake import FakeProvider
 from roomencore.party.guest_auth import require_guest
 from roomencore.party.model import Guest
 from roomencore.party.ratelimit import SlidingLimiter
@@ -150,3 +151,19 @@ def test_limiter_full_peeks_without_counting():
     assert limiter.full("a") and limiter.full("a")
     now[0] = 61
     assert not limiter.full("a")
+
+
+def test_requests_stop_when_the_partys_service_is_signed_out(app, anon):
+    class SignedOut(FakeProvider):
+        works_signed_out = True
+
+        def status(self):
+            return "not_connected"
+
+    app.state.registry.set_slot("apple", SignedOut("apple"))
+    party = app.state.party.start("RINCON_A", "apple", approval=True, max_waiting=3,
+                                  max_total=None)
+    token = anon.post(JOIN, json={"code": party.code, "name": "Ann"}).json()["token"]
+    r = anon.post("/api/v1/guest/requests", json={"ref": "apple:track:t1"},
+                  headers={"Authorization": f"Bearer {token}"})
+    assert (r.status_code, r.json()["error"]) == (409, "provider_not_connected")

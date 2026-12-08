@@ -132,13 +132,13 @@ class SpotifySlot(ProviderBase):
 
 
 def real_build(backend: Any, data_dir: Path, registry: Registry, smapi_service: Any,
-               notify: Notify) -> dict[str, Build]:
+               notify: Notify, country: Callable[[], str] = lambda: "us") -> dict[str, Build]:
     sonos_accts = SonosAccounts(backend, data_dir / "sonos-accounts.json")
     devs: dict[int, DevToken] = {}
 
     def apple(acc: AccountStore) -> AppleProvider:
         dev = devs.setdefault(id(acc), DevToken(acc))
-        return AppleProvider(acc, sonos_accts, lambda tok: AppleClient(dev, tok))
+        return AppleProvider(acc, sonos_accts, lambda tok: AppleClient(dev, tok), country)
 
     async def resolve(ref: str) -> PlayTarget:
         return await registry.for_ref(ref).sonos_target(ref)

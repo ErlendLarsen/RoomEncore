@@ -9,7 +9,8 @@ import "./media-row";
 
 /** True for an artist whose service has an artist page (`links`); others open as a plain detail page. */
 export async function hasArtistPage(api: Pick<ApiClient, "providers"> | null, item: MusicItem): Promise<boolean> {
-  if (item.kind !== "artist" || !api) return false;
+  // An Apple library artist (`r.`) has no catalog id, so no artist page.
+  if (item.kind !== "artist" || !api || item.ref.startsWith("apple:artist:r.")) return false;
   try {
     return (await api.providers()).some((p) => p.id === item.provider && p.capabilities.includes("links"));
   } catch { return false; }

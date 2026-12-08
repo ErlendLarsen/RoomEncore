@@ -77,11 +77,11 @@ export class PlaylistSheet extends LitElement {
       if (!r) { this.lists = (await this.api!.playlists!()) ?? []; return; }
       this.music = [];
       this.newIn = r.provider === "sonos" ? "sonos" : r.provider;
-      void this.api!.providers?.().then((ps) => {
-        const p = ps.find((x) => x.id === r.provider);
-        if (p && !p.capabilities.includes("playlist_edit")) this.newIn = "sonos";
-      }).catch(() => {});
-      const providers = r.provider === "sonos" || r.ref.startsWith("sonos:raw:") ? ["sonos"] : [r.provider, "sonos"];
+      const known = await this.api!.providers?.().catch(() => undefined);
+      const p = known?.find((x) => x.id === r.provider);
+      const own = !p || p.capabilities.includes("playlist_edit");
+      if (!own) this.newIn = "sonos";
+      const providers = !own || r.provider === "sonos" || r.ref.startsWith("sonos:raw:") ? ["sonos"] : [r.provider, "sonos"];
       const all = (await Promise.all(providers.map((p) => this.allPlaylists(p)))).flat();
       this.music = all.filter((p) => p.editable).sort((a, b) => a.title.localeCompare(b.title));
     } catch { this.failed = true; }
