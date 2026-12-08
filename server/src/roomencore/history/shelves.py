@@ -11,7 +11,7 @@ from dataclasses import replace
 
 from roomencore.history.store import HistoryStore, Play
 from roomencore.history.suggest import WINDOW_S, Suggestion, suggest
-from roomencore.music.model import Item, Shelf
+from roomencore.music.model import Capability, Item, Shelf
 from roomencore.music.ref_registry import Registry
 from roomencore.settings import location
 
@@ -54,11 +54,19 @@ def local_shelves(history: HistoryStore, settings_store, store, registry: Regist
 
 
 def _openable(item: Item, registry: Registry) -> Item:
-    """An album opens while its service is connected; a Sonos favourite has no track list."""
-    if item.kind != "album" or item.provider == "sonos":
+    """Albums and listable playlists open while their service is connected.
+
+    A Sonos favourite has no track list. Playlists are listable where they are editable: the
+    Sonos link alone has neither.
+    """
+    if item.kind not in ("album", "playlist"):
+        return item
+    if item.provider == "sonos" and (item.kind == "album" or ":fav:" in item.ref):
         return item
     found = registry.peek(item.provider)
     if found is None or found.status() != "connected":
+        return item
+    if item.kind == "playlist" and Capability.PLAYLIST_EDIT not in found.capabilities:
         return item
     return replace(item, browsable=True)
 

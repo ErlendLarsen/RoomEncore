@@ -8,6 +8,7 @@ from roomencore.app import create_app
 from roomencore.config import Settings
 from roomencore.history.store import Play
 from roomencore.model import MediaItem
+from roomencore.music.model import Capability
 from roomencore.music.providers.fake import FakeProvider
 from roomencore.music.providers.sonos_local import SonosLocalProvider
 from roomencore.music.ref_registry import Registry
@@ -92,3 +93,21 @@ def test_recently_played_album_of_a_disconnected_service_stays_tap_to_play(clien
     spotify.status = lambda: "needs_reconnect"
     shelves = client.get("/api/v1/music/home").json()["shelves"]
     assert shelves[0]["items"][0]["browsable"] is False
+
+
+def test_recently_played_playlists_open_only_where_they_can_be_listed(client):
+    history = client.app.state.history
+    history.add(_play("sonos:playlist:SQ:1", "playlist", "sonos"))
+    history.add(_play("sonos:playlist:fav:FV:2/2", "playlist", "sonos"))
+    history.add(_play("spotify:playlist:p1", "playlist", "spotify"))
+
+    def browsable():
+        shelves = client.get("/api/v1/music/home").json()["shelves"]
+        return {i["ref"]: i["browsable"] for s in shelves
+                if s["title"] == "Recently played" for i in s["items"]}
+
+    assert browsable() == {"sonos:playlist:SQ:1": True, "sonos:playlist:fav:FV:2/2": False,
+                           "spotify:playlist:p1": True}
+    spotify = client.app.state.registry.peek("spotify")
+    spotify.capabilities = spotify.capabilities - {Capability.PLAYLIST_EDIT}  # Sonos link only
+    assert browsable()["spotify:playlist:p1"] is False
