@@ -187,7 +187,7 @@ describe("<re-app> scroll lock (standalone)", () => {
     localStorage.setItem(TOKEN_KEY, "t");
     el.attach(fakeStore() as never);
     await el.updateComplete;
-    return el as unknown as Omit<AppRoot, "sheet" | "pushed"> & { sheet: string; pushed: unknown };
+    return el as unknown as Omit<AppRoot, "sheet" | "pages"> & { sheet: string; pages: unknown[] };
   }
 
   it("locks the document while a sheet is open and unlocks on close", async () => {
@@ -201,12 +201,12 @@ describe("<re-app> scroll lock (standalone)", () => {
 
   it("locks while a pushed page is open, and stays locked when a sheet over it closes", async () => {
     const el = await shell();
-    el.pushed = ALBUM; await el.updateComplete;
+    el.pages = [ALBUM]; await el.updateComplete;
     expect(locked()).toBe(true);
     el.sheet = "player"; await el.updateComplete;
     el.sheet = "none"; await el.updateComplete;
     expect(locked()).toBe(true);
-    el.pushed = null; await el.updateComplete;
+    el.pages = []; await el.updateComplete;
     expect(locked()).toBe(false);
   });
 
@@ -636,12 +636,74 @@ describe("<re-app> View album and View artist", () => {
     expect($(el, ".push")).toBeNull();
   });
 
-  it("asks to relink when the link has expired", async () => {
+  it.each(["provider_auth_expired", "provider_not_connected"])("asks to relink on %s, and asks for the providers again", async (code) => {
     const { el, api } = await mountWith();
-    api.links.mockRejectedValueOnce(Object.assign(new Error("expired"), { code: "provider_auth_expired" }));
+    api.links.mockRejectedValueOnce(Object.assign(new Error("x"), { code }));
+    api.providers.mockResolvedValue([]);
     await view(el, "main", "artist");
     expect($(el, "re-accounts")!.open).toBe(true);
     expect($(el, ".push")).toBeNull();
+    expect(flags(el)).toEqual([false, false]);
+  });
+
+  it("opens the accounts sheet when the pushed artist page needs a relink", async () => {
+    const { el, api } = await mountWith();
+    api.artist.mockRejectedValueOnce(Object.assign(new Error("x"), { code: "provider_not_connected" }));
+    await view(el, "main", "artist");
+    await settle(el);
+    expect($(el, "re-accounts")!.open).toBe(true);
+    expect($(el, "re-artist")).not.toBeNull();
+  });
+
+  it("Back walks every page: artist, release, View artist", async () => {
+    const { el } = await mountWith();
+    $(el, "main")!.dispatchEvent(new CustomEvent("open", { detail: artist, bubbles: true, composed: true }));
+    await settle(el);
+    const first = $(el, "re-artist")!;
+    first.dispatchEvent(new CustomEvent("open", { detail: album, bubbles: true, composed: true }));
+    await settle(el);
+    const release = $(el, "re-music-detail")!;
+    await view(el, "re-queue", "artist");
+    const all = () => [...el.shadowRoot!.querySelectorAll(".push")];
+    expect(all()).toHaveLength(3);
+    expect(all().map((p) => p.hasAttribute("inert"))).toEqual([true, true, false]);
+    const back = async () => {
+      all().at(-1)!.firstElementChild!.dispatchEvent(new CustomEvent("back"));
+      await settle(el);
+    };
+    await back();
+    expect($(el, "re-music-detail")).toBe(release);
+    await back();
+    expect($(el, "re-artist")).toBe(first);
+    await back();
+    expect(all()).toHaveLength(0);
+  });
+
+  it("learns the capability from the item menu's fetch after the first one failed", async () => {
+    const el = await mount();
+    const providers = vi.fn(async () => [{ id: "spotify", capabilities: ["links"] }]);
+    providers.mockRejectedValueOnce(new Error("down"));
+    el.attach(fakeStore() as never, null, { providers } as never);
+    await settle(el);
+    expect(flags(el)).toEqual([false, false]);
+    expect(await more(el, song)).toContain("artist");
+    expect(flags(el)).toEqual([true, true]);
+  });
+
+  it("asks for the providers again on reconnect", async () => {
+    const el = await mount();
+    const providers = vi.fn(async () => [{ id: "spotify", capabilities: ["links"] }]);
+    providers.mockRejectedValueOnce(new Error("down"));
+    const store = fakeStore();
+    el.attach(store as never, null, { providers } as never);
+    await settle(el);
+    store.fire({ type: "change" }); // still open: nothing to ask
+    expect(providers).toHaveBeenCalledTimes(1);
+    store.status = "closed"; store.fire({ type: "change" });
+    store.status = "open"; store.fire({ type: "change" });
+    await settle(el);
+    expect(providers).toHaveBeenCalledTimes(2);
+    expect(flags(el)).toEqual([true, true]);
   });
 
   it("opens nothing when the user has moved on before the answer", async () => {

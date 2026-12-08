@@ -173,7 +173,7 @@ The web app and the full Home Assistant panel have them; the dashboard cards do 
 |---|---|
 | "Spotify doesn't name that for this song" | Spotify gave no album, or no artist, for this song. |
 | "Couldn't load this. Try again." | The lookup failed ([API](../api.md#get-apiv1musicitemsreflinks)). |
-| The Music accounts sheet opens | The Spotify link has expired; relink it. |
+| The Music accounts sheet opens | The Spotify link has expired or is gone; relink it. |
 
 ## Search
 
@@ -181,7 +181,7 @@ The search button opens Search as a full page. Back returns to the page you were
 
 ### Artist page
 
-Opening a Spotify artist shows its picture and name, top songs, then its releases: **Singles** and **Albums**, or one list called **Albums and singles** when Spotify's developer app isn't connected ([API](../api.md)). Tap a song to play it, or a release to open it; Back returns to the artist. The `roomencore-search` dashboard card does the same. This needs Spotify linked through Sonos; without that link, and for other services, an artist opens as a plain list.
+Opening a Spotify artist shows its picture and name, top songs, then its releases: **Singles** and **Albums**, or one list called **Albums and singles** when Spotify's developer app isn't connected ([API](../api.md)). Tap a song to play it, or a release to open it; Back steps through the pages you opened, one at a time. If the Spotify link has expired or is gone, the Music accounts sheet opens (the dashboard card says "Open RoomEncore to do that"); relink, then **Try again**. The `roomencore-search` dashboard card does the same. This needs Spotify linked through Sonos; without that link, and for other services, an artist opens as a plain list.
 ## Background
 
 Open **Settings** (the gear) › **Appearance** › **Background** to choose what sits behind the app.

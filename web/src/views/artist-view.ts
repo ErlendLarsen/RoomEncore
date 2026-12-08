@@ -15,8 +15,12 @@ export async function hasArtistPage(api: Pick<ApiClient, "providers"> | null, it
   } catch { return false; }
 }
 
-/** An artist: picture and name, top songs, then releases by section. Fires `back`, `toast`, `open` (a release) and,
- *  from its rows, `more`. */
+/** The codes that mean the service's link is gone: the cure is to link it again. */
+export const needsRelink = (e: unknown) =>
+  ["provider_auth_expired", "provider_not_connected"].includes((e as { code?: string }).code ?? "");
+
+/** An artist: picture and name, top songs, then releases by section. Fires `back`, `toast`, `open` (a release),
+ *  `link-service` (the link needs renewing) and, from its rows, `more`. */
 @customElement("re-artist")
 export class ArtistView extends LitElement {
   static styles = [shared, parts, css`
@@ -51,8 +55,10 @@ export class ArtistView extends LitElement {
     try {
       const page = await this.api.artist(this.item.ref);
       if (id === this.loadId) this.page = page;
-    } catch {
-      if (id === this.loadId) this.failed = true;
+    } catch (e) {
+      if (id !== this.loadId) return;
+      this.failed = true;
+      if (this.isConnected && needsRelink(e)) this.fire("link-service");
     }
   }
 
@@ -90,7 +96,7 @@ export class ArtistView extends LitElement {
     return html`<button class="back" aria-label="Back" @click=${() => this.fire("back")}>${icon("chevronLeft")}Back</button>
       <div class="art cover">${icon("album")}${art
         ? html`<img src=${artSrc(art)} alt="" @error=${(e: Event) => (e.target as HTMLElement).remove()} />` : nothing}</div>
-      <h2>${this.page?.artist.title || this.item.title}</h2>
+      <h2>${this.item.title || this.page?.artist.title}</h2>
       ${this.body()}`;
   }
 }

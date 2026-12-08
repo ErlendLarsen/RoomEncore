@@ -85,6 +85,36 @@ describe("<re-artist>", () => {
     expect(toasts).toEqual(["toast text", "toast text", "toast text"]);
   });
 
+  it.each(["provider_auth_expired", "provider_not_connected"])("asks to relink on %s", async (code) => {
+    const el = document.createElement("re-artist") as ArtistView;
+    el.api = { artist: vi.fn(async () => { throw Object.assign(new Error("x"), { code }); }) };
+    el.item = artist;
+    const asked = listen(el, "link-service");
+    document.body.append(el);
+    await settle(el);
+    expect(asked).toHaveLength(1);
+    expect(el.shadowRoot!.textContent).toContain("Couldn't load this.");
+  });
+
+  it("does not ask to relink for another failure, or after it was closed", async () => {
+    const api = { artist: vi.fn(async () => { throw Object.assign(new Error("x"), { code: "service_error" }); }) };
+    const el = document.createElement("re-artist") as ArtistView;
+    el.api = api; el.item = artist;
+    const asked = listen(el, "link-service");
+    document.body.append(el);
+    await settle(el);
+    api.artist.mockImplementation(async () => { throw Object.assign(new Error("x"), { code: "provider_auth_expired" }); });
+    el.shadowRoot!.querySelector<HTMLElement>(".retry")!.click();
+    el.remove();
+    await settle(el);
+    expect(asked).toEqual([]);
+  });
+
+  it("prefers the tapped item's name over the page's", async () => {
+    const { el } = await open(async () => page({ artist: { ...artist, title: "Someone Else" } }));
+    expect(el.shadowRoot!.querySelector("h2")!.textContent).toBe("Ada");
+  });
+
   it("tapping a release fires open, and Back fires back", async () => {
     const { el } = await open(async () => page());
     const opened = listen(el, "open"), backs = listen(el, "back");

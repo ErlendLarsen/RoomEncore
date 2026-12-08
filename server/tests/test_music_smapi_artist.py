@@ -1,7 +1,7 @@
 """Albums and artists through the Sonos-linked Spotify (SMAPI)."""
 import pytest
 
-from roomencore.errors import NeedsLink, NotSupported, ProviderAuthExpired
+from roomencore.errors import NeedsLink, NotSupported, ProviderAuthExpired, SpeakerError
 from roomencore.model import MediaItem
 from roomencore.music.providers.smapi_provider import SmapiProvider
 
@@ -129,6 +129,30 @@ async def test_artist_name_from_top_song_without_releases(svc):
     svc.pages = {}
     head, _, releases = await provider(svc).artist(ARTIST)
     assert head.title == "Adele" and releases == []
+
+
+async def test_artist_name_is_the_most_common_release_subtitle(svc):
+    guest = media("spotify:album:G", "album", "Duet", "Someone Else")
+    svc.pages = {0: ([guest, *albums(0, 2)], 3)}
+    head, _, _ = await provider(svc).artist(ARTIST)
+    assert head.title == "Adele"
+
+
+@pytest.mark.parametrize("error", [RuntimeError("boom"), SpeakerError("gone")])
+async def test_failing_picture_search_gives_no_image(svc, error):
+    async def search(q, kinds, limit):
+        raise error
+    svc.search = search
+    head, top, releases = await provider(svc).artist(ARTIST)
+    assert head.art_url is None and top and releases
+
+
+async def test_expired_link_in_the_picture_search_still_surfaces(svc):
+    async def search(q, kinds, limit):
+        raise NeedsLink("Spotify")
+    svc.search = search
+    with pytest.raises(ProviderAuthExpired):
+        await provider(svc).artist(ARTIST)
 
 
 async def test_artist_empty(svc):

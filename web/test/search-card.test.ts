@@ -58,6 +58,15 @@ describe("roomencore-search artists", () => {
     expect(q(el, "re-search")).not.toBeNull();
   });
 
+  it("says so when the artist page needs a relink", async () => {
+    const { el } = await mount({
+      "GET /api/v1/music/providers": providers(["search", "links"]),
+      "GET /api/v1/music/artists/fake%3Aartist%3Aar1": { status: 409, body: { error: "provider_not_connected" } },
+    });
+    await open(el, artist);
+    expect(q(el, "re-toast")!.message).toBe("Open RoomEncore to do that");
+  });
+
   it("keeps the old detail page when the service has no artist page", async () => {
     const { el } = await mount({ "GET /api/v1/music/providers": providers(["search"]) });
     await open(el, artist);

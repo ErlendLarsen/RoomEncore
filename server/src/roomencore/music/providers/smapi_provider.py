@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import logging
 import re
+from collections import Counter
 from dataclasses import replace
 from typing import Any
 from urllib.parse import unquote
@@ -212,8 +213,10 @@ class SmapiProvider(ProviderBase):
             self.service.browse(f"spotify:artistTopTracks:{bare}", 0, TOP_SONGS))
         top = [i for i in map(self._item, found) if i]
         releases = await self._releases(bare)
-        # SMAPI has no artist lookup: a release's subtitle is the name, else a top song's.
-        name = next((r.subtitle for r in releases if r.subtitle), None) or next(
+        # SMAPI has no artist lookup: the name is the releases' usual subtitle, else a top
+        # song's. The usual one, as a release can be led by another artist.
+        names = Counter(r.subtitle for r in releases if r.subtitle).most_common(1)
+        name = names[0][0] if names else next(
             (t.subtitle.split(" - ")[0] for t in top if t.subtitle), "")
         art = await self._artist_art(name, bare) if name else None
         self._expired = False
@@ -235,7 +238,13 @@ class SmapiProvider(ProviderBase):
 
     async def _artist_art(self, name: str, bare: str) -> str | None:
         """Only the search hit with this artist's id: never another artist's picture."""
-        hits = await self._guard(self.service.search(name, ["artist"], 10))
+        try:
+            hits = await self._guard(self.service.search(name, ["artist"], 10))
+        except ProviderAuthExpired:
+            raise
+        except Exception:  # noqa: BLE001 - a missing picture must not sink the artist page
+            log.warning("no artist picture for %s", self.id, exc_info=True)
+            return None
         return next((m.art_url for m in hits if m.id == f"spotify:artist:{bare}"), None)
 
     async def _containers(self) -> dict[str, str]:

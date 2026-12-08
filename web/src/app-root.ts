@@ -23,7 +23,7 @@ import "./views/system-view";
 import "./views/install-hint";
 import "./views/album-view";
 import "./views/music-detail-view";
-import { hasArtistPage } from "./views/artist-view";
+import { hasArtistPage, needsRelink } from "./views/artist-view";
 import { repeat } from "lit/directives/repeat.js";
 import "./views/library-view";
 import "./views/playlist-view";
@@ -184,10 +184,9 @@ export class AppRoot extends LitElement {
   @state() private searching = false;
   @state() private libraryRev = 0;
   @state() private toast = { text: "", seq: 0 };
-  /** A detail view pushed over the current tab. The tab underneath stays mounted, so Back finds its scroll position. */
-  @state() private pushed: Pushed | null = null;
-  /** The artist page under a release opened from it; Back returns there. Only shown while `pushed` is. */
-  @state() private under: Pushed | null = null;
+  /** Detail views pushed over the current tab, the shown one last; Back drops it. All stay mounted, as does the tab
+   *  underneath, so Back finds each as it was. Replaced, never mutated. */
+  @state() private pages: Pushed[] = [];
   /** The ⋯ menu and the playlist sheet float above everything, pushed layers and other sheets included. Their content stays
    *  while they animate out, so only the `Open` flags flip on close. */
   @state() private menu: { heading: string; choices: MenuChoice[]; item?: MediaItem | MusicItem; source: PlaylistSource } | null = null;
@@ -273,9 +272,12 @@ export class AppRoot extends LitElement {
     this.api = api;
     this.paired = true;
     this.refused = false;
+    let status = store.status;
     this.unsubscribe = store.subscribe((e) => {
       if (e.type === "auth_required") return this.unpair();
       if (e.type === "change") {
+        if (store.status === "open" && status !== "open") this.loadProviders(); // a missed or failed answer
+        status = store.status;
         this.onStatus();
         this.applySpeaker();
         const g = this.queue && store.state?.groups[this.queue.groupId];
@@ -295,7 +297,7 @@ export class AppRoot extends LitElement {
       }
       if (e.type === "automation_ran" && !e.ok) this.say(`${e.name}: ${e.error ?? "failed"}`);
       if (e.type === "notice" && e.code === "spotify_fallback") this.say("Spotify isn't reachable directly; playing through Sonos");
-      if (e.type === "music_accounts_changed") { this.libraryRev++; void this.loadShelves(); void this.loadProviders(); }
+      if (e.type === "music_accounts_changed") { this.libraryRev++; void this.loadShelves(); this.loadProviders(); }
       if (e.type === "playlist_changed") this.libraryRev++;
       if (e.type === "party_changed") void this.child<PartySheet>("re-party-sheet")?.refresh();
       this.requestUpdate();
@@ -305,7 +307,7 @@ export class AppRoot extends LitElement {
     void this.loadScenes();
     void this.loadShelves();
     this.links = false;
-    void this.loadProviders();
+    this.loadProviders();
   }
 
   /** Show the group that holds the named speaker (any case), back on the first tab with nothing open over it. Works before
@@ -313,7 +315,7 @@ export class AppRoot extends LitElement {
   showSpeaker(name: string) {
     this.pendingSpeaker = name.trim().toLowerCase();
     this.tab = "home";
-    this.pushed = null;
+    this.pages = [];
     this.searching = false;
     this.sheet = "none";
     this.applySpeaker();
@@ -321,7 +323,7 @@ export class AppRoot extends LitElement {
 
   /** Open Search as a full-screen page over the current tab. */
   openSearch() {
-    this.pushed = null;
+    this.pages = [];
     this.searching = true;
   }
 
@@ -332,21 +334,18 @@ export class AppRoot extends LitElement {
     this.push({ kind: "music", item });
   };
 
-  private push(page: Pushed, under: Pushed | null = null) {
-    this.under = under;
-    this.pushed = page;
+  /** A page opened from the tab or Search starts over; one opened from a page goes on top of `below`. */
+  private push(page: Pushed, below: Pushed[] = []) {
+    this.pages = [...below, page];
   }
 
-  private back = () => {
-    this.pushed = this.under;
-    this.under = null;
-  };
+  private back = () => { this.pages = this.pages.slice(0, -1); };
 
   /** Asking which page the artist gets takes a moment; if the user has moved on by then, nothing opens. */
   private async openArtist(item: MusicItem) {
-    const { pushed, searching, tab } = this;
+    const { pages, searching, tab } = this;
     const page = await hasArtistPage(this.api, item);
-    if (this.pushed !== pushed || this.searching !== searching || this.tab !== tab) return;
+    if (this.pages !== pages || this.searching !== searching || this.tab !== tab) return;
     this.push({ kind: page ? "artist" : "music", item });
   }
 
@@ -359,30 +358,36 @@ export class AppRoot extends LitElement {
   private async viewLinks(ref: string, to: ViewLinks["to"]) {
     const api = this.api;
     if (!api) return;
-    const { pushed, searching, tab, sheet } = this;
-    const moved = () => this.api !== api || this.pushed !== pushed || this.searching !== searching || this.tab !== tab || this.sheet !== sheet;
+    const { pages, searching, tab, sheet } = this;
+    const moved = () => this.api !== api || this.pages !== pages || this.searching !== searching || this.tab !== tab || this.sheet !== sheet;
     const uncover = () => { this.sheet = "none"; this.queueBack = false; this.menuOpen = false; this.addOpen = false; };
     let item: MusicItem | null;
     try {
       item = (await api.links(ref))[to];
     } catch (e) {
       if (moved()) return;
-      if ((e as { code?: string }).code !== "provider_auth_expired") return this.say("Couldn't load this. Try again.");
+      if (!needsRelink(e)) return this.say("Couldn't load this. Try again.");
       uncover();
-      this.sheet = "accounts"; // relink there
+      this.relink();
       return;
     }
     if (moved()) return;
     if (!item) return this.say("Spotify doesn't name that for this song");
     uncover();
-    this.push({ kind: to === "artist" ? "artist" : "music", item }, this.pushed);
+    this.push({ kind: to === "artist" ? "artist" : "music", item }, pages);
+  }
+
+  /** Open Music accounts, and ask what the services can still do. */
+  private relink() {
+    this.sheet = "accounts";
+    this.loadProviders();
   }
 
   private pushedView(p: Pushed, group: Group | null) {
     const toast = (e: CustomEvent<string>) => this.say(e.detail);
     if (p.kind === "artist") {
       return html`<re-artist .api=${this.api} .item=${p.item} .group=${group} .actions=${this.actions} @back=${this.back} @toast=${toast}
-        @open=${(e: CustomEvent<MusicItem>) => { e.stopPropagation(); this.push({ kind: "music", item: e.detail }, p); }}></re-artist>`;
+        @open=${(e: CustomEvent<MusicItem>) => { e.stopPropagation(); this.push({ kind: "music", item: e.detail }, this.pages); }}></re-artist>`;
     }
     if (p.kind === "music") {
       return html`<re-music-detail .api=${this.api} .item=${p.item} .group=${group} .actions=${this.actions}
@@ -430,7 +435,7 @@ export class AppRoot extends LitElement {
     this.queue = null;
     this.search?.stop();
     this.search = null;
-    this.pushed = null;
+    this.pages = [];
     this.scenes = [];
     this.editorOpen = false;
     this.clearBanner();
@@ -456,17 +461,19 @@ export class AppRoot extends LitElement {
   private providersP: Promise<MusicProvider[]> | null = null;
 
   /** Ask for the provider list again: linking or unlinking changes what Spotify can do. */
-  private async loadProviders() {
+  private loadProviders() {
     this.providersP = null;
-    if (!this.api) return;
-    let asked: Promise<MusicProvider[]> | null = null;
-    try {
-      asked = this.providersP = this.api.providers();
-      const ps = await asked;
-      if (this.providersP === asked) this.links = ps.some((p) => p.id === "spotify" && p.capabilities.includes("links"));
-    } catch {
-      if (this.providersP === asked) this.providersP = null;
-    }
+    if (this.api) void this.providers(this.api).catch(() => {});
+  }
+
+  /** The provider list, asked once; every answer also sets `links`. A failure is forgotten, so the next caller retries. */
+  private providers(api: ApiClient): Promise<MusicProvider[]> {
+    if (this.providersP) return this.providersP;
+    const asked = this.providersP = (async () => api.providers())();
+    asked.then(
+      (ps) => { if (this.providersP === asked) this.links = ps.some((p) => p.id === "spotify" && p.capabilities.includes("links")); },
+      () => { if (this.providersP === asked) this.providersP = null; });
+    return asked;
   }
 
   private viewChoices(item: MediaItem | MusicItem): MenuChoice[] {
@@ -507,10 +514,10 @@ export class AppRoot extends LitElement {
     this.menu = { heading: item.title, choices: choices([]), item, source: { ref: item.ref, provider: item.provider } };
     this.menuOpen = true;
     if (!this.api) return;
-    (this.providersP ??= this.api.providers()).then((ps) => {
+    this.providers(this.api).then((ps) => {
       const caps = ps.find((p) => p.id === item.provider)?.capabilities ?? [];
       if (this.menu?.item === item) this.menu = { ...this.menu, choices: choices(caps) };
-    }, () => { this.providersP = null; });
+    }, () => {});
   }
 
   private onPlaylistAdd = (e: Event) => { this.adding = (e as CustomEvent<PlaylistSource>).detail; this.addOpen = true; };
@@ -593,7 +600,7 @@ export class AppRoot extends LitElement {
    */
   protected updated() {
     this.watchLayout();
-    const lock = !this.embedded && this.paired && !!this.store && (this.over || !!this.pushed || this.searching);
+    const lock = !this.embedded && this.paired && !!this.store && (this.over || this.pages.length > 0 || this.searching);
     if (lock !== this.wasLocked) { this.wasLocked = lock; setScrollLock(lock); }
     this.loadFavs();
     const over = this.over;
@@ -674,7 +681,7 @@ export class AppRoot extends LitElement {
     const toggleQueue = () => { this.queueOpen = !this.queueOpen; saveAppearance({ queue: this.queueOpen }); };
     return html`
       <div class="ambient">${art ? html`<img src=${artSrc(art)} alt="" />` : nothing}</div>
-      <div class="stage" ?data-back=${over} ?inert=${over || !!this.pushed || this.searching}>
+      <div class="stage" ?data-back=${over} ?inert=${over || this.pages.length > 0 || this.searching}>
         <header>
           ${statusCorner(group?.name, connState(this.offline), () => { this.sheet = "speakers"; })}
           ${this.house && this.tab !== "home" ? html`<h1>${label}</h1>` : nothing}
@@ -698,18 +705,19 @@ export class AppRoot extends LitElement {
               : this.tabView(group)}`}
         </main>
       </div>
-      ${this.searching ? html`<div class="push" data-search ?inert=${over || !!this.pushed}
+      ${this.searching ? html`<div class="push" data-search ?inert=${over || this.pages.length > 0}
         @open=${this.onOpen} @link-service=${() => { this.sheet = "accounts"; }} @toast=${(e: CustomEvent<string>) => this.say(e.detail)}>
         <re-search-page .model=${this.searchModel()} .rev=${this.searchRev} .group=${group} .actions=${this.actions}
           @back=${() => { this.searching = false; }}></re-search-page></div>` : nothing}
-      ${repeat(this.pushed ? [this.under, this.pushed].filter((p) => p !== null) : [], (p) => p, (p) =>
-        html`<div class="push" ?inert=${over || p !== this.pushed}>${this.pushedView(p, group)}</div>`)}
+      ${repeat(this.pages, (p) => p, (p) =>
+        html`<div class="push" ?inert=${over || p !== this.pages[this.pages.length - 1]}
+          @link-service=${() => this.relink()}>${this.pushedView(p, group)}</div>`)}
       <div class="dock" ?data-back=${this.sheet !== "none"} ?inert=${this.sheet !== "none"}>
         ${!this.house || this.tab !== "home" ? html`<re-mini-player .group=${group} .actions=${this.actions} ?house=${this.house} ?bar=${this.panes}
           @queue=${openQueue} @group=${() => { this.sheet = "group"; }} @expand=${() => { this.sheet = "player"; }}></re-mini-player>` : nothing}
         <nav class="glass" aria-label="Main">
           ${!this.house && this.layout === "wide" ? html`<button class="find" data-open-search aria-label="Search" aria-current=${this.searching ? "page" : "false"} @click=${() => this.openSearch()}>${icon("search")}Search</button>` : nothing}
-          ${destinations(this.house).map((d) => html`<button aria-current=${this.tab === d.tab && !this.searching ? "page" : "false"} @click=${() => { this.tab = d.tab; this.pushed = null; this.searching = false; }}>${this.house ? html`<i>${icon(d.tab)}</i>${d.label}` : html`${icon(d.tab)}${d.label}`}</button>`)}
+          ${destinations(this.house).map((d) => html`<button aria-current=${this.tab === d.tab && !this.searching ? "page" : "false"} @click=${() => { this.tab = d.tab; this.pages = []; this.searching = false; }}>${this.house ? html`<i>${icon(d.tab)}</i>${d.label}` : html`${icon(d.tab)}${d.label}`}</button>`)}
         </nav>
       </div>
       <re-toast .message=${this.toast.text} .seq=${this.toast.seq}></re-toast>
@@ -723,9 +731,9 @@ export class AppRoot extends LitElement {
         .selected=${id} @close=${close} @group=${() => { this.sheet = "group"; }}
         @select=${(e: CustomEvent<string>) => { this.store?.select(e.detail); close(); }}></re-speaker-switcher>
       <re-services ?open=${this.sheet === "services"} .api=${this.api} .canEdit=${this.canEdit} @close=${close}
-        @linked=${() => { this.libraryRev++; this.search?.refresh(); void this.loadProviders(); }}></re-services>
+        @linked=${() => { this.libraryRev++; this.search?.refresh(); this.loadProviders(); }}></re-services>
       <re-accounts ?open=${this.sheet === "accounts"} .api=${this.api} .canEdit=${this.canEdit} @close=${close}
-        @changed=${() => { this.libraryRev++; this.search?.refresh(); void this.loadShelves(); void this.loadProviders(); }}
+        @changed=${() => { this.libraryRev++; this.search?.refresh(); void this.loadShelves(); this.loadProviders(); }}
         @services=${(e: Event) => { e.stopPropagation(); this.sheet = "services"; }}></re-accounts>
       <re-settings ?open=${this.sheet === "settings"} .api=${this.api} .canEdit=${this.canEdit} ?house=${this.house} ?wide=${this.layout === "wide"} @close=${close}
         @automations=${(e: Event) => { e.stopPropagation(); this.sheet = "automations"; }}
