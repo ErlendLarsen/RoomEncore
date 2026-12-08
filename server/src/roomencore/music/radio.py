@@ -20,7 +20,7 @@ async def radio_ref(backend: SonosBackend, store: StateStore, registry: Registry
     songs = await provider.radio(ref)  # the seed first
     if len(songs) < 2:
         raise NotSupported("this song has no radio")
-    targets = [await provider.sonos_target(song.ref) for song in songs]
+    targets = await provider.sonos_targets([song.ref for song in songs])
     items = [(t.uri, t.metadata) for t in targets]
 
     async def current_row() -> int | None:
@@ -31,12 +31,18 @@ async def radio_ref(backend: SonosBackend, store: StateStore, registry: Registry
         position, track = group.queue_position, group.track
         if group.playback == "stopped" or position is None or track is None:
             return None
-        playing = registry.ref_for_uri(track.uri or "")
-        if playing is None or _song(playing) != _song(ref):
+        if not is_seed(track.uri):
             return None
         rows, _ = await backend.get_queue(group_id, position, 1)
         # TV and stations leave a queue position behind: the row must be what is playing.
-        return position if rows and rows[0].track.uri == track.uri else None
+        # Flags and escaping may differ between the two, the scheme (station or not) may not.
+        row = rows[0].track.uri if rows else None
+        same = is_seed(row) and row.partition(":")[0] == track.uri.partition(":")[0]
+        return position if same else None
+
+    def is_seed(uri: str | None) -> bool:
+        found = registry.ref_for_uri(uri or "")
+        return found is not None and _song(found) == _song(ref)
 
     async def run() -> None:
         position = await current_row()

@@ -16,7 +16,7 @@ from ...errors import InvalidRequest, NeedsLink, NotSupported, ProviderAuthExpir
 from ..model import Capability, Item, Page, PlayTarget, ProviderStatus, Shelf, make_ref, parse_ref
 from .base import ProviderBase
 from .smapi_library import LIBRARY_KINDS, library_root, match_library
-from .spotify_sonos import SPOTIFY_SID, spotify_ref_for_uri, spotify_target, spotify_uri_in
+from .spotify_sonos import SPOTIFY_SID, spotify_ref_for_uri, spotify_targets, spotify_uri_in
 
 log = logging.getLogger(__name__)
 _SEARCHABLE = ("track", "album", "playlist")
@@ -275,8 +275,10 @@ class SmapiProvider(ProviderBase):
                     browsable=kind == "album", provider=self.id)
 
     async def sonos_target(self, ref: str) -> PlayTarget:
-        _, _, uri = parse_ref(ref)
-        return spotify_target(uri, "", await self.sonos_accounts.get(self.sid))
+        return (await self.sonos_targets([ref]))[0]
+
+    async def sonos_targets(self, refs: list[str]) -> list[PlayTarget]:
+        return await spotify_targets(refs, self.sonos_accounts, self.sid)
 
     async def connect(self, body: dict[str, Any]) -> dict[str, Any]:
         return {"step": "open_url", "url": await self.service.begin_link()}

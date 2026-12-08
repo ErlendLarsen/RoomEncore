@@ -12,8 +12,8 @@ from urllib.parse import quote, unquote
 from xml.sax.saxutils import escape
 
 from ...errors import NotSupported
-from ..model import PlayTarget, make_ref
-from ..sonos_accounts import ServiceAccount
+from ..model import PlayTarget, make_ref, parse_ref
+from ..sonos_accounts import ServiceAccount, SonosAccounts
 
 SPOTIFY_SID = 9
 _CLASS = {"track": "object.item.audioItem.musicTrack",
@@ -55,6 +55,13 @@ def spotify_target(spotify_uri: str, title: str, account: ServiceAccount | None)
     didl = _DIDL.format(item_id=item_id, title=escape(title), cls=_CLASS[kind],
                         desc=escape(account.desc))
     return PlayTarget(uri=uri, metadata=didl)
+
+
+async def spotify_targets(refs: list[str], accounts: SonosAccounts,
+                          sid: int = SPOTIFY_SID) -> list[PlayTarget]:
+    """Targets for many refs with one account lookup: a miss is not cached and rescans."""
+    account = await accounts.get(sid)
+    return [spotify_target(parse_ref(ref)[2], "", account) for ref in refs]
 
 
 _URI = re.compile(

@@ -12,7 +12,9 @@ from roomencore.model import Track
 from roomencore.music.providers.base import ProviderBase
 from roomencore.music.providers.fake import FakeProvider
 from roomencore.music.providers.smapi_provider import SmapiProvider
+from roomencore.music.providers.spotify_web.provider import SpotifyWebProvider
 from roomencore.music.ref_registry import Registry
+from roomencore.music.sonos_accounts import SonosAccounts
 from roomencore.music.wiring import SpotifySlot
 from roomencore.state import SourceStarted
 
@@ -233,3 +235,61 @@ async def test_the_slot_asks_the_sonos_link_even_with_the_web_api_signed_in():
 
     slot = SpotifySlot(Web(), SmapiProvider(RadioSvc("1", "2"), None), lambda m: None)
     assert refs(await slot.radio(SEED_REF)) == ["1", "2"]
+
+
+# --- the same, end to end through the Spotify slot ---
+class Web(SpotifyWebProvider):
+    def __init__(self, accounts, state):
+        super().__init__(None, accounts)
+        self.state = state
+
+    def status(self):
+        return self.state
+
+
+def spotify_api(tmp_path, fake, music, web_state, ids):
+    accounts = SonosAccounts(fake, tmp_path / "sonos-accounts.json")
+    r = Registry()
+    r.add(SpotifySlot(Web(accounts, web_state), SmapiProvider(RadioSvc(*ids), accounts),
+                      lambda m: None))
+    app = create_app(Settings(data_dir=tmp_path, token=TOKEN), fake, music, registry=r)
+    return TestClient(app, headers=AUTH)
+
+
+@pytest.mark.parametrize("web_state", ["connected", "not_connected"])
+def test_no_sonos_account_is_looked_for_once_per_radio(tmp_path, fake, music, web_state):
+    scans = []
+
+    async def favorites():
+        scans.append(1)
+        return []
+
+    ids = [str(i) for i in range(1, 51)]
+    with spotify_api(tmp_path, fake, music, web_state, ids) as api:
+        fake.get_favorites = favorites
+        assert start(api, SEED_REF).status_code == 202
+    assert len(scans) == 1
+
+
+def sonos_uri(n, scheme="x-sonos-spotify", colon="%3a", flags=8232):
+    return f"{scheme}:spotify{colon}track{colon}{n}?sid=9&flags={flags}&sn=3"
+
+
+def test_current_row_matches_the_seed_by_track_id_not_uri_text(tmp_path, fake, music):
+    row, playing = sonos_uri(1), sonos_uri(1, colon="%3A", flags=0)
+    with spotify_api(tmp_path, fake, music, "not_connected", ("1", "2")) as api:
+        load(api, fake, ["old", row, "after"], 1, current=playing)
+        assert start(api, SEED_REF).status_code == 202
+        assert queue(fake)[:2] == ["old", row] and len(queue(fake)) == 3
+        assert "after" not in queue(fake)
+
+
+@pytest.mark.parametrize("playing", [
+    sonos_uri(1, scheme="x-sonosprog-spotify"),  # a station on the same song
+    sonos_uri(7),  # the row is the seed, but something else is playing
+])
+def test_row_with_the_seed_but_another_source_replaces(tmp_path, fake, music, playing):
+    with spotify_api(tmp_path, fake, music, "not_connected", ("1", "2")) as api:
+        load(api, fake, [sonos_uri(1), "after"], 0, current=playing)
+        assert start(api, SEED_REF).status_code == 202
+        assert len(queue(fake)) == 2 and sonos_uri(1) not in queue(fake)
