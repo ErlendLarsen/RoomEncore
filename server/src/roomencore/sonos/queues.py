@@ -63,6 +63,16 @@ def remove_from_active_queue(spk: Any, position: int) -> None:
         ("NumberOfTracks", 1)])
 
 
+def truncate_active_queue(spk: Any, start: int) -> None:
+    """Remove every track from 0-based `start` on."""
+    queue_id = active_queue_id(spk)
+    count = queue_total(spk, queue_id) - start
+    if count > 0:
+        _queue(spk).RemoveTrackRange([
+            ("QueueID", queue_id), ("UpdateID", 0), ("StartingIndex", start + 1),
+            ("NumberOfTracks", count)])
+
+
 def play_from_active_queue(spk: Any, position: int) -> None:
     """Jump to a track. SoCo's play_from_queue always re-attaches Q:0, which drops (and
     deletes) an app's private queue, so only do that when no queue is playing."""

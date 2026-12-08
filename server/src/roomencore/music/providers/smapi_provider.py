@@ -195,6 +195,19 @@ class SmapiProvider(ProviderBase):
             "artist": self._link("artist", info["artist_id"], info["artist"], playable=False),
         }
 
+    async def radio(self, ref: str) -> list[Item]:
+        """A song's radio: the song itself first, then similar ones, none twice."""
+        _, kind, id_ = parse_ref(ref)
+        if kind != "track":
+            raise NotSupported(f"{self.name} {kind} has no radio")
+        bare = id_.rsplit(":", 1)[-1]
+        found = await self._guard(self._items(f"spotify:trackRadio:{bare}", PAGE))
+        self._expired = False
+        tracks = {i.ref: i for i in found if i.kind == "track"}
+        seed = make_ref(self.id, "track", f"spotify:track:{bare}")
+        head = tracks.pop(seed, None) or Item(ref=seed, kind="track", title="", provider=self.id)
+        return [head, *tracks.values()]
+
     def _link(self, kind, raw_id: str | None, title: str | None, **extra) -> Item | None:
         found = re.search(rf"spotify:{kind}:[A-Za-z0-9]+", unquote(raw_id or ""))
         if not found:

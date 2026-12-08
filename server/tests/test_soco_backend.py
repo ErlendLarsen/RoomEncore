@@ -894,3 +894,41 @@ async def test_unknown_stream_has_no_audio_format():
         assert store.snapshot().groups["A"].audio_format is None
     finally:
         await backend.stop()
+
+
+async def test_queue_truncate_removes_the_tail_in_one_call():
+    a = LibrarySpeaker("A", "Bathroom", "10.0.0.5")
+    a.media_uri = "x-rincon-queue:RINCON_C#16"  # 5 tracks
+    removed = []
+    a.queue_service.RemoveTrackRange = lambda args: removed.append(dict(args))
+    backend, store = await start([a], poll=60)
+    try:
+        await backend.queue_truncate("A", 2)
+        assert store.snapshot().groups["A"].queue_version == 1
+        await backend.queue_truncate("A", 5)  # nothing after the end
+        assert removed == [{"QueueID": 16, "UpdateID": 0, "StartingIndex": 3,
+                            "NumberOfTracks": 3}]
+    finally:
+        await backend.stop()
+
+
+async def test_queue_extend_appends_and_publishes_even_when_it_fails_part_way():
+    a = LibrarySpeaker("A", "Bathroom", "10.0.0.5")
+    a.media_uri = "x-rincon-queue:RINCON_C#16"
+    added = []
+
+    def add(args, timeout=None):
+        if len(added) == 2:
+            raise SoCoException("gone")
+        added.append(dict(args)["EnqueuedURI"])
+        return {"FirstTrackNumberEnqueued": "1"}
+
+    a.queue_service.AddURI = add
+    backend, store = await start([a], poll=60)
+    try:
+        with pytest.raises(SpeakerError):
+            await backend.queue_extend("A", [("u1", "<m/>"), ("u2", None), ("u3", None)])
+        assert added == ["u1", "u2"]
+        assert store.snapshot().groups["A"].queue_version == 1
+    finally:
+        await backend.stop()

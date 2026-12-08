@@ -70,6 +70,9 @@ class SpotifySlot(ProviderBase):
     async def artist(self, ref: str):
         return await self.smapi.artist(ref)
 
+    async def radio(self, ref: str):
+        return await self.smapi.radio(ref)
+
     def discover_status(self) -> ProviderStatus:
         return self.smapi.status()
 

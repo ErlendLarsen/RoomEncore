@@ -5,7 +5,7 @@ import asyncio
 from collections import Counter
 from typing import Any
 
-from ...errors import NotEditable, NotFound
+from ...errors import NotEditable, NotFound, NotSupported
 from ..model import Capability, Item, Page, PlayTarget, ProviderStatus, Shelf, make_ref, parse_ref
 from .base import ProviderBase
 
@@ -174,6 +174,13 @@ class FakeProvider(ProviderBase):
             raise NotFound(ref)
         return (self._artist(id_), [self._track(t) for t in self.tracks],
                 [self._album(a) for a in self.albums])
+
+    async def radio(self, ref) -> list[Item]:
+        await self._hit("radio")
+        kind, id_ = self._own(ref)
+        if kind != "track":
+            raise NotSupported(f"{self.name} {kind} has no radio")
+        return [self._track(id_), *(self._track(t) for t in self.tracks if t != id_)]
 
     async def sonos_target(self, ref) -> PlayTarget:
         await self._hit("sonos_target")
