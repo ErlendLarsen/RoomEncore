@@ -30,6 +30,7 @@ export class RoomEncoreMediaCard extends RoomEncoreCardBase {
   private data: MediaListSection[] | null = null;
   private failed = false;
   private loadedKey: string | null = null;
+  private dropped = false;
 
   setConfig(config: CardConfig) {
     this.loadedKey = null;
@@ -51,8 +52,13 @@ export class RoomEncoreMediaCard extends RoomEncoreCardBase {
 
   private get limit() { return clamp(this.config.limit, 1, 50, 12); }
 
-  /** Loads once per session, section list, limit and speaker; no polling. */
+  /** Loads once per session, section list, limit and speaker, and again after the server link comes back; no polling. */
   private load(session: CardSession) {
+    if (session.store.status === "closed") this.dropped = true;
+    else if (this.dropped && session.store.status === "open") {
+      this.dropped = false;
+      this.loadedKey = null;
+    }
     const speaker = this.speakerId ?? undefined;
     const key = `${this.sections}|${this.limit}|${speaker ?? ""}`;
     if (this.loadedKey === key) return;
