@@ -29,7 +29,8 @@ SPOTIFY_MADE = "37i9dQZ"  # playlist ids Spotify itself makes (mixes, Discover W
 
 
 class SmapiProvider(ProviderBase):
-    capabilities = {Capability.SEARCH, Capability.LIBRARY, Capability.RECOMMENDATIONS}
+    capabilities = {Capability.SEARCH, Capability.LIBRARY, Capability.RECOMMENDATIONS,
+                    Capability.LINKS}
     library_kinds = LIBRARY_KINDS
 
     def __init__(self, service, sonos_accounts, id: str = "spotify",  # noqa: A002

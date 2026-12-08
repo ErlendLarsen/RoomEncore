@@ -65,6 +65,13 @@ class Api:
         if p == "/v1/me/playlists" and m == "POST":
             return web.json_response({"uri": "spotify:playlist:new", "name": body["name"],
                                       "owner": {"id": "me"}, "images": []}, status=201)
+        if p == "/v1/artists/ar/albums":
+            group, offset = req.query["include_groups"], int(req.query["offset"])
+            total, size = (3, 2) if group == "single" else (260, 50)
+            return web.json_response({
+                "items": [{"uri": f"spotify:album:{group}{n}", "name": f"{group}{n}"}
+                          for n in range(offset, min(offset + size, total))],
+                "next": "more" if offset + size < total else None})
         if p == "/v1/me/library":
             return web.Response(status=200)
         if p == "/v1/me/playlists":
@@ -284,6 +291,22 @@ async def test_sonos_target_matches_table(api, accounts):
 def test_ref_for_uri(api, accounts):
     assert _prov(api, accounts).ref_for_uri(
         "x-sonos-spotify:spotify%3Atrack%3Aaaa?sid=9&flags=8232&sn=2") == "spotify:track:" + T1
+
+
+def test_ref_for_sonosprog_uri(api, accounts):
+    uri = "x-sonosprog-spotify:spotify%3atrack%3aX?sid=9&flags=8224&sn=2"
+    assert _prov(api, accounts).ref_for_uri(uri) == "spotify:track:spotify:track:X"
+
+
+async def test_releases_are_singles_then_albums_over_all_pages(api, accounts):
+    singles, albums = await _prov(api, accounts).releases("spotify:artist:spotify:artist:ar")
+    assert [i.title for i in singles] == ["single0", "single1", "single2"]
+    assert len(albums) == 200
+    assert albums[0].ref == "spotify:album:spotify:album:album0" and albums[0].browsable
+    asked = [(c[2]["include_groups"], c[2]["offset"]) for c in api.calls]
+    # a page shorter than asked for moves the offset by what came, so nothing is skipped
+    assert asked[:2] == [("single", "0"), ("single", "2")]
+    assert asked[2:] == [("album", str(n)) for n in range(0, 200, 50)]
 
 
 async def test_connect_then_complete(api, tmp_path):

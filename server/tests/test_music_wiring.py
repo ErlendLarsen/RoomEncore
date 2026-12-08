@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 from roomencore.app import create_app
 from roomencore.config import Settings
 from roomencore.model import MediaItem
-from roomencore.music.model import Item, Shelf
+from roomencore.music.model import Item, Page, Shelf
 from roomencore.music.ref_registry import Registry
 from roomencore.music.wiring import real_build
 
@@ -30,10 +30,10 @@ class StubSmapi:
         return ([mix], 1) if cid == "lib:pl" else ([], 0)
 
 
-def make(tmp_path, fake, music, linked=False, events=None):
+def make(tmp_path, fake, music, linked=False, events=None, smapi=None):
     registry = Registry()
     sent = events if events is not None else []
-    build = real_build(fake, tmp_path, registry, StubSmapi(linked), sent.append)
+    build = real_build(fake, tmp_path, registry, smapi or StubSmapi(linked), sent.append)
     app = create_app(Settings(data_dir=tmp_path, token=TOKEN), fake, music,
                      registry=registry, build=build)
     return TestClient(app, headers=AUTH), app
@@ -55,7 +55,7 @@ def test_spotify_is_connected_through_the_sonos_link(tmp_path, fake, music):
     with c:
         assert statuses(c)["spotify"] == "connected"
         caps = {p["id"]: p["capabilities"] for p in c.get("/api/v1/music/providers").json()}
-        assert caps["spotify"] == ["library", "recommendations", "search"]
+        assert caps["spotify"] == ["library", "links", "recommendations", "search"]
 
 
 def test_the_sonos_link_has_a_spotify_library(tmp_path, fake, music):
@@ -97,7 +97,7 @@ def test_expired_web_sign_in_falls_back_to_the_sonos_link_with_a_notice(tmp_path
         slot.web._on_expired()
         assert statuses(c)["spotify"] == "connected"
         caps = {p["id"]: p["capabilities"] for p in c.get("/api/v1/music/providers").json()}
-        assert caps["spotify"] == ["library", "recommendations", "search"]
+        assert caps["spotify"] == ["library", "links", "recommendations", "search"]
         assert events == [{"type": "notice", "code": "spotify_fallback"}]
 
 
@@ -121,3 +121,41 @@ def test_home_shows_spotify_suggestions_from_the_sonos_link(tmp_path, fake, musi
             app.state.accounts.set("spotify_web", {"refresh_token": "r", "client_id": "x"})
         titles = [s["title"] for s in c.get("/api/v1/music/home").json()["shelves"]]
         assert titles == ["Made for you"]
+
+
+def _spy(provider, log, name):
+    async def item(ref):
+        log.append((name, "item", ref))
+        return Item(ref=ref, kind="album", title=name, provider="spotify")
+
+    async def children(ref, cursor=None):
+        log.append((name, "children", ref))
+        return Page([])
+
+    provider.item, provider.children = item, children
+
+
+@pytest.mark.parametrize("linked", [True, False])
+def test_albums_and_artists_come_from_the_sonos_link_when_connected(tmp_path, fake, music, linked):
+    c, app = make(tmp_path, fake, music, linked=linked)
+    with c:
+        app.state.accounts.set("spotify_web", {"refresh_token": "r", "client_id": "x"})
+        slot = app.state.registry.peek("spotify")
+        log: list = []
+        _spy(slot.smapi, log, "smapi")
+        _spy(slot.web, log, "web")
+        for kind in ("album", "artist", "playlist"):
+            c.get(f"/api/v1/music/items/spotify:{kind}:x")
+            c.get(f"/api/v1/music/items/spotify:{kind}:x/children")
+        who = "smapi" if linked else "web"
+        assert [p for p, _, _ in log] == [who] * 4 + ["web"] * 2
+        caps = {p["id"]: p["capabilities"] for p in c.get("/api/v1/music/providers").json()}
+        assert ("links" in caps["spotify"]) is linked
+
+
+def test_an_expired_sonos_link_has_no_links_capability(tmp_path, fake, music):
+    c, app = make(tmp_path, fake, music, linked=True)
+    with c:
+        app.state.registry.peek("spotify").smapi._expired = True
+        caps = {p["id"]: p["capabilities"] for p in c.get("/api/v1/music/providers").json()}
+        assert "links" not in caps["spotify"]
