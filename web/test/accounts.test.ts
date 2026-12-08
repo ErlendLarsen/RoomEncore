@@ -51,6 +51,26 @@ describe("<re-accounts>", () => {
       expect.stringContaining("Apple Music")]);
   });
 
+  it("says to disconnect first to switch how a connected Spotify is linked", async () => {
+    const { el } = await mount([prov("spotify", "Spotify", "connected")]);
+    expect(el.shadowRoot!.textContent).toContain("disconnect first");
+  });
+
+  it("keeps the switch hint from users who can't edit", async () => {
+    const { el } = await mount([prov("spotify", "Spotify", "connected")], false);
+    expect(el.shadowRoot!.textContent).not.toContain("disconnect first");
+  });
+
+  it("explains which address to paste for a developer app", async () => {
+    const { el, api, q, button, settle } = await mount([prov("spotify", "Spotify", "not_connected")]);
+    api.connect.mockResolvedValueOnce({ step: "paste_url", url: "https://accounts.spotify.test" } as never);
+    vi.spyOn(window, "open").mockReturnValue(null);
+    q<HTMLInputElement>("input[name=client-id]")!.value = "abc";
+    button("Continue")!.click();
+    await settle();
+    expect(el.shadowRoot!.textContent).toContain("127.0.0.1");
+  });
+
   it("takes the Apple token in a password field, sends it, and forgets it", async () => {
     const setItem = vi.spyOn(localStorage, "setItem");
     const { api, q, button, settle } = await mount([prov("apple", "Apple Music", "not_connected")]);

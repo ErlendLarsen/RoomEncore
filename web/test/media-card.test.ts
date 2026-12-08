@@ -47,6 +47,22 @@ describe("roomencore-media", () => {
     expect(calls(f.sent).filter((m) => String(m.path).startsWith("/api/v1/media")).length).toBe(1);
   });
 
+  it("loads again after the link to the server drops and comes back", async () => {
+    const { f, el } = await mount({});
+    const loads = () => calls(f.sent).filter((m) => String(m.path).startsWith("/api/v1/media")).length;
+    f.push({ type: "state", state: multiHousehold() });
+    await settle();
+    expect(loads()).toBe(1); // the first connect is not a reconnect
+    f.push({ type: "status", status: "closed" });
+    await settle();
+    expect(loads()).toBe(1);
+    f.push({ type: "status", status: "open" });
+    f.push({ type: "state", state: multiHousehold() });
+    await settle();
+    expect(loads()).toBe(2);
+    expect(tiles(el).length).toBe(2);
+  });
+
   it("defaults to favorites and drops unknown sections", async () => {
     const { f } = await mount({ sections: ["nope", "favorites", "bogus"] });
     expect(calls(f.sent).map((m) => m.path)).toContain("/api/v1/media?sections=favorites&limit=12&speaker_id=r2");

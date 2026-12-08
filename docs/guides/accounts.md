@@ -14,7 +14,7 @@ The default way links Spotify through Sonos. That gives search and a Spotify tab
 
 If it says "Not linked yet", finish logging in and tap again. The token is stored in `<data dir>/music-tokens.json` (file mode 600) and is never logged.
 
-For the fuller account, use your own Spotify developer app instead: open **Advanced: own developer app**, enter its **Client ID** and tap **Continue**. Sign in on the page that opens, then paste the whole address the browser ends up on into **Paste the address you landed on** and tap **Finish**. The Client ID field only shows while Spotify is not connected.
+For the fuller account, use your own Spotify developer app instead: open **Advanced: own developer app**, enter its **Client ID** and tap **Continue**. Sign in on the page that opens and approve. The browser then shows a page that won't load, at an address starting with `127.0.0.1`; that is expected. Copy the whole address from the address bar into **Paste the address you landed on** and tap **Finish**. The Client ID field only shows while Spotify is not connected, so to switch from the Sonos link, tap **Disconnect** first.
 
 ## Apple Music
 

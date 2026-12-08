@@ -367,3 +367,14 @@ def test_app_lifespan_starts_recorder(client):
 
 async def _emit(store: StateStore) -> None:
     store.source_started("RINCON_A", "fake:album:al1", "x-fake:al1", title="Loaded")
+
+
+async def test_start_returns_when_subscribing_fails(tmp_path, caplog):
+    class BrokenState:
+        def subscribe(self):
+            raise RuntimeError("no bus")
+
+    rec = HistoryRecorder(BrokenState(), None, None, None)
+    await asyncio.wait_for(rec.start(), 1)
+    await rec.stop()
+    assert "history: not recording" in caplog.text

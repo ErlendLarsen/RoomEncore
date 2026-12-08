@@ -569,7 +569,7 @@ title: Party
 
 ### Card `custom:roomencore-media`
 
-A grid of cover tiles per section. Tap a tile to play it now in the card's speaker, by `ref` when it has one, otherwise by `uri`. Stations stay in the grid. It loads when the card appears and again when it is reconnected to the page, with no polling. Missing covers show an icon; an empty section shows "Nothing here yet" and a failed one "Couldn't load".
+A grid of cover tiles per section. Tap a tile to play it now in the card's speaker, by `ref` when it has one, otherwise by `uri`. Stations stay in the grid. It loads when the card appears, again when it is reconnected to the page, and again when the integration's link to the server comes back, with no polling. Missing covers show an icon; an empty section shows "Nothing here yet" and a failed one "Couldn't load".
 
 | Option | Default | Meaning |
 |---|---|---|

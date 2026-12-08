@@ -53,9 +53,13 @@ class HistoryRecorder:
     # lifecycle -----------------------------------------------------------------
     async def start(self) -> None:
         ready = asyncio.Event()
-        self._loops = [asyncio.create_task(self._listen(ready)),
-                       asyncio.create_task(self._ticker())]
-        await ready.wait()
+        listener = asyncio.create_task(self._listen(ready))
+        self._loops = [listener, asyncio.create_task(self._ticker())]
+        waiter = asyncio.create_task(ready.wait())
+        await asyncio.wait({waiter, listener}, return_when=asyncio.FIRST_COMPLETED)
+        waiter.cancel()
+        if listener.done():  # subscribing failed; the server still starts
+            log.error("history: not recording", exc_info=listener.exception())
 
     async def stop(self) -> None:
         tasks = [*self._loops, *self._tasks]

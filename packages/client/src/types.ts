@@ -107,6 +107,11 @@ export interface MediaListItem {
   ref?: string;
   uri?: string;
   metadata?: string | null;
+  /** `favorites` and `playlists` only: the Sonos item id and service name. */
+  id?: string;
+  service?: string;
+  /** Instead of `ref` when no provider knows the `uri`; for adding to a Sonos playlist, not for playing. */
+  raw_ref?: string;
 }
 
 export interface MediaListSection {

@@ -136,7 +136,9 @@ export class AccountsView extends LitElement {
       return html`<button class="act primary" ?disabled=${this.busy} @click=${() => this.spotifyFinish({})}>Done – I've logged in</button>`;
     }
     if (this.wait === "paste") {
-      return html`<div class="form">
+      return html`<p class="muted hint">After you approve, the browser shows a page that won't load (its address starts with 127.0.0.1).
+          That is expected: copy the whole address from the address bar and paste it here.</p>
+        <div class="form">
         <input name="redirect-url" type="url" autocomplete="off" placeholder="Paste the address you landed on" aria-label="Redirect address">
         <button class="act primary" ?disabled=${this.busy} @click=${() => this.spotifyPaste()}>Finish</button></div>`;
     }
@@ -157,6 +159,8 @@ export class AccountsView extends LitElement {
       ${p.status === "connected" && p.sonos_account === false
         ? html`<p class="muted hint">Save one ${p.name} favourite in the Sonos app so speakers can play from your account; until then it plays via share links.</p>`
         : nothing}
+      ${this.canEdit && p.id === "spotify" && p.status === "connected"
+        ? html`<p class="muted hint">To switch to or from your own developer app, disconnect first.</p>` : nothing}
       ${disc !== nothing ? html`<div class="line">${disc}</div>` : nothing}
       ${err ? html`<p class="err" role="alert">${err}</p>` : nothing}</li>`;
   }
