@@ -15,6 +15,7 @@ from ....errors import InvalidRequest, NotSupported, PlaylistChanged, ProviderAu
 from ...accounts import AccountStore
 from ...model import Capability, Item, Page, PlayTarget, ProviderStatus, Shelf, parse_ref
 from ..base import ProviderBase
+from ..smapi_provider import MAX_RELEASES
 from ..spotify_sonos import SPOTIFY_SID, spotify_ref_for_uri, spotify_target
 from . import pkce
 from .client import ACCOUNT, SpotifyClient, SpotifyHTTPError
@@ -152,6 +153,24 @@ class SpotifyWebProvider(ProviderBase):
             return Page([to_item("album", o) for o in data.get("items") or [] if o],
                         _next(data, offset))
         raise NotSupported(f"Spotify {kind} has no children")
+
+    async def releases(self, ref: str) -> tuple[list[Item], list[Item]]:
+        """An artist's (singles, albums); the Sonos link can't tell them apart."""
+        sid = spotify_id(parse_ref(ref)[2])
+        return await self._group(sid, "single"), await self._group(sid, "album")
+
+    async def _group(self, sid: str, group: str) -> list[Item]:
+        out: list[Item] = []
+        offset = 0
+        while len(out) < MAX_RELEASES:
+            data = await self._do("get", f"/v1/artists/{sid}/albums", params={
+                "include_groups": group, "limit": PAGE, "offset": offset})
+            rows = data.get("items") or []
+            out += [to_item("album", o) for o in rows if o]
+            offset += len(rows)  # not PAGE: Spotify may send fewer than asked for
+            if not rows or not data.get("next"):
+                break
+        return out[:MAX_RELEASES]
 
     async def home(self) -> list[Shelf]:
         data = await self._do("get", "/v1/me/player/recently-played", params={"limit": 20})

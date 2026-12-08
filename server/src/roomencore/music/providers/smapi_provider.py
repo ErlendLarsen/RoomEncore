@@ -7,7 +7,11 @@ from the Sonos uri SoCo builds for it.
 from __future__ import annotations
 
 import logging
+import re
+from collections import Counter
+from dataclasses import replace
 from typing import Any
+from urllib.parse import unquote
 
 from ...errors import InvalidRequest, NeedsLink, NotSupported, ProviderAuthExpired
 from ..model import Capability, Item, Page, PlayTarget, ProviderStatus, Shelf, make_ref, parse_ref
@@ -20,11 +24,14 @@ _SEARCHABLE = ("track", "album", "playlist")
 _ITEM_KIND = {"playlists": "playlist", "albums": "album", "tracks": "track"}
 PAGE = 50
 SHELF = 20  # items per Discover shelf
+TOP_SONGS = 10
+MAX_RELEASES = 200
 SPOTIFY_MADE = "37i9dQZ"  # playlist ids Spotify itself makes (mixes, Discover Weekly)
 
 
 class SmapiProvider(ProviderBase):
-    capabilities = {Capability.SEARCH, Capability.LIBRARY, Capability.RECOMMENDATIONS}
+    capabilities = {Capability.SEARCH, Capability.LIBRARY, Capability.RECOMMENDATIONS,
+                    Capability.LINKS}
     library_kinds = LIBRARY_KINDS
 
     def __init__(self, service, sonos_accounts, id: str = "spotify",  # noqa: A002
@@ -155,7 +162,7 @@ class SmapiProvider(ProviderBase):
 
     async def children(self, ref: str, cursor: str | None = None) -> Page:
         _, kind, cid = parse_ref(ref)
-        if kind != "shelf":
+        if kind not in ("shelf", "album"):
             raise NotSupported(f"{self.name} {kind} has no children")
         if cursor is not None and not cursor.isdigit():
             raise InvalidRequest("bad cursor")
@@ -164,6 +171,81 @@ class SmapiProvider(ProviderBase):
         self._expired = False
         items = [i for i in map(self._item, found) if i]
         return Page(items, str(index + PAGE) if raw >= PAGE else None)
+
+    async def item(self, ref: str) -> Item:
+        _, kind, id_ = parse_ref(ref)
+        if kind == "artist":
+            return (await self.artist(ref))[0]
+        if kind != "album":
+            raise NotSupported(f"{self.name} {kind} cannot be looked up")
+        head, _ = await self._guard(self.service.album(id_))
+        self._expired = False
+        return Item(ref=ref, kind="album", title=head.title, subtitle=head.subtitle,
+                    art_url=head.art_url, browsable=True, provider=self.id)
+
+    async def links(self, ref: str) -> dict[str, Item | None]:
+        """The album and artist of a track."""
+        _, kind, id_ = parse_ref(ref)
+        if kind != "track":
+            raise NotSupported(f"{self.name} {kind} has no album or artist link")
+        info = await self._guard(self.service.track_info(id_))
+        self._expired = False
+        return {
+            "album": self._link("album", info["album_id"], info["album"],
+                                subtitle=info["artist"], art_url=info["album_art_uri"]),
+            "artist": self._link("artist", info["artist_id"], info["artist"], playable=False),
+        }
+
+    def _link(self, kind, raw_id: str | None, title: str | None, **extra) -> Item | None:
+        found = re.search(rf"spotify:{kind}:[A-Za-z0-9]+", unquote(raw_id or ""))
+        if not found:
+            return None
+        return Item(ref=make_ref(self.id, kind, found[0]), kind=kind, title=title or "",
+                    browsable=True, provider=self.id, **extra)
+
+    async def artist(self, ref: str) -> tuple[Item, list[Item], list[Item]]:
+        """(header, top songs, releases)."""
+        _, kind, id_ = parse_ref(ref)
+        if kind != "artist":
+            raise NotSupported(f"{self.name} {kind} is not an artist")
+        bare = id_.rsplit(":", 1)[-1]
+        found, _ = await self._guard(
+            self.service.browse(f"spotify:artistTopTracks:{bare}", 0, TOP_SONGS))
+        top = [i for i in map(self._item, found) if i]
+        releases = await self._releases(bare)
+        # SMAPI has no artist lookup: the name is the releases' usual subtitle, else a top
+        # song's. The usual one, as a release can be led by another artist.
+        names = Counter(r.subtitle for r in releases if r.subtitle).most_common(1)
+        name = names[0][0] if names else next(
+            (t.subtitle.split(" - ")[0] for t in top if t.subtitle), "")
+        art = await self._artist_art(name, bare) if name else None
+        self._expired = False
+        head = Item(ref=ref, kind="artist", title=name, art_url=art, playable=False,
+                    browsable=True, provider=self.id)
+        return head, top, releases
+
+    async def _releases(self, bare: str) -> list[Item]:
+        out: list[Item] = []
+        # The index bound ends a service that keeps sending full pages with no albums in them.
+        for index in range(0, MAX_RELEASES * 5, PAGE):
+            found, raw = await self._guard(
+                self.service.browse(f"spotify:artist:{bare}", index, PAGE))
+            out += [replace(i, browsable=True)
+                    for i in map(self._item, found) if i and i.kind == "album"]
+            if raw < PAGE or len(out) >= MAX_RELEASES:
+                break
+        return out[:MAX_RELEASES]
+
+    async def _artist_art(self, name: str, bare: str) -> str | None:
+        """Only the search hit with this artist's id: never another artist's picture."""
+        try:
+            hits = await self._guard(self.service.search(name, ["artist"], 10))
+        except ProviderAuthExpired:
+            raise
+        except Exception:  # noqa: BLE001 - a missing picture must not sink the artist page
+            log.warning("no artist picture for %s", self.id, exc_info=True)
+            return None
+        return next((m.art_url for m in hits if m.id == f"spotify:artist:{bare}"), None)
 
     async def _containers(self) -> dict[str, str]:
         if not self._library:

@@ -32,6 +32,7 @@ class FakeProvider(ProviderBase):
         self.tracks = {f"t{n}": f"Track {n}" for n in range(1, 7)}
         self.albums = {"a1": ("Album 1", ["t1", "t2", "t3"])}
         self.stations = {"s1": "Station 1"}
+        self.artists = {"ar1": "Fake Artist"}
         self._next_entry = 4
         # playlist id -> {"name", "editable", "entries": [(entry_id, track_id)]}
         self.playlists: dict[str, dict[str, Any]] = {
@@ -70,6 +71,10 @@ class FakeProvider(ProviderBase):
     def _album(self, aid: str) -> Item:
         return Item(ref=self._ref("album", aid), kind="album", title=self.albums[aid][0],
                     subtitle="Fake Artist", browsable=True, provider=self.id)
+
+    def _artist(self, aid: str) -> Item:
+        return Item(ref=self._ref("artist", aid), kind="artist", title=self.artists[aid],
+                    playable=False, browsable=True, provider=self.id)
 
     def _station(self, sid: str) -> Item:
         return Item(ref=self._ref("station", sid), kind="station", title=self.stations[sid],
@@ -136,7 +141,7 @@ class FakeProvider(ProviderBase):
         kind, id_ = self._own(ref)
         try:
             return {"track": self._track, "album": self._album, "playlist": self._playlist,
-                    "station": self._station}[kind](id_)
+                    "station": self._station, "artist": self._artist}[kind](id_)
         except KeyError as exc:
             raise NotFound(ref) from exc
 
@@ -154,6 +159,21 @@ class FakeProvider(ProviderBase):
     async def home(self) -> list[Shelf]:
         await self._hit("home")
         return [Shelf("Fake picks", self.id, [self._album("a1"), self._playlist("p1")])]
+
+    async def links(self, ref) -> dict[str, Item | None]:
+        await self._hit("links")
+        kind, id_ = self._own(ref)
+        if kind != "track" or id_ not in self.tracks:
+            raise NotFound(ref)
+        return {"album": self._album("a1"), "artist": self._artist("ar1")}
+
+    async def artist(self, ref) -> tuple[Item, list[Item], list[Item]]:
+        await self._hit("artist")
+        kind, id_ = self._own(ref)
+        if kind != "artist" or id_ not in self.artists:
+            raise NotFound(ref)
+        return (self._artist(id_), [self._track(t) for t in self.tracks],
+                [self._album(a) for a in self.albums])
 
     async def sonos_target(self, ref) -> PlayTarget:
         await self._hit("sonos_target")

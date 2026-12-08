@@ -13,6 +13,7 @@ from ...sonos.backend import SonosBackend
 from ..model import Capability, Item, Kind, Page, PlayTarget, make_ref, parse_ref
 from ..streams import is_stream
 from .base import ProviderBase
+from .spotify_sonos import spotify_ref_for_uri
 
 Resolve = Callable[[str], Awaitable[PlayTarget]]
 PAGE = 100
@@ -142,7 +143,7 @@ class SonosLocalProvider(ProviderBase):
         kind = "station" if is_stream(m.uri or "") else _fav_kind(m.metadata or "")
         return Item(ref=make_ref(self.id, kind, f"fav:{m.id}"), kind=kind, title=m.title,
                     subtitle=m.subtitle, art_url=m.art_url, duration_s=None,
-                    provider=self.id)
+                    provider=self.id, track_ref=_spotify_track(m.uri))
 
     def _pl_item(self, m: MediaItem) -> Item:
         return Item(ref=make_ref(self.id, "playlist", m.id), kind="playlist", title=m.title,
@@ -152,7 +153,13 @@ class SonosLocalProvider(ProviderBase):
     def _entry(self, pid: str, pos: int, uid: int, m: MediaItem) -> Item:
         return Item(ref=make_ref(self.id, "track", f"pl:{pid}#{pos}"), kind="track",
                     title=m.title, subtitle=m.subtitle, art_url=m.art_url, duration_s=None,
-                    provider=self.id, entry_id=f"{pos}@{uid}")
+                    provider=self.id, entry_id=f"{pos}@{uid}",
+                    track_ref=_spotify_track(m.uri))
+
+
+def _spotify_track(uri: str | None) -> str | None:
+    ref = spotify_ref_for_uri(uri or "")
+    return ref if ref and ref.startswith("spotify:track:") else None
 
 
 def _fav_kind(didl: str) -> Kind:

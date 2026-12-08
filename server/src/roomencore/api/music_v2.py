@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 from roomencore.api.deps import get_editor, get_factory, get_registry
 from roomencore.errors import InvalidRequest, NotSupported, ProviderAuthExpired
 from roomencore.history.shelves import local_shelves
+from roomencore.music.artist_page import artist_page
 from roomencore.music.connect import ProviderFactory
 from roomencore.music.home import build_home, provider_home
 from roomencore.music.home_layout import stored_layout
@@ -128,6 +129,19 @@ async def service_discover(provider: str, registry: Reg) -> dict:
 async def children(ref: str, registry: Reg, cursor: str | None = None) -> dict:
     parse_ref(ref)
     return _page(await registry.for_ref(ref).children(ref, cursor))
+
+
+@router.get("/music/items/{ref:path}/links")
+async def links(ref: str, registry: Reg) -> dict:
+    parse_ref(ref)
+    found = await registry.for_ref(ref).links(ref)
+    return {kind: item.to_json() if item else None for kind, item in found.items()}
+
+
+@router.get("/music/artists/{ref:path}")
+async def artist(ref: str, registry: Reg) -> dict:
+    parse_ref(ref)
+    return await artist_page(registry.for_ref(ref), ref)
 
 
 @router.get("/music/items/{ref:path}")

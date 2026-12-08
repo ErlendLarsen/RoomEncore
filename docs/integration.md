@@ -251,6 +251,8 @@ What `roomencore/request` may reach (copied from `custom_components/roomencore/p
 | POST | `/groups/ID/queue/N/play` | any user | none |
 | GET | `/music/search` | any user | `q`, `kinds`, `limit` |
 | GET | `/music/albums/ID/ID` | any user | none |
+| GET | `/music/items/ID/links` | any user | none |
+| GET | `/music/artists/ID` | any user | none |
 | GET | `/music/services` | any user | none |
 | POST | `/music/services/ID/link` | HA admin | none |
 | POST | `/music/services/ID/link/complete` | HA admin | none |
@@ -380,7 +382,7 @@ speaker: Kitchen
 height: 420
 ```
 
-Search (`roomencore-search`): search music and play it on the speaker. The search field, results and an opened album or playlist scroll inside `height` pixels (default 420; anything that isn't a positive number gives the default). The speaker button sits above that height.
+Search (`roomencore-search`): search music and play it on the speaker. The search field, results and an opened album, artist or playlist scroll inside `height` pixels (default 420; anything that isn't a positive number gives the default). The speaker button sits above that height.
 
 ```yaml
 type: custom:roomencore-search

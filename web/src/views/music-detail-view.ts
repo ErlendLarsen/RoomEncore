@@ -10,6 +10,9 @@ import "./media-row";
 
 type Api = Pick<ApiClient, "item" | "children" | "removeFromPlaylist" | "reorderPlaylist">;
 
+/** A stop for a service that never runs out of pages (50 rows each). */
+const MAX_PAGES = 20;
+
 const CHANGED = "Playlist changed elsewhere — reloaded";
 
 /** A provider item opened by ref (album, playlist, artist): header, play controls, children. An editable playlist gets an
@@ -58,8 +61,15 @@ export class MusicDetailView extends LitElement {
       // A shelf (a genre tile) is only a container: the provider has no item for it, so it is its own header.
       const [head, page] = await Promise.all([
         this.item.kind === "shelf" ? this.item : this.api.item(ref), this.api.children(ref, undefined)]);
+      const rows = [...page.items];
+      // Albums show whole. A playlist stays at one page: editing works on exactly what was loaded.
+      for (let next = page.next, n = 1; this.item.kind === "album" && next && n < MAX_PAGES && id === this.loadId; n++) {
+        const more = await this.api.children(ref, next);
+        rows.push(...more.items);
+        next = more.next;
+      }
       if (id !== this.loadId) return;
-      this.head = head; this.rows = page.items; this.status = "ready";
+      this.head = head; this.rows = rows; this.status = "ready";
     } catch {
       if (id === this.loadId) this.status = "failed";
     }

@@ -2,6 +2,7 @@
 
 Spotify is one slot backed by two providers: the user's own Spotify sign-in (web API, full
 library) when it works, otherwise the Spotify account linked in the Sonos app (search only).
+Albums, artists and track links come from the Sonos link whenever it is connected.
 When the web sign-in is revoked the slot drops to the Sonos link and sends a notice.
 """
 from __future__ import annotations
@@ -27,7 +28,7 @@ from .sonos_accounts import SonosAccounts
 Notify = Callable[[dict], None]
 FALLBACK = {"type": "notice", "code": "spotify_fallback"}
 
-_DELEGATED = ("search", "library", "item", "sonos_target",
+_DELEGATED = ("search", "library", "sonos_target",
               "create_playlist", "rename_playlist", "delete_playlist", "add_to_playlist",
               "remove_from_playlist", "reorder_playlist", "save", "unsave")
 
@@ -49,10 +50,25 @@ class SpotifySlot(ProviderBase):
             return self.smapi
         return self.web
 
+    def _for(self, ref: str) -> ProviderBase:
+        """Albums and artists come from the Sonos link while it is connected."""
+        if parse_ref(ref)[1] in ("album", "artist") and self.smapi.status() == "connected":
+            return self.smapi
+        return self._active()
+
+    async def item(self, ref: str):
+        return await self._for(ref).item(ref)
+
     async def children(self, ref: str, cursor: str | None = None):
         """Discover's genre tiles (`shelf` refs) always browse the Sonos-linked Spotify."""
-        target = self.smapi if parse_ref(ref)[1] == "shelf" else self._active()
+        target = self.smapi if parse_ref(ref)[1] == "shelf" else self._for(ref)
         return await target.children(ref, cursor)
+
+    async def links(self, ref: str):
+        return await self.smapi.links(ref)
+
+    async def artist(self, ref: str):
+        return await self.smapi.artist(ref)
 
     def discover_status(self) -> ProviderStatus:
         return self.smapi.status()
@@ -79,8 +95,9 @@ class SpotifySlot(ProviderBase):
 
     @property
     def capabilities(self):  # type: ignore[override]
-        extra = ({Capability.RECOMMENDATIONS} if self.smapi.status() == "connected" else set())
-        return self._active().capabilities | extra
+        linked = self.smapi.status() == "connected"
+        extra = {Capability.RECOMMENDATIONS, Capability.LINKS} if linked else set()
+        return (self._active().capabilities - {Capability.LINKS}) | extra
 
     @property
     def library_kinds(self):  # type: ignore[override]

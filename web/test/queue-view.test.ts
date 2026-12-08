@@ -79,3 +79,41 @@ describe("re-queue clear", () => {
     expect(calls).toEqual([]);
   });
 });
+
+describe("re-queue View album and View artist", () => {
+  async function menuFor(links: boolean, uri: string) {
+    const el = document.createElement("re-queue") as QueueView;
+    el.inline = true;
+    el.open = true;
+    el.links = links;
+    el.group = { id: "g1" } as never;
+    el.model = { total: 1, item: () => ({ track: { title: "Dreams", uri } }), ensure() {} } as never;
+    document.body.append(el);
+    await el.updateComplete;
+    el.shadowRoot!.querySelector<HTMLElement>(".more")!.click();
+    await el.updateComplete;
+    const rows = () => [...el.shadowRoot!.querySelectorAll<HTMLElement>(".menu button")];
+    return { el, rows, row: (label: string) => rows().find((b) => b.textContent!.trim() === label) };
+  }
+  const spotify = "x-sonos-spotify:spotify%3Atrack%3Aabc?sid=9&flags=8232&sn=1";
+
+  it("shows both with links on a Spotify row, and fires view-links", async () => {
+    const { el, row } = await menuFor(true, spotify);
+    expect(row("View artist")).toBeDefined();
+    let detail: unknown;
+    el.addEventListener("view-links", (e) => { detail = (e as CustomEvent).detail; });
+    row("View album")!.click();
+    await el.updateComplete;
+    expect(detail).toEqual({ ref: "spotify:track:spotify:track:abc", to: "album" });
+    expect(el.shadowRoot!.querySelector(".menu")).toBeNull();
+  });
+
+  it("shows neither without links, or on another service's row", async () => {
+    for (const [links, uri] of [[false, spotify], [true, "x-sonos-http:song.mp4?sid=204"]] as const) {
+      const { row } = await menuFor(links, uri);
+      expect(row("Remove")).toBeDefined();
+      expect(row("View album")).toBeUndefined();
+      expect(row("View artist")).toBeUndefined();
+    }
+  });
+});

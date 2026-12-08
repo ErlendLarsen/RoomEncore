@@ -8,6 +8,7 @@ import { playerMenuItems, type PlayerMenuId } from "../player-menu";
 import { clock, progressAt } from "../progress";
 import type { QueueModel } from "../queue-model";
 import { parts, shared } from "../shared";
+import { spotifyTrackRef, type ViewLinks } from "../spotify-ref";
 import { Ticker } from "../ticker";
 import { classifySwipe } from "../swipe";
 import { cover, formatBadges, isTv, pct, playButton, shownTrack } from "./bits";
@@ -75,6 +76,10 @@ export class NowPlaying extends LitElement {
   @property({ attribute: false }) group: Group | null = null;
   @property({ attribute: false }) speakers: Speaker[] = [];
   @property({ attribute: false }) actions: Actions | null = null;
+  /** Spotify can show a song's album and artist. Off by default, so the HA cards offer neither. */
+  @property({ type: Boolean }) links = false;
+  /** The song the "…" menu was opened on: it keeps naming that one when the track changes under it. */
+  @state() private menuSong: { title: string; ref: string | null } | null = null;
   @state() private dragging: number | null = null;
   @property({ attribute: false }) queue: QueueModel | null = null;
   @property({ type: Number }) rev = 0;
@@ -98,6 +103,10 @@ export class NowPlaying extends LitElement {
     if (id === "crossfade") this.actions?.setCrossfade(g.id, !g.crossfade);
     else if (id === "sleep") this.sleepOpen = true;
     else if (id === "eq") this.eqOpen = true;
+    else if (id === "album" || id === "artist") {
+      const ref = this.menuSong?.ref;
+      if (ref) this.dispatchEvent(new CustomEvent<ViewLinks>("view-links", { detail: { ref, to: id }, bubbles: true, composed: true }));
+    }
     else if (g.queue_position != null)
       this.dispatchEvent(new CustomEvent("playlist-add", { detail: { group_id: g.id, queue_position: g.queue_position }, bubbles: true, composed: true }));
   }
@@ -166,7 +175,7 @@ export class NowPlaying extends LitElement {
           <button aria-label="Close now playing" @click=${this.close}>${icon("chevronDown")}</button>
           <span class="muted">${g?.name ?? ""}</span>
           <span class="acts">${g ? html`<button data-more aria-label="More for ${t?.title ?? "this track"}"
-            @click=${() => { this.menuOpen = true; }}>${icon("more")}</button>` : nothing}
+            @click=${() => { this.menuSong = { title: t?.title ?? "this track", ref: spotifyTrackRef({ uri: t?.uri }) }; this.menuOpen = true; }}>${icon("more")}</button>` : nothing}
           <button aria-label="Queue" @click=${() => this.dispatchEvent(new CustomEvent("queue", { bubbles: true, composed: true }))}>${icon("queue")}</button></span>
         </div>
         ${g ? html`
@@ -201,8 +210,8 @@ export class NowPlaying extends LitElement {
           ${this.speakers.length > 1 ? html`<re-volume-panel show="speakers" .group=${g} .speakers=${this.speakers} .actions=${this.actions}></re-volume-panel>` : nothing}
           <re-sleep-sheet ?open=${this.sleepOpen} .group=${g} .actions=${this.actions}
             @close=${(e: Event) => { e.stopPropagation(); this.sleepOpen = false; }}></re-sleep-sheet>
-          <re-player-menu ?open=${this.menuOpen} .heading=${t?.title ?? "this track"}
-            .items=${playerMenuItems(g, this.speakers, Date.now() / 1000)}
+          <re-player-menu ?open=${this.menuOpen} .heading=${this.menuSong?.title ?? t?.title ?? "this track"}
+            .items=${playerMenuItems(g, this.speakers, Date.now() / 1000, this.links ? this.menuSong?.ref : null)}
             @choose=${(e: CustomEvent<PlayerMenuId>) => { e.stopPropagation(); this.choose(e.detail); }}
             @close=${(e: Event) => { e.stopPropagation(); this.menuOpen = false; }}></re-player-menu>
           <re-eq-sheet ?open=${this.eqOpen} .speakers=${this.speakers} .actions=${this.actions}

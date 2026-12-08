@@ -157,5 +157,23 @@ async def test_create_rename_delete(prov, backend):
     assert "SQ:2" not in backend.playlists
 
 
+SPOTIFY = "x-sonos-spotify:spotify%3atrack%3aX?sid=9&flags=8232&sn=2"
+SPOTIFY_ALBUM = "x-rincon-cpcontainer:1004206cspotify%3aalbum%3aY?sid=9&flags=8300&sn=2"
+APPLE = "x-sonos-http:song%3a1.mp4?sid=204&flags=8224&sn=3"
+
+
+async def test_spotify_songs_carry_track_ref(prov, backend):
+    backend.favorites = [_media("FV:2/1", SPOTIFY), _media("FV:2/2", APPLE),
+                         _media("FV:2/3", SPOTIFY_ALBUM, cls=ALBUM_CLS)]
+    backend.playlists = {"SQ:1": ("Mix", [_media("a", SPOTIFY, kind="track"),
+                                          _media("b", APPLE, kind="track")])}
+    spotify, apple, album = [i.to_json() for i in (await prov.library("favourites")).items]
+    assert spotify["track_ref"] == "spotify:track:spotify:track:X"
+    assert "track_ref" not in apple and "track_ref" not in album
+    first, second = [i.to_json() for i in (await prov.children("sonos:playlist:SQ:1")).items]
+    assert first["track_ref"] == "spotify:track:spotify:track:X"
+    assert "track_ref" not in second
+
+
 async def test_recents_default_empty(backend):
     assert await backend.get_recents() == []

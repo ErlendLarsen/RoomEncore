@@ -4,7 +4,7 @@ import "../src/app-root";
 import type { AppRoot } from "../src/app-root";
 import { TOKEN_KEY } from "../src/pairing";
 import { LOCK_ATTR } from "../src/scroll-lock";
-import { household, storeWith } from "./fixtures";
+import { group, household, storeWith } from "./fixtures";
 import { APPEARANCE_KEY } from "../src/appearance";
 
 function fakeStore() {
@@ -187,7 +187,7 @@ describe("<re-app> scroll lock (standalone)", () => {
     localStorage.setItem(TOKEN_KEY, "t");
     el.attach(fakeStore() as never);
     await el.updateComplete;
-    return el as unknown as Omit<AppRoot, "sheet" | "pushed"> & { sheet: string; pushed: unknown };
+    return el as unknown as Omit<AppRoot, "sheet" | "pages"> & { sheet: string; pages: unknown[] };
   }
 
   it("locks the document while a sheet is open and unlocks on close", async () => {
@@ -201,12 +201,12 @@ describe("<re-app> scroll lock (standalone)", () => {
 
   it("locks while a pushed page is open, and stays locked when a sheet over it closes", async () => {
     const el = await shell();
-    el.pushed = ALBUM; await el.updateComplete;
+    el.pages = [ALBUM]; await el.updateComplete;
     expect(locked()).toBe(true);
     el.sheet = "player"; await el.updateComplete;
     el.sheet = "none"; await el.updateComplete;
     expect(locked()).toBe(true);
-    el.pushed = null; await el.updateComplete;
+    el.pages = []; await el.updateComplete;
     expect(locked()).toBe(false);
   });
 
@@ -316,6 +316,72 @@ describe("<re-app> full-screen search", () => {
     el.showSpeaker("Kitchen");
     await el.updateComplete;
     expect(layer(el)).toBeNull();
+  });
+});
+
+describe("<re-app> artist page", () => {
+  const artist = { ref: "spotify:artist:ar1", kind: "artist", title: "Ada", playable: false, browsable: true, editable: false, provider: "spotify" };
+  const release = { ...artist, ref: "spotify:album:a1", kind: "album", title: "Album", playable: true };
+  const $ = (el: AppRoot, s: string) => el.shadowRoot!.querySelector(s);
+  const settle = async (el: AppRoot) => { await new Promise((r) => setTimeout(r, 0)); await el.updateComplete; };
+
+  async function mountWith(capabilities: string[]) {
+    const el = await mount();
+    const api = {
+      providers: vi.fn(async () => [{ id: "spotify", capabilities }, { id: "apple", capabilities: ["search"] }]),
+      artist: vi.fn(async () => ({ artist, top: [], sections: [{ title: "Albums", items: [release] }] })),
+      item: vi.fn(async () => release), children: vi.fn(async () => ({ items: [], next: null })),
+      searchAll: vi.fn(async () => []),
+    };
+    el.attach(await storeWith(household()) as never, null, api as never);
+    await el.updateComplete;
+    return { el, api };
+  }
+  const openFrom = async (el: AppRoot, selector: string, detail: unknown) => {
+    $(el, selector)!.dispatchEvent(new CustomEvent("open", { detail, bubbles: true, composed: true }));
+    await settle(el);
+  };
+
+  it("opens a Spotify artist as the artist page", async () => {
+    const { el } = await mountWith(["search", "links"]);
+    await openFrom(el, "main", artist);
+    expect($(el, "re-artist")).not.toBeNull();
+    expect($(el, "re-music-detail")).toBeNull();
+  });
+
+  it("keeps the old detail page for an Apple artist, and for Spotify without the Sonos link", async () => {
+    const { el } = await mountWith(["search"]);
+    for (const item of [{ ...artist, ref: "apple:artist:1", provider: "apple" }, artist]) {
+      await openFrom(el, "main", item);
+      expect($(el, "re-artist")).toBeNull();
+      expect($(el, "re-music-detail")).not.toBeNull();
+    }
+  });
+
+  it("Back from a release returns to the same artist page", async () => {
+    const { el, api } = await mountWith(["links"]);
+    await openFrom(el, "main", artist);
+    const page = $(el, "re-artist")!;
+    await openFrom(el, "re-artist", release);
+    expect($(el, "re-music-detail")).not.toBeNull();
+    expect(page.closest(".push")!.hasAttribute("inert")).toBe(true);
+    $(el, "re-music-detail")!.dispatchEvent(new CustomEvent("back"));
+    await settle(el);
+    expect($(el, "re-music-detail")).toBeNull();
+    expect($(el, "re-artist")).toBe(page);
+    expect(page.closest(".push")!.hasAttribute("inert")).toBe(false);
+    expect(api.artist).toHaveBeenCalledTimes(1);
+    page.dispatchEvent(new CustomEvent("back"));
+    await settle(el);
+    expect($(el, ".push")).toBeNull();
+  });
+
+  it("drops the artist when another tab is chosen before the answer", async () => {
+    const { el } = await mountWith(["links"]);
+    $(el, "main")!.dispatchEvent(new CustomEvent("open", { detail: artist }));
+    (el as unknown as { tab: string }).tab = "library";
+    await settle(el);
+    expect($(el, ".push")).toBeNull();
   });
 });
 
@@ -437,5 +503,214 @@ describe("<re-app> backdrop", () => {
     const amb = el.shadowRoot!.querySelector(".ambient")!;
     expect(amb.parentNode).toBe(el.shadowRoot);
     expect(amb.closest(".stage")).toBeNull();
+  });
+});
+
+describe("<re-app> View album and View artist", () => {
+  const ref = "spotify:track:spotify:track:abc";
+  const uri = "x-sonos-spotify:spotify%3Atrack%3Aabc?sid=9&flags=8232&sn=1";
+  const base = { kind: "artist", title: "Ada", playable: false, browsable: true, editable: false, provider: "spotify" };
+  const artist = { ...base, ref: "spotify:artist:ar1" };
+  const album = { ...base, ref: "spotify:album:a1", kind: "album", title: "Album", playable: true };
+  const song = { ...base, ref, kind: "track", title: "Song", playable: true, browsable: false };
+  const favourite = { id: "f1", title: "Fav", subtitle: "", art_url: null, kind: "track", service: "Spotify", uri, metadata: null, queueable: true };
+  const $ = (el: Element, s: string) => el.shadowRoot!.querySelector(s) as (HTMLElement & Record<string, any>) | null;
+  const settle = async (el: AppRoot) => { await new Promise((r) => setTimeout(r, 0)); await el.updateComplete; };
+
+  async function mountWith(capabilities = ["search", "links"]) {
+    const el = await mount();
+    const api = {
+      providers: vi.fn(async () => [{ id: "spotify", capabilities }, { id: "apple", capabilities: ["search"] }]),
+      links: vi.fn(async (): Promise<{ album: unknown; artist: unknown }> => ({ album, artist })),
+      artist: vi.fn(async () => ({ artist, top: [], sections: [] })),
+      item: vi.fn(async () => album), children: vi.fn(async () => ({ items: [], next: null })),
+      searchAll: vi.fn(async () => []), queue: vi.fn(async () => ({ items: [], total: 0, version: 1 })),
+    };
+    const state = household(group({ track: { ...group().track!, uri } }));
+    el.attach(await storeWith(state) as never, null, api as never);
+    await settle(el);
+    return { el, api };
+  }
+  const more = async (el: AppRoot, detail: unknown) => {
+    $(el, "main")!.dispatchEvent(new CustomEvent("more", { detail, bubbles: true, composed: true }));
+    await settle(el);
+    return $(el, "re-item-menu")!.choices as string[];
+  };
+  const view = async (el: AppRoot, from: string, to: string) => {
+    $(el, from)!.dispatchEvent(new CustomEvent("view-links", { detail: { ref, to }, bubbles: true, composed: true }));
+    await settle(el);
+  };
+  const toast = (el: AppRoot) => $(el, "re-toast")!.message as string;
+  const flags = (el: AppRoot) => [$(el, "re-now-playing")!.links, $(el, "re-queue")!.links];
+
+  it("hands the player and queue the Spotify links capability", async () => {
+    expect(flags((await mountWith()).el)).toEqual([true, true]);
+    expect(flags((await mountWith(["search"])).el)).toEqual([false, false]);
+  });
+
+  it("asks again when the music accounts change", async () => {
+    const el = await mount();
+    const store = fakeStore();
+    let capabilities: string[] = [];
+    const api = { providers: vi.fn(async () => [{ id: "spotify", capabilities }]) };
+    el.attach(store as never, null, api as never);
+    await settle(el);
+    capabilities = ["links"];
+    store.fire({ type: "music_accounts_changed" } as StoreEvent);
+    await settle(el);
+    expect($(el, "re-now-playing")!.links).toBe(true);
+  });
+
+  it("the item menu offers both for a search row and a legacy favourite, only with links", async () => {
+    const { el } = await mountWith();
+    expect(await more(el, song)).toEqual(["play_now", "next", "end", "playlist", "album", "artist"]);
+    expect(await more(el, favourite)).toEqual(["play_now", "next", "end", "playlist", "album", "artist"]);
+    expect(await more(el, album)).not.toContain("album");
+    const menu = $(el, "re-item-menu")!;
+    await more(el, song);
+    await menu.updateComplete;
+    expect(menu.shadowRoot!.textContent).toContain("View album");
+    expect(menu.shadowRoot!.textContent).toContain("View artist");
+    const off = (await mountWith(["search"])).el;
+    expect(await more(off, song)).not.toContain("artist");
+    expect(await more(off, favourite)).not.toContain("album");
+  });
+
+  it("View album from an item menu over Search puts the album on top, and Back returns to Search", async () => {
+    const { el, api } = await mountWith();
+    el.openSearch();
+    await el.updateComplete;
+    $(el, ".push[data-search]")!.dispatchEvent(new CustomEvent("more", { detail: favourite, bubbles: true, composed: true }));
+    await settle(el);
+    $(el, "re-item-menu")!.dispatchEvent(new CustomEvent("choose", { detail: "album" }));
+    await settle(el);
+    expect(api.links).toHaveBeenCalledWith(ref);
+    expect($(el, "re-item-menu")!.open).toBe(false);
+    expect($(el, "re-music-detail")!.item).toEqual(album);
+    $(el, "re-music-detail")!.dispatchEvent(new CustomEvent("back"));
+    await settle(el);
+    expect($(el, "re-music-detail")).toBeNull();
+    expect($(el, ".push[data-search]")).not.toBeNull();
+  });
+
+  it("choosing from the full player closes it and shows the page", async () => {
+    const { el } = await mountWith();
+    (el as unknown as { sheet: string }).sheet = "player";
+    await el.updateComplete;
+    const player = $(el, "re-now-playing")!;
+    await player.updateComplete;
+    $(player, "[data-more]")!.click();
+    await player.updateComplete;
+    const menu = $(player, "re-player-menu")!;
+    await menu.updateComplete;
+    $(menu, "[data-menu=artist]")!.click();
+    await settle(el);
+    expect(player.open).toBe(false);
+    expect($(el, "re-artist")!.item).toEqual(artist);
+    expect($(el, "re-artist")!.closest(".push")!.hasAttribute("inert")).toBe(false);
+  });
+
+  it("from a queue sheet over a page, the new page is on top and Back returns to the one under it", async () => {
+    const { el } = await mountWith();
+    $(el, "main")!.dispatchEvent(new CustomEvent("open", { detail: album, bubbles: true, composed: true }));
+    await settle(el);
+    const below = $(el, "re-music-detail");
+    (el as unknown as { sheet: string }).sheet = "queue";
+    await el.updateComplete;
+    await view(el, "re-queue", "artist");
+    expect($(el, "re-queue")!.open).toBe(false);
+    $(el, "re-artist")!.dispatchEvent(new CustomEvent("back"));
+    await settle(el);
+    expect($(el, "re-artist")).toBeNull();
+    expect($(el, "re-music-detail")).toBe(below);
+  });
+
+  it("toasts when Spotify names no target, and on failure; nothing opens", async () => {
+    const { el, api } = await mountWith();
+    api.links.mockResolvedValueOnce({ album: null, artist });
+    await view(el, "main", "album");
+    expect(toast(el)).toBe("Spotify doesn't name that for this song");
+    api.links.mockRejectedValueOnce(new Error("boom"));
+    await view(el, "main", "artist");
+    expect(toast(el)).toBe("Couldn't load this. Try again.");
+    expect($(el, ".push")).toBeNull();
+  });
+
+  it.each(["provider_auth_expired", "provider_not_connected"])("asks to relink on %s, and asks for the providers again", async (code) => {
+    const { el, api } = await mountWith();
+    api.links.mockRejectedValueOnce(Object.assign(new Error("x"), { code }));
+    api.providers.mockResolvedValue([]);
+    await view(el, "main", "artist");
+    expect($(el, "re-accounts")!.open).toBe(true);
+    expect($(el, ".push")).toBeNull();
+    expect(flags(el)).toEqual([false, false]);
+  });
+
+  it("opens the accounts sheet when the pushed artist page needs a relink", async () => {
+    const { el, api } = await mountWith();
+    api.artist.mockRejectedValueOnce(Object.assign(new Error("x"), { code: "provider_not_connected" }));
+    await view(el, "main", "artist");
+    await settle(el);
+    expect($(el, "re-accounts")!.open).toBe(true);
+    expect($(el, "re-artist")).not.toBeNull();
+  });
+
+  it("Back walks every page: artist, release, View artist", async () => {
+    const { el } = await mountWith();
+    $(el, "main")!.dispatchEvent(new CustomEvent("open", { detail: artist, bubbles: true, composed: true }));
+    await settle(el);
+    const first = $(el, "re-artist")!;
+    first.dispatchEvent(new CustomEvent("open", { detail: album, bubbles: true, composed: true }));
+    await settle(el);
+    const release = $(el, "re-music-detail")!;
+    await view(el, "re-queue", "artist");
+    const all = () => [...el.shadowRoot!.querySelectorAll(".push")];
+    expect(all()).toHaveLength(3);
+    expect(all().map((p) => p.hasAttribute("inert"))).toEqual([true, true, false]);
+    const back = async () => {
+      all().at(-1)!.firstElementChild!.dispatchEvent(new CustomEvent("back"));
+      await settle(el);
+    };
+    await back();
+    expect($(el, "re-music-detail")).toBe(release);
+    await back();
+    expect($(el, "re-artist")).toBe(first);
+    await back();
+    expect(all()).toHaveLength(0);
+  });
+
+  it("learns the capability from the item menu's fetch after the first one failed", async () => {
+    const el = await mount();
+    const providers = vi.fn(async () => [{ id: "spotify", capabilities: ["links"] }]);
+    providers.mockRejectedValueOnce(new Error("down"));
+    el.attach(fakeStore() as never, null, { providers } as never);
+    await settle(el);
+    expect(flags(el)).toEqual([false, false]);
+    expect(await more(el, song)).toContain("artist");
+    expect(flags(el)).toEqual([true, true]);
+  });
+
+  it("asks for the providers again on reconnect", async () => {
+    const el = await mount();
+    const providers = vi.fn(async () => [{ id: "spotify", capabilities: ["links"] }]);
+    providers.mockRejectedValueOnce(new Error("down"));
+    const store = fakeStore();
+    el.attach(store as never, null, { providers } as never);
+    await settle(el);
+    store.fire({ type: "change" }); // still open: nothing to ask
+    expect(providers).toHaveBeenCalledTimes(1);
+    store.status = "closed"; store.fire({ type: "change" });
+    store.status = "open"; store.fire({ type: "change" });
+    await settle(el);
+    expect(providers).toHaveBeenCalledTimes(2);
+    expect(flags(el)).toEqual([true, true]);
+  });
+
+  it("opens nothing when the user has moved on before the answer", async () => {
+    const { el } = await mountWith();
+    $(el, "main")!.dispatchEvent(new CustomEvent("view-links", { detail: { ref, to: "artist" }, bubbles: true, composed: true }));
+    (el as unknown as { tab: string }).tab = "library";
+    await settle(el);
+    expect($(el, ".push")).toBeNull();
   });
 });

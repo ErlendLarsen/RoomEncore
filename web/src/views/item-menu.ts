@@ -13,7 +13,7 @@ export const menuStyles = css`
       font-size: 17px; --icon: 22px; }
   `;
 
-export type MenuChoice = "play_now" | "next" | "end" | "playlist" | "save";
+export type MenuChoice = "play_now" | "next" | "end" | "playlist" | "save" | "album" | "artist";
 
 /** Menu rows for a provider item: play rows when it plays, Save when its provider can save. */
 export function musicChoices(item: MusicItem, caps: string[]): MenuChoice[] {
@@ -55,6 +55,7 @@ export class ItemMenu extends LitElement {
           ${this.row("play_now", "play", "Play now")}${this.row("next", "playNext", "Play next")}
           ${this.row("end", "queue", "Add to queue")}${this.row("playlist", "plus", "Add to playlist")}
           ${this.row("save", "check", "Save to library")}
+          ${this.row("album", "album", "View album")}${this.row("artist", "music", "View artist")}
         </div>
       </div>
     </div>`;

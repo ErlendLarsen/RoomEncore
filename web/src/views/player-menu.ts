@@ -5,7 +5,7 @@ import type { PlayerMenuId, PlayerMenuItem } from "../player-menu";
 import { parts, shared } from "../shared";
 import { menuStyles } from "./item-menu";
 
-const ICONS: Record<PlayerMenuId, IconName> = { crossfade: "crossfade", sleep: "moon", eq: "sliders", playlist: "plus" };
+const ICONS: Record<PlayerMenuId, IconName> = { crossfade: "crossfade", sleep: "moon", eq: "sliders", playlist: "plus", album: "album", artist: "music" };
 
 /** The player's "…" menu: one row per item. Fires `choose` (detail: PlayerMenuId) and `close`. */
 @customElement("re-player-menu")

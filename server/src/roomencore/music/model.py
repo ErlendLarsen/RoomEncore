@@ -20,6 +20,7 @@ class Capability(StrEnum):
     STATIONS = "stations"
     RECOMMENDATIONS = "recommendations"
     RECENT = "recent"
+    LINKS = "links"
 
 
 @dataclass(frozen=True)
@@ -35,11 +36,13 @@ class Item:
     editable: bool = False
     provider: str = ""
     entry_id: str | None = None
+    track_ref: str | None = None  # the Spotify song behind a Sonos favourite or entry
 
     def to_json(self) -> dict[str, Any]:
         data = asdict(self)
-        if data["entry_id"] is None:
-            del data["entry_id"]
+        for key in ("entry_id", "track_ref"):
+            if data[key] is None:
+                del data[key]
         return data
 
 

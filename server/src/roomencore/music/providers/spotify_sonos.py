@@ -58,7 +58,7 @@ def spotify_target(spotify_uri: str, title: str, account: ServiceAccount | None)
 
 
 _URI = re.compile(
-    r"^(?:x-sonos-spotify:|x-rincon-cpcontainer:100[46]206c)"
+    r"^(?:x-sonos-spotify:|x-sonosprog-spotify:|x-rincon-cpcontainer:100[46]206c)"
     r"(?P<body>spotify%3A(?:track|album|playlist)%3A[^?]+)\?(?P<q>.*)$", re.IGNORECASE)
 
 

@@ -104,6 +104,34 @@ describe("<re-music-detail>", () => {
   });
 });
 
+describe("<re-music-detail> long lists", () => {
+  const paged = () => api({
+    children: vi.fn(async (_ref: string, cursor?: string) =>
+      cursor ? { items: [track(1)], next: null } : { items: [track(0)], next: "50" }),
+  });
+  const mount = async (a: ReturnType<typeof api>, kind: string) => {
+    const el = document.createElement("re-music-detail") as MusicDetailView;
+    el.api = a as never; el.group = group; el.item = { ...playlist(false), kind } as MusicItem;
+    document.body.append(el);
+    await flush(el);
+    return el;
+  };
+
+  it("loads every page of an album", async () => {
+    const a = paged();
+    const el = await mount(a, "album");
+    expect(a.children.mock.calls.map((c: unknown[]) => c[1])).toEqual([undefined, "50"]);
+    expect(qa(el, "re-media-row")).toHaveLength(2);
+  });
+
+  it("leaves a playlist at its first page", async () => {
+    const a = paged();
+    const el = await mount(a, "playlist");
+    expect(a.children).toHaveBeenCalledTimes(1);
+    expect(qa(el, "re-media-row")).toHaveLength(1);
+  });
+});
+
 describe("<re-music-detail> genre shelf", () => {
   const genre: MusicItem = { ref: "spotify:shelf:pop", kind: "shelf", title: "Pop", playable: false, browsable: true, editable: false, provider: "spotify" };
   const mount = async (a: Record<string, unknown>) => {

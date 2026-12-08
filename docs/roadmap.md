@@ -23,7 +23,11 @@ Each milestone goes brainstorm → spec → plan → TDD → review → release.
 
 ## Next
 
-Nothing agreed. Pick from `docs/backlog.md`, the follow-ups or the feature ideas below.
+Agreed 2026-12-08, in this order:
+
+1. **View album and View artist** from the player and song menus. The artist page has an image, top songs, singles, then albums.
+2. **Start Radio** from a song's "…" menu and the player's.
+3. **Managing songs in playlists (add/remove).** Add, remove and reorder already work for Sonos playlists and for Spotify through your own developer app; scope the gap (e.g. Spotify linked only through Sonos) when this is brainstormed.
 
 ### Running a slice
 

@@ -19,7 +19,12 @@ from ..errors import InvalidRequest, NeedsLink, SpeakerError
 from ..model import MediaItem, MediaKind
 from .tokens import TokenFile
 
-KIND_CATEGORY = {"track": "tracks", "album": "albums", "playlist": "playlists"}
+KIND_CATEGORY = {"track": "tracks", "album": "albums", "playlist": "playlists",
+                 "artist": "artists"}
+_BROWSE_KINDS = ("track", "album", "playlist")  # artists are only searched for
+# track_info key -> SOAP key
+_TRACK_INFO = {"artist_id": "artistId", "artist": "artist", "album_id": "albumId",
+               "album": "album", "album_art_uri": "albumArtURI"}
 
 # A service playlist is queued the way Sonos share links queue one (SoCo ShareLinkPlugin):
 # SoCo's generic "0fffffff" container id makes the speaker answer UPnP 804.
@@ -147,15 +152,21 @@ class SmapiService:
             uri="", metadata=None, queueable=False)
         return header, tracks
 
+    async def track_info(self, item_id: str) -> dict:
+        """A track's artist and album, with their ids; missing values are None."""
+        res = await self._call(lambda s: s.get_extended_metadata(item_id))
+        meta = ((res or {}).get("mediaMetadata") or {}).get("trackMetadata") or {}
+        return {key: meta.get(soap) for key, soap in _TRACK_INFO.items()}
+
     async def browse(self, item_id: str, index: int, count: int) -> tuple[list[MediaItem], int]:
         """One getMetadata page: tracks, albums and playlists, plus how many SoCo returned."""
         res = list(await self._call(
             lambda s: s.get_metadata(item=item_id, index=index, count=count)))
         return [self._item(r, r.metadata["item_type"]) for r in res
-                if r.metadata.get("item_type") in KIND_CATEGORY], len(res)
+                if r.metadata.get("item_type") in _BROWSE_KINDS], len(res)
 
     async def containers(self, item_id: str) -> list[tuple[str, str]]:
         """(id, title) of the folders under a container, for finding the library."""
         res = await self._call(lambda s: s.get_metadata(item=item_id, index=0, count=100))
         return [(r.metadata.get("id") or r.item_id, r.metadata.get("title") or "") for r in res
-                if r.metadata.get("item_type") not in KIND_CATEGORY]
+                if r.metadata.get("item_type") not in _BROWSE_KINDS]

@@ -3,7 +3,8 @@ import type {
   SearchSection,
 } from "./types";
 import type {
-  ConnectStep, HistoryItem, HomeLayout, HomeSection, MusicItem, MusicPage, MusicProvider, SearchGroup, Shelf, SuggestedItem,
+  ArtistPage, ConnectStep, HistoryItem, HomeLayout, HomeSection, MusicItem, MusicLinks, MusicPage, MusicProvider, SearchGroup,
+  Shelf, SuggestedItem,
 } from "./music";
 import type { AppSettings, Automation, AutomationDraft, Catalog, Location, Run, TestResult } from "./automations";
 import type { HostParty, Party, PartyGuest, PartyRequest, PartySettings } from "./party";
@@ -227,6 +228,8 @@ export class ApiClient {
       `/search/more?provider=${enc(provider)}&kind=${enc(kind)}&q=${enc(q)}&cursor=${enc(cursor)}${l}`);
   }
   item(ref: string) { return this.req<MusicItem>("GET", `/music/items/${enc(ref)}`); }
+  links(ref: string) { return this.req<MusicLinks>("GET", `/music/items/${enc(ref)}/links`); }
+  artist(ref: string) { return this.req<ArtistPage>("GET", `/music/artists/${enc(ref)}`); }
   children(ref: string, cursor?: string) {
     const c = cursor ? `?cursor=${enc(cursor)}` : "";
     return this.req<MusicPage>("GET", `/music/items/${enc(ref)}/children${c}`);

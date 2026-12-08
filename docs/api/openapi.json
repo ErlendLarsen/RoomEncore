@@ -2835,6 +2835,47 @@
         "summary": "Album"
       }
     },
+    "/api/v1/music/artists/{ref}": {
+      "get": {
+        "operationId": "artist_api_v1_music_artists__ref__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ref",
+            "required": true,
+            "schema": {
+              "title": "Ref",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Artist Api V1 Music Artists  Ref  Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Artist"
+      }
+    },
     "/api/v1/music/home": {
       "get": {
         "operationId": "home_api_v1_music_home_get",
@@ -2951,6 +2992,47 @@
           }
         },
         "summary": "Children"
+      }
+    },
+    "/api/v1/music/items/{ref}/links": {
+      "get": {
+        "operationId": "links_api_v1_music_items__ref__links_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ref",
+            "required": true,
+            "schema": {
+              "title": "Ref",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Links Api V1 Music Items  Ref  Links Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Links"
       }
     },
     "/api/v1/music/library/{ref}": {

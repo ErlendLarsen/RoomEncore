@@ -3,6 +3,8 @@ import { afterEach, vi } from "vitest";
 import { playerMenuItems, type PlayerMenuItem } from "../src/player-menu";
 import "../src/views/player-menu";
 import type { PlayerMenu } from "../src/views/player-menu";
+import "../src/views/now-playing";
+import type { NowPlaying } from "../src/views/now-playing";
 import { group, household } from "./fixtures";
 
 const speakers = (eq = true) => Object.values(household().speakers).map((r) => ({ ...r, eq_supported: eq }));
@@ -35,6 +37,14 @@ describe("playerMenuItems", () => {
     const radio = group({ track: { ...group().track!, uri: "x-sonosapi-stream:s1" } });
     expect(ids(radio, speakers(), 0)).not.toContain("playlist");
     expect(ids(group({ queue_position: null }), speakers(), 0)).not.toContain("playlist");
+  });
+
+  it("View album and View artist show only with a Spotify track ref (the caller passes none without links)", () => {
+    expect(ids(group(), speakers(), 0, "spotify:track:spotify:track:abc").slice(-2)).toEqual(["album", "artist"]);
+    expect(playerMenuItems(group(), speakers(), 0, "spotify:track:spotify:track:abc").slice(-2).map((i) => i.label))
+      .toEqual(["View album", "View artist"]);
+    expect(ids(group(), speakers(), 0, null)).not.toContain("album");
+    expect(ids(group(), speakers(), 0)).not.toContain("artist");
   });
 
   it("nothing without a group", () => {
@@ -108,5 +118,39 @@ describe("<re-player-menu>", () => {
     const el = await mount([]);
     expect(el.shadowRoot!.querySelectorAll(".go").length).toBe(0);
     expect(el.shadowRoot!.querySelector("p")!.textContent).toBe("Dreams");
+  });
+});
+
+describe("<re-now-playing> View album and View artist", () => {
+  const spotify = (id: string, title: string) => group({
+    track: { ...group().track!, title, uri: `x-sonos-spotify:spotify%3Atrack%3A${id}?sid=9&flags=8232&sn=1` } });
+  async function player(links: boolean, g = spotify("one", "Dreams")) {
+    const el = document.createElement("re-now-playing") as NowPlaying;
+    el.group = g; el.speakers = speakers(); el.links = links; el.open = true;
+    document.body.append(el);
+    await el.updateComplete;
+    const menu = () => el.shadowRoot!.querySelector("re-player-menu") as PlayerMenu;
+    el.shadowRoot!.querySelector<HTMLElement>("[data-more]")!.click();
+    await el.updateComplete;
+    await menu().updateComplete;
+    const row = (id: string) => menu().shadowRoot!.querySelector<HTMLElement>(`[data-menu=${id}]`);
+    return { el, menu, row };
+  }
+
+  it("has no rows without links, or for a song that isn't Spotify's", async () => {
+    expect((await player(false)).row("album")).toBeNull();
+    expect((await player(true, group())).row("artist")).toBeNull();
+  });
+
+  it("asks for the song the menu was opened on, even after the track changes", async () => {
+    const { el, menu, row } = await player(true);
+    const on = vi.fn();
+    el.addEventListener("view-links", (e) => on((e as CustomEvent).detail));
+    el.group = spotify("two", "Landslide");
+    await el.updateComplete;
+    await menu().updateComplete;
+    expect(menu().heading).toBe("Dreams");
+    row("artist")!.click();
+    expect(on).toHaveBeenCalledWith({ ref: "spotify:track:spotify:track:one", to: "artist" });
   });
 });

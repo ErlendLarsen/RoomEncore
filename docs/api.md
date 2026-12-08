@@ -782,6 +782,7 @@ Item:
 | `editable` | boolean | A playlist RoomEncore can edit. |
 | `provider` | string | Provider id. |
 | `entry_id` | string | Only on playlist entries; identifies one entry for removal. |
+| `track_ref` | string | Only on Sonos favourites and Sonos playlist entries that are Spotify songs: the song's `spotify:track:...` ref, for [links](#get-apiv1musicitemsreflinks). |
 
 Errors: `400 invalid_request` (`"unknown kind: foo"`), `422` (`q` missing, empty or too long; `limit` out of range).
 
@@ -893,7 +894,7 @@ curl -H "Authorization: Bearer $TOKEN" $BASE/music/providers
 | `id` | string | Provider id. |
 | `name` | string | Display name. |
 | `status` | string | `connected`, `needs_reconnect` (sign-in expired) or `not_connected`. |
-| `capabilities` | string[] | Sorted subset of `library`, `playlist_edit`, `save`, `search`, `stations`, `recommendations`, `recent`. A route that needs a capability the provider lacks gives `400 not_supported`. |
+| `capabilities` | string[] | Sorted subset of `library`, `playlist_edit`, `save`, `search`, `stations`, `recommendations`, `recent`, `links`. A route that needs a capability the provider lacks gives `400 not_supported`. `links` means [links](#get-apiv1musicitemsreflinks) and the [artist page](#get-apiv1musicartistsref) work; Spotify has it only while the Spotify account linked in the Sonos app is `connected`. |
 | `library_kinds` | string[] | The kinds `GET /music/{provider}/library/{kind}` accepts. |
 | `sonos_account` | boolean or null | Whether the matching service is linked in the Sonos app, so speakers can play it. `null` when that does not apply or the speakers could not be asked. |
 
@@ -992,7 +993,7 @@ Errors: `409 provider_not_connected` (unknown or not connected provider), `409 p
 
 ### GET /api/v1/music/items/{ref}
 
-One item.
+One item. Spotify albums and artists are looked up through the Spotify account linked in the Sonos app while it is connected, otherwise through the web API.
 
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
@@ -1012,7 +1013,7 @@ Errors: `400 invalid_request` (bad ref), `400 not_supported`, `409 provider_not_
 
 ### GET /api/v1/music/items/{ref}/children
 
-The items inside an item: an album's tracks, a playlist's entries, an artist's albums. Playlist entries carry an `entry_id` for [removing](#delete-apiv1musicplaylistsrefitems) and [reordering](#put-apiv1musicplaylistsreforder). `shelf` refs (the Genres and moods tiles on [Discover](#get-apiv1musicproviderdiscover)) are accepted too and always browse the Sonos-linked Spotify, even when the Spotify web API is signed in.
+The items inside an item: an album's tracks, a playlist's entries, an artist's albums. For Spotify, album tracks come from the Spotify account linked in the Sonos app while it is connected. A Spotify artist's albums come from the web API only when that link is not connected; with it, a Spotify artist ref gives `400 not_supported` here, so use the [artist page](#get-apiv1musicartistsref). Playlist entries carry an `entry_id` for [removing](#delete-apiv1musicplaylistsrefitems) and [reordering](#put-apiv1musicplaylistsreforder). `shelf` refs (the Genres and moods tiles on [Discover](#get-apiv1musicproviderdiscover)) are accepted too and always browse the Sonos-linked Spotify, even when the Spotify web API is signed in.
 
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
@@ -1035,6 +1036,81 @@ curl -H "Authorization: Bearer $TOKEN" $BASE/music/items/fake:playlist:p1/childr
 ```
 
 Errors: as for [`GET /music/items/{ref}`](#get-apiv1musicitemsref).
+
+### GET /api/v1/music/items/{ref}/links
+
+The album and artist of a song, for "View album" and "View artist". Spotify answers from the account linked in the Sonos app, also when the web API is signed in. A song with several artists gives the first one Spotify names.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `ref` | string (path) | yes | A track's ref. |
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" $BASE/music/items/spotify:track:spotify:track:abc/links
+```
+
+```json
+{
+  "album": {"ref": "spotify:album:spotify:album:def", "kind": "album", "title": "25",
+            "subtitle": "Adele", "art_url": null, "duration_s": null, "playable": true,
+            "browsable": true, "editable": false, "provider": "spotify"},
+  "artist": {"ref": "spotify:artist:spotify:artist:ghi", "kind": "artist", "title": "Adele",
+             "subtitle": null, "art_url": null, "duration_s": null, "playable": false,
+             "browsable": true, "editable": false, "provider": "spotify"}
+}
+```
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `album` | item or null | The song's album; open it with [`children`](#get-apiv1musicitemsrefchildren). `null` when Spotify names none. |
+| `artist` | item or null | The song's artist; open it with the [artist page](#get-apiv1musicartistsref). `null` when Spotify names none. |
+
+Errors:
+
+- `400 invalid_request`: bad ref.
+- `400 not_supported`: the provider has no links (Apple Music, Sonos), or the ref is not a track.
+- `409 provider_not_connected`: the provider is not connected.
+- `409 provider_auth_expired`: the Spotify link in the Sonos app is missing or needs relinking.
+- `502 service_error`, `503 busy`.
+
+### GET /api/v1/music/artists/{ref}
+
+An artist page: the artist, up to 10 top songs and up to 200 releases. Spotify answers from the account linked in the Sonos app. With the web API also signed in, releases are split into `Singles` and `Albums` (up to 200 of each).
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `ref` | string (path) | yes | An artist's ref. |
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" $BASE/music/artists/spotify:artist:spotify:artist:ghi
+```
+
+```json
+{
+  "artist": {"ref": "spotify:artist:spotify:artist:ghi", "kind": "artist", "title": "Adele",
+             "subtitle": null, "art_url": null, "duration_s": null, "playable": false,
+             "browsable": true, "editable": false, "provider": "spotify"},
+  "top": [{"ref": "spotify:track:spotify:track:abc", "kind": "track", "title": "Hello",
+           "subtitle": "Adele", "art_url": null, "duration_s": null, "playable": true,
+           "browsable": false, "editable": false, "provider": "spotify"}],
+  "sections": [
+    {"title": "Albums and singles", "items": [
+      {"ref": "spotify:album:spotify:album:def", "kind": "album", "title": "25",
+       "subtitle": "Adele", "art_url": null, "duration_s": null, "playable": true,
+       "browsable": true, "editable": false, "provider": "spotify"}]}
+  ]
+}
+```
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `artist` | item | The header. `art_url` is `null` when no picture of this artist is found; `title` is empty for an artist with no top songs or releases. |
+| `top` | item[] | Top songs, may be empty. |
+| `sections` | object[] | Releases. `Singles` then `Albums` with the web API; one `Albums and singles` section without it, or when its lookup fails or finds nothing. Empty sections are left out, so the list may be empty. |
+| `sections[].title` | string | `Singles`, `Albums` or `Albums and singles`. |
+| `sections[].items` | item[] | Albums; open one with [`children`](#get-apiv1musicitemsrefchildren). |
+
+Errors: as for [links](#get-apiv1musicitemsreflinks), with `400 not_supported` when the ref is not an artist. A failing web API never gives an error here.
 
 ### GET /api/v1/music/{provider}/library/{kind}
 
