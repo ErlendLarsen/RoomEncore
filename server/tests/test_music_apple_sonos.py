@@ -96,3 +96,8 @@ def test_hls_song_uri_maps_to_track_ref():
 def test_other_uris_are_none():
     assert apple_ref_for_uri("x-sonos-http:song%3A1.mp4?sid=9&sn=1") is None
     assert apple_ref_for_uri("x-file-cifs://x") is None
+
+
+def test_a_song_inside_an_apple_station_is_recognised():
+    uri = "x-sonosprog-http:song%3a1749926250.mp4?sid=204&flags=8232&sn=3"
+    assert apple_ref_for_uri(uri) == "apple:track:1749926250"

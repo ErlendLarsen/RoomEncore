@@ -20,7 +20,7 @@ describe("songRef", () => {
   });
   it("reads both Sonos Apple Music URI forms, either case of %3a", () => {
     for (const colon of ["%3a", "%3A"])
-      for (const uri of [`x-sonos-http:song${colon}123.mp4?sid=204&flags=8232&sn=2`, `x-sonosapi-hls-static:song${colon}123?sid=204&sn=2`])
+      for (const uri of [`x-sonos-http:song${colon}123.mp4?sid=204&flags=8232&sn=2`, `x-sonosapi-hls-static:song${colon}123?sid=204&sn=2`, `x-sonosprog-http:song${colon}123.mp4?sid=204&flags=8232&sn=3`])
         expect(songRef({ uri }, both)).toBe(apple);
   });
   it("only answers for a service that has links", () => {

@@ -3,7 +3,7 @@ export interface ViewLinks { ref: string; to: "album" | "artist" | "radio" }
 
 // The same forms the server reads (a song URI carries the track id); sid 9 is Spotify, 204 Apple Music.
 const SPOTIFY = /^x-sonos(?:prog)?-spotify:(spotify%3Atrack%3A[A-Za-z0-9]+)\?(.*)$/i;
-const APPLE = /^x-sonos(?:-http:song%3a(\d+)\.mp4|api-hls-static:song%3a(\d+))\?(.*)$/i;
+const APPLE = /^x-sonos(?:(?:prog)?-http:song%3a(\d+)\.mp4|api-hls-static:song%3a(\d+))\?(.*)$/i;
 // Apple library songs (`i.`) have no catalog id, so only digits count.
 const REF = /^(?:spotify:track:|apple:track:\d+$)/;
 
