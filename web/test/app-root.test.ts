@@ -319,6 +319,72 @@ describe("<re-app> full-screen search", () => {
   });
 });
 
+describe("<re-app> artist page", () => {
+  const artist = { ref: "spotify:artist:ar1", kind: "artist", title: "Ada", playable: false, browsable: true, editable: false, provider: "spotify" };
+  const release = { ...artist, ref: "spotify:album:a1", kind: "album", title: "Album", playable: true };
+  const $ = (el: AppRoot, s: string) => el.shadowRoot!.querySelector(s);
+  const settle = async (el: AppRoot) => { await new Promise((r) => setTimeout(r, 0)); await el.updateComplete; };
+
+  async function mountWith(capabilities: string[]) {
+    const el = await mount();
+    const api = {
+      providers: vi.fn(async () => [{ id: "spotify", capabilities }, { id: "apple", capabilities: ["search"] }]),
+      artist: vi.fn(async () => ({ artist, top: [], sections: [{ title: "Albums", items: [release] }] })),
+      item: vi.fn(async () => release), children: vi.fn(async () => ({ items: [], next: null })),
+      searchAll: vi.fn(async () => []),
+    };
+    el.attach(await storeWith(household()) as never, null, api as never);
+    await el.updateComplete;
+    return { el, api };
+  }
+  const openFrom = async (el: AppRoot, selector: string, detail: unknown) => {
+    $(el, selector)!.dispatchEvent(new CustomEvent("open", { detail, bubbles: true, composed: true }));
+    await settle(el);
+  };
+
+  it("opens a Spotify artist as the artist page", async () => {
+    const { el } = await mountWith(["search", "links"]);
+    await openFrom(el, "main", artist);
+    expect($(el, "re-artist")).not.toBeNull();
+    expect($(el, "re-music-detail")).toBeNull();
+  });
+
+  it("keeps the old detail page for an Apple artist, and for Spotify without the Sonos link", async () => {
+    const { el } = await mountWith(["search"]);
+    for (const item of [{ ...artist, ref: "apple:artist:1", provider: "apple" }, artist]) {
+      await openFrom(el, "main", item);
+      expect($(el, "re-artist")).toBeNull();
+      expect($(el, "re-music-detail")).not.toBeNull();
+    }
+  });
+
+  it("Back from a release returns to the same artist page", async () => {
+    const { el, api } = await mountWith(["links"]);
+    await openFrom(el, "main", artist);
+    const page = $(el, "re-artist")!;
+    await openFrom(el, "re-artist", release);
+    expect($(el, "re-music-detail")).not.toBeNull();
+    expect(page.closest(".push")!.hasAttribute("inert")).toBe(true);
+    $(el, "re-music-detail")!.dispatchEvent(new CustomEvent("back"));
+    await settle(el);
+    expect($(el, "re-music-detail")).toBeNull();
+    expect($(el, "re-artist")).toBe(page);
+    expect(page.closest(".push")!.hasAttribute("inert")).toBe(false);
+    expect(api.artist).toHaveBeenCalledTimes(1);
+    page.dispatchEvent(new CustomEvent("back"));
+    await settle(el);
+    expect($(el, ".push")).toBeNull();
+  });
+
+  it("drops the artist when another tab is chosen before the answer", async () => {
+    const { el } = await mountWith(["links"]);
+    $(el, "main")!.dispatchEvent(new CustomEvent("open", { detail: artist }));
+    (el as unknown as { tab: string }).tab = "library";
+    await settle(el);
+    expect($(el, ".push")).toBeNull();
+  });
+});
+
 describe("<re-app> Discover and System routes", () => {
   async function mountStore() {
     const el = await mount();

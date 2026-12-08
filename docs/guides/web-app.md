@@ -157,6 +157,10 @@ Rows that do not apply are not shown, rather than greyed out. The rows show the 
 ## Search
 
 The search button opens Search as a full page. Back returns to the page you were on, and the words you typed are still there if you open Search again. Open an album or playlist from a result and it appears over Search; Back from there returns to the results. Choosing a tab or a speaker closes Search.
+
+### Artist page
+
+Opening a Spotify artist shows its picture and name, top songs, then its releases: **Singles** and **Albums**, or one list called **Albums and singles** when Spotify's developer app isn't connected ([API](../api.md)). Tap a song to play it, or a release to open it; Back returns to the artist. The `roomencore-search` dashboard card does the same. This needs Spotify linked through Sonos; without that link, and for other services, an artist opens as a plain list.
 ## Background
 
 Open **Settings** (the gear) › **Appearance** › **Background** to choose what sits behind the app.

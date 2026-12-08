@@ -84,6 +84,8 @@ ROUTES: list[tuple[str, re.Pattern[str], bool, frozenset[str]]] = [
         ("GET", "/music/home", False, frozenset()),
         ("GET", rf"/music/items/{REF}", False, frozenset()),
         ("GET", rf"/music/items/{REF}/children", False, CURSOR),
+        ("GET", rf"/music/items/{REF}/links", False, frozenset()),
+        ("GET", rf"/music/artists/{REF}", False, frozenset()),
         ("GET", rf"/music/{ID}/library/{ID}", False, CURSOR),
         ("POST", rf"/groups/{ID}/queue/items", False, frozenset()),
         ("POST", rf"/music/{ID}/playlists", False, frozenset()),

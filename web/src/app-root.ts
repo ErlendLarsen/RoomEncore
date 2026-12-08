@@ -23,6 +23,8 @@ import "./views/system-view";
 import "./views/install-hint";
 import "./views/album-view";
 import "./views/music-detail-view";
+import { hasArtistPage } from "./views/artist-view";
+import { repeat } from "lit/directives/repeat.js";
 import "./views/library-view";
 import "./views/playlist-view";
 import "./views/services-sheet";
@@ -55,6 +57,8 @@ import { hingeStyles } from "./hinge-styles";
 import { destinations, titleOf, type SheetName, type Tab } from "./destinations";
 
 const OFFLINE_DELAY_MS = 2000;
+
+type Pushed = { kind: "album" | "playlist"; item: MediaItem } | { kind: "music" | "artist"; item: MusicItem };
 
 type StoreLike = Pick<HouseholdStore, "subscribe" | "stop" | "start" | "status" | "state" | "selectedGroupId" | "select">;
 
@@ -178,7 +182,9 @@ export class AppRoot extends LitElement {
   @state() private libraryRev = 0;
   @state() private toast = { text: "", seq: 0 };
   /** A detail view pushed over the current tab. The tab underneath stays mounted, so Back finds its scroll position. */
-  @state() private pushed: { kind: "album" | "playlist"; item: MediaItem } | { kind: "music"; item: MusicItem } | null = null;
+  @state() private pushed: Pushed | null = null;
+  /** The artist page under a release opened from it; Back returns there. Only shown while `pushed` is. */
+  @state() private under: Pushed | null = null;
   /** The ⋯ menu and the playlist sheet float above everything, pushed layers and other sheets included. Their content stays
    *  while they animate out, so only the `Open` flags flip on close. */
   @state() private menu: { heading: string; choices: MenuChoice[]; item?: MediaItem | MusicItem; source: PlaylistSource } | null = null;
@@ -313,9 +319,46 @@ export class AppRoot extends LitElement {
   }
 
   private onOpen = (e: CustomEvent<MediaItem | MusicItem>) => {
-    this.pushed = "ref" in e.detail ? { kind: "music", item: e.detail }
-      : { kind: e.detail.kind === "playlist" && e.detail.service === "Sonos" ? "playlist" : "album", item: e.detail };
+    const item = e.detail;
+    if (!("ref" in item)) return this.push({ kind: item.kind === "playlist" && item.service === "Sonos" ? "playlist" : "album", item });
+    if (item.kind === "artist") return void this.openArtist(item);
+    this.push({ kind: "music", item });
   };
+
+  private push(page: Pushed, under: Pushed | null = null) {
+    this.under = under;
+    this.pushed = page;
+  }
+
+  private back = () => {
+    this.pushed = this.under;
+    this.under = null;
+  };
+
+  /** Asking which page the artist gets takes a moment; if the user has moved on by then, nothing opens. */
+  private async openArtist(item: MusicItem) {
+    const { pushed, searching, tab } = this;
+    const page = await hasArtistPage(this.api, item);
+    if (this.pushed !== pushed || this.searching !== searching || this.tab !== tab) return;
+    this.push({ kind: page ? "artist" : "music", item });
+  }
+
+  private pushedView(p: Pushed, group: Group | null) {
+    const toast = (e: CustomEvent<string>) => this.say(e.detail);
+    if (p.kind === "artist") {
+      return html`<re-artist .api=${this.api} .item=${p.item} .group=${group} .actions=${this.actions} @back=${this.back} @toast=${toast}
+        @open=${(e: CustomEvent<MusicItem>) => { e.stopPropagation(); this.push({ kind: "music", item: e.detail }, p); }}></re-artist>`;
+    }
+    if (p.kind === "music") {
+      return html`<re-music-detail .api=${this.api} .item=${p.item} .group=${group} .actions=${this.actions}
+        @back=${this.back} @toast=${toast}></re-music-detail>`;
+    }
+    return p.kind === "playlist"
+      ? html`<re-playlist .api=${this.api} .item=${p.item} .group=${group} .actions=${this.actions}
+        @back=${this.back} @toast=${toast}></re-playlist>`
+      : html`<re-album .api=${this.api} .item=${p.item} .group=${group} .actions=${this.actions}
+        @back=${this.back} @toast=${toast}></re-album>`;
+  }
 
   private applySpeaker() {
     const s = this.store?.state;
@@ -600,14 +643,8 @@ export class AppRoot extends LitElement {
         @open=${this.onOpen} @link-service=${() => { this.sheet = "accounts"; }} @toast=${(e: CustomEvent<string>) => this.say(e.detail)}>
         <re-search-page .model=${this.searchModel()} .rev=${this.searchRev} .group=${group} .actions=${this.actions}
           @back=${() => { this.searching = false; }}></re-search-page></div>` : nothing}
-      ${this.pushed ? html`<div class="push" ?inert=${over}>${this.pushed.kind === "music"
-        ? html`<re-music-detail .api=${this.api} .item=${this.pushed.item} .group=${group} .actions=${this.actions}
-          @back=${() => { this.pushed = null; }} @toast=${(e: CustomEvent<string>) => this.say(e.detail)}></re-music-detail>`
-        : this.pushed.kind === "playlist"
-        ? html`<re-playlist .api=${this.api} .item=${this.pushed.item} .group=${group} .actions=${this.actions}
-          @back=${() => { this.pushed = null; }} @toast=${(e: CustomEvent<string>) => this.say(e.detail)}></re-playlist>`
-        : html`<re-album .api=${this.api} .item=${this.pushed.item} .group=${group} .actions=${this.actions}
-          @back=${() => { this.pushed = null; }} @toast=${(e: CustomEvent<string>) => this.say(e.detail)}></re-album>`}</div>` : nothing}
+      ${repeat(this.pushed ? [this.under, this.pushed].filter((p) => p !== null) : [], (p) => p, (p) =>
+        html`<div class="push" ?inert=${over || p !== this.pushed}>${this.pushedView(p, group)}</div>`)}
       <div class="dock" ?data-back=${this.sheet !== "none"} ?inert=${this.sheet !== "none"}>
         ${!this.house || this.tab !== "home" ? html`<re-mini-player .group=${group} .actions=${this.actions} ?house=${this.house} ?bar=${this.panes}
           @queue=${openQueue} @group=${() => { this.sheet = "group"; }} @expand=${() => { this.sheet = "player"; }}></re-mini-player>` : nothing}

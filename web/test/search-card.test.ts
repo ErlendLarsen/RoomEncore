@@ -10,8 +10,9 @@ const settle = async () => { for (let i = 0; i < 8; i++) await tick(); };
 const paths = (sent: Array<Record<string, unknown>>) => sent.map((m) => `${m.method} ${m.path}`);
 const music = { ref: "fake:album:a1", kind: "album", title: "Rumours", subtitle: "Fleetwood Mac", playable: true, browsable: true, editable: false, provider: "fake" };
 
-async function mount() {
+async function mount(routes: Record<string, { status: number; body: unknown }> = {}) {
   const f = fakeHass({ routes: {
+    ...routes,
     "GET /api/v1/state": { status: 200, body: multiHousehold() },
     "GET /api/v1/search?q=rum&limit=20": { status: 200, body: { groups: [{ provider: "fake", name: "Fake Music", status: "ok", sections: { album: [music] }, next: {} }] } },
   } });
@@ -29,6 +30,41 @@ const open = (el: HTMLElement, detail: unknown) => {
 };
 
 afterEach(() => { document.body.innerHTML = ""; setArtBuilder(webArtSrc); vi.restoreAllMocks(); });
+
+describe("roomencore-search artists", () => {
+  const artist = { ...music, ref: "fake:artist:ar1", kind: "artist", title: "Fake Artist", playable: false };
+  const providers = (capabilities: string[]) => ({ status: 200, body: [{ id: "fake", name: "Fake Music", status: "connected", capabilities, library_kinds: [] }] });
+  const back = async (el: HTMLElement, sel: string) => {
+    q(el, sel)!.dispatchEvent(new CustomEvent("back", { bubbles: true, composed: true }));
+    await settle();
+  };
+
+  it("opens an artist page, a release from it, and goes back one step at a time", async () => {
+    const { el, f } = await mount({
+      "GET /api/v1/music/providers": providers(["search", "links"]),
+      "GET /api/v1/music/artists/fake%3Aartist%3Aar1": { status: 200, body: { artist, top: [], sections: [] } },
+    });
+    await open(el, artist);
+    expect(paths(f.sent)).toContain("GET /api/v1/music/artists/fake%3Aartist%3Aar1");
+    const page = q(el, "re-artist")!;
+    page.dispatchEvent(new CustomEvent("open", { detail: music, bubbles: true, composed: true }));
+    await settle();
+    expect(q(el, "re-music-detail")).not.toBeNull();
+    await back(el, "re-music-detail");
+    expect(q(el, "re-music-detail")).toBeNull();
+    expect(q(el, "re-artist")).toBe(page);
+    await back(el, "re-artist");
+    expect(q(el, "re-artist")).toBeNull();
+    expect(q(el, "re-search")).not.toBeNull();
+  });
+
+  it("keeps the old detail page when the service has no artist page", async () => {
+    const { el } = await mount({ "GET /api/v1/music/providers": providers(["search"]) });
+    await open(el, artist);
+    expect(q(el, "re-artist")).toBeNull();
+    expect(q(el, "re-music-detail")).not.toBeNull();
+  });
+});
 
 describe("roomencore-search", () => {
   it("typing searches", async () => {

@@ -12,7 +12,14 @@ export interface MusicItem {
   editable: boolean;
   provider: string;
   entry_id?: string | null;
+  /** The Spotify song behind a Sonos favourite or playlist entry. */
+  track_ref?: string;
 }
+
+/** A song's album and artist; null when the service doesn't name one. */
+export interface MusicLinks { album: MusicItem | null; artist: MusicItem | null }
+
+export interface ArtistPage { artist: MusicItem; top: MusicItem[]; sections: { title: string; items: MusicItem[] }[] }
 
 /** An item from play history (server Item plus when and where it played). */
 export type HistoryItem = MusicItem & { played_at: string; speakers: string[] };
@@ -32,7 +39,7 @@ export interface SearchGroup {
 
 export type ProviderState = "connected" | "needs_reconnect" | "not_connected";
 export type ProviderCapability =
-  | "search" | "library" | "playlist_edit" | "save" | "stations" | "recommendations" | "recent";
+  | "search" | "library" | "playlist_edit" | "save" | "stations" | "recommendations" | "recent" | "links";
 
 export interface MusicProvider {
   id: string;

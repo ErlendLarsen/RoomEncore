@@ -10,6 +10,17 @@ describe("music API", () => {
     expect(f.calls[0]!.url).toBe("http://h/api/v1/music/items/apple%3Aplaylist%3Ap.A%20b/children");
   });
 
+  it("asks for a track's links and an artist's page by encoded ref", async () => {
+    const f = fakeFetch([{ status: 200, body: {} }, { status: 200, body: {} }]);
+    const api = new ApiClient("http://h", "t", f.fn);
+    await api.links("spotify:track:spotify:track:T");
+    await api.artist("spotify:artist:spotify:artist:A");
+    expect(f.calls.map((c) => c.url)).toEqual([
+      "http://h/api/v1/music/items/spotify%3Atrack%3Aspotify%3Atrack%3AT/links",
+      "http://h/api/v1/music/artists/spotify%3Aartist%3Aspotify%3Aartist%3AA",
+    ]);
+  });
+
   it("passes the cursor to children", async () => {
     const f = fakeFetch([{ status: 200, body: { items: [], next: null } }]);
     await new ApiClient("http://h", "t", f.fn).children("fake:album:a", "50");
