@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.21.2
+
+Update the integration too, then reload the browser.
+
+**Changed:**
+
+- **Use your own developer app** is a button with a short description of what it adds, a link to the Spotify dashboard and a new step-by-step guide.
+
 ## 0.21.1
 
 Update the integration too, then reload the browser.
