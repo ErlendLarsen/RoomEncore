@@ -11,6 +11,7 @@
 - [Web app](guides/web-app.md): the app's layouts on phone, dual-screen phone, tablet and desktop, editing Home, and adding a phone with a code.
 - [Install](guides/install.md): run the server as a Home Assistant add-on or in Docker.
 - [Music accounts](guides/accounts.md): link Spotify and other services, search, and the library.
+- [Spotify with your own developer app](guides/spotify-developer-app.md): create the app and sign in, step by step.
 - [Scenes](guides/scenes.md): save and play speaker setups.
 - [Automations](guides/automations.md): run scenes on a schedule, on leaving or arriving, and more.
 - [Party](guides/party.md): let guests add songs from their phones, with approval and limits.

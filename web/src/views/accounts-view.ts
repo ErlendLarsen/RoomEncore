@@ -8,7 +8,9 @@ type Api = Pick<ApiClient, "providers" | "connect" | "completeConnect" | "discon
 type Wait = "sonos" | "paste" | "relay" | null;
 
 const SONOS_LINE = "Search, and playlists, albums and liked songs that play whole. No playlist editing, no opening Spotify playlists to their tracks, no saving, no recent plays.";
-const OWN_LINE = "Open playlists and edit them, liked songs, save from the player, recently played – plus everything the Sonos link gives.";
+const OWN_LINE = "Full Spotify: open and edit your playlists, liked songs, save from the player and recently played, on top of everything the Sonos link gives. Setup takes a few minutes, once.";
+const DASHBOARD = "https://developer.spotify.com/dashboard";
+const GUIDE = "https://github.com/ErlendLarsen/RoomEncore/blob/main/docs/guides/spotify-developer-app.md";
 
 const STATUS: Record<MusicProvider["status"], string> = {
   connected: "Connected", needs_reconnect: "Needs reconnecting", not_connected: "Not connected",
@@ -34,7 +36,12 @@ export class AccountsView extends LitElement {
     .form { display: flex; gap: var(--s2); }
     input { flex: 1; min-width: 0; min-height: 44px; padding: 0 var(--s3); border-radius: 12px; border: 0;
       background: var(--track); color: var(--fg); font: inherit; font-size: 16px; }
-    details { font-size: 15px; } summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
+    details { font-size: 15px; }
+    summary { list-style: none; min-height: 44px; display: inline-flex; align-items: center; padding: 0 var(--s4); border-radius: 999px;
+      background: var(--track); font-weight: 500; cursor: pointer; }
+    summary::-webkit-details-marker { display: none; }
+    details[open] summary { margin-bottom: var(--s2); }
+    a { color: var(--fg); }
     details .form { margin-top: var(--s2); }
     .act { padding: 0 var(--s4); border-radius: 999px; font-size: 15px; font-weight: 500; background: var(--track); white-space: nowrap; }
     .act.primary { background: var(--fg); color: var(--bg); }
@@ -127,9 +134,9 @@ export class AccountsView extends LitElement {
   }
 
   private devApp() {
-    return html`<details><summary class="muted">Use your own developer app</summary>
-        <p class="muted hint">${OWN_LINE}</p>
-        <ol><li>Create an app at <code>developer.spotify.com/dashboard</code>.</li>
+    return html`<details><summary>Use your own developer app</summary>
+        <p class="muted hint">${OWN_LINE} <a href=${GUIDE} target="_blank" rel="noopener noreferrer">Step-by-step guide</a></p>
+        <ol><li>Create an app at <a href=${DASHBOARD} target="_blank" rel="noopener noreferrer"><code>developer.spotify.com/dashboard</code></a>.</li>
           <li>Add ${RELAY_ENABLED ? "these redirect addresses" : "this redirect address"} in its settings:
             ${RELAY_ENABLED ? this.address(RELAY_URI) : nothing}${this.address(PASTE_URI)}</li>
           <li>Paste its Client ID here.</li></ol>

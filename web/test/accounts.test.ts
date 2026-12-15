@@ -62,7 +62,12 @@ describe("<re-accounts>", () => {
     expect(button("Link via Sonos")).toBeTruthy();
     expect(text).toContain("Use your own developer app");
     expect(text).toContain("Search, and playlists, albums and liked songs that play whole. No playlist editing, no opening Spotify playlists to their tracks, no saving, no recent plays.");
-    expect(text).toContain("Open playlists and edit them, liked songs, save from the player, recently played – plus everything the Sonos link gives.");
+    expect(text).toContain("Full Spotify: open and edit your playlists, liked songs, save from the player and recently played, on top of everything the Sonos link gives.");
+    const links = [...el.shadowRoot!.querySelectorAll<HTMLAnchorElement>("details a")];
+    expect(links.map((a) => a.href)).toEqual([
+      "https://github.com/ErlendLarsen/RoomEncore/blob/main/docs/guides/spotify-developer-app.md",
+      "https://developer.spotify.com/dashboard"]);
+    expect(links.every((a) => a.target === "_blank" && a.rel.includes("noopener"))).toBe(true);
   });
 
   it("no longer asks to disconnect first, and offers the developer app after a Sonos-only link", async () => {

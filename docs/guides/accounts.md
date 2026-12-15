@@ -21,6 +21,8 @@ If it says "Not linked yet", finish logging in and tap again. The token is store
 
 ### Own developer app
 
+A step-by-step version with the Spotify dashboard is in [Spotify with your own developer app](spotify-developer-app.md).
+
 1. Create an app at `developer.spotify.com/dashboard`.
 2. In its settings add the redirect address the sheet shows, and copy the app's **Client ID**. Relay sign-in needs `https://erlendlarsen.github.io/RoomEncore/spotify-callback/`; paste sign-in needs `http://127.0.0.1:8585/callback`.
 3. In the sheet open **Use your own developer app**, paste the Client ID and tap **Continue**.
