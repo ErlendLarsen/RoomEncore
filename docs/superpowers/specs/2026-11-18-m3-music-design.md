@@ -74,7 +74,7 @@ Done means: search finds music and plays or enqueues it on the selected room; Li
 7. Album controls never clear the queue: Play = `play_now` (inserted after the current track, then jumps), like everywhere else. No Shuffle button (it would shuffle the whole Sonos queue, not just the album).
 2. Station favourites play now only; Play next / Add to queue are hidden for them.
 3. "New playlist" is in M3: without it a household with no Sonos playlists can't use add-to-playlist.
-4. Country is a server setting, default `us` (set `no` for this household).
+4. Country is a server setting, default `us` (set your own country code).
 5. Swipe in search/library: right = Play next, left = Add to queue (not remove).
 6. Playlist editing is add-only.
 

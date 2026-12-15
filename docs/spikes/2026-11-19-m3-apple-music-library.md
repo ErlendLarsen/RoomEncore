@@ -1,6 +1,6 @@
 # M3 spike: Apple Music library, radio and playlist editing (findings)
 
-Date: 2026-11-19 · Household: one soundbar, Sonos S2 · Storefront `no` · Scripts: `spike/m3_am_token.py`, `spike/m3_am_api.py`, `spike/m3_am_play.py` (throwaway). All playback at volume 0.
+Date: 2026-11-19 · Household: one soundbar, Sonos S2 · Scripts: `spike/m3_am_token.py`, `spike/m3_am_api.py`, `spike/m3_am_play.py` (throwaway). All playback at volume 0.
 
 Supersedes the Apple Music part of the M0 decision ("personal library only via Sonos favourites").
 
@@ -18,7 +18,7 @@ Base URL: `https://amp-api.music.apple.com` (the web player's host). Headers: `A
 | Capability | Endpoint | Result |
 |---|---|---|
 | Catalogue search | `GET /v1/catalog/{sf}/search?types=songs…` | ✅ Works with the dev token alone (artwork, durations, audio traits). Replaces the 20 req/min iTunes Search API. |
-| Storefront | `GET /v1/me/storefront` | ✅ `no` |
+| Storefront | `GET /v1/me/storefront` | ✅ |
 | Library playlists | `GET /v1/me/library/playlists?limit=100` | ✅ 44 playlists, each with `canEdit` (user-made) vs read-only (added Apple playlists) |
 | Personal station | `GET /v1/catalog/{sf}/stations?filter[identity]=personal` | ✅ `ra.u-…` "<name>'s Station". (`/v1/me/stations/personal` is 404.) |
 | Recent stations | `GET /v1/me/recent/radio-stations` | ✅ personal, Discovery Station (`ra.q-…`), genre stations, live radio (`ra.<num>`, DRM stream) |
