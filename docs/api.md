@@ -113,17 +113,23 @@ Each route below lists the errors it can return, beyond the `401` and `422` that
 
 Liveness check. Needs no token.
 
-| Field | Type | Required | Meaning |
-| --- | --- | --- | --- |
-| (none) | | | |
+No request fields.
 
 ```bash
 curl $BASE/health
 ```
 
 ```json
-{"status": "ok", "version": "0.21.3"}
+{"status": "ok", "version": "0.21.3", "https_url": "https://music.example.com:8584"}
 ```
+
+| Response field | Type | Meaning |
+| --- | --- | --- |
+| `status` | string | Always `"ok"`. |
+| `version` | string | Server version. |
+| `https_url` | string or null | The HTTPS address: the public address if it is `https`, else the first non-wildcard DNS name in the certificate, with the port of the request's `Host` header (none if the header has none). |
+
+`https_url` is `null` when no certificate is in use, or when the public address is not `https` and the certificate is unreadable or has no non-wildcard DNS name.
 
 Errors: none. (`HEAD /api/v1/health` also works and returns the headers only.)
 

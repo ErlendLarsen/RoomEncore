@@ -38,11 +38,12 @@ from roomencore.auth import Unauthorized, load_or_create_token, require_token
 from roomencore.automations.build import build_registry as automation_registry
 from roomencore.automations.engine import Engine
 from roomencore.automations.store import AutomationStore
-from roomencore.config import Settings
+from roomencore.config import Settings, tls_files
 from roomencore.db import open_db
 from roomencore.errors import RoomEncoreError, error_code
 from roomencore.history.recorder import HistoryRecorder
 from roomencore.history.store import HistoryStore
+from roomencore.https_url import https_url
 from roomencore.music.accounts import AccountStore
 from roomencore.music.connect import Build, ProviderFactory
 from roomencore.music.playlist_edits import PlaylistEditor
@@ -142,8 +143,10 @@ def create_app(settings: Settings, backend: SonosBackend | None = None,
     public = APIRouter(prefix="/api/v1")
 
     @public.api_route("/health", methods=["GET", "HEAD"])
-    async def health() -> dict:
-        return {"status": "ok", "version": __version__}
+    async def health(request: Request) -> dict:
+        tls = tls_files(settings)
+        url = https_url(settings_store.public_url(), tls[0] if tls else None, request.url.port)
+        return {"status": "ok", "version": __version__, "https_url": url}
 
     protected = APIRouter(prefix="/api/v1", dependencies=[Depends(require_token)])
     protected.include_router(rest.router)
