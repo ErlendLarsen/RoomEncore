@@ -8,7 +8,8 @@ Small things found while using the app. Not scheduled; pick up in a polish pass.
 
 ## Play history (M5b, 0.7.0)
 - Playlists started from the Spotify app are recorded track by track (there's no playlist context in the track state).
-- Test before designing: does Spotify's "currently playing" report playback on the speakers, with its playlist? If so, history could log the playlist once. Needs a new permission (sign in again) and only covers the account signed in through the developer app.- Home reads the last 90 days of plays on every load. Fine at today's size (max 20,000 rows); cache or pre-aggregate if Home gets slow.
+- Test before designing: does Spotify's "currently playing" report playback on the speakers, with its playlist? If so, history could log the playlist once. Needs a new permission (sign in again) and only covers the account signed in through the developer app.
+- Home reads the last 90 days of plays on every load. Fine at today's size (max 20,000 rows); cache or pre-aggregate if Home gets slow.
 - Switching source without a pause (e.g. TV straight to Spotify) is recorded after 30 s on the new track, by design.
 
 ## HTTPS setup (found on first public install, 2026-12-15)
