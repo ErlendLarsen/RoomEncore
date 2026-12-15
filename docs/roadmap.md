@@ -28,7 +28,7 @@ Each milestone goes brainstorm → spec → plan → TDD → review → release.
 
 Agreed 2026-12-08, in this order:
 
-1. **Managing songs in playlists (add/remove).** Add, remove and reorder already work for Sonos playlists and for Spotify through your own developer app; scope the gap (e.g. Spotify linked only through Sonos) when this is brainstormed.
+1. **Manage playlists** (create, rename, delete from the row menu and Edit mode, New playlist in the Library). Spec and plan: `docs/superpowers/specs/2026-12-15-playlist-management-design.md`, `docs/superpowers/plans/2026-12-15-playlist-management.md`. Spotify linked only through Sonos stays read-only (see Later).
 
 ### Running a slice
 
@@ -47,6 +47,7 @@ One slice per session.
 
 - **Duo held sideways (stacked segments).** `vertical-viewport-segments: 2` is not handled; the layout spans the fold (decision 194).
 - **Pages and sheets off the hinge.** Pushed pages, sheets and pop-ups still span both screens on a dual-screen device (decision 194).
+- **Full Spotify integration.** Spotify linked only through Sonos is search-only: its playlists can't be listed, opened or edited, and its songs go to Sonos playlists. Work out a way to integrate fully (the developer app as the default, or another route) so playlists, library and editing behave as in Spotify's app.
 - **Import Sonos alarms.** Deferred at the owner's request on 2026-11-25 (decision 88).
 
 8a. **Owner requests (2026-11-25).** These are four separate projects, each with its own brainstorm, spec and PR. Order agreed 2026-11-26: 8a.1 → 8a.2 → 8a.3 → 8a.4.
