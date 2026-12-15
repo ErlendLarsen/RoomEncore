@@ -107,6 +107,18 @@ describe("<re-app> manage playlists from the row menu", () => {
     expect((el as never as { pages: unknown[] }).pages).toEqual([]);
   });
 
+  it("Edit mode's playlist-changed bumps the Library and forgets a deleted playlist", async () => {
+    const { el } = await app();
+    rememberPlaylist("spotify:playlist:1");
+    (el as never as { pages: unknown[] }).pages = [{ kind: "music", item: mp() }];
+    await el.updateComplete;
+    const before = (el as never as { libraryRev: number }).libraryRev;
+    $(el, "re-music-detail").dispatchEvent(new CustomEvent("playlist-changed",
+      { detail: { ref: "spotify:playlist:1", deleted: true }, bubbles: true, composed: true }));
+    expect((el as never as { libraryRev: number }).libraryRev).toBe(before + 1);
+    expect(recentPlaylists()).toEqual([]);
+  });
+
   it("failures toast and leave the page", async () => {
     const { el } = await app({ renamePlaylist: vi.fn(async () => { throw new Error("x"); }),
       deletePlaylist: vi.fn(async () => { throw new Error("x"); }) });

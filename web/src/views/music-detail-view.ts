@@ -5,10 +5,11 @@ import type { Actions } from "../actions";
 import { artSrc } from "../art";
 import { icon } from "../icons";
 import { PlaylistEdit } from "../playlist-edit";
+import { deleteMessage } from "./playlist-manage-sheet";
 import { parts, shared } from "../shared";
 import "./media-row";
 
-type Api = Pick<ApiClient, "item" | "children" | "removeFromPlaylist" | "reorderPlaylist">;
+type Api = Pick<ApiClient, "item" | "children" | "removeFromPlaylist" | "reorderPlaylist" | "renamePlaylist" | "deletePlaylist">;
 
 /** A stop for a service that never runs out of pages (50 rows each). */
 const MAX_PAGES = 20;
@@ -34,6 +35,10 @@ export class MusicDetailView extends LitElement {
     .note { margin: var(--s4) 0 var(--s2); font-size: 15px; }
     .erow { display: flex; align-items: center; gap: var(--s1); }
     .erow re-media-row { flex: 1; min-width: 0; }
+    .name { width: 100%; box-sizing: border-box; height: 44px; margin-bottom: var(--s3); padding: 0 var(--s4); border: 0;
+      border-radius: 12px; background: var(--track); color: var(--fg); font: inherit; font-size: 16px; text-align: center; }
+    .ask { text-align: center; margin: var(--s2) 0; font-size: 15px; }
+    .actions .danger { color: var(--fg-2); }
     .erow button { min-width: 36px; min-height: 36px; --icon: 18px; color: var(--fg-2); }
   `];
 
@@ -47,10 +52,13 @@ export class MusicDetailView extends LitElement {
   @state() private status: "loading" | "ready" | "failed" = "loading";
   @state() private edit: PlaylistEdit | null = null;
   @state() private saving = false;
+  /** The name field in Edit mode, and whether the delete question is showing. */
+  @state() private name = "";
+  @state() private asking = false;
   private loadId = 0;
 
   protected willUpdate(changed: Map<string, unknown>) {
-    if (changed.has("item")) { this.edit = null; void this.load(); }
+    if (changed.has("item")) { this.edit = null; this.asking = false; void this.load(); }
   }
 
   private async load() {
@@ -102,8 +110,14 @@ export class MusicDetailView extends LitElement {
     const { removed } = edit.result();
     const kept = edit.entries;
     const orig = this.rows.filter((r) => !removed.includes(r.entry_id ?? ""));
+    const title = (this.head ?? this.item).title, newName = this.name.trim();
+    if (!newName) return;
     this.saving = true;
     try {
+      if (newName !== title) {
+        try { await api.renamePlaylist(ref, newName); } catch { this.fire("toast", "Couldn't rename"); this.saving = false; return; }
+        this.fire("playlist-changed", { ref, deleted: false });
+      }
       let fresh = orig;
       if (removed.length) {
         await api.removeFromPlaylist(ref, removed);
@@ -128,6 +142,33 @@ export class MusicDetailView extends LitElement {
     await this.load();
   }
 
+  private async destroy() {
+    const api = this.api, ref = this.item.ref;
+    if (!api || this.saving) return;
+    this.saving = true;
+    try {
+      await api.deletePlaylist(ref);
+    } catch {
+      this.fire("toast", "Couldn't delete");
+      this.saving = false;
+      return;
+    }
+    this.saving = false;
+    this.edit = null; this.asking = false;
+    this.fire("playlist-changed", { ref, deleted: true });
+    this.fire("back");
+  }
+
+  private startEdit(it: MusicItem) { this.name = it.title; this.asking = false; this.edit = new PlaylistEdit(this.rows); }
+
+  private editHead(it: MusicItem) {
+    return html`<input class="name" type="text" aria-label="Playlist name" autocomplete="off" .value=${this.name}
+        @input=${(e: Event) => { this.name = (e.target as HTMLInputElement).value; }} />
+      ${it.provider === "spotify" ? html`<p class="note muted">Removing a song removes every copy of it.</p>` : nothing}`;
+  }
+
+  private deletePrompt(it: MusicItem) { return it.provider === "spotify" ? deleteMessage(it.title, it.provider) : "Delete this playlist? This can't be undone."; }
+
   private row(it: MusicItem, i: number) {
     if (!this.edit) {
       return html`<re-media-row .item=${it} @play=${(e: Event) => this.onRow(e, "play_now")}
@@ -146,15 +187,21 @@ export class MusicDetailView extends LitElement {
     return html`<button class="back" aria-label="Back" @click=${() => this.fire("back")}>${icon("chevronLeft")}Back</button>
       <div class="art cover">${icon("album")}${it.art_url
         ? html`<img src=${artSrc(it.art_url)} alt="" @error=${(e: Event) => (e.target as HTMLElement).remove()} />` : nothing}</div>
-      <div class="head"><h2>${it.title}</h2>${it.subtitle ? html`<p class="muted">${it.subtitle}</p>` : nothing}</div>
+      <div class="head">${this.edit ? this.editHead(it) : html`<h2>${it.title}</h2>`}${it.subtitle ? html`<p class="muted">${it.subtitle}</p>` : nothing}</div>
       <div class="actions">
-        ${this.edit ? html`<button class="primary done" ?disabled=${this.saving} @click=${() => this.save()}>Done</button>
-            <button class="cancel" @click=${() => { this.edit = null; }}>Cancel</button>`
+        ${this.edit ? html`<button class="primary done" ?disabled=${this.saving || !this.name.trim()} @click=${() => this.save()}>Done</button>
+            <button class="cancel" @click=${() => { this.edit = null; this.asking = false; }}>Cancel</button>
+            <button class="delete danger" ?disabled=${this.saving} @click=${() => { this.asking = true; }}>Delete playlist</button>`
           : html`${it.playable ? html`<button class="primary" @click=${() => this.play(it, "play_now")}>${icon("play")}Play</button>
               <button @click=${() => this.play(it, "next")}>${icon("playNext")}Play next</button>
               <button @click=${() => this.play(it, "end")}>${icon("queue")}Add to queue</button>` : nothing}
-            ${this.head?.editable && this.status === "ready" ? html`<button class="edit" @click=${() => { this.edit = new PlaylistEdit(this.rows); }}>Edit</button>` : nothing}`}
+            ${this.head?.editable && this.status === "ready" ? html`<button class="edit" @click=${() => this.startEdit(it)}>Edit</button>` : nothing}`}
       </div>
+      ${this.edit && this.asking ? html`<p class="ask">${this.deletePrompt(it)}</p>
+        <div class="actions"><button class="keep" @click=${() => { this.asking = false; }}>Keep</button>
+          <button class="primary confirm" ?disabled=${this.saving} @click=${() => void this.destroy()}>Delete</button></div>` : nothing}
+      ${!this.edit && this.status === "ready" && it.kind === "playlist" && !it.editable
+        ? html`<p class="note muted" style="text-align:center">You can't edit this playlist.</p>` : nothing}
       ${this.status === "failed" ? html`<div class="fail"><p class="note muted">Couldn't load this.</p>
           <button class="retry" @click=${() => this.load()}>Try again</button></div>`
         : this.status === "ready" && !list.length ? html`<p class="note muted">Nothing here yet.</p>`

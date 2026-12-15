@@ -439,7 +439,7 @@ export class AppRoot extends LitElement {
     }
     if (p.kind === "music") {
       return html`<re-music-detail .api=${this.api} .item=${p.item} .group=${group} .actions=${this.actions}
-        @back=${this.back} @toast=${toast}></re-music-detail>`;
+        @back=${this.back} @toast=${toast} @playlist-changed=${this.onPlaylistChanged}></re-music-detail>`;
     }
     return p.kind === "playlist"
       ? html`<re-playlist .api=${this.api} .item=${p.item} .group=${group} .actions=${this.actions}
@@ -590,6 +590,13 @@ export class AppRoot extends LitElement {
     const fail = () => this.say("Couldn't add that. Try again.");
     this.say("ref" in item ? this.actions.playRef(group.id, item, c, fail) : this.actions.playItem(group.id, item, c, fail));
   }
+
+  /** Edit mode renamed or deleted the open playlist; the view goes back itself on delete. */
+  private onPlaylistChanged = (e: Event) => {
+    const { ref, deleted } = (e as CustomEvent<{ ref: string; deleted: boolean }>).detail;
+    if (deleted) forgetPlaylist(ref);
+    this.libraryRev++;
+  };
 
   private askManage(c: "rename" | "delete", item: MediaItem | MusicItem) {
     const provider = "ref" in item ? item.provider : "sonos";
