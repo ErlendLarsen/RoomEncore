@@ -23,12 +23,11 @@ Each milestone goes brainstorm → spec → plan → TDD → review → release.
 | 10 | View album and View artist, artist page | 0.17.0 | PR #82 |
 | 11 | Albums open from every screen with one-tap play; Start Radio | 0.18.0 | PRs #84, #85 |
 | 12 | View album, View artist and Start Radio for Apple Music | 0.19.0 | PR #87 |
+| 13 | Manage playlists: create, rename, delete (row menu, Edit mode, New playlist in the Library) | | |
 
 ## Next
 
-Agreed 2026-12-08, in this order:
-
-1. **Manage playlists** (create, rename, delete from the row menu and Edit mode, New playlist in the Library). Spec and plan: `docs/superpowers/specs/2026-12-15-playlist-management-design.md`, `docs/superpowers/plans/2026-12-15-playlist-management.md`. Spotify linked only through Sonos stays read-only (see Later).
+Nothing queued.
 
 ### Running a slice
 
