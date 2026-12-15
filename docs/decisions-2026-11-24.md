@@ -216,7 +216,7 @@ corrected later. Each entry says what I decided, why, and how to undo it.
 
 ### New owner requests (2026-11-25), added to the roadmap after the media list
 
-- Refine the HA dashboard linked to "House" (not the origami ones).
+- Refine the HA dashboard linked to "House" (not the other dashboards).
 - A better, phone-friendly Apple Music sign-in.
 - Extra functions and a design refinement of the RoomEncore web app.
 - Full API docs, user guides and an HA integration guide, written so a developer or an AI agent can build on them easily.

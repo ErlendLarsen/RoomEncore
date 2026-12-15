@@ -14,6 +14,10 @@ A fast, local controller for Sonos speakers. RoomEncore runs on your own server 
 
 Everything else lives in [docs/README.md](docs/README.md): install, music accounts, scenes, automations, dashboard cards, the API reference and the Home Assistant integration.
 
+## Contributing and security
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Report vulnerabilities as described in [SECURITY.md](SECURITY.md).
+
 ## Licence
 
 Apache-2.0. See [LICENSE](LICENSE).

@@ -56,7 +56,7 @@ This slice fixes the layout and the HA wiring. The feature work comes in the nex
 - **A. Title-only rename (picked by the owner).** Rename the title. Fix the layout in the
   panel's house-mode CSS, and swap entities in the House card. Nothing that links to the
   dashboard breaks.
-- **B. Also move the URL to `/minimalist-dash`.** HA can't rename a URL path, so this means
+- **B. Also move the URL to `/house-dashboard-new`.** HA can't rename a URL path, so this means
   copying the dashboard and deleting the old one. It also means updating the card defaults and
   notes. That is a lot of risk for a cosmetic gain.
 
