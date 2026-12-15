@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import hmac
 import secrets
 from urllib.parse import parse_qs, urlencode, urlparse
 
@@ -50,7 +51,7 @@ def parse_redirect(url: str, state: str) -> str:
     q = {k: v[0] for k, v in parse_qs(urlparse(url.strip()).query).items()}
     if q.get("error"):
         raise InvalidRequest("Spotify sign-in was not approved")
-    if q.get("state") != state:
+    if not hmac.compare_digest(q.get("state", "").encode(), state.encode()):
         raise InvalidRequest("That address is not from this sign-in; start again")
     if not q.get("code"):
         raise InvalidRequest("That address has no sign-in code")

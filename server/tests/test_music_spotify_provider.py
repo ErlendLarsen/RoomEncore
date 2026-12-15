@@ -392,6 +392,25 @@ async def test_finish_succeeds_once_then_fails_on_reuse(api, tmp_path):
         await p.finish(url)
 
 
+async def test_two_simultaneous_finishes_let_only_one_exchange_the_code(api, tmp_path):
+    import asyncio
+    p, _, _, q = await _relay(api, tmp_path)
+    url = f"{ORIGIN}/spotify-callback?code=c&state={q['state']}"
+    results = await asyncio.gather(p.finish(url), p.finish(url), return_exceptions=True)
+    assert sorted(type(r).__name__ for r in results) == ["InvalidRequest", "dict"]
+    assert len(api.forms) == 1
+
+
+async def test_failed_exchange_keeps_the_attempt(api, tmp_path):
+    p, _, _, q = await _relay(api, tmp_path)
+    url = f"{ORIGIN}/spotify-callback?code=c&state={q['state']}"
+    api.grant_error = "invalid_grant"
+    with pytest.raises(InvalidRequest):
+        await p.finish(url)
+    api.grant_error = None
+    assert await p.finish(url) == {"step": "done"}
+
+
 async def test_finish_with_wrong_state_fails_and_keeps_the_attempt(api, tmp_path):
     p, _, _, q = await _relay(api, tmp_path)
     with pytest.raises(InvalidRequest):

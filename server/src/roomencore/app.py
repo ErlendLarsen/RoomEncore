@@ -26,6 +26,7 @@ from roomencore.api import (
     queue,
     rest,
     scenes,
+    spotify_public,
     ws,
 )
 from roomencore.api import automations as automations_api
@@ -161,6 +162,7 @@ def create_app(settings: Settings, backend: SonosBackend | None = None,
     protected.include_router(pairing.router)
 
     public.include_router(art.router)
+    public.include_router(spotify_public.router)
     public.include_router(party_public.router)
     public.include_router(pairing.public_router)
     public.include_router(guest.router)

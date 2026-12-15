@@ -6,6 +6,7 @@ provider into this slot.
 """
 from __future__ import annotations
 
+import asyncio
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -62,6 +63,7 @@ class SpotifyWebProvider(ProviderBase):
         self._expired = False
         self._me: str | None = None
         self._pending: Pending | None = None
+        self._finishing = asyncio.Lock()  # one exchange at a time: an attempt is single-use
         self.capabilities = {Capability.SEARCH, Capability.LIBRARY, Capability.PLAYLIST_EDIT,
                              Capability.SAVE, Capability.RECENT}
 
@@ -117,15 +119,18 @@ class SpotifyWebProvider(ProviderBase):
         return await self._finish(p, redirect_url)
 
     async def _finish(self, p: Pending, redirect_url: str) -> dict[str, Any]:
-        code = pkce.parse_redirect(redirect_url, p.state)  # a wrong state leaves the attempt
-        async with aiohttp.ClientSession() as session:
-            tokens = await pkce.exchange(session, p.client_id, code, p.verifier,
-                                         self._token_url, p.redirect_uri)
-        self._accounts.set(ACCOUNT, {"client_id": p.client_id,
-                                     "refresh_token": tokens["refresh_token"],
-                                     "access_token": tokens.get("access_token")})
-        self._pending, self._expired, self._me = None, False, None
-        return {"step": "done"}
+        async with self._finishing:
+            if self._pending is not p:  # another finish won while this one waited
+                raise InvalidRequest("Start the Spotify sign-in first")
+            code = pkce.parse_redirect(redirect_url, p.state)  # a wrong state keeps the attempt
+            async with aiohttp.ClientSession() as session:
+                tokens = await pkce.exchange(session, p.client_id, code, p.verifier,
+                                             self._token_url, p.redirect_uri)
+            self._accounts.set(ACCOUNT, {"client_id": p.client_id,
+                                         "refresh_token": tokens["refresh_token"],
+                                         "access_token": tokens.get("access_token")})
+            self._pending, self._expired, self._me = None, False, None
+            return {"step": "done"}
 
     async def disconnect(self, which: str | None = None) -> None:
         self._accounts.delete(ACCOUNT)

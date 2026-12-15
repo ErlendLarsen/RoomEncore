@@ -1402,6 +1402,28 @@ On `done` the server sends a `music_accounts_changed` WebSocket message.
 
 Errors: `400 invalid_request` (not a JSON object; no sign-in started; the address is not from this sign-in, was not approved or has no code; Spotify did not accept the sign-in, so check the client id; the Sonos link was not finished), `400 not_supported`, `404 not_found`, `502 service_error` (Spotify unreachable).
 
+### POST /api/v1/music/spotify/finish
+
+Finish a Spotify relay sign-in. **No bearer token**: the pending sign-in's random `state` authorises it. One attempt is open at a time, single use, and expires after 10 minutes. A wrong `state` is refused and leaves the real attempt open.
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `redirect_url` | string | The full address the relay page forwarded the browser to. |
+
+```bash
+curl -X POST -H "Content-Type: application/json" \
+  -d '{"redirect_url": "http://host:8080/spotify-callback?code=AQD...&state=xyz"}' \
+  $BASE/music/spotify/finish
+```
+
+```json
+{"step": "done"}
+```
+
+On `done` the server sends a `music_accounts_changed` WebSocket message.
+
+Errors: `400 invalid_request` (not a JSON object; no sign-in started or it expired; the address is not from this sign-in, was not approved or has no code; Spotify did not accept the sign-in), `502 service_error` (Spotify unreachable).
+
 ### DELETE /api/v1/music/accounts/{provider}
 
 Disconnect a provider: RoomEncore's stored sign-in is deleted. A Sonos-app link is left alone.
