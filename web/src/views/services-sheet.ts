@@ -4,7 +4,16 @@ import { ApiError, type ApiClient, type MusicService } from "@roomencore/client"
 import { parts, shared } from "../shared";
 
 const PENDING = "roomencore.linking";
-const pending = () => { try { return localStorage.getItem(PENDING); } catch { return null; } };
+/** A started link is remembered as "name|time" for 15 minutes; older ones are dropped, so a service linked another way never shows a stale Done. */
+const PENDING_MS = 15 * 60_000;
+const pending = () => {
+  try {
+    const [name, at] = (localStorage.getItem(PENDING) ?? "").split("|");
+    if (name && Date.now() - Number(at) < PENDING_MS) return name;
+    localStorage.removeItem(PENDING);
+  } catch { /* storage off */ }
+  return null;
+};
 
 /** Music services and linking. Link opens the service's login in a new tab; once the person has logged in, Done checks it.
  *  Never polls: each check is one tap. Fires `close` and `linked`. */
@@ -47,7 +56,7 @@ export class ServicesSheet extends LitElement {
   /** Remembered across reloads: the login can replace this page, or iOS can reload the app, before Done. */
   private setWaiting(name: string | null) {
     this.waiting = name;
-    try { if (name) localStorage.setItem(PENDING, name); else localStorage.removeItem(PENDING); } catch { /* storage off */ }
+    try { if (name) localStorage.setItem(PENDING, `${name}|${Date.now()}`); else localStorage.removeItem(PENDING); } catch { /* storage off */ }
   }
 
   private close = () => this.dispatchEvent(new CustomEvent("close", { bubbles: true, composed: true }));

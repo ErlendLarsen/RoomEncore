@@ -268,6 +268,14 @@ describe("<re-services>", () => {
   const tab = { location: { href: "" }, close: vi.fn(), opener: {} };
   beforeEach(() => { tab.location.href = ""; tab.close.mockClear(); vi.stubGlobal("open", vi.fn(() => tab)); localStorage.clear(); });
 
+  it("an old pending link is dropped, so a service linked elsewhere never shows a stale Done", async () => {
+    localStorage.setItem("roomencore.linking", `Spotify|${Date.now() - 60 * 60_000}`);
+    const el = await sheet({ musicServices: async () => svcs(false), beginLink: async () => "https://x", completeLink: vi.fn() });
+    expect(btn(el, "Done")).toBeUndefined();
+    expect(btn(el, "Link")).toBeDefined();
+    expect(localStorage.getItem("roomencore.linking")).toBeNull();
+  });
+
   it("a pending link survives a reload, so Done is still there when the person comes back", async () => {
     // The login can replace the app's page (or iOS can reload the PWA) before Done is tapped.
     let linked = false;
