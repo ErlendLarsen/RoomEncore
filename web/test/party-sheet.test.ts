@@ -136,6 +136,15 @@ describe("<re-party-sheet>", () => {
     expect(api.setPublicUrl).toHaveBeenCalledWith(null);
   });
 
+  it("says it can't reach RoomEncore when saving the address gets no answer", async () => {
+    const api = fakeApi(active());
+    api.setPublicUrl.mockRejectedValue(new TypeError("Failed to fetch"));
+    const el = await mount(api);
+    $(el, "form.public")!.dispatchEvent(new Event("submit", { cancelable: true }));
+    await tick(); await el.updateComplete;
+    expect($(el, "[role=alert]")!.textContent).toBe("Couldn't reach RoomEncore.");
+  });
+
   it("shows the server's error when starting fails", async () => {
     const api = fakeApi();
     const { ApiError } = await import("@roomencore/client");

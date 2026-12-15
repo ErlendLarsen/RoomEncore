@@ -3,6 +3,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
 import type { ApiClient, AppSettings, Location } from "@roomencore/client";
 import { parts, shared } from "../shared";
+import { errorText } from "../error-text";
 import { rowControls } from "./row-group";
 import "./row-group";
 import { loadAppearance, saveAppearance, type Appearance, type Background, type Side } from "../appearance";
@@ -169,7 +170,7 @@ export class SettingsPanel extends LitElement {
     const url = this.renderRoot.querySelector<HTMLInputElement>("[name=public_url]")!.value.trim();
     this.busy = true; this.addressError = "";
     try { this.data = await this.api!.setPublicUrl(url || null); }
-    catch { this.addressError = "Couldn't save the address. Use http:// or https:// with no path."; }
+    catch (e) { this.addressError = errorText(e, "Couldn't save the address. Use http:// or https:// with no path."); }
     finally { this.busy = false; }
   }
 

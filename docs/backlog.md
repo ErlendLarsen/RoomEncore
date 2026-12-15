@@ -13,11 +13,7 @@ Small things found while using the app. Not scheduled; pick up in a polish pass.
 - Switching source without a pause (e.g. TV straight to Spotify) is recorded after 30 s on the new track, by design.
 
 ## HTTPS setup (found on first public install, 2026-12-15)
-- With a certificate set, port 8584 serves HTTPS only, and a page or request over plain `http://` fails with "The network connection was lost". Nothing in the app says so.
-- Add a guided HTTPS setup: explain what it needs (a certificate and a hostname it names), check the files, show the working address, and say clearly that the app is then reached over HTTPS only.
-- Or refuse plain HTTP in the web UI altogether, or redirect it to HTTPS when a certificate is set.
-- Settings should show the real error when a save fails, not a fixed "Couldn't save the address" message.
-- Docs still say `http://<host>:8584` for pairing by code; show the `https` form when HTTPS is on.
+- Add a guided HTTPS setup: explain what it needs (a certificate and a hostname it names), check the files and show the working address.
 
 ## Not checked yet
 - Speaker switcher, queue and group sheets on a real iPhone after the 17pt body change (checked at 390×844 in a browser only).
