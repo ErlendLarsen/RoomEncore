@@ -1,6 +1,6 @@
 [project]
 name = "roomencore"
-version = "0.21.2"
+version = "0.21.3"
 description = "Local controller server for Sonos speakers, with an API for Home Assistant and other clients."
 license = "Apache-2.0"
 requires-python = ">=3.12"

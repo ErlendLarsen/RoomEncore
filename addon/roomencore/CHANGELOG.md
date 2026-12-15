@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.21.3
+
+Update the integration too, then reload the browser.
+
+**Changed:**
+
+- **Use your own developer app** is a pill button, and its description now sits under it like the Sonos link's, so you see both options at once.
+- **Music services** on Discover opens Music accounts, the same sheet as in the Library.
+
+**Fixed:**
+
+- A Sonos link left unfinished no longer shows **Done – I've logged in** forever on a service you linked another way. It expires after 15 minutes.
+
 ## 0.21.2
 
 Update the integration too, then reload the browser.
