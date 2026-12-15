@@ -57,6 +57,7 @@ export class AccountsView extends LitElement {
   @state() private error: { id: string; text: string } | null = null;
   @state() private wait: Wait = null;
   @state() private copied: string | null = null;
+  private lastId = "";
 
   willUpdate(changed: Map<string, unknown>) {
     if (changed.has("open") && this.open) { this.error = null; void this.refresh(); }
@@ -108,8 +109,9 @@ export class AccountsView extends LitElement {
 
   /** Relay only on the app's own root page (its callback route lives there); paste otherwise. */
   private spotifyDev(forcePaste = false) {
-    const id = this.field("client-id")?.value.trim();
+    const id = this.field("client-id")?.value.trim() || this.lastId;
     if (!id) return;
+    this.lastId = id;
     const mode = RELAY_ENABLED && !forcePaste && location.pathname === "/" ? "relay" : "paste";
     this.spotifyStart({ client_id: id, mode, origin: location.origin }, mode);
   }
@@ -171,7 +173,9 @@ export class AccountsView extends LitElement {
     if (p.status === "connected" && this.wait === null) return devApp;
     if (this.wait === "relay") {
       return html`<p class="muted hint">Approve in the other tab; it comes back here when done.</p>
-        <button class="act primary" ?disabled=${this.busy} @click=${() => void this.finished()}>I've approved it</button>`;
+        <div class="form"><button class="act primary" ?disabled=${this.busy} @click=${() => void this.finished()}>I've approved it</button>
+          <button class="act" @click=${() => { this.wait = null; }}>Cancel</button></div>
+        <button class="link" ?disabled=${this.busy} @click=${() => this.spotifyDev(true)}>Trouble signing in? Use paste instead</button>`;
     }
     if (this.wait === "sonos") {
       return html`<button class="act primary" ?disabled=${this.busy} @click=${() => this.spotifyFinish({})}>Done – I've logged in</button>`;

@@ -107,6 +107,30 @@ describe("<re-accounts>", () => {
     expect(api.connect).toHaveBeenLastCalledWith("spotify", { client_id: "abc", mode: "paste", origin: location.origin });
   });
 
+  it("waits on a relay sign-in, can fall back to paste, and can be cancelled", async () => {
+    flags.relay = true;
+    vi.spyOn(window, "open").mockReturnValue(null);
+    const { el, api, q, button, settle } = await mount([prov("spotify", "Spotify", "not_connected")]);
+    api.connect.mockResolvedValue({ step: "paste_url", url: "https://accounts.example/a" } as never);
+    q<HTMLInputElement>("input[name=client-id]")!.value = "abc";
+    button("Continue")!.click();
+    await settle();
+    expect(button("I've approved it")).toBeTruthy();
+    expect(q("input[name=redirect-url]")).toBeNull();
+    button("Cancel")!.click();
+    await settle();
+    expect(button("Continue")).toBeTruthy();
+    expect(button("I've approved it")).toBeUndefined();
+    q<HTMLInputElement>("input[name=client-id]")!.value = "abc";
+    button("Continue")!.click();
+    await settle();
+    button("Trouble signing in? Use paste instead")!.click();
+    await settle();
+    expect(api.connect).toHaveBeenLastCalledWith("spotify", { client_id: "abc", mode: "paste", origin: location.origin });
+    expect(q("input[name=redirect-url]")).not.toBeNull();
+    expect(el.shadowRoot!.textContent).not.toContain("I've approved it");
+  });
+
   it("copies an address with the copy button", async () => {
     const writeText = vi.fn(async () => {});
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
