@@ -20,6 +20,8 @@ Options (the app's Configuration tab):
 
 HTTPS: put a certificate in `/ssl` (for example from the Let's Encrypt app), set `certfile` and `keyfile` (for example `fullchain.pem` and `privkey.pem`), and restart. The same port then answers both `http://` and `https://`. For HTTPS, use the hostname the certificate names, not the LAN IP. HTTPS lets the web app cache itself for offline start. If a file is missing the app serves HTTP only and logs `HTTPS off: certificate not found`.
 
+**Warning:** Plain `http` is not encrypted: the token and pairing codes travel in clear text. Use the `https` address outside your home network, and don't expose port 8584 to the internet. On the `https` page, connect with a code: see [the web app guide](web-app.md).
+
 Local install without GitHub: copy `addon/roomencore` into the host's `local_apps` folder (with the Samba or SSH app), then App store, menu, Check for updates, **Local apps**, RoomEncore.
 
 To connect Home Assistant itself, see the [integration reference](../integration.md). With the add-on, Home Assistant shows the discovered server under Settings, Devices & services, and you confirm it.
