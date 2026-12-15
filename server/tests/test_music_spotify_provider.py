@@ -1,15 +1,17 @@
 """Spotify through the user's own developer app, with the Sonos link as fallback (spec §7.8)."""
+import base64
 from urllib.parse import parse_qs, urlparse
 
 import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestServer
 
-from roomencore.errors import PlaylistChanged, ProviderAuthExpired
+from roomencore.errors import InvalidRequest, PlaylistChanged, ProviderAuthExpired
 from roomencore.music.accounts import AccountStore
 from roomencore.music.connect import ProviderFactory
 from roomencore.music.model import Capability
 from roomencore.music.providers.smapi_provider import SmapiProvider
+from roomencore.music.providers.spotify_web import pkce
 from roomencore.music.providers.spotify_web.client import ACCOUNT
 from roomencore.music.providers.spotify_web.provider import SpotifyWebProvider
 from roomencore.music.ref_registry import Registry
@@ -32,12 +34,14 @@ class Api:
         self.access = "fresh-access"
         self.grant_error = None
         self.calls = []
+        self.forms = []
         self.snapshot = "s1"
 
     async def token(self, req):
         form = dict(await req.post())
         if self.grant_error:
             return web.json_response({"error": self.grant_error}, status=400)
+        self.forms.append(form)
         out = {"access_token": self.access}
         if form.get("grant_type") == "authorization_code":
             out["refresh_token"] = "first-refresh"
@@ -119,9 +123,10 @@ def accounts(tmp_path):
     return acc
 
 
-def _prov(api, accounts, sonos=None, on_expired=None):
+def _prov(api, accounts, sonos=None, on_expired=None, now=None):
+    extra = {"now": now} if now else {}
     return SpotifyWebProvider(accounts, SonosAccs(sonos), base_url=api.url,
-                              token_url=api.url + "/api/token", on_expired=on_expired)
+                              token_url=api.url + "/api/token", on_expired=on_expired, **extra)
 
 
 class Smapi:
@@ -332,3 +337,111 @@ async def test_home_names_the_service_on_recently_played(api, accounts):
     [shelf] = await _prov(api, accounts).home()
     assert (shelf.title, shelf.section) == ("Recently played on Spotify", "recent")
     assert shelf.items[0].title == "Song"
+
+
+# -- relay sign-in ---------------------------------------------------------------------------
+ORIGIN = "http://ha.local:8123"
+
+
+def _q(url):
+    return {k: v[0] for k, v in parse_qs(urlparse(url).query).items()}
+
+
+def _b64(s):
+    return base64.urlsafe_b64encode(s.encode()).rstrip(b"=").decode()
+
+
+async def _relay(api, tmp_path, now=None):
+    acc = AccountStore(tmp_path / "a.json")
+    p = _prov(api, acc, now=now)
+    step = await p.connect({"client_id": "cid", "mode": "relay", "origin": ORIGIN})
+    return p, acc, step, _q(step["url"])
+
+
+def test_begin_defaults_to_the_paste_address():
+    assert _q(pkce.begin("cid")[0])["redirect_uri"] == pkce.REDIRECT_URI
+
+
+async def test_relay_connect_uses_relay_address_and_origin_in_state(api, tmp_path):
+    _, _, step, q = await _relay(api, tmp_path)
+    assert q["redirect_uri"] == pkce.RELAY_URI
+    assert q["state"].endswith("." + _b64(ORIGIN))
+    assert step["step"] == "paste_url"
+
+
+async def test_paste_connect_keeps_the_paste_address(api, tmp_path):
+    p = _prov(api, AccountStore(tmp_path / "a.json"))
+    step = await p.connect({"client_id": "cid", "mode": "paste"})
+    q = _q(step["url"])
+    assert q["redirect_uri"] == pkce.REDIRECT_URI and "." not in q["state"]
+
+
+async def test_complete_in_relay_mode_sends_the_relay_address(api, tmp_path):
+    p, _, _, q = await _relay(api, tmp_path)
+    await p.complete({"redirect_url": f"{pkce.RELAY_URI}?code=c&state={q['state']}"})
+    assert api.forms[-1]["redirect_uri"] == pkce.RELAY_URI
+
+
+async def test_finish_succeeds_once_then_fails_on_reuse(api, tmp_path):
+    p, acc, _, q = await _relay(api, tmp_path)
+    url = f"{ORIGIN}/spotify-callback?code=c&state={q['state']}"
+    assert await p.finish(url) == {"step": "done"}
+    assert api.forms[-1]["redirect_uri"] == pkce.RELAY_URI
+    assert acc.get(ACCOUNT)["refresh_token"] == "first-refresh"
+    with pytest.raises(InvalidRequest):
+        await p.finish(url)
+
+
+async def test_finish_with_wrong_state_fails_and_keeps_the_attempt(api, tmp_path):
+    p, _, _, q = await _relay(api, tmp_path)
+    with pytest.raises(InvalidRequest):
+        await p.finish(f"{ORIGIN}/spotify-callback?code=c&state=wrong")
+    assert await p.finish(f"{ORIGIN}/spotify-callback?code=c&state={q['state']}") == {
+        "step": "done"}
+
+
+async def test_finish_without_an_attempt_fails(api, tmp_path):
+    with pytest.raises(InvalidRequest):
+        await _prov(api, AccountStore(tmp_path / "a.json")).finish("http://x/?code=c&state=s")
+
+
+async def test_finish_after_ten_minutes_fails(api, tmp_path):
+    clock = [1000.0]
+    p, _, _, q = await _relay(api, tmp_path, now=lambda: clock[0])
+    clock[0] += 601
+    with pytest.raises(InvalidRequest):
+        await p.finish(f"{ORIGIN}/spotify-callback?code=c&state={q['state']}")
+
+
+@pytest.mark.parametrize("body", [{}, {"origin": "ftp://x"}, {"origin": ""}])
+async def test_relay_needs_an_http_origin(api, tmp_path, body):
+    p = _prov(api, AccountStore(tmp_path / "a.json"))
+    with pytest.raises(InvalidRequest):
+        await p.connect({"client_id": "cid", "mode": "relay", **body})
+
+
+async def test_a_second_connect_replaces_the_first_attempt(api, tmp_path):
+    p, _, _, first = await _relay(api, tmp_path)
+    second = _q((await p.connect({"client_id": "cid", "mode": "relay", "origin": ORIGIN}))["url"])
+    with pytest.raises(InvalidRequest):
+        await p.finish(f"{ORIGIN}/spotify-callback?code=c&state={first['state']}")
+    assert await p.finish(f"{ORIGIN}/spotify-callback?code=c&state={second['state']}") == {
+        "step": "done"}
+
+
+async def test_factory_finish_emits_accounts_changed(api, tmp_path):
+    from roomencore.music.wiring import SpotifySlot
+    acc = AccountStore(tmp_path / "a.json")
+    events = []
+
+    class Store:
+        def music_event(self, e):
+            events.append(e)
+
+    reg = Registry()
+    slot = SpotifySlot(_prov(api, acc), SmapiProvider(Smapi(False), SonosAccs()), lambda e: None)
+    f = ProviderFactory(acc, reg, {"spotify": lambda a: slot}, Store())
+    step = await f.connect("spotify", {"client_id": "cid", "mode": "relay", "origin": ORIGIN})
+    state = _q(step["url"])["state"]
+    done = await f.finish("spotify", {"redirect_url": f"{ORIGIN}/x?code=c&state={state}"})
+    assert done == {"step": "done"} and events == [{"type": "music_accounts_changed"}]

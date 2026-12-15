@@ -70,10 +70,16 @@ def _page(page: Page) -> dict:
 
 @router.get("/music/providers")
 async def providers(registry: Reg) -> list[dict]:
-    return [{"id": p.id, "name": p.name, "status": p.status(),
-             "capabilities": sorted(c.value for c in p.capabilities),
-             "library_kinds": list(p.library_kinds),
-             "sonos_account": await _sonos_linked(p)} for p in registry.providers()]
+    out = []
+    for p in registry.providers():
+        row = {"id": p.id, "name": p.name, "status": p.status(),
+               "capabilities": sorted(c.value for c in p.capabilities),
+               "library_kinds": list(p.library_kinds),
+               "sonos_account": await _sonos_linked(p)}
+        if hasattr(p, "own_app"):
+            row["own_app"] = p.own_app
+        out.append(row)
+    return out
 
 
 async def _sonos_linked(p) -> bool | None:

@@ -6,7 +6,9 @@ provider into this slot.
 """
 from __future__ import annotations
 
+import time
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Any
 
 import aiohttp
@@ -28,6 +30,19 @@ _LIBRARY = {"playlists": ("/v1/me/playlists", None, "playlist"),
             "tracks": ("/v1/me/tracks", "track", "track")}
 
 
+PENDING_TTL = 600  # seconds a started sign-in stays open
+
+
+@dataclass
+class Pending:
+    """One sign-in attempt, kept in memory until it finishes or expires."""
+    client_id: str
+    verifier: str
+    state: str
+    redirect_uri: str
+    expires_at: float
+
+
 class SpotifyWebProvider(ProviderBase):
     id = "spotify"
     name = "Spotify"
@@ -36,15 +51,17 @@ class SpotifyWebProvider(ProviderBase):
 
     def __init__(self, accounts: AccountStore, sonos_accounts: Any,
                  base_url: str = "https://api.spotify.com", token_url: str = pkce.TOKEN_URL,
-                 on_expired: Callable[[], None] | None = None) -> None:
+                 on_expired: Callable[[], None] | None = None,
+                 now: Callable[[], float] = time.time) -> None:
         self._accounts = accounts
         self._sonos = sonos_accounts
         self._base = base_url
         self._token_url = token_url
         self._on_expired = on_expired
+        self._now = now
         self._expired = False
         self._me: str | None = None
-        self._pending: tuple[str, str, str] | None = None
+        self._pending: Pending | None = None
         self.capabilities = {Capability.SEARCH, Capability.LIBRARY, Capability.PLAYLIST_EDIT,
                              Capability.SAVE, Capability.RECENT}
 
@@ -71,18 +88,40 @@ class SpotifyWebProvider(ProviderBase):
         client_id = (body or {}).get("client_id")
         if not isinstance(client_id, str) or not client_id.strip():
             raise InvalidRequest("client_id is required")
-        url, verifier, state = pkce.begin(client_id.strip())
-        self._pending = (client_id.strip(), verifier, state)
+        mode = (body or {}).get("mode") or "paste"
+        if mode == "relay":
+            origin = (body or {}).get("origin")
+            if not isinstance(origin, str) or not origin.startswith(("http://", "https://")):
+                raise InvalidRequest("origin must be an http(s) address")
+            redirect_uri = pkce.RELAY_URI
+        elif mode == "paste":
+            origin, redirect_uri = None, pkce.REDIRECT_URI
+        else:
+            raise InvalidRequest("mode must be relay or paste")
+        url, verifier, state = pkce.begin(client_id.strip(), redirect_uri, origin)
+        self._pending = Pending(client_id.strip(), verifier, state, redirect_uri,
+                                self._now() + PENDING_TTL)
         return {"step": "paste_url", "url": url}
 
     async def complete(self, body: dict[str, Any]) -> dict[str, Any]:
         if self._pending is None:
             raise InvalidRequest("Start the Spotify sign-in first")
-        client_id, verifier, state = self._pending
-        code = pkce.parse_redirect(str((body or {}).get("redirect_url") or ""), state)
+        return await self._finish(self._pending, str((body or {}).get("redirect_url") or ""))
+
+    async def finish(self, redirect_url: str) -> dict[str, Any]:
+        """The public path: only a live attempt whose state matches may finish."""
+        p = self._pending
+        if p is None or self._now() > p.expires_at:
+            self._pending = None
+            raise InvalidRequest("Start the Spotify sign-in first")
+        return await self._finish(p, redirect_url)
+
+    async def _finish(self, p: Pending, redirect_url: str) -> dict[str, Any]:
+        code = pkce.parse_redirect(redirect_url, p.state)  # a wrong state leaves the attempt
         async with aiohttp.ClientSession() as session:
-            tokens = await pkce.exchange(session, client_id, code, verifier, self._token_url)
-        self._accounts.set(ACCOUNT, {"client_id": client_id,
+            tokens = await pkce.exchange(session, p.client_id, code, p.verifier,
+                                         self._token_url, p.redirect_uri)
+        self._accounts.set(ACCOUNT, {"client_id": p.client_id,
                                      "refresh_token": tokens["refresh_token"],
                                      "access_token": tokens.get("access_token")})
         self._pending, self._expired, self._me = None, False, None
