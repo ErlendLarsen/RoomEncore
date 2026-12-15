@@ -147,7 +147,7 @@ Open Settings from **System › Settings** or the gear in the header. It is a sh
 | Appearance | **Background**: Artwork or Plain ([details](#background)). Hidden in the Home Assistant panel. |
 | Home | The section editor ([above](#change-it)). |
 | Location | **Coordinates** ("Not set" until a location exists), **Source** (From Home Assistant, From this device, Set by hand), **Timezone** (a picker), **Use this device's location**. Sunrise and sunset automations use it. |
-| Play history | **Remember what's played** (a switch) and **Clear play history** (asks first). |
+| Play history | **Remember what's played** (a switch; off stops recording and hides the history shelves on Home) and **Clear play history** (asks first). |
 | Queue | **Swipe right** and **Swipe left**: Play next or Remove from queue. Saved on this device. |
 | Party | **Party mode** opens the party sheet. |
 | Phones | **Add a phone**. Not shown in the Home Assistant card. |

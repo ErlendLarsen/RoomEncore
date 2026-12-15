@@ -60,6 +60,12 @@ def test_recently_played_excludes_usually_refs(client):
     assert [i["ref"] for i in recent["items"]] == ["apple:track:other"]
 
 
+def test_home_hides_history_shelves_when_history_is_off(client):
+    _habit(client, "apple:track:h")
+    client.app.state.settings_store.set_history_enabled(False)
+    assert [s["title"] for s in _shelves(client)] == ["Fake picks"]
+
+
 def test_home_omits_empty_local_shelves(client):
     assert [s["title"] for s in _shelves(client)] == ["Fake picks"]
     client.app.state.history.add(_play("apple:track:old", time.time() - 100 * DAY))

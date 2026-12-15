@@ -56,8 +56,11 @@ class HistoryStore:
         self._conn = conn
         self._clock = clock
         self._last_prune: float | None = None
+        self._cleared_at = float("-inf")
 
     def add(self, play: Play) -> None:
+        if play.at <= self._cleared_at:  # started before "Clear play history"; lookup was in flight
+            return
         with self._conn:
             self._conn.execute(
                 f"INSERT INTO plays ({_COLS}) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
@@ -101,6 +104,7 @@ class HistoryStore:
         return _decode(row) if row else None
 
     def clear(self) -> None:
+        self._cleared_at = self._clock()
         with self._conn:
             self._conn.execute("DELETE FROM plays")
 

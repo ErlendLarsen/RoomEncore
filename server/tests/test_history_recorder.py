@@ -219,6 +219,15 @@ async def test_album_collapse(env):
     assert [p.ref for p in history.plays_since(0)] == ["spotify:track:t1", "spotify:track:t9"]
 
 
+async def test_compilation_collapses_across_artists(env):
+    make, clock, history, _ = env
+    rec = make()
+    await play_track(rec, clock, "u1", secs=200, artist="A")
+    await play_track(rec, clock, "u2", secs=200, artist="B")
+    await play_track(rec, clock, "u3", secs=200, artist="C")
+    assert [p.ref for p in history.plays_since(0)] == ["spotify:track:t1"]
+
+
 async def test_unresolvable_ref_dropped(env):
     make, clock, history, _ = env
     rec = make()
