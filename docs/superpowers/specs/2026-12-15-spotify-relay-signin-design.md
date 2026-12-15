@@ -34,11 +34,12 @@ So each household still creates its own free Spotify developer app (owner needs 
 2. The web app calls `POST /music/accounts/spotify/connect` with `client_id`, `mode: "relay"` and `origin` (its own `location.origin`). The server builds the authorize URL with `redirect_uri` = the relay address and `state` = random value plus the origin (base64url). It keeps the PKCE verifier and state in memory as now.
 3. The user approves on Spotify. Spotify redirects to the relay page with `code` and `state`.
 4. The relay page (static HTML and a few lines of JS, no storage, no network calls) reads `state`, decodes the origin and navigates the browser to `<origin>/spotify-callback?code=…&state=…` (a web app route, so the user's existing session token is used). It shows the target address for a moment with a Cancel button.
-5. The web app route calls the existing `POST …/complete` with the full address as `redirect_url`. The server checks `state`, exchanges the code with the verifier, and stores the refresh token. Then it routes back to Music accounts.
-No new unauthenticated server route is needed.
+5. The web app route sends the full address to the server, which checks `state`, exchanges the code with the verifier, and stores the refresh token. Then it routes back to Music accounts.
+
+The browser that returns may not be the one that started: an installed phone app (PWA) often opens Spotify's page in the system browser, which has no RoomEncore session. So the finish step is a narrow public route, `POST /api/v1/music/spotify/finish`, that needs no bearer token: it is authorised by the unguessable `state` of the one pending attempt (single use, expires after 10 minutes, in memory only). It does nothing else. The existing authenticated `complete` stays for paste mode. *(My call; the builder confirms the security reasoning with a test that a wrong or reused `state` is refused.)*
 
 ### Paste fallback
-`mode: "paste"` keeps today's `127.0.0.1:8585` redirect and the paste field. The sheet offers it under "Trouble signing in?" and also falls back to it if the relay page never returns within the attempt's lifetime.
+The redirect address used is stored with each pending attempt, and the token exchange reads it from there. `mode: "paste"` keeps today's `127.0.0.1:8585` redirect and the paste field. The sheet offers it under "Trouble signing in?" and also falls back to it if the relay page never returns within the attempt's lifetime.
 
 ### Relay page rules
 - Forwards only to http or https origins whose host is a private or local name (RFC 1918 and link-local addresses, `localhost`, `.local`, `.home.arpa`, single-label names) or any https origin (HA behind Nabu Casa). Anything else shows an error and no redirect. (Builder to settle exact rules and test them.)
@@ -52,6 +53,9 @@ No new unauthenticated server route is needed.
   - With your own developer app: playlists open to tracks and can be edited, liked songs, save from the player, recently played, plus everything the Sonos link gives.
   - Sonos link only: search, library lists (playlists, albums, liked songs) that play whole, Discover; no playlist editing, no opening Spotify playlists to their tracks, no saving, no recent plays.
 - Copy to be short and the same in the app and `docs/guides/accounts.md`.
+
+### Where RoomEncore is reached
+The add-on is reached on its own port (no Home Assistant ingress), so `location.origin` is the full base of the web app. Relay mode is not offered when the page is reached through a path prefix (ingress or a reverse proxy sub-path); those users use paste. *(My call.)*
 
 ### Hosting
 The relay is a static file in the repo (`site/spotify-callback/index.html`), published by GitHub Pages. GitHub Pages is not enabled for the repo today (the Pages API returns 404), so enabling it is a manual step by the owner and the final relay address is not fixed until then. The code reads the relay address from one constant.
