@@ -51,6 +51,8 @@ export interface MusicProvider {
   library_kinds: string[];
   /** Whether Sonos can play from this account; null when it doesn't apply or is unknown. */
   sonos_account?: boolean | null;
+  /** Spotify only: true when the own developer-app sign-in exists. */
+  own_app?: boolean;
 }
 
 export type HomeSectionKind = "recent" | "suggestions" | "playlists" | "favourites";
