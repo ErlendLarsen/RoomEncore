@@ -215,6 +215,8 @@ export class AppRoot extends LitElement {
   @state() private guest = false;
   /** Opened at `/spotify-callback`: the Spotify relay sent the browser back, so no token handling. */
   @state() private spotifyCallback = false;
+  /** From `/health`; only the web app asks, never the HA card. */
+  @state() private httpsUrl: string | null = null;
   private api: ApiClient | null = null;
   private queue: QueueModel | null = null;
   private search: SearchModel | null = null;
@@ -278,6 +280,7 @@ export class AppRoot extends LitElement {
     const store = new HouseholdStore(api, (onMessage, onStatus) => new StateSocket(wsUrl, token, { onMessage, onStatus }));
     this.attach(store, new Actions(store, api), api);
     void store.start();
+    api.health().then((h) => { this.httpsUrl = h.https_url ?? null; }, () => {});
   }
 
   /** Attach a store (tests pass a fake). */
@@ -722,7 +725,7 @@ export class AppRoot extends LitElement {
     return html`<re-home .state=${s} .group=${group} .actions=${this.actions}
       .queue=${queue} .rev=${this.queueRev} @queue=${openQueue}
       .scenes=${this.scenes} .canEdit=${this.canEdit} .shelves=${this.shelves} .nowCard=${this.panes}
-      .editable=${!this.embedded} @edit-home=${() => void this.editHome()}
+      .editable=${!this.embedded} .httpsUrl=${this.httpsUrl} @edit-home=${() => void this.editHome()}
       @toast=${(e: CustomEvent<string>) => this.say(e.detail)}
       @play-scene=${(e: CustomEvent<string>) => this.playScene(e.detail)}
       @edit-scene=${(e: CustomEvent<string>) => this.editScene(this.scenes.find((x) => x.id === e.detail) ?? null)}
