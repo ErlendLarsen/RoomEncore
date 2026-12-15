@@ -624,8 +624,7 @@ export class AppRoot extends LitElement {
     } else if (m.mode === "delete") {
       api.deletePlaylist(m.ref).then(() => {
         forgetPlaylist(m.ref);
-        const top = this.pages.at(-1);
-        if (top && playlistRef(top.item) === m.ref) this.back();
+        if (this.pages.some((p) => playlistRef(p.item) === m.ref)) this.pages = this.pages.filter((p) => playlistRef(p.item) !== m.ref);
         this.libraryRev++; this.say("Deleted");
       }, () => this.say("Couldn't delete"));
     }

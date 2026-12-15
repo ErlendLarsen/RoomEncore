@@ -31,7 +31,7 @@ export function playlistRef(item: MusicItem | MediaItem): string {
 export function playlistChoices(item: MusicItem | MediaItem, caps: string[]): MenuChoice[] {
   if (item.kind !== "playlist") return [];
   if ("ref" in item) return item.editable && caps.includes("playlist_edit") ? ["rename", "delete"] : [];
-  return ["rename", "delete"];
+  return item.service === "Sonos" ? ["rename", "delete"] : []; // a streaming service's playlist isn't ours to change
 }
 
 /** The ⋯ action sheet for one item. Which rows show is the owner's call (`choices`), so a station gets Play now alone.

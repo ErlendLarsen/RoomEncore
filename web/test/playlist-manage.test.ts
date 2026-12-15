@@ -29,6 +29,9 @@ describe("playlistChoices / playlistRef", () => {
   it("offers both for a Sonos playlist MediaItem", () => {
     expect(playlistChoices(sonos, [])).toEqual(["rename", "delete"]);
   });
+  it("offers nothing for a streaming service's playlist item (Search results)", () => {
+    expect(playlistChoices({ ...sonos, service: "Spotify" }, [])).toEqual([]);
+  });
   it("refs: the ref itself, or sonos:playlist:<id>", () => {
     expect(playlistRef(mp())).toBe("spotify:playlist:1");
     expect(playlistRef(sonos)).toBe("sonos:playlist:5");
@@ -117,6 +120,17 @@ describe("<re-app> manage playlists from the row menu", () => {
       { detail: { ref: "spotify:playlist:1", deleted: true }, bubbles: true, composed: true }));
     expect((el as never as { libraryRev: number }).libraryRev).toBe(before + 1);
     expect(recentPlaylists()).toEqual([]);
+  });
+
+  it("deleting closes every page that shows the playlist, not only the top one", async () => {
+    const { el } = await app();
+    const other = mp({ ref: "spotify:playlist:2", title: "Other" });
+    (el as never as { pages: unknown[] }).pages = [{ kind: "music", item: mp() }, { kind: "music", item: other }];
+    await el.updateComplete;
+    await more(el, mp());
+    await menuRow(el, "Delete");
+    await submit(el, "");
+    expect((el as never as { pages: Array<{ item: MusicItem }> }).pages.map((p) => p.item.ref)).toEqual(["spotify:playlist:2"]);
   });
 
   it("failures toast and leave the page", async () => {
