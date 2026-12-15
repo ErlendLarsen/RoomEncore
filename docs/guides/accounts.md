@@ -6,7 +6,7 @@ Open **Library**, then **Music services**, to link a service. The **Music accoun
 
 ## Spotify
 
-Two ways to link Spotify. Pick one; the Music accounts sheet shows both.
+Two ways to link Spotify, and you can link both: your own developer app adds the full feature set on top of the Sonos link.
 
 - **Link via Sonos** (simple, reduced). Search, and playlists, albums and liked songs that play whole. No playlist editing, no opening Spotify playlists to their tracks, no saving, no recent plays.
 - **Use your own developer app** (full). Open playlists and edit them, liked songs, save from the player, recently played, plus everything the Sonos link gives. RoomEncore then uses it for everything Spotify.
@@ -23,8 +23,7 @@ If it says "Not linked yet", finish logging in and tap again. The token is store
 
 1. Create an app at `developer.spotify.com/dashboard`.
 2. In its settings add the redirect address the sheet shows, and copy the app's **Client ID**. Relay sign-in needs `https://erlendlarsen.github.io/RoomEncore/spotify-callback/`; paste sign-in needs `http://127.0.0.1:8585/callback`.
-3. In the sheet open **Use your own developer app**, paste the Client ID and tap **Continue**. The Client ID field only shows while Spotify is not connected, so to switch from the Sonos link, tap **Disconnect** first.
-
+3. In the sheet open **Use your own developer app**, paste the Client ID and tap **Continue**.
 **Relay sign-in** (one tap). Sign in and approve in the tab that opens. It passes through a small static page, then returns to RoomEncore, which finishes the link. It is offered once the relay page is published; until then sign-in uses the paste step. It is not offered when RoomEncore is served behind a path prefix (for example Home Assistant ingress); that uses paste.
 
 **Paste sign-in** (fallback, also under **Trouble signing in? Use paste instead**). After you approve, the browser shows a page that won't load, at an address starting with `127.0.0.1`; that is expected. Copy the whole address from the address bar into **Paste the address you landed on** and tap **Finish**.
@@ -67,7 +66,7 @@ Which services are searched is set by `ROOMENCORE_SMAPI_SERVICES`, see [Settings
 
 - **Apple rejects the token.** The sheet says "Couldn't connect Apple Music. Check the token and try again." Copy the whole value again, with no spaces.
 - **Spotify says "That link didn't work. Copy the whole address and try again."** Copy the whole address, including everything after the `?`.
-- **The relay page doesn't open or doesn't come back.** Tap **Trouble signing in? Use paste instead**. Check that both redirect addresses are saved in the Spotify app. A sign-in not finished within 10 minutes expires; start again.
+- **The relay page doesn't open or doesn't come back.** Tap **Trouble signing in? Use paste instead**. Check that the redirect address for the mode you use is saved in the Spotify app. A sign-in not finished within 10 minutes expires; start again.
 - **A service shows "needs reconnecting".** Run its connect steps again.
 
 The routes behind these steps are in the API reference: [providers](../api.md#get-apiv1musicproviders), [connect](../api.md#post-apiv1musicaccountsproviderconnect), [complete](../api.md#post-apiv1musicaccountsprovidercomplete), [finish](../api.md#post-apiv1musicspotifyfinish) and [services](../api.md#get-apiv1musicservices).

@@ -127,8 +127,8 @@ class SpotifySlot(ProviderBase):
 
     @property
     def own_app(self) -> bool:
-        """True when the user's own Spotify app is signed in, whichever side the slot uses."""
-        return self.web.status() != "not_connected"
+        """True only while the user's own Spotify app is signed in and working."""
+        return self.web.status() == "connected"
 
     async def disconnect(self, which: str | None = None) -> None:
         await self.web.disconnect(which)

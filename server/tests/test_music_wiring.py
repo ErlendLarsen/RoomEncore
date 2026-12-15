@@ -171,3 +171,6 @@ def test_providers_report_own_app_for_spotify_only(tmp_path, fake, music):
         app_slot.web._accounts.set(ACCOUNT, {"client_id": "c", "refresh_token": "r"})
         got = {p["id"]: p.get("own_app") for p in c.get("/api/v1/music/providers").json()}
         assert got["spotify"] is True
+        app_slot.web._expired = True
+        got = {p["id"]: p.get("own_app") for p in c.get("/api/v1/music/providers").json()}
+        assert got["spotify"] is False

@@ -13,6 +13,13 @@ describe("relay targetFor", () => {
       expect(ok(targetFor(q(h)))).toMatch(new RegExp("^" + h.replace(/[.]/g, "\\.") + "/spotify-callback\\?"));
     }
   });
+  it("accepts loopback range and private IPv6 over http", () => {
+    for (const h of ["http://127.0.0.1:8080", "http://127.1.2.3", "http://[::1]:8080", "http://[fd12::1]", "http://[fc00::1]", "http://[fe80::1]"]) ok(targetFor(q(h)));
+  });
+  it("refuses public IPv6 over http but allows https", () => {
+    bad(targetFor(q("http://[2001:db8::1]:8080")));
+    ok(targetFor(q("https://[2001:db8::1]:8080")));
+  });
   it("accepts any https origin", () => {
     expect(ok(targetFor(q("https://x.ui.nabu.casa")))).toMatch(/^https:\/\/x\.ui\.nabu\.casa\/spotify-callback\?/);
   });

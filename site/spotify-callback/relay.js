@@ -2,11 +2,15 @@
 const fail = (reason) => ({ ok: false, reason });
 
 function privateHost(h) {
+  if (h.startsWith("[")) {
+    const v = h.slice(1, -1).toLowerCase();
+    return v === "::1" || /^f[cd][0-9a-f]{2}:/.test(v) || /^fe[89ab][0-9a-f]:/.test(v);
+  }
   if (h === "localhost" || h.endsWith(".local") || h.endsWith(".home.arpa") || !h.includes(".")) return true;
   const m = h.match(/^(\d{1,3})\.(\d{1,3})\.\d{1,3}\.\d{1,3}$/);
   if (!m) return false;
   const [a, b] = [Number(m[1]), Number(m[2])];
-  return a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 169 && b === 254);
+  return a === 10 || a === 127 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 169 && b === 254);
 }
 
 function decodeOrigin(state) {
