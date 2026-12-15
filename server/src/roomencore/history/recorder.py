@@ -171,7 +171,9 @@ class HistoryRecorder:
         context = f"{t.album}\x1f{t.artist or ''}" if t is not None and t.album else None
         if context is not None:
             last = self._history.latest(gid, "external")
-            if (last is not None and last.context == context
+            # same album, whatever the artist: a compilation changes artist on every track
+            if (last is not None and last.context is not None
+                    and last.context.split("\x1f")[0] == t.album
                     and self._clock() - last.at < ALBUM_WINDOW_S):
                 return
 

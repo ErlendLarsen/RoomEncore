@@ -85,6 +85,15 @@ def test_clear(conn):
     assert s.recent(10) == []
 
 
+def test_add_after_clear_drops_play_started_before_it(conn):
+    s = HistoryStore(conn, clock=lambda: 1000.0)
+    s.clear()
+    s.add(play(999))
+    assert s.recent(10) == []
+    s.add(play(1001))
+    assert len(s.recent(10)) == 1
+
+
 def test_latest_and_latest_for(conn):
     s = HistoryStore(conn, clock=lambda: 1000.0)
     s.add(play(100, "a", group_id="g1"))

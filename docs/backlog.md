@@ -8,12 +8,9 @@ Small things found while using the app. Not scheduled; pick up in a polish pass.
 - Sonos-link (SMAPI) Spotify is search-only. Its tracks are edited through Sonos playlists, which the add sheet offers, and "New playlist" now goes to Sonos. Search through the Sonos link hasn't been live-tested; the live run searched through the dev app, which gives the same refs.
 
 ## Play history (M5b, 0.7.0)
-- Compilation albums don't collapse: the "same album and artist" rule sees a new artist on each track, so a compilation played from the Spotify app writes one row per artist.
 - Playlists started from the Spotify app are recorded track by track (there's no playlist context in the track state).
 - Home reads the last 90 days of plays on every load. Fine at today's size (max 20,000 rows); cache or pre-aggregate if Home gets slow.
-- A play that was already being recorded can land just after "Clear play history", leaving one row.
-- Switching source without a pause in between (e.g. TV straight to Spotify) isn't recorded until the 30 s timer sees a new track.
-- Home still shows the history shelves when "Remember what's played" is off. Decide whether off should also hide them.
+- Switching source without a pause (e.g. TV straight to Spotify) is recorded after 30 s on the new track, by design.
 
 ## Not checked yet
 - Speaker switcher, queue and group sheets on a real iPhone after the 17pt body change (checked at 390×844 in a browser only).

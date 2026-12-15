@@ -42,6 +42,8 @@ def suggestions(history: HistoryStore, settings_store, store, registry: Registry
 
 def local_shelves(history: HistoryStore, settings_store, store, registry: Registry,
                   now: float) -> list[Shelf]:
+    if not settings_store.history_enabled():
+        return []
     usually = [s.play for s in suggestions(history, settings_store, store, registry,
                                            now, SHELF_LIMIT)]
     seen = {p.ref for p in usually}
