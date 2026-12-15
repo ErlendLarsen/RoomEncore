@@ -122,6 +122,14 @@ class SpotifySlot(ProviderBase):
         web = body.get("redirect_url") or self.web._pending is not None
         return await (self.web if web else self.smapi).complete(body)
 
+    async def finish(self, redirect_url: str) -> dict[str, Any]:
+        return await self.web.finish(redirect_url)
+
+    @property
+    def own_app(self) -> bool:
+        """True only while the user's own Spotify app is signed in and working."""
+        return self.web.status() == "connected"
+
     async def disconnect(self, which: str | None = None) -> None:
         await self.web.disconnect(which)
         if self.smapi.status() != "not_connected":

@@ -6,6 +6,7 @@ from roomencore.app import create_app
 from roomencore.config import Settings
 from roomencore.model import MediaItem
 from roomencore.music.model import Item, Page, Shelf
+from roomencore.music.providers.spotify_web.client import ACCOUNT
 from roomencore.music.ref_registry import Registry
 from roomencore.music.wiring import real_build
 
@@ -159,3 +160,17 @@ def test_an_expired_sonos_link_has_no_links_capability(tmp_path, fake, music):
         app.state.registry.peek("spotify").smapi._expired = True
         caps = {p["id"]: p["capabilities"] for p in c.get("/api/v1/music/providers").json()}
         assert "links" not in caps["spotify"]
+
+
+def test_providers_report_own_app_for_spotify_only(tmp_path, fake, music):
+    c, _ = make(tmp_path, fake, music, linked=True)
+    with c:
+        got = {p["id"]: p.get("own_app") for p in c.get("/api/v1/music/providers").json()}
+        assert got["spotify"] is False and got["apple"] is None and got["sonos"] is None
+        app_slot = c.app.state.registry.peek("spotify")
+        app_slot.web._accounts.set(ACCOUNT, {"client_id": "c", "refresh_token": "r"})
+        got = {p["id"]: p.get("own_app") for p in c.get("/api/v1/music/providers").json()}
+        assert got["spotify"] is True
+        app_slot.web._expired = True
+        got = {p["id"]: p.get("own_app") for p in c.get("/api/v1/music/providers").json()}
+        assert got["spotify"] is False

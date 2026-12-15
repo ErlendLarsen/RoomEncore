@@ -8,7 +8,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
-from ..errors import NotFound
+from ..errors import InvalidRequest, NotFound
 from ..state import StateStore
 from .accounts import AccountStore
 from .providers.base import Provider
@@ -36,6 +36,12 @@ class ProviderFactory:
 
     async def complete(self, pid: str, body: dict[str, Any]) -> dict[str, Any]:
         return self._after(await self._slot(pid).complete(body))
+
+    async def finish(self, pid: str, body: dict[str, Any]) -> dict[str, Any]:
+        finish = getattr(self._slot(pid), "finish", None)
+        if finish is None:
+            raise InvalidRequest(f"{pid} has no sign-in to finish")
+        return self._after(await finish(str((body or {}).get("redirect_url") or "")))
 
     async def disconnect(self, pid: str, which: str | None = None) -> None:
         await self._slot(pid).disconnect(which)

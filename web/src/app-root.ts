@@ -39,6 +39,7 @@ import "./views/party-sheet";
 import "./views/pair-phone-sheet";
 import type { PartySheet } from "./views/party-sheet";
 import "./party/guest-page";
+import "./views/spotify-callback";
 import type { AutomationsView } from "./views/automations-view";
 import type { SettingsPanel } from "./views/settings-panel";
 import { musicChoices, playlistChoices, playlistRef, type MenuChoice } from "./views/item-menu";
@@ -212,6 +213,8 @@ export class AppRoot extends LitElement {
   @state() private editorOpen = false;
   /** Opened at `/party`: a guest's phone, so no household token and no shell. */
   @state() private guest = false;
+  /** Opened at `/spotify-callback`: the Spotify relay sent the browser back, so no token handling. */
+  @state() private spotifyCallback = false;
   private api: ApiClient | null = null;
   private queue: QueueModel | null = null;
   private search: SearchModel | null = null;
@@ -232,6 +235,7 @@ export class AppRoot extends LitElement {
     this.side = loadAppearance().side;
     this.queueOpen = loadAppearance().queue;
     if (this.embedded) return;
+    if (location.pathname.endsWith("/spotify-callback")) { this.spotifyCallback = true; return; }
     if (location.pathname.endsWith("/party")) { this.guest = true; return; }
     const code = readPairCode(location, history);
     if (code) { void this.claimCode(code); return; }
@@ -741,6 +745,7 @@ export class AppRoot extends LitElement {
   }
 
   render() {
+    if (this.spotifyCallback) return html`<div class="ambient"></div><re-spotify-callback></re-spotify-callback>`;
     if (this.guest) return html`<div class="ambient"></div><re-guest-party></re-guest-party>`;
     if (this.embedded && !this.store) {
       return html`<p class="note" role="status">${this.refused

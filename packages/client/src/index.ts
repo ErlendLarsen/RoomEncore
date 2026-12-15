@@ -6,3 +6,4 @@ export * from "./music";
 export * from "./automations";
 export * from "./party";
 export * from "./pairing";
+export * from "./spotify-finish";

@@ -3561,6 +3561,26 @@
         "summary": "Complete Link"
       }
     },
+    "/api/v1/music/spotify/finish": {
+      "post": {
+        "operationId": "finish_api_v1_music_spotify_finish_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Finish Api V1 Music Spotify Finish Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Finish"
+      }
+    },
     "/api/v1/music/{provider}/discover": {
       "get": {
         "operationId": "service_discover_api_v1_music__provider__discover_get",

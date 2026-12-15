@@ -1,4 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+const flags = vi.hoisted(() => ({ relay: false }));
+vi.mock("../src/spotify-setup", async (orig) => ({
+  ...(await orig<typeof import("../src/spotify-setup")>()),
+  get RELAY_ENABLED() { return flags.relay; },
+}));
 import type { MusicProvider } from "@roomencore/client";
 import "../src/views/accounts-view";
 import type { AccountsView } from "../src/views/accounts-view";
@@ -30,7 +35,7 @@ async function mount(list: MusicProvider[], canEdit = true) {
   return { el, api, q, button, settle };
 }
 
-afterEach(() => { document.body.innerHTML = ""; localStorage.clear(); vi.restoreAllMocks(); });
+afterEach(() => { flags.relay = false; document.body.innerHTML = ""; localStorage.clear(); vi.restoreAllMocks(); });
 
 describe("<re-accounts>", () => {
   it("lists each provider with its status", async () => {
@@ -51,14 +56,91 @@ describe("<re-accounts>", () => {
       expect.stringContaining("Apple Music")]);
   });
 
-  it("says to disconnect first to switch how a connected Spotify is linked", async () => {
-    const { el } = await mount([prov("spotify", "Spotify", "connected")]);
-    expect(el.shadowRoot!.textContent).toContain("disconnect first");
+  it("shows both Spotify options, each with what it gives", async () => {
+    const { el, button } = await mount([prov("spotify", "Spotify", "not_connected")]);
+    const text = el.shadowRoot!.textContent!;
+    expect(button("Link via Sonos")).toBeTruthy();
+    expect(text).toContain("Use your own developer app");
+    expect(text).toContain("Search, and playlists, albums and liked songs that play whole. No playlist editing, no opening Spotify playlists to their tracks, no saving, no recent plays.");
+    expect(text).toContain("Open playlists and edit them, liked songs, save from the player, recently played – plus everything the Sonos link gives.");
   });
 
-  it("keeps the switch hint from users who can't edit", async () => {
-    const { el } = await mount([prov("spotify", "Spotify", "connected")], false);
+  it("no longer asks to disconnect first, and offers the developer app after a Sonos-only link", async () => {
+    const { el, q, button } = await mount([{ ...prov("spotify", "Spotify", "connected"), own_app: false }]);
     expect(el.shadowRoot!.textContent).not.toContain("disconnect first");
+    expect(q("input[name=client-id]")).not.toBeNull();
+    expect(button("Disconnect")).toBeTruthy();
+  });
+
+  it("hides the developer-app option once the own app is signed in", async () => {
+    const { q, button } = await mount([{ ...prov("spotify", "Spotify", "connected"), own_app: true }]);
+    expect(q("input[name=client-id]")).toBeNull();
+    expect(button("Disconnect")).toBeTruthy();
+  });
+
+  it("sends paste mode and origin while the relay is off, and shows only the paste address", async () => {
+    const { el, api, q, button, settle } = await mount([prov("spotify", "Spotify", "not_connected")]);
+    api.connect.mockResolvedValueOnce({ step: "paste_url", url: "https://accounts.example/a" } as never);
+    vi.spyOn(window, "open").mockReturnValue(null);
+    expect(el.shadowRoot!.textContent).toContain("http://127.0.0.1:8585/callback");
+    expect(el.shadowRoot!.textContent).not.toContain("erlendlarsen.github.io");
+    q<HTMLInputElement>("input[name=client-id]")!.value = "abc";
+    button("Continue")!.click();
+    await settle();
+    expect(api.connect).toHaveBeenCalledWith("spotify", { client_id: "abc", mode: "paste", origin: location.origin });
+  });
+
+  it("sends relay mode when the relay is on, lists the relay address first, and can fall back to paste", async () => {
+    flags.relay = true;
+    const { el, api, q, button, settle } = await mount([prov("spotify", "Spotify", "not_connected")]);
+    vi.spyOn(window, "open").mockReturnValue(null);
+    const text = el.shadowRoot!.textContent!;
+    expect(text.indexOf("erlendlarsen.github.io")).toBeGreaterThan(-1);
+    expect(text.indexOf("erlendlarsen.github.io")).toBeLessThan(text.indexOf("127.0.0.1:8585"));
+    q<HTMLInputElement>("input[name=client-id]")!.value = "abc";
+    button("Continue")!.click();
+    await settle();
+    expect(api.connect).toHaveBeenLastCalledWith("spotify", { client_id: "abc", mode: "relay", origin: location.origin });
+    await el.updateComplete;
+    button("Trouble signing in? Use paste instead")!.click();
+    await settle();
+    expect(api.connect).toHaveBeenLastCalledWith("spotify", { client_id: "abc", mode: "paste", origin: location.origin });
+  });
+
+  it("waits on a relay sign-in, can fall back to paste, and can be cancelled", async () => {
+    flags.relay = true;
+    vi.spyOn(window, "open").mockReturnValue(null);
+    const { el, api, q, button, settle } = await mount([prov("spotify", "Spotify", "not_connected")]);
+    api.connect.mockResolvedValue({ step: "paste_url", url: "https://accounts.example/a" } as never);
+    q<HTMLInputElement>("input[name=client-id]")!.value = "abc";
+    button("Continue")!.click();
+    await settle();
+    expect(button("I've approved it")).toBeTruthy();
+    expect(q("input[name=redirect-url]")).toBeNull();
+    button("Cancel")!.click();
+    await settle();
+    expect(button("Continue")).toBeTruthy();
+    expect(button("I've approved it")).toBeUndefined();
+    q<HTMLInputElement>("input[name=client-id]")!.value = "abc";
+    button("Continue")!.click();
+    await settle();
+    button("Trouble signing in? Use paste instead")!.click();
+    await settle();
+    expect(api.connect).toHaveBeenLastCalledWith("spotify", { client_id: "abc", mode: "paste", origin: location.origin });
+    expect(q("input[name=redirect-url]")).not.toBeNull();
+    expect(el.shadowRoot!.textContent).not.toContain("I've approved it");
+  });
+
+  it("copies an address with the copy button", async () => {
+    const writeText = vi.fn(async () => {});
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    const { el, q, settle } = await mount([prov("spotify", "Spotify", "not_connected")]);
+    const copy = q<HTMLButtonElement>("button[aria-label='Copy http://127.0.0.1:8585/callback']")!;
+    copy.click();
+    await settle();
+    expect(writeText).toHaveBeenCalledWith("http://127.0.0.1:8585/callback");
+    expect(copy.textContent).toContain("Copied");
+    expect(el.shadowRoot!.textContent).toContain("developer.spotify.com/dashboard");
   });
 
   it("explains which address to paste for a developer app", async () => {
@@ -136,7 +218,7 @@ describe("<re-accounts>", () => {
     id.value = "abc123"; id.dispatchEvent(new Event("input"));
     button("Continue")!.click();
     await settle();
-    expect(api.connect).toHaveBeenCalledWith("spotify", { client_id: "abc123" });
+    expect(api.connect).toHaveBeenCalledWith("spotify", { client_id: "abc123", mode: "paste", origin: location.origin });
     expect(tab.location.href).toBe("https://accounts.example/auth");
     const back = q<HTMLInputElement>("input[name=redirect-url]")!;
     back.value = "http://127.0.0.1/cb?code=z"; back.dispatchEvent(new Event("input"));

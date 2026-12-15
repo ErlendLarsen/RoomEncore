@@ -2,9 +2,13 @@ import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import type { ApiClient, ConnectStep, MusicProvider } from "@roomencore/client";
 import { parts, shared } from "../shared";
+import { PASTE_URI, RELAY_ENABLED, RELAY_URI } from "../spotify-setup";
 
 type Api = Pick<ApiClient, "providers" | "connect" | "completeConnect" | "disconnect">;
-type Wait = "sonos" | "paste" | null;
+type Wait = "sonos" | "paste" | "relay" | null;
+
+const SONOS_LINE = "Search, and playlists, albums and liked songs that play whole. No playlist editing, no opening Spotify playlists to their tracks, no saving, no recent plays.";
+const OWN_LINE = "Open playlists and edit them, liked songs, save from the player, recently played – plus everything the Sonos link gives.";
 
 const STATUS: Record<MusicProvider["status"], string> = {
   connected: "Connected", needs_reconnect: "Needs reconnecting", not_connected: "Not connected",
@@ -36,6 +40,11 @@ export class AccountsView extends LitElement {
     .act.primary { background: var(--fg); color: var(--bg); }
     .err { margin: 0; font-size: 13px; color: var(--danger); }
     .hint { margin: 0; font-size: 13px; }
+    ol { margin: var(--s2) 0; padding-left: var(--s4); font-size: 15px; display: grid; gap: var(--s2); }
+    code { font-size: 13px; word-break: break-all; }
+    .addr { display: flex; align-items: center; gap: var(--s2); }
+    .addr code { flex: 1; min-width: 0; }
+    .link { min-height: 44px; font-size: 15px; color: var(--fg-2); text-decoration: underline; text-align: left; }
     .more { margin-top: var(--s3); width: 100%; min-height: 44px; font-size: 15px; color: var(--fg-2); }
   `];
 
@@ -47,6 +56,8 @@ export class AccountsView extends LitElement {
   @state() private busy = false;
   @state() private error: { id: string; text: string } | null = null;
   @state() private wait: Wait = null;
+  @state() private copied: string | null = null;
+  private lastId = "";
 
   willUpdate(changed: Map<string, unknown>) {
     if (changed.has("open") && this.open) { this.error = null; void this.refresh(); }
@@ -83,7 +94,7 @@ export class AccountsView extends LitElement {
   }
 
   /** Opens the tab inside the tap (iOS Safari blocks a window.open after an await), then points it at the login. */
-  private spotifyStart(body: Record<string, unknown>) {
+  private spotifyStart(body: Record<string, unknown>, mode?: string) {
     const tab = window.open("", "_blank");
     if (tab) tab.opener = null;
     void this.run("spotify", "Couldn't start linking. Try again.", async () => {
@@ -92,13 +103,40 @@ export class AccountsView extends LitElement {
       if (step.step === "done") { tab?.close(); return this.finished(); }
       if (step.url) { if (tab) tab.location.href = step.url; else window.open(step.url, "_blank"); }
       else tab?.close();
-      this.wait = step.step === "paste_url" ? "paste" : "sonos";
+      this.wait = step.step !== "paste_url" ? "sonos" : mode === "relay" ? "relay" : "paste";
     });
   }
 
-  private spotifyDev() {
-    const id = this.field("client-id")?.value.trim();
-    if (id) this.spotifyStart({ client_id: id });
+  /** Relay only on the app's own root page (its callback route lives there); paste otherwise. */
+  private spotifyDev(forcePaste = false) {
+    const id = this.field("client-id")?.value.trim() || this.lastId;
+    if (!id) return;
+    this.lastId = id;
+    const mode = RELAY_ENABLED && !forcePaste && location.pathname === "/" ? "relay" : "paste";
+    this.spotifyStart({ client_id: id, mode, origin: location.origin }, mode);
+  }
+
+  private async copy(text: string) {
+    try { await navigator.clipboard.writeText(text); this.copied = text; } catch { return; }
+    setTimeout(() => { if (this.copied === text) this.copied = null; }, 2000);
+  }
+
+  private address(uri: string) {
+    return html`<div class="addr"><code>${uri}</code><button class="act" aria-label="Copy ${uri}"
+      @click=${() => void this.copy(uri)}>${this.copied === uri ? "Copied" : "Copy"}</button></div>`;
+  }
+
+  private devApp() {
+    return html`<details><summary class="muted">Use your own developer app</summary>
+        <p class="muted hint">${OWN_LINE}</p>
+        <ol><li>Create an app at <code>developer.spotify.com/dashboard</code>.</li>
+          <li>Add ${RELAY_ENABLED ? "these redirect addresses" : "this redirect address"} in its settings:
+            ${RELAY_ENABLED ? this.address(RELAY_URI) : nothing}${this.address(PASTE_URI)}</li>
+          <li>Paste its Client ID here.</li></ol>
+        <div class="form"><input name="client-id" autocomplete="off" spellcheck="false" placeholder="Client ID" aria-label="Spotify client ID">
+          <button class="act primary" ?disabled=${this.busy} @click=${() => this.spotifyDev()}>Continue</button></div>
+        ${RELAY_ENABLED ? html`<button class="link" @click=${() => this.spotifyDev(true)}>Trouble signing in? Use paste instead</button>` : nothing}
+      </details>`;
   }
 
   private spotifyFinish(body: Record<string, unknown>) {
@@ -123,15 +161,22 @@ export class AccountsView extends LitElement {
 
   private controls(p: MusicProvider) {
     if (!this.canEdit) return nothing;
-    if (p.status === "connected") return nothing;
     const label = p.status === "needs_reconnect" ? "Reconnect" : "Connect";
-    if (p.id === "apple") {
+    if (p.id === "apple" && p.status !== "connected") {
       return html`<div class="form">
         <input name="apple-token" type="password" autocomplete="off" spellcheck="false"
           placeholder="Paste Music User Token" aria-label="Apple Music user token">
         <button class="act primary" ?disabled=${this.busy} @click=${() => this.connectApple()}>${label}</button></div>`;
     }
     if (p.id !== "spotify") return nothing;
+    const devApp = p.own_app !== true ? this.devApp() : nothing;
+    if (p.status === "connected" && this.wait === null) return devApp;
+    if (this.wait === "relay") {
+      return html`<p class="muted hint">Approve in the other tab; it comes back here when done.</p>
+        <div class="form"><button class="act primary" ?disabled=${this.busy} @click=${() => void this.finished()}>I've approved it</button>
+          <button class="act" @click=${() => { this.wait = null; }}>Cancel</button></div>
+        <button class="link" ?disabled=${this.busy} @click=${() => this.spotifyDev(true)}>Trouble signing in? Use paste instead</button>`;
+    }
     if (this.wait === "sonos") {
       return html`<button class="act primary" ?disabled=${this.busy} @click=${() => this.spotifyFinish({})}>Done – I've logged in</button>`;
     }
@@ -144,9 +189,8 @@ export class AccountsView extends LitElement {
     }
     return html`<div class="form"><button class="act primary" ?disabled=${this.busy}
         @click=${() => this.spotifyStart({})}>Link via Sonos</button></div>
-      <details><summary class="muted">Advanced: own developer app</summary>
-        <div class="form"><input name="client-id" autocomplete="off" spellcheck="false" placeholder="Client ID" aria-label="Spotify client ID">
-          <button class="act" ?disabled=${this.busy} @click=${() => this.spotifyDev()}>Continue</button></div></details>`;
+      <p class="muted hint">${SONOS_LINE}</p>
+      ${devApp}`;
   }
 
   private row(p: MusicProvider) {
@@ -159,8 +203,6 @@ export class AccountsView extends LitElement {
       ${p.status === "connected" && p.sonos_account === false
         ? html`<p class="muted hint">Save one ${p.name} favourite in the Sonos app so speakers can play from your account; until then it plays via share links.</p>`
         : nothing}
-      ${this.canEdit && p.id === "spotify" && p.status === "connected"
-        ? html`<p class="muted hint">To switch to or from your own developer app, disconnect first.</p>` : nothing}
       ${disc !== nothing ? html`<div class="line">${disc}</div>` : nothing}
       ${err ? html`<p class="err" role="alert">${err}</p>` : nothing}</li>`;
   }
