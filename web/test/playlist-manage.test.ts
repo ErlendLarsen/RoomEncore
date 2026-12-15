@@ -132,3 +132,31 @@ describe("<re-app> manage playlists from the row menu", () => {
     expect((el as never as { pages: unknown[] }).pages).toHaveLength(1);
   });
 });
+
+describe("<re-app> New playlist", () => {
+  const ask = async (el: AppRoot) => {
+    (el as never as { tab: string }).tab = "books";
+    await el.updateComplete;
+    $(el, "re-library").dispatchEvent(new CustomEvent("new-playlist", { detail: { provider: "sonos" }, bubbles: true, composed: true }));
+    await el.updateComplete;
+  };
+
+  it("creates the playlist, toasts, and opens it", async () => {
+    const { el, api } = await app();
+    await ask(el);
+    expect(sheet(el).open).toBe(true);
+    expect(sheet(el).mode).toBe("create");
+    await submit(el, "Road trip");
+    expect(api.createMusicPlaylist).toHaveBeenCalledWith("sonos", "Road trip");
+    expect(toast(el)).toBe("Created");
+    expect($(el, "re-music-detail")).not.toBeNull();
+  });
+
+  it("a failure toasts and opens nothing", async () => {
+    const { el } = await app({ createMusicPlaylist: vi.fn(async () => { throw new Error("x"); }) });
+    await ask(el);
+    await submit(el, "Road trip");
+    expect(toast(el)).toBe("Couldn't create");
+    expect(el.shadowRoot!.querySelector("re-music-detail")).toBeNull();
+  });
+});

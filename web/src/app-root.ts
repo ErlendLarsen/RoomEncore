@@ -598,6 +598,11 @@ export class AppRoot extends LitElement {
     this.libraryRev++;
   };
 
+  private askCreate(provider: string) {
+    this.manage = { mode: "create", heading: "New playlist", value: "", message: "", ref: provider };
+    this.manageOpen = true;
+  }
+
   private askManage(c: "rename" | "delete", item: MediaItem | MusicItem) {
     const provider = "ref" in item ? item.provider : "sonos";
     this.manage = c === "rename"
@@ -610,7 +615,11 @@ export class AppRoot extends LitElement {
     const m = this.manage, api = this.api;
     this.manageOpen = false;
     if (!m || !api) return;
-    if (m.mode === "rename") {
+    if (m.mode === "create") {
+      api.createMusicPlaylist(m.ref, name).then((item) => {
+        this.libraryRev++; this.say("Created"); this.push({ kind: "music", item });
+      }, () => this.say("Couldn't create"));
+    } else if (m.mode === "rename") {
       api.renamePlaylist(m.ref, name).then(() => { this.libraryRev++; this.say("Renamed"); }, () => this.say("Couldn't rename"));
     } else if (m.mode === "delete") {
       api.deletePlaylist(m.ref).then(() => {
@@ -728,6 +737,7 @@ export class AppRoot extends LitElement {
       : this.tab === "system"
       ? html`<re-system .state=${this.store?.state ?? null} .pairing=${!this.embedded}></re-system>`
       : html`<re-library ?house=${this.house} .api=${this.api} .rev=${this.libraryRev} .group=${group} .actions=${this.actions}
+        @new-playlist=${(e: CustomEvent<{ provider: string }>) => this.askCreate(e.detail.provider)}
         @toast=${(e: CustomEvent<string>) => this.say(e.detail)}></re-library>`;
   }
 
