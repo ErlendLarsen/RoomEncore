@@ -1,8 +1,10 @@
 """Run the server: python -m roomencore. ROOMENCORE_FAKE=1 uses three demo speakers."""
 
 import asyncio
+import contextlib
 import logging
 import os
+import sys
 
 import uvicorn
 
@@ -18,6 +20,7 @@ from roomencore.music.registry import Music
 from roomencore.music.smapi import SmapiService
 from roomencore.music.tokens import TokenFile
 from roomencore.music.wiring import real_build
+from roomencore.serve import DualServer
 from roomencore.sonos.fake import FakeBackend
 from roomencore.sonos.soco_backend import SocoBackend
 from roomencore.supervisor import core_country
@@ -87,9 +90,15 @@ def main() -> None:
     tls = tls_files(settings)
     if not tls:
         logging.getLogger("roomencore").info("HTTPS off: certificate not found")
-    uvicorn.run(app, host=settings.host, port=settings.port,
-                log_level=settings.log_level,
-                ssl_certfile=tls[0] if tls else None, ssl_keyfile=tls[1] if tls else None)
+    options = {"host": settings.host, "port": settings.port, "log_level": settings.log_level}
+    if not tls:
+        uvicorn.run(app, **options)
+        return
+    server = DualServer(uvicorn.Config(app, ssl_certfile=tls[0], ssl_keyfile=tls[1], **options))
+    with contextlib.suppress(KeyboardInterrupt):  # as uvicorn.run does
+        server.run()
+    if not server.started:
+        sys.exit(3)  # as uvicorn.run does when the app fails to start
 
 
 if __name__ == "__main__":

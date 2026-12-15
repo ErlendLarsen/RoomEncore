@@ -31,7 +31,7 @@ The REST API of the RoomEncore server. Every route sits under `/api/v1`. This fi
 http://<host>:<port>/api/v1
 ```
 
-The default port is `8584` (`ROOMENCORE_PORT`). When a certificate is configured the server speaks HTTPS on the same port. In the examples below, `$BASE` is `http://<host>:8584/api/v1` and `$TOKEN` is your API token.
+The default port is `8584` (`ROOMENCORE_PORT`). When a certificate is configured the same port answers both HTTP and HTTPS. In the examples below, `$BASE` is `http://<host>:8584/api/v1` and `$TOKEN` is your API token.
 
 ### Authentication
 

@@ -1,0 +1,151 @@
+import asyncio
+import contextlib
+import socket
+import ssl
+import threading
+import time
+
+import httpx
+import pytest
+import uvicorn
+from fastapi import FastAPI, Request, WebSocket
+from websockets.asyncio.client import connect
+
+from roomencore.serve import DualServer
+from tests.certs import make_cert
+
+
+@pytest.fixture(scope="module")
+def cert(tmp_path_factory):
+    return make_cert(tmp_path_factory.mktemp("tls"))
+
+
+def _client_tls() -> ssl.SSLContext:
+    context = ssl.create_default_context()
+    context.check_hostname = False
+    context.verify_mode = ssl.CERT_NONE
+    return context
+
+
+def _free_port() -> int:
+    with socket.create_server(("127.0.0.1", 0)) as s:
+        return s.getsockname()[1]
+
+
+def _server(cert, events: list, port: int, **kwargs) -> DualServer:
+    @contextlib.asynccontextmanager
+    async def lifespan(app):
+        events.append("start")
+        yield
+        events.append("stop")
+
+    app = FastAPI(lifespan=lifespan)
+
+    @app.get("/who")
+    def who(request: Request):
+        return {"host": request.client.host, "scheme": request.url.scheme}
+
+    @app.websocket("/ws")
+    async def ws(websocket: WebSocket):
+        await websocket.accept()
+        await websocket.send_text(websocket.url.scheme)
+        await websocket.close()
+
+    return DualServer(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning",
+                                     ssl_certfile=cert[0], ssl_keyfile=cert[1]), **kwargs)
+
+
+@contextlib.asynccontextmanager
+async def running(cert, **kwargs):
+    events: list[str] = []
+    port = _free_port()
+    server = _server(cert, events, port, **kwargs)
+    task = asyncio.create_task(server.serve())
+    async with asyncio.timeout(5):
+        while not server.started:
+            assert not task.done(), task.result()
+            await asyncio.sleep(0.01)
+    try:
+        yield port, server, task, events
+    finally:
+        server.should_exit = True
+        await asyncio.wait_for(task, 5)
+
+
+async def _get(port: int, scheme: str) -> dict:
+    async with httpx.AsyncClient(verify=_client_tls(), trust_env=False, timeout=5) as client:
+        return (await client.get(f"{scheme}://127.0.0.1:{port}/who")).json()
+
+
+async def test_serves_http_https_ws_wss(cert):
+    async with running(cert) as (port, *_):
+        for scheme in ("http", "https"):
+            assert await _get(port, scheme) == {"host": "127.0.0.1", "scheme": scheme}
+        for scheme, tls in (("ws", None), ("wss", _client_tls())):
+            async with connect(f"{scheme}://127.0.0.1:{port}/ws", ssl=tls, proxy=None) as ws:
+                assert await ws.recv() == scheme
+
+
+async def test_idle_and_closed_connections_do_not_block(cert):
+    async with running(cert) as (port, *_):
+        _, silent = await asyncio.open_connection("127.0.0.1", port)
+        _, closed = await asyncio.open_connection("127.0.0.1", port)
+        closed.close()
+        assert (await _get(port, "http"))["scheme"] == "http"
+        assert (await _get(port, "https"))["scheme"] == "https"
+        silent.close()
+    async with running(cert, first_byte_timeout_s=0.2) as (port, *_):
+        reader, silent = await asyncio.open_connection("127.0.0.1", port)
+        assert await asyncio.wait_for(reader.read(), 2) == b""
+        silent.close()
+
+
+async def test_failed_tls_handshake_closes_only_that_connection(cert):
+    async with running(cert) as (port, *_):
+        reader, writer = await asyncio.open_connection("127.0.0.1", port)
+        writer.write(b"\x16 this is not a TLS handshake\r\n\r\n")
+        with contextlib.suppress(ConnectionError):
+            await asyncio.wait_for(reader.read(), 2)
+        writer.close()
+        assert (await _get(port, "https"))["scheme"] == "https"
+
+
+async def test_shutdown_is_clean(cert):
+    async with running(cert) as (port, server, task, events):
+        _, silent = await asyncio.open_connection("127.0.0.1", port)
+        await asyncio.sleep(0.05)  # let the server accept it
+        server.should_exit = True
+        await asyncio.wait_for(task, 5)
+        assert events == ["start", "stop"]
+        silent.close()
+
+
+async def test_port_in_use_raises(cert):
+    events: list[str] = []
+    with socket.create_server(("127.0.0.1", 0)) as taken:
+        server = _server(cert, events, taken.getsockname()[1])
+        with pytest.raises(OSError):
+            await asyncio.wait_for(server.serve(), 5)
+    assert events == []
+
+
+def test_run_uses_the_production_event_loop(cert):
+    """main() calls run(), which picks uvloop where installed; serve() above does not."""
+    events: list[str] = []
+    port = _free_port()
+    server = _server(cert, events, port)
+    thread = threading.Thread(target=server.run, daemon=True)
+    thread.start()
+    try:
+        deadline = time.monotonic() + 5
+        while not server.started and time.monotonic() < deadline:
+            time.sleep(0.01)
+        for scheme in ("http", "https"):
+            r = httpx.get(f"{scheme}://127.0.0.1:{port}/who", verify=_client_tls(),
+                          trust_env=False, timeout=5)
+            assert r.json()["scheme"] == scheme
+    finally:
+        server.should_exit = True
+        thread.join(5)
+    assert not thread.is_alive()
+    assert events == ["start", "stop"]
