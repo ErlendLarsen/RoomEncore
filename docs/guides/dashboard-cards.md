@@ -5,7 +5,7 @@ With the Home Assistant integration you get RoomEncore on a dashboard: the whole
 ## Before you start
 
 1. Run the server ([install](install.md)).
-2. Install the integration through HACS: HACS, menu, Custom repositories, add `https://github.com/the ownerLarsen/RoomEncore` as type **Integration**, download **RoomEncore** and restart Home Assistant.
+2. Install the integration through HACS: HACS, menu, Custom repositories, add `https://github.com/ErlendLarsen/RoomEncore` as type **Integration**, download **RoomEncore** and restart Home Assistant.
 3. Add the server. With the add-on, confirm the discovered server under Settings, Devices & services. Otherwise add the RoomEncore integration and enter the server URL and token.
 
 The integration loads the card file itself, so there is no dashboard resource to add. It runs next to the core Sonos integration; RoomEncore's entities are `media_player.roomencore_<speaker>`.

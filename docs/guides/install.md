@@ -6,7 +6,7 @@ Whichever you choose, the server must be on the same LAN as your Sonos speakers.
 
 ## Home Assistant add-on
 
-1. In Home Assistant, open Settings, Apps, Install app. Open the menu (three dots), choose Repositories and add `https://github.com/the ownerLarsen/RoomEncore`.
+1. In Home Assistant, open Settings, Apps, Install app. Open the menu (three dots), choose Repositories and add `https://github.com/ErlendLarsen/RoomEncore`.
 2. Install **RoomEncore** and start it.
 3. Open the app's **Log** tab and copy the API token. It is generated on first start and kept in the add-on's `/data`.
 4. Open `http://<ha-host>:8584` in a browser and paste the token when asked. `http://<ha-host>:8584/api/v1/health` answers without a token, which makes a quick check.
@@ -29,7 +29,7 @@ To connect Home Assistant itself, see the [integration reference](../integration
 1. On a Linux host on the same LAN as the speakers, fetch the example compose file and start it:
 
    ```bash
-   curl -O https://raw.githubusercontent.com/the ownerLarsen/RoomEncore/main/docker/compose.example.yml
+   curl -O https://raw.githubusercontent.com/ErlendLarsen/RoomEncore/main/docker/compose.example.yml
    docker compose -f compose.example.yml up -d
    ```
 

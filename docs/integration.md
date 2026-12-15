@@ -101,7 +101,7 @@ Server messages are fired on HA's event bus as `roomencore_<type>` with `config_
 
 The presence blueprint turns away mode on and off from who is home. It counts the `person` entities in a zone (`zone.home` by default). When the count drops to zero and stays there for the delay, it turns on `switch.roomencore_away_mode` and can run a "leaving" automation. When someone comes back and away mode is on, it turns the switch off and can run an "arriving" automation (a short absence that never turned away mode on does nothing). A failed run (server down, deleted button) does not stop the switch from changing. Needs Home Assistant 2024.10 or newer. Presence stays in Home Assistant; RoomEncore only gets the switch and the run buttons. Manual runs ignore away mode.
 
-[![Open your Home Assistant instance and show the blueprint import dialog](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fthe ownerLarsen%2FRoomEncore%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Froomencore%2Fpresence_away_mode.yaml)
+[![Open your Home Assistant instance and show the blueprint import dialog](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FErlendLarsen%2FRoomEncore%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Froomencore%2Fpresence_away_mode.yaml)
 
 To install by hand, copy `blueprints/automation/roomencore/presence_away_mode.yaml` to `config/blueprints/automation/roomencore/` and reload automations.
 
