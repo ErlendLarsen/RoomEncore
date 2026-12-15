@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.20.0
+
+Update the integration too, then reload the browser.
+
+**New:**
+
+- **Manage playlists** in the web app: **New playlist** in the Library, **Rename** and **Delete** on a playlist's **…** menu, and a name field and **Delete playlist** in a playlist's Edit mode. Spotify linked only through Sonos stays read-only. On Spotify, delete only unfollows.
+
 ## 0.19.0
 
 Update the integration too, then reload the browser.
