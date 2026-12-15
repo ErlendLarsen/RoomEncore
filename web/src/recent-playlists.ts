@@ -9,6 +9,11 @@ export function recentPlaylists(): string[] {
   } catch { return []; }
 }
 
+export function forgetPlaylist(ref: string) {
+  try { localStorage.setItem(KEY, JSON.stringify(recentPlaylists().filter((r) => r !== ref))); }
+  catch { /* storage off: nothing to forget */ }
+}
+
 export function rememberPlaylist(ref: string) {
   try { localStorage.setItem(KEY, JSON.stringify([ref, ...recentPlaylists().filter((r) => r !== ref)].slice(0, MAX))); }
   catch { /* storage off: nothing to remember */ }

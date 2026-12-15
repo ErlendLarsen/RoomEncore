@@ -103,6 +103,17 @@ Spotify through the Sonos link:
 
 Search finds Spotify both ways too; when both are linked, the developer app is used.
 
+### Manage playlists
+
+Controls show only for playlists you can change: Sonos playlists, and playlists of a service that can edit them (Spotify with your own developer app, Apple Music). Others show nothing, or "You can't edit this playlist."
+
+- **New playlist:** in Library, under the Playlists chip (All tab, makes a Sonos playlist) or a service's Playlists chip. The new playlist opens so you can add songs. Spotify linked only through Sonos can't be edited: its Playlists chip says "Spotify linked through Sonos can't be edited here." and has no button.
+- **Rename and Delete:** on a playlist row's **…**, or in the playlist's **Edit** mode. Names are trimmed; an empty name is refused.
+- **Edit mode:** a name field above the songs, plus the existing reorder and remove. Nothing is sent until **Done**; **Cancel** drops it all. **Delete playlist** asks first.
+- **Delete:** Sonos and Apple Music delete the playlist. On Spotify it only unfollows it, and the question says so ("Others who follow it keep it."). If it was the open page, you go back.
+- **Spotify:** removing a song removes every copy of it.
+- If a change fails you see "Couldn't rename", "Couldn't delete" or "Couldn't create" and nothing changes.
+
 ## Discover
 
 Discover shows what Home and Library's All tab do not:

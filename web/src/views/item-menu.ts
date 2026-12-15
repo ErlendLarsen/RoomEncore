@@ -1,6 +1,6 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
-import type { MusicItem } from "@roomencore/client";
+import type { MediaItem, MusicItem } from "@roomencore/client";
 import { icon } from "../icons";
 import { parts, shared } from "../shared";
 
@@ -13,13 +13,25 @@ export const menuStyles = css`
       font-size: 17px; --icon: 22px; }
   `;
 
-export type MenuChoice = "play_now" | "next" | "end" | "playlist" | "save" | "album" | "artist" | "radio";
+export type MenuChoice = "play_now" | "next" | "end" | "playlist" | "save" | "album" | "artist" | "radio" | "rename" | "delete";
 
 /** Menu rows for a provider item: play rows when it plays, Save when its provider can save. */
 export function musicChoices(item: MusicItem, caps: string[]): MenuChoice[] {
   const out: MenuChoice[] = item.playable ? ["play_now", "next", "end", "playlist"] : [];
   if (caps.includes("save")) out.push("save");
   return out;
+}
+
+/** The ref a playlist row stands for: a provider item's own, or the Sonos playlist id. */
+export function playlistRef(item: MusicItem | MediaItem): string {
+  return "ref" in item ? item.ref : `sonos:playlist:${item.id}`;
+}
+
+/** Rename and Delete rows: for a provider playlist the user may edit, and for any Sonos playlist. */
+export function playlistChoices(item: MusicItem | MediaItem, caps: string[]): MenuChoice[] {
+  if (item.kind !== "playlist") return [];
+  if ("ref" in item) return item.editable && caps.includes("playlist_edit") ? ["rename", "delete"] : [];
+  return item.service === "Sonos" ? ["rename", "delete"] : []; // a streaming service's playlist isn't ours to change
 }
 
 /** The ⋯ action sheet for one item. Which rows show is the owner's call (`choices`), so a station gets Play now alone.
@@ -57,6 +69,7 @@ export class ItemMenu extends LitElement {
           ${this.row("save", "check", "Save to library")}
           ${this.row("album", "album", "View album")}${this.row("artist", "music", "View artist")}
           ${this.row("radio", "radio", "Start Radio")}
+          ${this.row("rename", "edit", "Rename")}${this.row("delete", "remove", "Delete")}
         </div>
       </div>
     </div>`;

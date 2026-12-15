@@ -39,6 +39,8 @@ export class LibraryView extends LitElement {
     .note { margin: var(--s4) 0 var(--s2); font-size: 15px; text-align: center; }
     .retry { padding: 0 var(--s4); border-radius: 999px; font-size: 15px; font-weight: 500; background: var(--track); }
     .fail { text-align: center; }
+    .newpl { width: 100%; justify-content: flex-start; gap: var(--s3); padding: 0 var(--s2); border-radius: var(--r-tile);
+      font-size: 17px; --icon: 22px; }
   `];
 
   @property({ attribute: false }) api: (Pick<ApiClient, "favorites" | "playlists"> & Partial<Pick<ApiClient, "providers" | "library" | "home" | "providerHome">>) | null = null;
@@ -159,6 +161,10 @@ export class LibraryView extends LitElement {
       : row;
   }
 
+  private newPlaylist(provider: string) {
+    return html`<button class="newpl"  @click=${() => this.fire("new-playlist", { provider })}>${icon("plus")}New playlist</button>`;
+  }
+
   private tabs() {
     const items: NavItem[] = this.provs.length ? [{ id: ALL, label: "All" }, ...this.provs.map((p) => ({ id: p.id, label: p.name }))] : [];
     const services = html`<button class="services" aria-label="Music services" @click=${() => this.fire("services")}>${icon("link")}</button>`;
@@ -169,7 +175,11 @@ export class LibraryView extends LitElement {
     const kinds = this.provs.find((p) => p.id === id)?.library_kinds ?? [];
     const kind = this.kindOf(id), key = `${id}:${kind}`, page = this.pages[key];
     const chips = kindChips(kinds.map((k): NavItem => ({ id: k, label: cap(k) })), kind, (k) => { this.kind = { ...this.kind, [id]: k }; });
-    return html`${chips}
+    const prov = this.provs.find((p) => p.id === id);
+    const create = kind !== "playlists" || !prov ? nothing
+      : prov.capabilities.includes("playlist_edit") ? this.newPlaylist(id)
+      : id === "spotify" ? html`<p class="note muted">Spotify linked through Sonos can't be edited here.</p>` : nothing;
+    return html`${chips}${create}
       ${this.pfailed[key]
         ? html`<div class="fail"><p class="note muted">Couldn't load this list.</p><button class="retry" @click=${() => this.retryPage(key)}>Try again</button></div>`
         : page && !page.items.length ? html`<p class="note muted">Nothing here yet.</p>`
@@ -185,7 +195,7 @@ export class LibraryView extends LitElement {
 
   private all(items: MediaItem[] | undefined) {
     const chips = kindChips(SEGS.map(([id, label]): NavItem => ({ id, label })), this.seg, (id) => this.pick(id as Seg));
-    return html`${this.suggestions()}${chips}
+    return html`${this.suggestions()}${chips}${this.seg === "playlists" ? this.newPlaylist(SONOS) : nothing}
       ${this.failed[this.seg]
         ? html`<div class="fail"><p class="note muted">Couldn't load this list.</p><button class="retry" @click=${() => this.retry()}>Try again</button></div>`
         : items && !items.length ? html`<p class="note muted">${EMPTY[this.seg]}</p>`

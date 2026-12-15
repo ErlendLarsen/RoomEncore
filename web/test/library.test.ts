@@ -31,7 +31,7 @@ async function library(api: Record<string, unknown>) {
   const el = document.createElement("re-library") as LibraryView;
   el.api = api as never; el.actions = { playItem } as never; el.group = group;
   const events: Array<[string, unknown]> = [];
-  for (const n of ["toast", "open", "services"]) el.addEventListener(n, (e) => events.push([n, (e as CustomEvent).detail]));
+  for (const n of ["toast", "open", "services", "new-playlist"]) el.addEventListener(n, (e) => events.push([n, (e as CustomEvent).detail]));
   document.body.append(el);
   await flush(el);
   return { el, playItem, events };
@@ -414,5 +414,45 @@ describe("<re-library house> playlist overview", () => {
     await flush(card.el);
     expect(card.el.shadowRoot!.querySelector("re-playlist-grid")).toBeNull();
     expect(rows(card.el)).toHaveLength(2);
+  });
+});
+
+describe("<re-library> New playlist", () => {
+  const fav = item({ id: "f1", title: "Fave" });
+  const prov = (id: string, caps: string[]) => ({ id, name: id, status: "connected", capabilities: ["library", ...caps], library_kinds: ["playlists"] });
+  const mk = (provs: unknown[]) => ({ favorites: vi.fn(async () => [fav]), playlists: vi.fn(async () => []),
+    providers: vi.fn(async () => provs), library: vi.fn(async () => ({ items: [], next: null })) });
+  const btn = (el: LibraryView) => el.shadowRoot!.querySelector<HTMLButtonElement>(".newpl");
+  const chip = async (el: LibraryView, label: string) => {
+    [...el.shadowRoot!.querySelectorAll<HTMLButtonElement>(".chips .chip")].find((b) => b.textContent!.trim() === label)!.click();
+    await flush(el);
+  };
+
+  it("All tab: shown with the Playlists chip (Sonos), hidden on Favourites", async () => {
+    const { el, events } = await library(mk([]));
+    expect(btn(el)).toBeNull();
+    await chip(el, "Playlists");
+    btn(el)!.click();
+    expect(events).toContainEqual(["new-playlist", { provider: "sonos" }]);
+    await chip(el, "Favourites");
+    expect(btn(el)).toBeNull();
+  });
+
+  it("provider tab: only when the provider can edit playlists, with its id", async () => {
+    const { el, events } = await library(mk([prov("apple", ["playlist_edit"]), prov("tidal", [])]));
+    const tabs = () => [...el.shadowRoot!.querySelectorAll<HTMLButtonElement>("[role=tab]")];
+    tabs()[1]!.click(); await flush(el);
+    btn(el)!.click();
+    expect(events).toContainEqual(["new-playlist", { provider: "apple" }]);
+    tabs()[2]!.click(); await flush(el);
+    expect(btn(el)).toBeNull();
+    expect(el.shadowRoot!.textContent).not.toContain("can't be edited here");
+  });
+
+  it("Spotify linked through Sonos shows no button and says why", async () => {
+    const { el } = await library(mk([prov("spotify", [])]));
+    el.shadowRoot!.querySelectorAll<HTMLButtonElement>("[role=tab]")[1]!.click(); await flush(el);
+    expect(btn(el)).toBeNull();
+    expect(el.shadowRoot!.textContent).toContain("Spotify linked through Sonos can't be edited here.");
   });
 });
