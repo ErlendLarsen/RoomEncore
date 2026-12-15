@@ -130,4 +130,4 @@
 ### Task 9: Verify + docs
 
 - [ ] `uv run pytest -q`, `uv run ruff check`, web test/typecheck/build all pass.
-- [ ] Update `docs/handoff.md` state and API notes (Shortcuts example). Commit.
+- [ ] Update `docs/roadmap.md` state and API notes (Shortcuts example). Commit.

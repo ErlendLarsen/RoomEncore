@@ -4,7 +4,7 @@
 
 **Goal:** The House dashboard's Music page fills the screen, keeps no dead space under the dock, fits any panel width, and runs on RoomEncore entities only.
 
-**Architecture:** A small `measure.ts` helper writes the measured dock and header heights to CSS custom properties on `re-app`. House-mode CSS in `app-root.ts` uses those and switches layout with a container query on the `roomencore-panel` host, not a viewport media query. The House card (`house-dashboard-card.js`, outside this repo) swaps its media entities and is redeployed by the main session.
+**Architecture:** A small `measure.ts` helper writes the measured dock and header heights to CSS custom properties on `re-app`. House-mode CSS in `app-root.ts` uses those and switches layout with a container query on the `roomencore-panel` host, not a viewport media query. The House card (`house-card.js`, outside this repo) swaps its media entities and is redeployed by the main session.
 
 **Tech Stack:** TypeScript, Lit, vitest + happy-dom (`web/`), vanilla web component in HA (`<ha-config>/pyscript_lib/`).
 
@@ -131,7 +131,7 @@
 This runs in the main session, not a subagent. It follows the ha-house-rules: call `ha_get_skill_guide` first, back up, and update the notes. It runs after the PR review.
 
 **Files (on HA, not in this repo):**
-- Modify: `<ha-config>/pyscript_lib/house-dashboard-card.js`:
+- Modify: `<ha-config>/pyscript_lib/house-card.js`:
   - :16/:21/:24 `media` becomes `media_player.roomencore_living_room`, `_kitchen` and `_bathroom`;
   - :40 `MEDIA` becomes those three;
   - :44 `TV.sound` is unchanged;
@@ -143,7 +143,7 @@ This runs in the main session, not a subagent. It follows the ha-house-rules: ca
   - set the title "House dashboard".
 - Update `/config/notes/dashboard.md` and add a line to `/config/notes/CHANGELOG.md`.
 
-- [ ] **Step 1:** Back up as `house-dashboard-card.js.bak-20261126` and export the `house-dashboard` dashboard config.
+- [ ] **Step 1:** Back up as `house-card.js.bak-20261126` and export the `house-dashboard` dashboard config.
 - [ ] **Step 2:** Swap the entities, bump VERSION, and deploy the full content to inline resource `751f57f9f1bf40ed99d085f6eb85b7be`.
 - [ ] **Step 3: Verify** that switching rooms, the now-playing chip, volume and "Play" from a room page all act on `roomencore_*` (check with `ha_get_state`), and that TV sound-source switching still works.
 - [ ] **Step 4:** Ask the owner to confirm the sonora deletion. On yes: do the removal and the rename, then reload and check that the More sheet's Music entry opens the Music page.

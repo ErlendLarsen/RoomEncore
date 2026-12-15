@@ -1,7 +1,7 @@
 # Scene extras — crossfade, sleep timer, EQ (0.8.0)
 
 Status: design, decided by the agent while the owner was away (see
-`docs/decisions-2026-11-24.md`, entries 22+). Roadmap item 5 in `docs/handoff.md`
+`docs/decisions-2026-11-24.md`, entries 22+). Roadmap item 5 in `docs/roadmap.md`
 ("deferred from M4").
 
 ## Intent

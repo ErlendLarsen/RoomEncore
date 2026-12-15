@@ -1,9 +1,9 @@
 # Phase 1: touch and layout polish (card + web app)
 
-Approved by Erlend 2026-11-19. Short design; the parent spec is `docs/specs/2026-11-17-roomencore-design.md`.
+Approved by the owner 2026-11-19. Short design; the parent spec is `docs/specs/2026-11-17-roomencore-design.md`.
 
 ## Why
-Erlend uses the card on the House dashboard (iPad kiosk 1024×768, iPhone) and the web app. Volume, swipes and the
+the owner uses the card on the House dashboard (iPad kiosk 1024×768, iPhone) and the web app. Volume, swipes and the
 queue don't behave well on touch, and the layout has gaps. Everything here is client-only: no server or API change.
 
 ## Goals

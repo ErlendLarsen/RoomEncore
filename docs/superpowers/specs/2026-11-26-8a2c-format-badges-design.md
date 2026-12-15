@@ -1,7 +1,7 @@
 # 8a.2c Format badges: design
 
 Date: 2026-11-26. Branch `feat/8a.2c-format-badges`, on top of 8a.2b (house music). The owner was away; the binding
-rulings are in `docs/superpowers/away-decisions-2026-11-26.md` under "8a.2c format badges: rulings", and the calls I
+rulings are in `the away-decisions log (not kept)` under "8a.2c format badges: rulings", and the calls I
 made while building it are appended there.
 
 ## Intent

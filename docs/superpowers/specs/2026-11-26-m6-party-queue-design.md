@@ -1,7 +1,7 @@
 # M6 Party queue and phone pairing — design
 
 Date: 2026-11-26 · Roadmap item 9 · Decisions 144–158 · Owner away: every call here is logged in
-`docs/superpowers/away-decisions-2026-11-26.md`.
+`the away-decisions log (not kept)`.
 
 ## Intent
 

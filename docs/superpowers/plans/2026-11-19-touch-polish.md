@@ -90,9 +90,9 @@
 
 ### Task 7: Release 0.4.3 + House card patch
 
-**Files:** `custom_components/roomencore/manifest.json` (0.4.3), `integration-tests/tests/test_frontend.py` (`?v=0.4.3`). HA: `<ha-config>/pyscript_lib/house-dashboard-card.js`.
+**Files:** `custom_components/roomencore/manifest.json` (0.4.3), `integration-tests/tests/test_frontend.py` (`?v=0.4.3`). HA: `<ha-config>/pyscript_lib/house-card.js`.
 
 - [ ] Bump version, run web tests, typecheck, integration test. Commit `chore: integration 0.4.3`. PR, merge, tag `v0.4.3`, wait for `roomencore.zip`, install to `<ha-config>/custom_components/roomencore`, restart HA.
-- [ ] House card (backup `house-dashboard-card.js.bak-20261119-2` first): VERSION `2026-11-19-2`; remove `:host(.phone) .music{padding:...}`; listen for `roomencore-sheet` on the `.music` column and toggle `.mback` hidden; publish with `pyscript.kitchen_publish_card` (resource 751f57f9f1bf40ed99d085f6eb85b7be).
-- [ ] Verify live in HA at 1024×768 and 375×812 (console shows the new VERSION, `?v=0.4.3`). Ask Erlend to try volume drag, cover swipe, queue drag and row swipes on the iPad and iPhone.
+- [ ] House card (backup `house-card.js.bak-20261119-2` first): VERSION `2026-11-19-2`; remove `:host(.phone) .music{padding:...}`; listen for `roomencore-sheet` on the `.music` column and toggle `.mback` hidden; publish with `pyscript.kitchen_publish_card` (resource 751f57f9f1bf40ed99d085f6eb85b7be).
+- [ ] Verify live in HA at 1024×768 and 375×812 (console shows the new VERSION, `?v=0.4.3`). Ask the owner to try volume drag, cover swipe, queue drag and row swipes on the iPad and iPhone.
 - [ ] Notes: `new-dashboard/deploy.md` version line, `infra.md` 0.4.3, `CHANGELOG.md` lines.

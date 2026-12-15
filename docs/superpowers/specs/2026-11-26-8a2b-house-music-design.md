@@ -1,7 +1,7 @@
 # 8a.2b House music features: design
 
 Date: 2026-11-26. Branch `feat/8a.2b-house-music`, on top of 8a.2a (house layout). The owner was away while this was
-written, so I made the calls below myself. They are logged in `docs/superpowers/away-decisions-2026-11-26.md` under
+written, so I made the calls below myself. They are logged in `the away-decisions log (not kept)` under
 "8a.2b".
 
 ## Intent

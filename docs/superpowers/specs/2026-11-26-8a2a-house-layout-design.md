@@ -99,7 +99,7 @@ bottom safe area (home indicator) in the HA app:
 - On pushed pages the Back button goes below the header row, instead of in the absolutely
   positioned slot it shares with the pill.
 
-**4. House card on RoomEncore entities (`/config/pyscript_lib/house-dashboard-card.js`).**
+**4. House card on RoomEncore entities (`/config/pyscript_lib/house-card.js`).**
 - Each `ROOMS` entry gets its `media` changed:
   - Living Room → `media_player.roomencore_living_room`;
   - Kitchen → `media_player.roomencore_kitchen`;

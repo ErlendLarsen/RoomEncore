@@ -19,7 +19,7 @@ All user-editable settings come together in one **Settings panel** in the web ap
 
 ## Non-goals (this milestone)
 
-Media-list API with covers for dashboards, crossfade/sleep timer, regroup-on-TV, Sonos alarm import, presence triggers, templates gallery, play-history suggestions (M5b), small HA cards, party queue (M6). See `docs/handoff.md` roadmap.
+Media-list API with covers for dashboards, crossfade/sleep timer, regroup-on-TV, Sonos alarm import, presence triggers, templates gallery, play-history suggestions (M5b), small HA cards, party queue (M6). See `docs/roadmap.md` roadmap.
 
 ## Anti-goals
 

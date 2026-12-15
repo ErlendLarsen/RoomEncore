@@ -4,7 +4,7 @@ Parent spec: `docs/specs/2026-11-17-roomencore-design.md` (§2.3–2.5, §9 mile
 
 ## Intent
 
-Erlend wants RoomEncore to be the Sonos controller inside Home Assistant (HA) as well as on its own. Concretely:
+the owner wants RoomEncore to be the Sonos controller inside Home Assistant (HA) as well as on its own. Concretely:
 - replace the Sonora panel on the **Music** view of the `house-dashboard` dashboard with RoomEncore;
 - give HA automations rooms as `media_player` entities, scenes, and actions that return data;
 - let anyone (web app, API, HA) create and play **scenes**.
@@ -25,10 +25,10 @@ Everything is local. The server and web app are LAN-only. HA is the only way in 
 
 - Small cards (now playing, queue, search, playlist). Left for a later job, built against the docs from goal 7.
 - `get_suggestions`, `get_recent` actions: suggestions and history are M5.
-- Zeroconf/mDNS discovery: the add-on path covers Erlend; standalone Docker users enter the URL.
+- Zeroconf/mDNS discovery: the add-on path covers the owner; standalone Docker users enter the URL.
 - HA media browser (`browse_media`): the card has search and library.
 - Scene fields from later milestones: crossfade, sleep timer, EQ.
-- Editing Erlend's dashboard is not part of the build. Swapping Sonora for the card on the Music view is a separate step after release, done with his OK (HA house rules).
+- Editing the owner's dashboard is not part of the build. Swapping Sonora for the card on the Music view is a separate step after release, done with his OK (HA house rules).
 
 ## Anti-goals
 
@@ -46,7 +46,7 @@ Everything is local. The server and web app are LAN-only. HA is the only way in 
 | **B (chosen)** | **Integration forwards API requests and live events over HA's websocket; the card is the web app with HA transport** | Same app everywhere, remote via HA, no token in the browser, any install type. Cost: the forwarder must be strict about what it forwards. |
 | C | Add-on ingress + iframe card (how Sonora does it) | Least work, but add-on only, and iframes in the HA iOS app are awkward. |
 
-Erlend picked B. Scene creation: Erlend picked the **scene editor** (form) over "save current setup".
+the owner picked B. Scene creation: the owner picked the **scene editor** (form) over "save current setup".
 
 ## Design
 
@@ -109,7 +109,7 @@ Erlend picked B. Scene creation: Erlend picked the **scene editor** (form) over 
 
 - `hacs.json` at the repo root (`zip_release: true`, filename `roomencore.zip`); CI on a tag builds the card, zips `custom_components/roomencore/` and attaches it to a GitHub release, alongside the existing image job.
 - The release flow bumps `manifest.json` too.
-- Erlend's install: add the repo as a HACS custom repository; the add-on discovery then offers the integration.
+- the owner's install: add the repo as a HACS custom repository; the add-on discovery then offers the integration.
 
 ### 7. Docs
 
@@ -125,7 +125,7 @@ Erlend picked B. Scene creation: Erlend picked the **scene editor** (form) over 
 - Spec rules hold: never stream audio; the queue is the Sonos queue; `/api/v1`, bearer token, 0-based positions, volumes 0–100; tests use `FakeBackend`; Apache-2.0; name RoomEncore, "Sonos" only descriptively.
 - HA: current HA (2026.10+) APIs; async only in the integration; no blocking I/O in the event loop.
 - Real-speaker checks: muted, on Bathroom; never interrupt Living Room.
-- Ask before merging, pushing, releasing, and before editing Erlend's dashboard.
+- Ask before merging, pushing, releasing, and before editing the owner's dashboard.
 
 ## Left to the builder
 

@@ -1,6 +1,6 @@
 # M3 spike: Apple Music library, radio and playlist editing (findings)
 
-Date: 2026-11-19 · Household: Living Room (Sonos Arc Ultra), Sonos S2 · Storefront `no` · Scripts: `spike/m3_am_token.py`, `spike/m3_am_api.py`, `spike/m3_am_play.py` (throwaway). All playback at volume 0.
+Date: 2026-11-19 · Household: one soundbar, Sonos S2 · Storefront `no` · Scripts: `spike/m3_am_token.py`, `spike/m3_am_api.py`, `spike/m3_am_play.py` (throwaway). All playback at volume 0.
 
 Supersedes the Apple Music part of the M0 decision ("personal library only via Sonos favourites").
 

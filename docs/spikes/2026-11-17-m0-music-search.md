@@ -1,6 +1,6 @@
 # M0 spike: music search and playback (findings)
 
-Date: 2026-11-17 · Household: Living Room (Sonos Arc Ultra), Kitchen + Bathroom (IKEA SYMFONISK Bookshelf), Sonos S2 · SoCo 0.32.3
+Date: 2026-11-17 · Household: one soundbar, Kitchen + Bathroom (bookshelf speakers), Sonos S2 · SoCo 0.32.3
 
 ## Results
 

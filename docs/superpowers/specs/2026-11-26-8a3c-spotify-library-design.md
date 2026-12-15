@@ -1,7 +1,7 @@
 # 8a.3c Spotify in Search/Library: design
 
 Roadmap 8a.3 (iii). Owner away; calls made under the standing approval and logged in
-`docs/superpowers/away-decisions-2026-11-26.md`.
+`the away-decisions log (not kept)`.
 
 ## Intent
 

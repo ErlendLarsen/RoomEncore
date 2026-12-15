@@ -9,7 +9,7 @@ corrected later. Each entry says what I decided, why, and how to undo it.
 2. **One release, not two.** The #13 fix ships together with M5b as **0.7.0**, so HA only
    restarts once. If M5b had not been ready today, I would have cut 0.6.1 instead.
 3. **Next milestone: M5b (play history and suggestions).** This is item 4 in
-   `docs/handoff.md`, the first one not done yet.
+   `docs/roadmap.md`, the first one not done yet.
 
 ## M5b design (`docs/superpowers/specs/2026-11-24-m5b-suggestions-design.md`)
 
@@ -229,7 +229,7 @@ corrected later. Each entry says what I decided, why, and how to undo it.
 
 ## Automation extras (2026-11-25)
 
-88. **Item 8 is built in small slices; Sonos alarm import is deferred.** The owner asked to skip alarm import for now and build it later, and to build the rest. To keep each session's context small, item 8 ships as slices 8.1–8.6 (skip reasons, duplicate + test run, away mode, ungroup on TV + restore grouping, templates + HA presence blueprint, release 0.11.0), each with its own short spec, plan, TDD and PR. Presence stays in HA (a blueprint calling `roomencore.run_automation`), not a RoomEncore trigger. Undo: put "Import Sonos alarms" back under item 8 in `docs/roadmap.md` and `docs/handoff.md`.
+88. **Item 8 is built in small slices; Sonos alarm import is deferred.** The owner asked to skip alarm import for now and build it later, and to build the rest. To keep each session's context small, item 8 ships as slices 8.1–8.6 (skip reasons, duplicate + test run, away mode, ungroup on TV + restore grouping, templates + HA presence blueprint, release 0.11.0), each with its own short spec, plan, TDD and PR. Presence stays in HA (a blueprint calling `roomencore.run_automation`), not a RoomEncore trigger. Undo: put "Import Sonos alarms" back under item 8 in `docs/roadmap.md` and `docs/roadmap.md`.
 89. **A skip is a run-log row with a `skipped` reason** (slice 8.1). One migration adds `automation_runs.skipped TEXT`; a skip has `ok` false and `error` null. Undo: drop the column use and `add_skip`; old rows are untouched.
 90. **Only cooldown and condition skips are logged**, not the loop guard (already running or the 2 s settle). Those are echoes of the automation's own actions and would bury real entries. Undo: call `add_skip` in the loop-guard branch of `Engine._fire`.
 91. **Runs and skips are capped separately, 50 each per automation**, so a chatty trigger can't push real runs out of the log. `/runs` returns the newest 50 of both, so a burst of skips can still hide real runs from view (they stay stored, and `last_run` is unaffected). Undo: trim on all rows again.

@@ -16,3 +16,9 @@ spike/.tokens/
 .DS_Store
 web/dist/
 custom_components/roomencore/www/
+# Agent and tool state
+.claude/
+.trail/
+.impeccable/
+.playwright-mcp/
+web/graft/

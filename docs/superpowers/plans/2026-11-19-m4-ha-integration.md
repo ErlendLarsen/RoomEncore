@@ -219,7 +219,7 @@
 - [ ] **Step 1:** `docs/integration.md` per the design's "Docs" section: entities and attributes, each action with fields and an example response, the three websocket commands with shapes, the policy table, REST routes and WS events, and a minimal example card (≤30 lines) that lists favourites with `roomencore/request` and plays one with `roomencore.play`. Each example is copied from a passing test's data.
 - [ ] **Step 2:** CI job; verify locally that `npm run build` produces `custom_components/roomencore/www/roomencore-panel.js` and a `zip` of the folder contains `manifest.json` at its root.
 - [ ] **Step 3:** Run all three suites → PASS.
-- [ ] **Step 4: Manual check** (with Erlend, after the 0.4.0 release, which he approves separately): add-on update, discovery card appears in HA, entities live; card on a scratch dashboard view (not `house-dashboard`) as admin and as a non-admin user; Bathroom muted for scene play; Living Room untouched. Record the advertised host that worked in `docs/integration.md`.
+- [ ] **Step 4: Manual check** (with the owner, after the 0.4.0 release, which he approves separately): add-on update, discovery card appears in HA, entities live; card on a scratch dashboard view (not `house-dashboard`) as admin and as a non-admin user; Bathroom muted for scene play; Living Room untouched. Record the advertised host that worked in `docs/integration.md`.
 - [ ] **Step 5: Commit** `docs,ci: HACS release and integration reference`.
 
 Release checklist addition (no task, used at release time): bump `custom_components/roomencore/manifest.json` and `MIN_SERVER` alongside the five existing version files.
