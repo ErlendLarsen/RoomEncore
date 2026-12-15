@@ -121,7 +121,7 @@ Discover shows what Home and Library's All tab do not:
 - **Radio:** your Sonos favourites that are stations. Tap one to play it now; a station can't be added to the queue, so it has no "add to queue".
 - **One shelf per linked music service** that offers stations, such as "Apple Music stations".
 - **Discover shelves** from each linked service that has them. Spotify (linked through Sonos) shows Made for you, Your mixes, Popular playlists, Charts, New releases and Genres and moods. Tap a genre or mood to open its playlists. If Spotify needs relinking, its shelves are left out and the rest still shows.
-- **Music services:** opens the list of services you can link.
+- **Music services:** opens the Music accounts sheet, where you link Spotify and Apple Music. Other Sonos services are under **Other services on Sonos** there.
 
 A section with nothing to show is hidden. With no stations and no service linked you see "Nothing to discover yet. Link a music service to see what's on it here." and a Music services button. If Discover can't load at all it says "Couldn't load Discover." with a Retry button. Suggestions stay on Home and in Library's All tab.
 

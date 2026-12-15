@@ -8,6 +8,11 @@ import type { MusicProvider } from "@roomencore/client";
 import "../src/views/accounts-view";
 import type { AccountsView } from "../src/views/accounts-view";
 
+const openDev = async () => {
+  const el = document.querySelector("re-accounts") as AccountsView;
+  [...el.shadowRoot!.querySelectorAll("button")].find((b) => b.textContent === "Use your own developer app")!.click();
+  await el.updateComplete;
+};
 const tick = () => new Promise((r) => setTimeout(r, 0));
 const prov = (id: string, name: string, status: MusicProvider["status"]): MusicProvider =>
   ({ id, name, status, capabilities: [], library_kinds: [] });
@@ -58,12 +63,13 @@ describe("<re-accounts>", () => {
 
   it("shows both Spotify options, each with what it gives", async () => {
     const { el, button } = await mount([prov("spotify", "Spotify", "not_connected")]);
+    await openDev();
     const text = el.shadowRoot!.textContent!;
     expect(button("Link via Sonos")).toBeTruthy();
     expect(text).toContain("Use your own developer app");
     expect(text).toContain("Search, and playlists, albums and liked songs that play whole. No playlist editing, no opening Spotify playlists to their tracks, no saving, no recent plays.");
     expect(text).toContain("Full Spotify: open and edit your playlists, liked songs, save from the player and recently played, on top of everything the Sonos link gives.");
-    const links = [...el.shadowRoot!.querySelectorAll<HTMLAnchorElement>("details a")];
+    const links = [...el.shadowRoot!.querySelectorAll<HTMLAnchorElement>("a")];
     expect(links.map((a) => a.href)).toEqual([
       "https://github.com/ErlendLarsen/RoomEncore/blob/main/docs/guides/spotify-developer-app.md",
       "https://developer.spotify.com/dashboard"]);
@@ -72,6 +78,7 @@ describe("<re-accounts>", () => {
 
   it("no longer asks to disconnect first, and offers the developer app after a Sonos-only link", async () => {
     const { el, q, button } = await mount([{ ...prov("spotify", "Spotify", "connected"), own_app: false }]);
+    await openDev();
     expect(el.shadowRoot!.textContent).not.toContain("disconnect first");
     expect(q("input[name=client-id]")).not.toBeNull();
     expect(button("Disconnect")).toBeTruthy();
@@ -85,6 +92,7 @@ describe("<re-accounts>", () => {
 
   it("sends paste mode and origin while the relay is off, and shows only the paste address", async () => {
     const { el, api, q, button, settle } = await mount([prov("spotify", "Spotify", "not_connected")]);
+    await openDev();
     api.connect.mockResolvedValueOnce({ step: "paste_url", url: "https://accounts.example/a" } as never);
     vi.spyOn(window, "open").mockReturnValue(null);
     expect(el.shadowRoot!.textContent).toContain("http://127.0.0.1:8585/callback");
@@ -98,6 +106,7 @@ describe("<re-accounts>", () => {
   it("sends relay mode when the relay is on, lists the relay address first, and can fall back to paste", async () => {
     flags.relay = true;
     const { el, api, q, button, settle } = await mount([prov("spotify", "Spotify", "not_connected")]);
+    await openDev();
     vi.spyOn(window, "open").mockReturnValue(null);
     const text = el.shadowRoot!.textContent!;
     expect(text.indexOf("erlendlarsen.github.io")).toBeGreaterThan(-1);
@@ -116,6 +125,7 @@ describe("<re-accounts>", () => {
     flags.relay = true;
     vi.spyOn(window, "open").mockReturnValue(null);
     const { el, api, q, button, settle } = await mount([prov("spotify", "Spotify", "not_connected")]);
+    await openDev();
     api.connect.mockResolvedValue({ step: "paste_url", url: "https://accounts.example/a" } as never);
     q<HTMLInputElement>("input[name=client-id]")!.value = "abc";
     button("Continue")!.click();
@@ -140,6 +150,7 @@ describe("<re-accounts>", () => {
     const writeText = vi.fn(async () => {});
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
     const { el, q, settle } = await mount([prov("spotify", "Spotify", "not_connected")]);
+    await openDev();
     const copy = q<HTMLButtonElement>("button[aria-label='Copy http://127.0.0.1:8585/callback']")!;
     copy.click();
     await settle();
@@ -150,6 +161,7 @@ describe("<re-accounts>", () => {
 
   it("explains which address to paste for a developer app", async () => {
     const { el, api, q, button, settle } = await mount([prov("spotify", "Spotify", "not_connected")]);
+    await openDev();
     api.connect.mockResolvedValueOnce({ step: "paste_url", url: "https://accounts.spotify.test" } as never);
     vi.spyOn(window, "open").mockReturnValue(null);
     q<HTMLInputElement>("input[name=client-id]")!.value = "abc";
@@ -218,6 +230,7 @@ describe("<re-accounts>", () => {
     const tab = { opener: {}, location: { href: "" }, close: vi.fn() };
     vi.spyOn(window, "open").mockReturnValue(tab as never);
     const { api, q, button, settle } = await mount([prov("spotify", "Spotify", "not_connected")]);
+    await openDev();
     api.connect.mockResolvedValueOnce({ step: "paste_url", url: "https://accounts.example/auth" } as never);
     const id = q<HTMLInputElement>("input[name=client-id]")!;
     id.value = "abc123"; id.dispatchEvent(new Event("input"));

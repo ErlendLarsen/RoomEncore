@@ -36,13 +36,7 @@ export class AccountsView extends LitElement {
     .form { display: flex; gap: var(--s2); }
     input { flex: 1; min-width: 0; min-height: 44px; padding: 0 var(--s3); border-radius: 12px; border: 0;
       background: var(--track); color: var(--fg); font: inherit; font-size: 16px; }
-    details { font-size: 15px; }
-    summary { list-style: none; min-height: 44px; display: inline-flex; align-items: center; padding: 0 var(--s4); border-radius: 999px;
-      background: var(--track); font-weight: 500; cursor: pointer; }
-    summary::-webkit-details-marker { display: none; }
-    details[open] summary { margin-bottom: var(--s2); }
     a { color: var(--fg); }
-    details .form { margin-top: var(--s2); }
     .act { padding: 0 var(--s4); border-radius: 999px; font-size: 15px; font-weight: 500; background: var(--track); white-space: nowrap; }
     .act.primary { background: var(--fg); color: var(--bg); }
     .err { margin: 0; font-size: 13px; color: var(--danger); }
@@ -64,6 +58,7 @@ export class AccountsView extends LitElement {
   @state() private error: { id: string; text: string } | null = null;
   @state() private wait: Wait = null;
   @state() private copied: string | null = null;
+  @state() private devOpen = false;
   private lastId = "";
 
   willUpdate(changed: Map<string, unknown>) {
@@ -134,16 +129,16 @@ export class AccountsView extends LitElement {
   }
 
   private devApp() {
-    return html`<details><summary>Use your own developer app</summary>
-        <p class="muted hint">${OWN_LINE} <a href=${GUIDE} target="_blank" rel="noopener noreferrer">Step-by-step guide</a></p>
-        <ol><li>Create an app at <a href=${DASHBOARD} target="_blank" rel="noopener noreferrer"><code>developer.spotify.com/dashboard</code></a>.</li>
+    return html`<div class="form"><button class="act" aria-expanded=${this.devOpen}
+        @click=${() => { this.devOpen = !this.devOpen; }}>Use your own developer app</button></div>
+      <p class="muted hint">${OWN_LINE} <a href=${GUIDE} target="_blank" rel="noopener noreferrer">Step-by-step guide</a></p>
+      ${this.devOpen ? html`<ol><li>Create an app at <a href=${DASHBOARD} target="_blank" rel="noopener noreferrer"><code>developer.spotify.com/dashboard</code></a>.</li>
           <li>Add ${RELAY_ENABLED ? "these redirect addresses" : "this redirect address"} in its settings:
             ${RELAY_ENABLED ? this.address(RELAY_URI) : nothing}${this.address(PASTE_URI)}</li>
           <li>Paste its Client ID here.</li></ol>
         <div class="form"><input name="client-id" autocomplete="off" spellcheck="false" placeholder="Client ID" aria-label="Spotify client ID">
           <button class="act primary" ?disabled=${this.busy} @click=${() => this.spotifyDev()}>Continue</button></div>
-        ${RELAY_ENABLED ? html`<button class="link" @click=${() => this.spotifyDev(true)}>Trouble signing in? Use paste instead</button>` : nothing}
-      </details>`;
+        ${RELAY_ENABLED ? html`<button class="link" @click=${() => this.spotifyDev(true)}>Trouble signing in? Use paste instead</button>` : nothing}` : nothing}`;
   }
 
   private spotifyFinish(body: Record<string, unknown>) {

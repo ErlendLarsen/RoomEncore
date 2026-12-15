@@ -783,7 +783,7 @@ export class AppRoot extends LitElement {
           ${hasToggle ? html`<button class=${hasSearch ? "gear glass after" : "gear glass lead"} data-queue-toggle aria-label=${this.queueOpen ? "Hide queue" : "Show queue"} aria-pressed=${this.queueOpen ? "true" : "false"} @click=${toggleQueue}>${icon("queue")}</button>` : nothing}
           ${this.embedded ? nothing : html`<button class=${this.house ? "gear glass" : hasSearch || hasToggle ? "gear glass after" : "gear glass lead"} aria-label="Settings" @click=${() => { this.sheet = "settings"; }}>${icon("settings")}</button>`}
         </header>
-        <main @open=${this.onOpen} @browse-services=${() => { this.sheet = "services"; }}
+        <main @open=${this.onOpen} @browse-services=${() => { this.sheet = "accounts"; }}
           @open-sheet=${(e: CustomEvent<SheetName>) => { this.sheet = e.detail; }}
           @link-service=${() => { this.sheet = "accounts"; }} @services=${() => { this.sheet = "accounts"; }}>
           ${this.panes ? html`<div class="panes" ?data-spare=${showSpare} ?data-solo=${solo}>

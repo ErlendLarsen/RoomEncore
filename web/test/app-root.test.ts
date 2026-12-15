@@ -456,12 +456,12 @@ describe("<re-app> Discover and System routes", () => {
     expect(home.shadowRoot!.querySelector("[data-edit-home]")).toBeNull();
   });
 
-  it("Discover's services row opens the services sheet", async () => {
+  it("Discover's services row opens Music accounts", async () => {
     const el = await mountStore();
     await go(el, "Discover");
     $(el, "re-discover")!.dispatchEvent(new CustomEvent("browse-services", { bubbles: true, composed: true }));
     await el.updateComplete;
-    expect(($(el, "re-services") as HTMLElement & { open: boolean }).open).toBe(true);
+    expect(($(el, "re-accounts") as HTMLElement & { open: boolean }).open).toBe(true);
   });
 
   it("the tabs read Home, Library, Discover, System", async () => {

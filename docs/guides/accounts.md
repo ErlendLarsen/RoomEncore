@@ -2,7 +2,7 @@
 
 You will be able to search and play from your music services in RoomEncore. Speakers always play straight from the service; RoomEncore never streams audio. Search also works with no account, over the Apple Music catalogue.
 
-Open **Library**, then **Music services**, to link a service. The **Music accounts** sheet lists Apple Music, Spotify and Sonos. Sonos favourites and playlists need no account.
+Open **Library**, then **Music services** (or **Discover**, then **Music services**), to link a service. The **Music accounts** sheet lists Apple Music, Spotify and Sonos. Sonos favourites and playlists need no account.
 
 ## Spotify
 
@@ -25,7 +25,7 @@ A step-by-step version with the Spotify dashboard is in [Spotify with your own d
 
 1. Create an app at `developer.spotify.com/dashboard`.
 2. In its settings add the redirect address the sheet shows, and copy the app's **Client ID**. Relay sign-in needs `https://erlendlarsen.github.io/RoomEncore/spotify-callback/`; paste sign-in needs `http://127.0.0.1:8585/callback`.
-3. In the sheet open **Use your own developer app**, paste the Client ID and tap **Continue**.
+3. In the sheet tap **Use your own developer app** (its description sits under the button), paste the Client ID and tap **Continue**.
 
 **Relay sign-in** (one tap). Sign in and approve in the tab that opens. It passes through a small static page, then returns to RoomEncore, which finishes the link. It is not offered when RoomEncore is served behind a path prefix (for example Home Assistant ingress); that uses paste.
 
