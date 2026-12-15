@@ -6,15 +6,15 @@ Roadmap 8a.3 (i). Owner away; calls made under the standing approval and logged 
 ## Intent
 
 The web app has one shell: a phone layout (a single column with a bottom tab bar). It was stretched to fill an
-iPhone Duo, an iPad or a desktop window. This slice picks a layout per device class from the space the app actually
+dual-screen phone, an iPad or a desktop window. This slice picks a layout per device class from the space the app actually
 gets, so every class gets a layout that suits it. This applies to the standalone app and to the app inside the card.
 
 ## Goals
 
 - Four layouts, picked from the app's own width and the visible height. The pick never uses the user-agent.
   - `phone`: today's layout.
-  - `compact`: iPhone Duo closed and other squat or very narrow screens.
-  - `split`: iPhone Duo open and tablets in portrait.
+  - `compact`: dual-screen phone closed and other squat or very narrow screens.
+  - `split`: dual-screen phone open and tablets in portrait.
   - `wide`: desktops and tablets in landscape.
 - The standalone app needs no container to query. `re-app` measures itself and reflects `layout="…"`.
 - Small files. The rule and the watcher live in `device-layout.ts`, and the layout CSS lives in `layout-styles.ts`.

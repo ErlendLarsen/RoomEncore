@@ -4,13 +4,13 @@ The RoomEncore web app runs in any browser at the server's address, and the same
 
 ## Layouts
 
-The app picks its layout from the space it has, its own width and the visible height, never from the device or browser name. Resize a desktop window and it switches live; open or close an iPhone Duo and it follows.
+The app picks its layout from the space it has, its own width and the visible height, never from the device or browser name. Resize a desktop window and it switches live; open or close an dual-screen phone and it follows.
 
 | Layout | When | What you get |
 |---|---|---|
 | **Wide** | width 1024px or more | A side menu on the right (Search, then Home, Library, Discover, System), two columns, content up to 1440px wide beside the menu, gutters that grow with the window. |
-| **Split** | width 600–1023px and height 500px or more (iPhone Duo open, iPad, small windows) | Two columns, with the tab bar (Home, Library, Discover, System) centred at the bottom; Search is the magnifier in the header. |
-| **Compact** | width under 360px, or under 600px with a short screen (height less than 1.6 × width), such as the iPhone Duo's closed outer screen | The phone layout with tighter margins, a smaller heading and a smaller tab bar (Home, Library, Discover, System); Search is the magnifier in the header. |
+| **Split** | width 600–1023px and height 500px or more (dual-screen phone open, iPad, small windows) | Two columns, with the tab bar (Home, Library, Discover, System) centred at the bottom; Search is the magnifier in the header. |
+| **Compact** | width under 360px, or under 600px with a short screen (height less than 1.6 × width), such as the dual-screen phone's closed outer screen | The phone layout with tighter margins, a smaller heading and a smaller tab bar (Home, Library, Discover, System); Search is the magnifier in the header. |
 | **Phone** | everything else, including phones turned sideways (height under 500px) | One column, the tab bar (Home, Library, Discover, System) and the mini player at the bottom, on every tab including Home; Search is the magnifier in the header. A "Reconnecting" or "Offline" note with a dot appears next to the speaker name when the connection drops; the dot is amber. |
 
 ### Two columns (split and wide)
@@ -19,7 +19,7 @@ The app picks its layout from the space it has, its own width and the visible he
 - **Discover, System and Search:** the house stays on the left, the page fills the right. **Library** uses the full width, with no house beside it.
 - The mini player is a bar under the columns with previous, play, next, speakers, queue and volume. Tap the title to open the full player. The bar is absent while nothing is playing. On wide, the Home pane keeps its now-playing card while the bar shows.
 - Each column scrolls on its own.
-- On a dual-screen phone opened flat (iPhone Duo, Surface Duo), each column fills one screen and the player bar sits on the right screen, when the browser reports the two screens. Held sideways (screens stacked), and in pages or sheets that open over the app, the layout still spans the hinge.
+- On a dual-screen phone opened flat (dual-screen phone, Surface Duo), each column fills one screen and the player bar sits on the right screen, when the browser reports the two screens. Held sideways (screens stacked), and in pages or sheets that open over the app, the layout still spans the hinge.
 - On a wide window (1280px or more) a third column shows your Sonos favourites. Choose Radio (favourite stations, which play straight away and can't be queued) in Settings › Appearance › Side column; if you have no stations it shows Favourites. With no favourites the column is not shown. Saved on this device only.
 
 On split and wide layouts Home hides the queue column by default. The **Queue** button in the header (between Search and Settings; on wide, left of Settings) shows or hides it, and the choice is remembered on this device. Phone and House mode have no toggle.
@@ -32,13 +32,13 @@ Search is a button (the magnifier in the header, or the first item of the wide s
 
 ### In Home Assistant
 
-The panel card keeps its own House design: one column below 700px of card width, its wide layout from 700px (decision 117). It also takes the compact sizing on a narrow, short card. It does not use the two-column split, so an iPhone Duo opened in the HA app shows the House phone layout.
+The panel card keeps its own House design: one column below 700px of card width, its wide layout from 700px (decision 117). It also takes the compact sizing on a narrow, short card. It does not use the two-column split, so an dual-screen phone opened in the HA app shows the House phone layout.
 
 ### Examples
 
 - iPhone (390 × 844): phone.
-- iPhone Duo closed (466 × 678): compact.
-- iPhone Duo open (669 × 951): split.
+- dual-screen phone closed (466 × 678): compact.
+- dual-screen phone open (669 × 951): split.
 - iPad 6 portrait (768 × 1024): split; landscape (1024 × 768): wide.
 - Laptop (1280 × 800) and desktop (1440 × 900): wide.
 
