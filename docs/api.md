@@ -944,6 +944,7 @@ curl -H "Authorization: Bearer $TOKEN" $BASE/music/providers
 | `status` | string | `connected`, `needs_reconnect` (sign-in expired) or `not_connected`. |
 | `capabilities` | string[] | Sorted subset of `library`, `playlist_edit`, `save`, `search`, `stations`, `recommendations`, `recent`, `links`. A route that needs a capability the provider lacks gives `400 not_supported`. `links` means [links](#get-apiv1musicitemsreflinks) and the [artist page](#get-apiv1musicartistsref) work; Spotify has it only while the Spotify account linked in the Sonos app is `connected`. Apple Music always has it, and while `not_connected` it is the only capability listed. |
 | `library_kinds` | string[] | The kinds `GET /music/{provider}/library/{kind}` accepts. |
+| `own_app` | boolean | Only on `spotify`: `true` when the user's own Spotify developer app is signed in (full feature set), `false` for the Sonos link or nothing. |
 | `sonos_account` | boolean or null | Whether the matching service is linked in the Sonos app, so speakers can play it. `null` when that does not apply or the speakers could not be asked. |
 
 Errors: none besides `401`.
@@ -1367,6 +1368,15 @@ Start connecting a provider account. The flow differs by provider, so the body a
 | `spotify` without `client_id` | `{}` | `{"step": "open_url", "url": "<Sonos link URL>"}`. Open it to link Spotify through Sonos (search only), then call `complete` with `{}`. |
 | `sonos` | | `400 not_supported`: nothing to connect. |
 
+Spotify with `client_id` also takes these optional fields:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `mode` | string | `paste` (default) or `relay`. Anything else is `400 invalid_request`. |
+| `origin` | string | Required for `relay`: the `http` or `https` address of the web app, where the relay page sends the browser back. Not used by the server. |
+
+`paste` uses the redirect address `http://127.0.0.1:8585/callback`. `relay` uses `https://erlendlarsen.github.io/RoomEncore/spotify-callback/`, which forwards to `<origin>/spotify-callback`; the web app then calls [`finish`](#post-apiv1musicspotifyfinish). Both addresses must be saved in the Spotify app. Either mode can also be completed with [`complete`](#post-apiv1musicaccountsprovidercomplete). Only one sign-in is open at a time; starting another replaces it.
+
 ```bash
 curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
   -d '{"client_id": "0123abcd"}' $BASE/music/accounts/spotify/connect
@@ -1376,7 +1386,7 @@ curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/jso
 {"step": "paste_url", "url": "https://accounts.spotify.com/authorize?client_id=0123abcd&..."}
 ```
 
-Errors: `400 invalid_request` (not a JSON object; `client_id` or `user_token` missing; Apple rejects the token), `400 not_supported`, `404 not_found` (unknown provider), `502 speaker_error` (the Sonos link could not be started), `502 service_error` or `503 busy` (the service could not be reached).
+Errors: `400 invalid_request` (not a JSON object; `client_id` or `user_token` missing; `mode` not `relay` or `paste`; `origin` missing or not http(s) for `relay`; Apple rejects the token), `400 not_supported`, `404 not_found` (unknown provider), `502 speaker_error` (the Sonos link could not be started), `502 service_error` or `503 busy` (the service could not be reached).
 
 ### POST /api/v1/music/accounts/{provider}/complete
 
