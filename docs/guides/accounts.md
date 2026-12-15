@@ -25,7 +25,7 @@ If it says "Not linked yet", finish logging in and tap again. The token is store
 2. In its settings add the redirect address the sheet shows, and copy the app's **Client ID**. Relay sign-in needs `https://erlendlarsen.github.io/RoomEncore/spotify-callback/`; paste sign-in needs `http://127.0.0.1:8585/callback`.
 3. In the sheet open **Use your own developer app**, paste the Client ID and tap **Continue**.
 
-**Relay sign-in** (one tap). Sign in and approve in the tab that opens. It passes through a small static page, then returns to RoomEncore, which finishes the link. It is offered once the relay page is published; until then sign-in uses the paste step. It is not offered when RoomEncore is served behind a path prefix (for example Home Assistant ingress); that uses paste.
+**Relay sign-in** (one tap). Sign in and approve in the tab that opens. It passes through a small static page, then returns to RoomEncore, which finishes the link. It is not offered when RoomEncore is served behind a path prefix (for example Home Assistant ingress); that uses paste.
 
 **Paste sign-in** (fallback, also under **Trouble signing in? Use paste instead**). After you approve, the browser shows a page that won't load, at an address starting with `127.0.0.1`; that is expected. Copy the whole address from the address bar into **Paste the address you landed on** and tap **Finish**.
 

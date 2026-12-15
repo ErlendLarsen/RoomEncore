@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.21.1
+
+Update the integration too, then reload the browser.
+
+**New:**
+
+- **One-tap Spotify sign-in** with your own developer app: add the redirect address the sheet shows, then sign in and approve. **Trouble signing in? Use paste instead** is still there.
+
 ## 0.21.0
 
 Update the integration too, then reload the browser.
