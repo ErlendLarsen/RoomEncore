@@ -41,7 +41,10 @@ import type { PartySheet } from "./views/party-sheet";
 import "./party/guest-page";
 import type { AutomationsView } from "./views/automations-view";
 import type { SettingsPanel } from "./views/settings-panel";
-import { musicChoices, type MenuChoice } from "./views/item-menu";
+import { musicChoices, playlistChoices, playlistRef, type MenuChoice } from "./views/item-menu";
+import "./views/playlist-manage-sheet";
+import { deleteMessage, type PlaylistManageSheet } from "./views/playlist-manage-sheet";
+import { forgetPlaylist } from "./recent-playlists";
 import { songRef, type ViewLinks } from "./song-ref";
 import type { PlaylistSource } from "./views/playlist-sheet";
 import type { Automation, AutomationDraft, Group, MediaItem, MusicItem, MusicProvider, Scene, Shelf } from "@roomencore/client";
@@ -199,6 +202,9 @@ export class AppRoot extends LitElement {
   @state() private menuOpen = false;
   @state() private adding: PlaylistSource | null = null;
   @state() private addOpen = false;
+  /** What the manage sheet is doing; kept while it animates out. */
+  @state() private manage: { mode: PlaylistManageSheet["mode"]; heading: string; value: string; message: string; ref: string } | null = null;
+  @state() private manageOpen = false;
   @state() private scenes: Scene[] = [];
   @state() private shelves: Shelf[] = [];
   /** The scene being edited (null: a new one). Kept while the editor animates out. */
@@ -546,13 +552,13 @@ export class AppRoot extends LitElement {
     if ("ref" in it) return this.onMusicMore(it);
     const item = it;
     const choices: MenuChoice[] = item.queueable ? ["play_now", "next", "end", "playlist"] : ["play_now"]; // a station can't be queued
-    this.menu = { heading: item.title, choices: [...choices, ...this.viewChoices(item)], item, source: item.metadata ? { uri: item.uri, metadata: item.metadata } : { uri: item.uri } };
+    this.menu = { heading: item.title, choices: [...choices, ...this.viewChoices(item), ...playlistChoices(item, [])], item, source: item.metadata ? { uri: item.uri, metadata: item.metadata } : { uri: item.uri } };
     this.menuOpen = true;
   };
 
   /** Save shows only when the item's provider can save, which needs the provider list; fetch it once, lazily. */
   private onMusicMore(item: MusicItem) {
-    const choices = (caps: string[]) => [...musicChoices(item, caps), ...this.viewChoices(item)];
+    const choices = (caps: string[]) => [...musicChoices(item, caps), ...this.viewChoices(item), ...playlistChoices(item, caps)];
     this.menu = { heading: item.title, choices: choices([]), item, source: { ref: item.ref, provider: item.provider } };
     this.menuOpen = true;
     if (!this.api) return;
@@ -570,6 +576,7 @@ export class AppRoot extends LitElement {
     if (!m) return;
     if (c === "playlist") { this.adding = m.source; this.addOpen = true; return; }
     const item = m.item;
+    if (c === "rename" || c === "delete") { if (item) this.askManage(c, item); return; }
     if (c === "album" || c === "artist" || c === "radio") {
       const ref = item && songRef(item, this.links);
       if (ref) this.songAction(ref, c);
@@ -582,6 +589,30 @@ export class AppRoot extends LitElement {
     if (!item || !group || !this.actions) return this.say("Choose a speaker first");
     const fail = () => this.say("Couldn't add that. Try again.");
     this.say("ref" in item ? this.actions.playRef(group.id, item, c, fail) : this.actions.playItem(group.id, item, c, fail));
+  }
+
+  private askManage(c: "rename" | "delete", item: MediaItem | MusicItem) {
+    const provider = "ref" in item ? item.provider : "sonos";
+    this.manage = c === "rename"
+      ? { mode: "rename", heading: "Rename playlist", value: item.title, message: "", ref: playlistRef(item) }
+      : { mode: "delete", heading: "Delete playlist", value: "", message: deleteMessage(item.title, provider), ref: playlistRef(item) };
+    this.manageOpen = true;
+  }
+
+  private onManage(name: string) {
+    const m = this.manage, api = this.api;
+    this.manageOpen = false;
+    if (!m || !api) return;
+    if (m.mode === "rename") {
+      api.renamePlaylist(m.ref, name).then(() => { this.libraryRev++; this.say("Renamed"); }, () => this.say("Couldn't rename"));
+    } else if (m.mode === "delete") {
+      api.deletePlaylist(m.ref).then(() => {
+        forgetPlaylist(m.ref);
+        const top = this.pages.at(-1);
+        if (top && playlistRef(top.item) === m.ref) this.back();
+        this.libraryRev++; this.say("Deleted");
+      }, () => this.say("Couldn't delete"));
+    }
   }
 
   private child<T extends Element>(tag: string) { return this.renderRoot.querySelector(tag) as T | null; }
@@ -799,6 +830,9 @@ export class AppRoot extends LitElement {
         @choose=${(e: CustomEvent<MenuChoice>) => this.onChoose(e.detail, group)} @close=${() => { this.menuOpen = false; }}></re-item-menu>
       <re-playlist-sheet ?house=${this.house} ?open=${this.addOpen} .api=${this.api} .source=${this.adding}
         @toast=${(e: CustomEvent<string>) => this.say(e.detail)} @close=${() => { this.addOpen = false; }}></re-playlist-sheet>
+      <re-playlist-manage-sheet ?open=${this.manageOpen} .mode=${this.manage?.mode ?? "create"} .heading=${this.manage?.heading ?? ""}
+        .value=${this.manage?.value ?? ""} .message=${this.manage?.message ?? ""}
+        @submit=${(e: CustomEvent<string>) => this.onManage(e.detail)} @close=${() => { this.manageOpen = false; }}></re-playlist-manage-sheet>
       <re-scene-editor ?house=${this.house} ?open=${this.editorOpen} .scene=${this.editing} .speakers=${s ? Object.values(s.speakers) : []} .api=${this.api}
         @saved=${() => void this.loadScenes()} @close=${() => { this.editorOpen = false; }}></re-scene-editor>
       <re-group-sheet ?open=${this.sheet === "group"} .state=${s} .group=${group} .actions=${this.actions}
