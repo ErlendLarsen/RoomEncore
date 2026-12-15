@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.21.0
+
+Update the integration too, then reload the browser.
+
+**New:**
+
+- **Spotify with your own developer app**: the accounts sheet offers the Sonos link or your own Spotify developer app, with a setup guide. Sign-in works by pasting the address Spotify sends you back to.
+
+**Fixed:**
+
+- Compilation albums collapse into one entry in play history.
+- **Clear play history** no longer leaves a stray row from a track that was already playing.
+- Turning off **Remember what's played** hides the history shelves on Home.
+
 ## 0.20.0
 
 Update the integration too, then reload the browser.
