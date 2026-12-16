@@ -59,8 +59,10 @@ def _is_auth_fault(exc: Exception) -> bool:
 
 class SmapiService:
     def __init__(self, name: str, device: Callable[[], Any], tokens: TokenFile,
-                 factory: Callable[..., Any] = soco.music_services.MusicService) -> None:
+                 factory: Callable[..., Any] = soco.music_services.MusicService,
+                 anonymous: bool = False) -> None:
         self.name = name
+        self.anonymous = anonymous  # needs no sign-in, so no token either
         self._device = device
         self._tokens = tokens
         self._factory = factory
@@ -76,7 +78,13 @@ class SmapiService:
                 self._svc = self._factory(self.name, token_store=self._tokens, device=dev)
             return self._svc
 
+    def has_token(self, service_id: int) -> bool:
+        """Like linked(), from the token file alone: never builds the service."""
+        return self.anonymous or self._tokens.has_service(str(service_id))
+
     def linked(self) -> bool:
+        if self.anonymous:
+            return True
         try:
             return self._tokens.has_service(self._service().service_id)
         except (SpeakerError, MusicServiceException, RequestException, OSError):
@@ -97,16 +105,18 @@ class SmapiService:
         """Forget this service's saved login; the Sonos app's own link is untouched."""
         await asyncio.to_thread(lambda: self._tokens.drop_service(self._service().service_id))
 
-    async def _call(self, fn: Callable[[Any], Any]) -> Any:
+    async def call(self, fn: Callable[[Any], Any]) -> Any:
+        """Run fn(MusicService) off the loop; a rejected sign-in becomes NeedsLink."""
         def run() -> Any:
             svc = self._service()
-            if not self._tokens.has_service(svc.service_id):
+            if not self.anonymous and not self._tokens.has_service(svc.service_id):
                 raise NeedsLink(self.name)
             try:
                 return fn(svc)
             except Exception as exc:
-                if _is_auth_fault(exc):
-                    self._tokens.drop_service(svc.service_id)  # shows as unlinked, can relink
+                if not self.anonymous and _is_auth_fault(exc):
+                    with self._lock:  # parallel calls fail together
+                        self._tokens.drop_service(svc.service_id)  # shows as unlinked, can relink
                     raise NeedsLink(self.name) from exc
                 raise
         return await asyncio.to_thread(run)
@@ -135,12 +145,12 @@ class SmapiService:
 
     async def _category(self, category: str, query: str, limit: int) -> list[Any]:
         try:
-            return await self._call(lambda s: s.search(category, query, 0, limit))
+            return await self.call(lambda s: s.search(category, query, 0, limit))
         except MusicServiceException:
             return []  # one broken category must not sink the rest (auth became NeedsLink)
 
     async def album(self, album_id: str) -> tuple[MediaItem, list[MediaItem]]:
-        res = await self._call(lambda s: s.get_metadata(item=album_id))
+        res = await self.call(lambda s: s.get_metadata(item=album_id))
         tracks = [self._item(r, "track") for r in res]
         first = tracks[0] if tracks else None
         info = (getattr(res[0].metadata.get("track_metadata"), "metadata", None) or {}
@@ -154,19 +164,19 @@ class SmapiService:
 
     async def track_info(self, item_id: str) -> dict:
         """A track's artist and album, with their ids; missing values are None."""
-        res = await self._call(lambda s: s.get_extended_metadata(item_id))
+        res = await self.call(lambda s: s.get_extended_metadata(item_id))
         meta = ((res or {}).get("mediaMetadata") or {}).get("trackMetadata") or {}
         return {key: meta.get(soap) for key, soap in _TRACK_INFO.items()}
 
     async def browse(self, item_id: str, index: int, count: int) -> tuple[list[MediaItem], int]:
         """One getMetadata page: tracks, albums and playlists, plus how many SoCo returned."""
-        res = list(await self._call(
+        res = list(await self.call(
             lambda s: s.get_metadata(item=item_id, index=index, count=count)))
         return [self._item(r, r.metadata["item_type"]) for r in res
                 if r.metadata.get("item_type") in _BROWSE_KINDS], len(res)
 
     async def containers(self, item_id: str) -> list[tuple[str, str]]:
         """(id, title) of the folders under a container, for finding the library."""
-        res = await self._call(lambda s: s.get_metadata(item=item_id, index=0, count=100))
+        res = await self.call(lambda s: s.get_metadata(item=item_id, index=0, count=100))
         return [(r.metadata.get("id") or r.item_id, r.metadata.get("title") or "") for r in res
                 if r.metadata.get("item_type") not in _BROWSE_KINDS]

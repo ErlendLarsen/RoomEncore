@@ -28,6 +28,13 @@ class ServiceInfo:
         return f"SA_RINCON{self.service_type}_{suffix}"
 
 
+def https_art(art: str | None) -> str | None:
+    """The art proxy only fetches speaker URLs over http."""
+    if art and art.startswith("http://"):
+        return "https://" + art.removeprefix("http://")
+    return art or None
+
+
 def _kind(meta: Any) -> tuple[Kind, bool, bool]:
     """(kind, playable, browsable)."""
     item_type = meta.get("item_type")
@@ -48,9 +55,8 @@ def to_item(raw: Any, provider_id: str) -> Item | None:
     nested = meta.get("stream_metadata") or meta.get("track_metadata")
     info = getattr(nested, "metadata", None) or meta
     art = info.get("album_art_uri") or info.get("logo")
-    if art and art.startswith("http://"):
-        art = "https://" + art.removeprefix("http://")  # the art proxy only fetches speaker URLs
+    art = https_art(art)
     kind, playable, browsable = _kind(meta)
     return Item(ref=make_ref(provider_id, kind, id_), kind=kind, title=title,
-                subtitle=info.get("artist") or None, art_url=art or None,
+                subtitle=info.get("artist") or None, art_url=art,
                 playable=playable, browsable=browsable, provider=provider_id)
