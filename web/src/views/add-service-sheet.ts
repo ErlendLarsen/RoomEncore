@@ -47,7 +47,11 @@ export class AddServiceSheet extends LitElement {
   private async load() {
     if (!this.api) return;
     this.failed = false;
-    try { this.list = await this.api.services(); } catch { this.failed = true; }
+    try {
+      this.list = await this.api.services();
+      // Removed in Music accounts meanwhile: its sign-in is gone too.
+      if (!this.list.some((s) => s.id === this.waiting && s.added)) this.waiting = null;
+    } catch { this.failed = true; }
   }
 
   private emit(type: string) { this.dispatchEvent(new CustomEvent(type, { bubbles: true, composed: true })); }

@@ -296,6 +296,22 @@ describe("<re-accounts> added services", () => {
       expect(api.completeConnect).toHaveBeenCalledWith("s303", {});
     });
 
+  it("can restart a waiting sign-in, and forgets it on Remove", async () => {
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    const { api, button, settle } = await mount([svc("not_connected")]);
+    api.connect.mockResolvedValue({ step: "open_url", url: "https://login.example/x" } as never);
+    button("Connect")!.click();
+    await settle();
+    open.mockClear();
+    button("Connect")!.click(); // the tab was closed
+    await settle();
+    expect(open).toHaveBeenCalledWith("", "_blank");
+    expect(api.connect).toHaveBeenCalledTimes(2);
+    button("Remove")!.click();
+    await settle();
+    expect(button("Done, I've logged in")).toBeUndefined();
+  });
+
   it("gives non-admins no controls, and admins an Add a service button", async () => {
     const guest = await mount([svc("not_connected")], false);
     expect(guest.button("Remove")).toBeUndefined();

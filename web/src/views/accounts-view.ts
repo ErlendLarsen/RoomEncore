@@ -35,7 +35,7 @@ export class AccountsView extends LitElement {
     .line { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); min-height: 44px; }
     .n { font-size: 17px; }
     .s { font-size: 15px; }
-    .form { display: flex; gap: var(--s2); }
+    .form { display: flex; flex-wrap: wrap; gap: var(--s2); }
     input { flex: 1; min-width: 0; min-height: 44px; padding: 0 var(--s3); border-radius: 12px; border: 0;
       background: var(--track); color: var(--fg); font: inherit; font-size: 16px; }
     a { color: var(--fg); }
@@ -167,12 +167,14 @@ export class AccountsView extends LitElement {
 
   private serviceControls(p: MusicProvider) {
     const remove = html`<button class="act" ?disabled=${this.busy} @click=${() => this.removeAdded(p)}>Remove</button>`;
-    const signIn = this.linking === p.id
-      ? html`<button class="act primary" ?disabled=${this.busy} @click=${() => this.serviceDone(p.id)}>Done, I've logged in</button>`
-      : p.status !== "connected"
-        ? html`<button class="act primary" ?disabled=${this.busy} @click=${() => this.serviceStart(p.id)}>${p.status === "needs_reconnect" ? "Reconnect" : "Connect"}</button>`
-        : nothing;
-    return html`<div class="form">${signIn}${remove}</div>`;
+    const waiting = this.linking === p.id;
+    const done = waiting
+      ? html`<button class="act primary" ?disabled=${this.busy} @click=${() => this.serviceDone(p.id)}>Done, I've logged in</button>` : nothing;
+    // Stays while waiting: the sign-in tab may have been closed.
+    const start = p.status !== "connected"
+      ? html`<button class="act ${waiting ? "" : "primary"}" ?disabled=${this.busy} @click=${() => this.serviceStart(p.id)}>${p.status === "needs_reconnect" ? "Reconnect" : "Connect"}</button>`
+      : nothing;
+    return html`<div class="form">${done}${start}${remove}</div>`;
   }
 
   private serviceStart(id: string) {
@@ -193,6 +195,7 @@ export class AccountsView extends LitElement {
   private removeAdded(p: MusicProvider) {
     void this.run(p.id, "Couldn't remove it. Try again.", async () => {
       await this.api!.removeService(p.service_id!);
+      if (this.linking === p.id) this.linking = null;
       await this.finished();
     });
   }

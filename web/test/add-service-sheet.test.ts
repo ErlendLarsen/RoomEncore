@@ -9,7 +9,7 @@ const LIST = [svc(254, "Radio One", { suggested: true }), svc(303, "Cloud Tunes"
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
-async function mount(list = LIST) {
+async function mount(list = LIST, canEdit = true) {
   const api = {
     services: vi.fn(async () => list),
     addService: vi.fn(async (_id: number) => ({}) as never),
@@ -18,6 +18,7 @@ async function mount(list = LIST) {
   };
   const el = document.createElement("re-add-service") as AddServiceSheet;
   el.api = api as never;
+  el.canEdit = canEdit;
   const changed = vi.fn();
   el.addEventListener("changed", changed);
   document.body.append(el);
@@ -70,6 +71,24 @@ describe("<re-add-service>", () => {
     expect(api.completeConnect).toHaveBeenCalledWith("s303", {});
     expect(changed).toHaveBeenCalled();
     expect(row("Cloud Tunes").textContent).toContain("Added");
+  });
+
+  it("forgets a waiting sign-in once the service is no longer added", async () => {
+    vi.spyOn(window, "open").mockReturnValue(null);
+    const { el, api, press, row, settle } = await mount();
+    await press("Cloud Tunes");
+    const reopen = async () => { el.open = false; await settle(); el.open = true; await settle(); };
+    api.services.mockResolvedValueOnce(LIST.map((s) => (s.id === 303 ? { ...s, added: true } : s)));
+    await reopen();
+    expect(row("Cloud Tunes").textContent).toContain("Done, I've logged in");
+    await reopen(); // removed in Music accounts meanwhile
+    expect(row("Cloud Tunes").querySelector("button")!.textContent!.trim()).toBe("Add");
+  });
+
+  it("gives no add controls without edit rights", async () => {
+    const { el, rows } = await mount(LIST, false);
+    expect(rows()).toHaveLength(3);
+    expect(el.shadowRoot!.querySelectorAll("li button")).toHaveLength(0);
   });
 
   it("says so when adding fails, and closes the empty tab", async () => {
