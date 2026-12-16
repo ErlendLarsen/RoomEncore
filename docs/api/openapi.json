@@ -4695,6 +4695,26 @@
         "summary": "Put Home Layout"
       }
     },
+    "/api/v1/settings/https": {
+      "get": {
+        "operationId": "get_https_api_v1_settings_https_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Https Api V1 Settings Https Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Https"
+      }
+    },
     "/api/v1/settings/location": {
       "put": {
         "operationId": "put_location_api_v1_settings_location_put",

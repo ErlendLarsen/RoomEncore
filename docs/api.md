@@ -2397,6 +2397,38 @@ curl -H "Authorization: Bearer $TOKEN" $BASE/settings/timezones
 
 Errors: none besides `401`.
 
+### GET /api/v1/settings/https
+
+Whether HTTPS works, and what address to use. The server looks the address's name up in DNS while answering, waiting at most 3 seconds.
+
+No request fields.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" $BASE/settings/https
+```
+
+```json
+{"state": "on", "problem": null, "names": ["roomencore.example.com"],
+ "expires": "2027-03-16T06:00:00Z", "address": "https://roomencore.example.com:8584",
+ "public_url_covered": null,
+ "dns": {"name": "roomencore.example.com", "addresses": ["192.168.1.5"], "points_here": true}}
+```
+
+| Response field | Type | Meaning |
+| --- | --- | --- |
+| `state` | string | `off`: no certificate or key file is configured. `external`: none is configured, but the [`public_url`](#put-apiv1settingspublic-url) setting is `https`, so something else (such as a reverse proxy) handles HTTPS. `error`: configured, but the server serves HTTP only. `on`: HTTPS is served. |
+| `problem` | string or null | `cert_missing`, `key_missing`, `cert_unreadable` (the certificate or the key cannot be read, or the certificate is not valid), `key_mismatch` or `key_encrypted`. In `error`, what was found at startup: it does not change when the files are fixed, restart the server. In `on`, set when renewed files could not be loaded and the old certificate is still served. |
+| `names` | string array | DNS names in the certificate, wildcards included. Empty when there is none to read. In `error`, as read at startup. |
+| `expires` | string or null | When the certificate expires, ISO 8601 UTC. In `error`, as read at startup. An expired certificate is still served. |
+| `address` | string or null | The HTTPS address to use: the public address if it is `https` and the certificate covers it (always, in `external`), else `https://` plus the certificate's first non-wildcard name, with the port of the request's `Host` header. `null` when there is neither. In `error` it does not answer over HTTPS yet. |
+| `public_url_covered` | boolean or null | Whether the certificate covers the host of the `https` public address (the port is ignored; a wildcard covers one label). `null` without an `https` public address or certificate names, and in `external`. |
+| `dns` | object or null | The lookup of `address`'s name. `null` without an address, and in `off` and `external`. |
+| `dns.name` | string | The host name looked up. |
+| `dns.addresses` | string array | The IP addresses the server got. Empty when the name does not resolve or the lookup took too long. |
+| `dns.points_here` | boolean or null | Whether one of them is the server's network address. `null` when the server cannot tell its own address. |
+
+Errors: `401`.
+
 ## Party
 
 Party mode lets guests request songs from their phones. One party runs at a time, in one speaker, on one music service. The host routes below use the API token. A guest joins with the party code ([`POST /party/join`](#post-apiv1partyjoin)) and gets a guest token that only opens the [guest routes](#get-apiv1guestparty); it is never accepted on host routes, and the API token is not accepted on guest routes (both give `401`). Songs go into the normal Sonos queue; RoomEncore never streams audio. For the host's point of view see the [party guide](guides/party.md).
