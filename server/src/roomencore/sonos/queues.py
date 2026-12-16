@@ -10,6 +10,7 @@ import re
 from typing import Any
 
 from soco.data_structures_entry import from_didl_string
+from soco.exceptions import SoCoException
 from soco.services import Queue
 
 _ATTACHED = re.compile(r"^x-rincon-queue:[^#]+#(\d+)$")
@@ -25,15 +26,30 @@ def note_queue(spk: Any, uri: str) -> None:
         spk.waiting_queue = uri
 
 
+def _queue_id(uri: str) -> int:
+    match = _ATTACHED.match(uri)
+    return int(match.group(1)) if match else 0
+
+
 def _queue_uri(spk: Any) -> str:
+    """The attached queue's uri, or the one waiting behind something else; "" for none. A
+    waiting queue its app has deleted (empty, or an error) is forgotten."""
     uri = current_uri(spk)
-    return uri if uri.startswith("x-rincon-queue:") else getattr(spk, "waiting_queue", "")
+    if uri.startswith("x-rincon-queue:"):
+        return uri
+    waiting = getattr(spk, "waiting_queue", "")
+    if waiting:
+        try:
+            alive = queue_total(spk, _queue_id(waiting)) > 0
+        except SoCoException:
+            alive = False
+        if not alive:
+            waiting = spk.waiting_queue = ""
+    return waiting
 
 
 def active_queue_id(spk: Any) -> int:
-    uri = _queue_uri(spk)
-    match = _ATTACHED.match(uri)
-    return int(match.group(1)) if match else 0
+    return _queue_id(_queue_uri(spk))
 
 
 def browse_queue(spk: Any, queue_id: int, start: int, count: int) -> tuple[list[Any], int]:

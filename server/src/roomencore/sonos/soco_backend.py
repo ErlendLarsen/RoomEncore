@@ -734,9 +734,6 @@ class SocoBackend:
                 return  # already on the queue
             total = queue_total(coord, active_queue_id(coord))
             if not total:
-                note_queue(coord, f"x-rincon-queue:{coord.uid}#0")  # a private queue is gone
-                total = queue_total(coord, 0)
-            if not total:
                 raise InvalidRequest("the queue is empty")
             play_from_active_queue(coord, min(position, total - 1))
 
