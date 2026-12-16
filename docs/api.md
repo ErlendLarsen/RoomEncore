@@ -120,7 +120,7 @@ curl $BASE/health
 ```
 
 ```json
-{"status": "ok", "version": "0.24.0", "https_url": "https://music.example.com:8584"}
+{"status": "ok", "version": "0.25.0", "https_url": "https://music.example.com:8584"}
 ```
 
 | Response field | Type | Meaning |
