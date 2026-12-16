@@ -8,14 +8,14 @@ You need three things:
 2. A certificate for that name.
 3. The two settings that name its files.
 
-**System › HTTPS** in the web app says whether it works and what to fix.
+**System › HTTPS** in the web app says whether it works and what to fix. The row is hidden inside Home Assistant, so open `http://<ha-host>:8584` in a browser, not the panel or the cards.
 
 Keep the server inside your network. Don't forward port 8584 on your router. The steps below use a DNS challenge, which needs no open port.
 
 ## 1. A name that points at the server
 
 1. Give the server a fixed address: a DHCP reservation in your router, for example `192.168.1.10`. If the address changes, the name stops working.
-2. Choose a name in a domain whose DNS you can change, or a free DuckDNS name such as `yourname.duckdns.org`.
+2. Choose a name in a domain whose DNS you can change, or, on Home Assistant only, a free DuckDNS name such as `yourname.duckdns.org`. With Docker you need your own domain: the steps below don't cover DuckDNS.
 3. Point the name at the server's address on your network, in one of two places:
    - **A public DNS record**: an `A` record `roomencore.example.com` → `192.168.1.10` at your DNS provider. On Cloudflare, set the record to **DNS only**. For DuckDNS, enter the local address on duckdns.org, and don't run a DuckDNS updater for that name, because it would replace it with your public address.
    - **Your router's DNS**: a local record with the same name and address, if the router supports it.
@@ -65,7 +65,7 @@ Use the **Let's Encrypt** app. It writes the files to Home Assistant's `ssl` fol
 
    The app supports many other providers; see [its documentation](https://github.com/home-assistant/addons/blob/master/letsencrypt/DOCS.md). If something else already writes `fullchain.pem` there (for example for Home Assistant itself), either add your name to its `domains` or use other `certfile` and `keyfile` names here.
 3. **Start** the app and read its **Log**. It stops by itself when the certificate is written.
-4. Open the **RoomEncore** app's **Configuration** tab, set `certfile` to `fullchain.pem` and `keyfile` to `privkey.pem` (file names only, no path), save and restart RoomEncore.
+4. Open the **RoomEncore** app's **Configuration** tab, set **Certificate file** to `fullchain.pem` and **Key file** to `privkey.pem` (file names only, no path), save and restart RoomEncore.
 
 ### Renew it
 
@@ -88,13 +88,13 @@ A run before the certificate is due changes nothing. RoomEncore picks up a renew
 
 This gets the certificate with certbot in a container, using a Cloudflare DNS challenge. Other providers have their own images and options; see [certbot's DNS plugins](https://eff-certbot.readthedocs.io/en/stable/using.html#dns-plugins).
 
-1. Next to your compose file, create `cloudflare.ini` with an API token limited to `Zone:DNS:Edit` on your zone, and protect it with `chmod 600 cloudflare.ini`:
+1. You need your own domain for this; the DuckDNS route is for Home Assistant only. Next to your compose file, create `cloudflare.ini` with an API token limited to `Zone:DNS:Edit` on your zone, and protect it with `chmod 600 cloudflare.ini`:
 
    ```ini
    dns_cloudflare_api_token = your-token
    ```
 
-2. Use this `compose.yml`:
+2. Save this as `compose.yml` in the same folder as your `compose.example.yml`, and use it instead of that file. Keep the same folder, so `./data` and with it your token stay, and copy over `ROOMENCORE_TOKEN` and any other settings you had:
 
    ```yaml
    services:
