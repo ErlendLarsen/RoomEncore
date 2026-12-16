@@ -1355,7 +1355,9 @@ curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/jso
 
 `duplicates` lists the refs from the request that were in the playlist already, in request order, without repeats; it is empty if there are none. The server then sends a `playlist_changed` WebSocket message.
 
-Errors: `400 invalid_request` (a bad ref), `403 not_editable` (not a playlist, or not one RoomEncore can edit), `409 provider_not_connected`, `409 provider_auth_expired`, `422` (empty `refs`, more than 1000, negative `position`), `502 service_error`, `503 busy`.
+A station ref is refused with `400 not_supported` before anything is added, so none of the refs in the request are added. Stations can be played but not put in a playlist.
+
+Errors: `400 invalid_request` (a bad ref), `400 not_supported` (a station), `403 not_editable` (not a playlist, or not one RoomEncore can edit), `409 provider_not_connected`, `409 provider_auth_expired`, `422` (empty `refs`, more than 1000, negative `position`), `502 service_error`, `503 busy`.
 
 ### DELETE /api/v1/music/playlists/{ref}/items
 

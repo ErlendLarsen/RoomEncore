@@ -4,7 +4,7 @@ from fastapi.testclient import TestClient
 
 from roomencore.app import create_app
 from roomencore.config import Settings
-from roomencore.errors import NotEditable, PlaylistChanged
+from roomencore.errors import NotEditable, NotSupported, PlaylistChanged
 from roomencore.music.playlist_edits import PlaylistEditor
 from roomencore.music.providers.fake import FakeProvider
 from roomencore.music.ref_registry import Registry
@@ -121,6 +121,13 @@ async def test_add_reports_duplicates_and_still_adds(editor, prov):
     out = await editor.add(P1, ["fake:track:t2", "fake:track:t6"])
     assert out == {"duplicates": ["fake:track:t2"]}
     assert [t for _, t in prov.playlists["p1"]["entries"]] == ["t1", "t2", "t3", "t4", "t2", "t6"]
+
+
+async def test_station_is_refused_and_nothing_is_added(editor, prov):
+    with pytest.raises(NotSupported):
+        await editor.add(P1, ["fake:track:t6", "fake:station:s1"])
+    assert prov.calls["add_to_playlist"] == 0
+    assert order(prov) == ["e1", "e2", "e3", "e4"]
 
 
 async def test_non_editable_playlist_is_refused(editor, prov):
