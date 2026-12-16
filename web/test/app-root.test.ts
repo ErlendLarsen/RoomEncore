@@ -471,6 +471,43 @@ describe("<re-app> Discover and System routes", () => {
   });
 });
 
+describe("<re-app> HTTPS row", () => {
+  const status = { state: "off" as const, problem: null, names: [], expires: null, address: null, public_url_covered: null, port_mismatch: false, dns: null };
+
+  /** Every api call but httpsStatus stays pending. */
+  async function system(embedded = false) {
+    const httpsStatus = vi.fn(async () => status);
+    const api = new Proxy({ httpsStatus } as Record<string, unknown>, {
+      get: (t, k: string) => k === "then" || k.startsWith("_") ? undefined : // not a thenable or a lit directive
+       (t[k] ??= () => new Promise(() => {})),
+    });
+    const el = document.createElement("re-app") as AppRoot;
+    el.embedded = embedded;
+    document.body.append(el);
+    const store = fakeStore();
+    el.attach(store as never, null, api as never);
+    await el.updateComplete;
+    [...el.shadowRoot!.querySelectorAll<HTMLElement>("nav button")].find((b) => b.textContent!.trim() === "System")!.click();
+    await el.updateComplete;
+    return { el, store, httpsStatus };
+  }
+
+  it("is left out when embedded in Home Assistant", async () => {
+    const { el, httpsStatus } = await system(true);
+    expect((el.shadowRoot!.querySelector("re-system") as HTMLElement & { httpsApi: unknown }).httpsApi).toBeNull();
+    expect(httpsStatus).not.toHaveBeenCalled();
+  });
+
+  it("is asked again after the HTTPS sheet closes and after settings change", async () => {
+    const { el, store, httpsStatus } = await system();
+    await vi.waitFor(() => expect(httpsStatus).toHaveBeenCalledTimes(1));
+    el.shadowRoot!.querySelector("re-https")!.dispatchEvent(new CustomEvent("close", { bubbles: true, composed: true }));
+    await vi.waitFor(() => expect(httpsStatus).toHaveBeenCalledTimes(2));
+    store.fire({ type: "settings_changed" } as StoreEvent); // the public address is a setting
+    await vi.waitFor(() => expect(httpsStatus).toHaveBeenCalledTimes(3));
+  });
+});
+
 describe("<re-app> backdrop", () => {
   const css = () => (customElements.get("re-app") as unknown as { styles: { cssText: string }[] }).styles.map((s) => s.cssText).join("\n");
 

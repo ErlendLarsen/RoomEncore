@@ -56,13 +56,32 @@ def test_garbage_files(tmp_path):
     bad = tmp_path / "bad.pem"
     bad.write_text("not a pem file")
     assert pair_problem(bad, key) == "cert_unreadable"
-    assert pair_problem(cert, bad) == "key_mismatch"
+    assert pair_problem(cert, bad) == "cert_unreadable"
 
 
 def test_key_of_another_certificate(tmp_path):
     cert, _ = make_cert(tmp_path)
     _, other_key = _other(tmp_path)
     assert pair_problem(cert, other_key) == "key_mismatch"
+
+
+def test_key_of_another_type_is_a_mismatch(tmp_path):
+    cert, _ = make_cert(tmp_path)
+    (tmp_path / "ec").mkdir()
+    _, ec_key = make_cert(tmp_path / "ec",
+                          newkey=("ec", "-pkeyopt", "ec_paramgen_curve:prime256v1"))
+    assert pair_problem(cert, ec_key) == "key_mismatch"
+
+
+def test_damaged_chain_is_not_a_mismatch(tmp_path):
+    cert, key = make_cert(tmp_path)
+    cert.write_text(cert.read_text()
+                    + "-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n")
+    assert pair_problem(cert, key) == "cert_unreadable"
+
+
+def test_weak_key_is_not_a_mismatch(tmp_path):
+    assert pair_problem(*make_cert(tmp_path, newkey=("rsa:512",))) == "cert_unreadable"
 
 
 def test_encrypted_key_never_prompts(tmp_path):

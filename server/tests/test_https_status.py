@@ -1,3 +1,4 @@
+import socket
 import threading
 
 import pytest
@@ -140,6 +141,14 @@ def test_endpoint_compares_with_the_configured_port(tmp_path, monkeypatch):
     app = create_app(Settings(data_dir=tmp_path, token=TOKEN, port=9000))
     TestClient(app, base_url="http://testserver:1234").get(URL, headers=AUTH)
     assert seen == [(1234, 9000)]
+
+
+def test_endpoint_puts_the_request_port_in_the_address(tmp_path, monkeypatch):
+    monkeypatch.setattr(socket, "getaddrinfo", lambda *a, **k: [])
+    cert, key = make_cert(tmp_path, "DNS:roomencore.example.com")
+    app = create_app(Settings(data_dir=tmp_path, token=TOKEN, certfile=cert, keyfile=key))
+    body = TestClient(app, base_url="http://testserver:1234").get(URL, headers=AUTH).json()
+    assert body["address"] == "https://roomencore.example.com:1234"
 
 
 @pytest.mark.parametrize("addresses, lan, here", [

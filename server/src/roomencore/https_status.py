@@ -9,6 +9,7 @@ from datetime import UTC, datetime
 from urllib.parse import urlsplit
 
 from roomencore.certificate import Tls
+from roomencore.https_url import covered, https_address
 from roomencore.settings.public_url import lan_ip
 
 LOOKUP_TIMEOUT_S = 3.0
@@ -35,14 +36,6 @@ def _lookup(resolve: Callable[[str], list[str]], name: str, timeout_s: float) ->
     return [] if thread.is_alive() else found
 
 
-def _covers(pattern: str, host: str) -> bool:
-    pattern = pattern.lower()
-    if pattern.startswith("*."):  # exactly one label
-        label, _, rest = host.partition(".")
-        return bool(label) and rest == pattern[2:]
-    return host == pattern
-
-
 def https_status(tls: Tls, public_url: str | None, port: int | None, server_port: int,
                  resolve: Callable[[str], list[str]] = _resolve,
                  lan: Callable[[], str | None] = lan_ip,
@@ -57,18 +50,14 @@ def https_status(tls: Tls, public_url: str | None, port: int | None, server_port
         return status
 
     status.update(state="on" if tls.serving else "error", problem=tls.problem)
-    names = tls.info.names if tls.info else ()
-    if tls.info:
-        expires = datetime.fromtimestamp(tls.info.expires, UTC)
+    info = tls.info  # once: a renewal can replace it while this thread runs
+    names = info.names if info else ()
+    if info:
+        expires = datetime.fromtimestamp(info.expires, UTC)
         status.update(names=list(names), expires=expires.strftime("%Y-%m-%dT%H:%M:%SZ"))
     if public and names:
-        host = urlsplit(public).hostname or ""
-        status["public_url_covered"] = any(_covers(n, host) for n in names)
-
-    if status["public_url_covered"]:
-        status["address"] = public
-    elif name := next((n for n in names if "*" not in n), None):
-        status["address"] = f"https://{name}" if port is None else f"https://{name}:{port}"
+        status["public_url_covered"] = covered(public, names)
+    status["address"] = https_address(public, names, port)
 
     if status["address"]:
         name = urlsplit(status["address"]).hostname

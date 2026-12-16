@@ -21,13 +21,17 @@ export class SystemView extends LitElement {
 
   /** Null hides the HTTPS row (the Home Assistant card). */
   @property({ attribute: false }) httpsApi: Pick<ApiClient, "httpsStatus"> | null = null;
+  /** Bumped to ask for the status again. */
+  @property({ type: Number }) rev = 0;
   @state() private https = "";
+  private asked = 0;
 
   willUpdate(changed: Map<string, unknown>) {
     const api = this.httpsApi;
-    if (!changed.has("httpsApi") || !api) return;
+    if (!(changed.has("httpsApi") || changed.has("rev")) || !api) return;
+    const n = ++this.asked;
     // An older server has no such route: the row then shows no value.
-    Promise.resolve().then(() => api.httpsStatus()).then((s) => { this.https = summary(s, Date.now()); }, () => {});
+    Promise.resolve().then(() => api.httpsStatus()).then((s) => { if (n === this.asked) this.https = summary(s, Date.now()); }, () => {});
   }
 
   private open(sheet: Sheet) {

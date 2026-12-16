@@ -15,6 +15,9 @@ if TYPE_CHECKING:  # config imports this module
 
 log = logging.getLogger("roomencore")
 
+# OpenSSL's reasons for a key of another certificate: the same key type, and another type.
+_MISMATCH = ("KEY_VALUES_MISMATCH", "NO_CERTIFICATE_ASSIGNED")
+
 
 @dataclass(frozen=True)
 class CertInfo:
@@ -72,8 +75,8 @@ def pair_problem(cert: Path | None, key: Path | None) -> str | None:
         _load(ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER), cert, key)
     except _Encrypted:
         return "key_encrypted"
-    except ssl.SSLError:  # another certificate's key, or not a key at all
-        return "key_mismatch"
+    except ssl.SSLError as error:  # a damaged chain, a weak key, not a key at all
+        return "key_mismatch" if error.reason in _MISMATCH else "cert_unreadable"
     except OSError:
         return "cert_unreadable"
     return None

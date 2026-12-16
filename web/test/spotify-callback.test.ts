@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import "../src/views/spotify-callback";
 import type { SpotifyCallback } from "../src/views/spotify-callback";
 import "../src/app-root";
@@ -28,7 +28,7 @@ async function mount(status: number) {
 }
 const text = (el: Element) => el.shadowRoot!.textContent!.replace(/\s+/g, " ");
 
-afterEach(() => { document.body.replaceChildren(); localStorage.clear(); history.replaceState(null, "", "/"); });
+afterEach(() => { vi.unstubAllGlobals(); document.body.replaceChildren(); localStorage.clear(); history.replaceState(null, "", "/"); });
 
 describe("spotify callback", () => {
   it("finishes once with the full address and no token", async () => {
@@ -50,6 +50,7 @@ describe("spotify callback", () => {
   it("app-root shows it at /spotify-callback without reading a token", async () => {
     localStorage.setItem("roomencore.token", "tok");
     history.replaceState(null, "", "/spotify-callback?code=c&state=s");
+    vi.stubGlobal("fetch", fakeFetch(200).fn); // the app gives the view no fetchFn
     const app = document.createElement("re-app");
     document.body.append(app);
     await (app as unknown as { updateComplete: Promise<unknown> }).updateComplete;

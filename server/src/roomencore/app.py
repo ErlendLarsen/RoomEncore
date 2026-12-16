@@ -44,7 +44,7 @@ from roomencore.db import open_db
 from roomencore.errors import RoomEncoreError, error_code
 from roomencore.history.recorder import HistoryRecorder
 from roomencore.history.store import HistoryStore
-from roomencore.https_url import https_url
+from roomencore.https_url import https_address
 from roomencore.music.accounts import AccountStore
 from roomencore.music.connect import Build, ProviderFactory
 from roomencore.music.playlist_edits import PlaylistEditor
@@ -147,8 +147,8 @@ def create_app(settings: Settings, backend: SonosBackend | None = None,
     @public.api_route("/health", methods=["GET", "HEAD"])
     async def health(request: Request) -> dict:
         # What the server loaded, not the files now: a renewal may be half-written.
-        url = https_url(settings_store.public_url(),
-                        settings.certfile if tls.serving else None, request.url.port)
+        info = tls.info if tls.serving else None
+        url = info and https_address(settings_store.public_url(), info.names, request.url.port)
         return {"status": "ok", "version": __version__, "https_url": url}
 
     protected = APIRouter(prefix="/api/v1", dependencies=[Depends(require_token)])

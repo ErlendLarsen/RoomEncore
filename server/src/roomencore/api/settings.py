@@ -101,7 +101,8 @@ async def put_public_url(body: PublicUrlIn, settings: Settings, store: Store) ->
 
 @router.get("/https")
 async def get_https(request: Request, settings: Settings) -> dict:
-    # The store is read here on the loop; only the DNS lookup goes to a thread.
+    # The store is read here on the loop: its SQLite connection is not for other threads.
+    # The rest runs in a thread because of the DNS lookup.
     return await asyncio.to_thread(
         https_status, request.app.state.tls, settings.public_url(), request.url.port,
         request.app.state.settings.port)
