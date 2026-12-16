@@ -189,7 +189,7 @@ def cmd_find(args) -> None:
 
 
 def check_idle(sp) -> None:
-    if len(sp.group.members) > 1:
+    if sum(m.is_visible for m in sp.group.members) > 1:
         sys.exit("refusing: the speaker is grouped, others would play at their own volume")
     state = sp.get_current_transport_info()["current_transport_state"]
     if state in ("PLAYING", "TRANSITIONING"):
@@ -223,14 +223,26 @@ def halt(sp) -> None:
             report("stop", exc2)
 
 
+def is_stopped(sp) -> bool:
+    try:
+        state = sp.get_current_transport_info()["current_transport_state"]
+    except Exception as exc:  # noqa: BLE001
+        report("transport state", exc)
+        return False
+    return state not in ("PLAYING", "TRANSITIONING")
+
+
 def with_test_volume(sp, seconds: float, start) -> None:
     """Run start(added) at low volume, then pause, remove what it queued, restore volume.
+
+    If playback cannot be confirmed stopped, leave the queue and the test volume as they are.
 
     start appends every (first, count) it queues to `added`.
     """
     volume = sp.volume
     print(f"volume {volume} -> {TEST_VOLUME}, muted={sp.mute}")
     added: list[tuple[int, int]] = []
+    stopped = False
     try:
         sp.volume = TEST_VOLUME
         try:
@@ -238,7 +250,8 @@ def with_test_volume(sp, seconds: float, start) -> None:
             watch(sp, seconds)
         finally:
             halt(sp)
-            for first, count in reversed(added):
+            stopped = is_stopped(sp)
+            for first, count in reversed(added if stopped else []):
                 try:
                     sp.avTransport.RemoveTrackRangeFromQueue([
                         ("InstanceID", 0), ("UpdateID", 0),
@@ -247,8 +260,12 @@ def with_test_volume(sp, seconds: float, start) -> None:
                 except Exception as exc:  # noqa: BLE001
                     report("remove queue entry", exc)
     finally:
-        sp.volume = volume
-        print("volume restored to", volume)
+        if stopped:
+            sp.volume = volume
+            print("volume restored to", volume)
+        else:
+            print(f"WARNING: not confirmed stopped; volume left at {TEST_VOLUME} and queue "
+                  f"untouched. Stop it, then restore volume {volume} by hand.")
 
 
 def ref(args, kind: str) -> tuple[str, str]:
