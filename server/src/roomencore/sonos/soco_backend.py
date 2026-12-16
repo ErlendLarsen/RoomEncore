@@ -29,6 +29,7 @@ from roomencore.music.streams import is_stream
 from roomencore.sonos import library
 from roomencore.sonos.backend import EnqueueMode
 from roomencore.sonos.direct import DirectSources, without_query
+from roomencore.sonos.episodes import Episodes, episode_key
 from roomencore.sonos.formats import read_audio_format
 from roomencore.sonos.home_theatre import HT, NO_HT, SOCO_NAMES, read_ht
 from roomencore.sonos.mapping import (
@@ -105,7 +106,9 @@ class SocoBackend:
         self._station_art: dict[str, tuple[str | None, float]] = {}  # uri -> art, when tried
         # The podcast episode behind a speaker uri, looked up through the music services.
         self.episode_for_uri: Callable[[str], Awaitable[Item | None]] | None = None
-        self._episodes: dict[str, int | None] = {}  # uri started as a source -> duration
+        self._episodes = Episodes()
+        self._episode_tried: dict[str, float] = {}  # sources asked about, when
+        self._wanted_episodes: set[str] = set()
         self._resume: dict[str, int] = {}  # group -> last queue position
         self.direct = DirectSources()  # for uris the speakers refuse
         self._wanted_art: set[str] = set()
@@ -265,6 +268,9 @@ class SocoBackend:
         groups = {gid: replace(g, queue_version=previous[gid].queue_version)
                   if gid in previous else g for gid, g in groups.items()}
         self._store.replace(speakers, groups)
+        for uri in self._wanted_episodes:
+            self._episode_tried[episode_key(uri)] = time.monotonic()
+            self._spawn(self._find_episode(uri))
         if self.art_for_uri:
             for uri in self._wanted_art:
                 self._station_art[uri] = (None, time.monotonic())
@@ -280,6 +286,16 @@ class SocoBackend:
             if gid in self._queue_sizes and self._queue_sizes[gid] != size:
                 self._store.queue_changed(gid)
             self._queue_sizes[gid] = size
+
+    async def _find_episode(self, uri: str) -> None:
+        """A source not started by us (or before a restart): ask its service what it is."""
+        try:
+            found = await self.is_episode(uri)
+        except RoomEncoreError as exc:
+            log.debug("Episode lookup failed: %s", type(exc).__name__)
+            return
+        if found:
+            await self._refresh()
 
     async def _find_station_art(self, uri: str) -> None:
         try:
@@ -321,6 +337,7 @@ class SocoBackend:
         groups: dict[str, Group] = {}
         sizes: dict[str, int] = {}
         self._wanted_art: set[str] = set()
+        self._wanted_episodes = set()
         for gid, coord in coordinators.items():
             if gid not in speakers:  # coordinator not discovered or never read
                 continue
@@ -343,11 +360,12 @@ class SocoBackend:
                         group, wanted = replace(group, track=masked), None
                 if group.track and not masked:
                     group = replace(group, track=without_query(group.track))
-                track = group.track
-                if track and track.uri in self._episodes:  # as a source it is never radio
-                    group = replace(group, track=replace(
-                        track, kind="podcast",
-                        duration_s=track.duration_s or self._episodes[track.uri]))
+                if group.track:
+                    episode = self._episodes.apply(group.track, source)
+                    if episode:  # as a source it is never radio
+                        group, wanted = replace(group, track=episode), None
+                    elif group.track.kind is None:
+                        self._want_episode(source)
                 outside = bool(masked) or self._outside_queue(source, group.track)
                 group = remember(self._resume, group, outside)
                 groups[gid] = group
@@ -362,6 +380,14 @@ class SocoBackend:
                 log.debug("Group read failed for %s: %s", gid, exc)
                 speakers[gid] = replace(speakers[gid], available=False)
         return speakers, groups, sizes
+
+    def _want_episode(self, source: str) -> None:
+        if not self.episode_for_uri or "sid=" not in source or is_stream(source) \
+                or source.startswith(("x-rincon-queue:", "x-rincon-cpcontainer:")):
+            return
+        tried = self._episode_tried.get(episode_key(source), float("-inf"))
+        if time.monotonic() - tried >= ART_RETRY_S:
+            self._wanted_episodes.add(source)
 
     @staticmethod
     def _outside_queue(source: str, track: Track | None) -> bool:
@@ -683,7 +709,7 @@ class SocoBackend:
         """A podcast episode, which plays as the source and leaves the queue alone."""
         episode = await self.episode_for_uri(uri) if self.episode_for_uri else None
         if episode:
-            self._episodes[uri] = episode.duration_s
+            self._episodes.remember(uri, episode)
         return episode is not None
 
     async def _play_source(self, group_id: str, coord: SoCoSpeaker, uri: str,

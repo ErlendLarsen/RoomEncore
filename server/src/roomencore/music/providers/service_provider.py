@@ -241,7 +241,8 @@ class ServiceProvider(ProviderBase):
         if not meta or not meta.get("title"):
             raise NotFound(f"{self.name} has no such item")
         nested = meta.get("trackMetadata") or meta.get("streamMetadata") or {}
-        item = Item(ref=ref, kind=kind, title=meta["title"], subtitle=nested.get("artist"),
+        item = Item(ref=ref, kind=kind, title=meta["title"], 
+                    subtitle=nested.get("artist") or nested.get("album"),
                     art_url=https_art(nested.get("albumArtURI") or nested.get("logo")),
                     duration_s=seconds(nested.get("duration")),
                     description=meta.get("summary") or None, provider=self.id,

@@ -30,6 +30,7 @@ from roomencore.music.model import Item
 from roomencore.music.streams import is_stream
 from roomencore.sonos.backend import EnqueueMode
 from roomencore.sonos.direct import DirectSources
+from roomencore.sonos.episodes import Episodes
 from roomencore.sonos.queue_memory import remember
 from roomencore.sonos.sound import check_eq, check_ht, check_ht_present, check_sleep
 from roomencore.state import StateStore
@@ -85,7 +86,8 @@ class FakeBackend:
         self._update_ids: dict[str, int] = {}
         self._resume: dict[str, int] = {}
         self.episode_for_uri: Callable[[str], Awaitable[Item | None]] | None = None
-        self._episodes: dict[str, int | None] = {}
+        self._episodes = Episodes()
+        self.speaker_reports: dict[str, Track] = {}  # source uri -> what the "speaker" shows
         self.direct = DirectSources()
         self.rejects: dict[str, str] = {}  # uri -> UPnP error code the "speaker" answers
 
@@ -257,9 +259,9 @@ class FakeBackend:
             return
         track = _track(uri)
         if is_stream(uri) or (mode == "play_now" and await self._is_episode_if_known(uri)):
-            kind = "radio" if is_stream(uri) else "podcast"
-            duration = None if is_stream(uri) else self._episodes[uri]
-            g.source = replace(track, kind=kind, duration_s=duration)
+            shown = self.speaker_reports.get(uri, replace(track, duration_s=None))
+            g.source = (replace(shown, kind="radio") if is_stream(uri)
+                        else self._episodes.apply(shown, uri))
             if g.queue_position is not None:
                 self._resume[group_id] = g.queue_position
             g.queue_position, g.position_s, g.playback = None, 0, "playing"
@@ -352,7 +354,7 @@ class FakeBackend:
     async def is_episode(self, uri: str) -> bool:
         episode = await self.episode_for_uri(uri) if self.episode_for_uri else None
         if episode:
-            self._episodes[uri] = episode.duration_s
+            self._episodes.remember(uri, episode)
         return episode is not None
 
     # --- library ---
