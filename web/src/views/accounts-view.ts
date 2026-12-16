@@ -8,8 +8,10 @@ import { PASTE_URI, RELAY_ENABLED, RELAY_URI } from "../spotify-setup";
 type Api = Pick<ApiClient, "providers" | "connect" | "completeConnect" | "disconnect" | "removeService">;
 type Wait = "sonos" | "paste" | "relay" | null;
 
-const SONOS_LINE = "Search, and playlists, albums and liked songs that play whole. No playlist editing, no opening Spotify playlists to their tracks, no saving, no recent plays.";
-const OWN_LINE = "Full Spotify: open and edit your playlists, liked songs, save from the player and recently played, on top of everything the Sonos link gives. Setup takes a few minutes, once.";
+const SONOS_LINE = "Log in once for search, playing, Discover Weekly and your mixes, and artist pages.";
+const SONOS_EXTRA = "Log in once more, through Sonos, for Discover Weekly and your mixes, artist pages and song radio.";
+const OWN_LINE = "Optional, on top: open and edit your playlists, save songs and see recently played. Needs your own Spotify app; setup takes a few minutes, once.";
+const POLL_MS = 3000, POLL_TRIES = 300; // the server keeps a started link for 15 minutes
 const DASHBOARD = "https://developer.spotify.com/dashboard";
 const GUIDE = "https://github.com/ErlendLarsen/RoomEncore/blob/main/docs/guides/spotify-developer-app.md";
 
@@ -64,6 +66,36 @@ export class AccountsView extends LitElement {
   /** The added service whose sign-in tab is open. */
   @state() private linking: string | null = null;
   private lastId = "";
+  private poll: ReturnType<typeof setInterval> | null = null;
+  private tries = 0;
+  private asking = false;
+
+  disconnectedCallback() { super.disconnectedCallback(); this.stopPoll(); }
+
+  /** A Sonos login finishes by itself: ask while the sheet is open and waiting for it. */
+  protected updated() {
+    if (!this.open || this.wait !== "sonos") return this.stopPoll();
+    if (this.poll === null) { this.tries = 0; this.poll = setInterval(() => void this.ask(), POLL_MS); }
+  }
+
+  private stopPoll() {
+    if (this.poll !== null) clearInterval(this.poll);
+    this.poll = null;
+  }
+
+  private async ask() {
+    if (++this.tries > POLL_TRIES) {
+      this.wait = null;
+      this.error = { id: "spotify", text: "Not linked. Try again." };
+      return;
+    }
+    if (this.asking) return;
+    this.asking = true;
+    try {
+      await this.api!.completeConnect("spotify", {});
+      if (this.wait === "sonos") { this.stopPoll(); await this.finished(); }
+    } catch { /* not logged in yet */ } finally { this.asking = false; }
+  }
 
   willUpdate(changed: Map<string, unknown>) {
     if (changed.has("open") && this.open) { this.error = null; void this.refresh(); }
@@ -134,7 +166,7 @@ export class AccountsView extends LitElement {
 
   private devApp() {
     return html`<div class="form"><button class="act" aria-expanded=${this.devOpen}
-        @click=${() => { this.devOpen = !this.devOpen; }}>Use your own developer app</button></div>
+        @click=${() => { this.devOpen = !this.devOpen; }}>Add playlist editing and saving</button></div>
       <p class="muted hint">${OWN_LINE} <a href=${GUIDE} target="_blank" rel="noopener noreferrer">Step-by-step guide</a></p>
       ${this.devOpen ? html`<ol><li>Create an app at <a href=${DASHBOARD} target="_blank" rel="noopener noreferrer"><code>developer.spotify.com/dashboard</code></a>.</li>
           <li>Add ${RELAY_ENABLED ? "these redirect addresses" : "this redirect address"} in its settings:
@@ -212,7 +244,10 @@ export class AccountsView extends LitElement {
     }
     if (p.id !== "spotify") return nothing;
     const devApp = p.own_app !== true ? this.devApp() : nothing;
-    if (p.status === "connected" && this.wait === null) return devApp;
+    if (p.status === "connected" && this.wait === null) {
+      // The own app reports "connected" by itself; only the Sonos link brings recommendations.
+      return p.own_app === true && !p.capabilities?.includes("recommendations") ? this.sonosLink(SONOS_EXTRA, "Add Discover Weekly") : devApp;
+    }
     if (this.wait === "relay") {
       return html`<p class="muted hint">Approve in the other tab; it comes back here when done.</p>
         <div class="form"><button class="act primary" ?disabled=${this.busy} @click=${() => void this.finished()}>I've approved it</button>
@@ -220,7 +255,8 @@ export class AccountsView extends LitElement {
         <button class="link" ?disabled=${this.busy} @click=${() => this.spotifyDev(true)}>Trouble signing in? Use paste instead</button>`;
     }
     if (this.wait === "sonos") {
-      return html`<button class="act primary" ?disabled=${this.busy} @click=${() => this.spotifyFinish({})}>Done – I've logged in</button>`;
+      return html`<p class="muted hint" role="status">Log in on the page that opened. This finishes by itself.</p>
+        <div class="form"><button class="act" @click=${() => { this.wait = null; }}>Cancel</button></div>`;
     }
     if (this.wait === "paste") {
       return html`<p class="muted hint">After you approve, the browser shows a page that won't load (its address starts with 127.0.0.1).
@@ -229,10 +265,13 @@ export class AccountsView extends LitElement {
         <input name="redirect-url" type="url" autocomplete="off" placeholder="Paste the address you landed on" aria-label="Redirect address">
         <button class="act primary" ?disabled=${this.busy} @click=${() => this.spotifyPaste()}>Finish</button></div>`;
     }
+    return html`${this.sonosLink(SONOS_LINE, `${label} Spotify`)}${devApp}`;
+  }
+
+  private sonosLink(line: string, action: string) {
     return html`<div class="form"><button class="act primary" ?disabled=${this.busy}
-        @click=${() => this.spotifyStart({})}>Link via Sonos</button></div>
-      <p class="muted hint">${SONOS_LINE}</p>
-      ${devApp}`;
+        @click=${() => this.spotifyStart({})}>${action}</button></div>
+      <p class="muted hint">${line}</p>`;
   }
 
   private row(p: MusicProvider) {

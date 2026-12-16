@@ -10,7 +10,7 @@ import type { AccountsView } from "../src/views/accounts-view";
 
 const openDev = async () => {
   const el = document.querySelector("re-accounts") as AccountsView;
-  [...el.shadowRoot!.querySelectorAll("button")].find((b) => b.textContent === "Use your own developer app")!.click();
+  [...el.shadowRoot!.querySelectorAll("button")].find((b) => b.textContent === "Add playlist editing and saving")!.click();
   await el.updateComplete;
 };
 const tick = () => new Promise((r) => setTimeout(r, 0));
@@ -66,10 +66,10 @@ describe("<re-accounts>", () => {
     const { el, button } = await mount([prov("spotify", "Spotify", "not_connected")]);
     await openDev();
     const text = el.shadowRoot!.textContent!;
-    expect(button("Link via Sonos")).toBeTruthy();
-    expect(text).toContain("Use your own developer app");
-    expect(text).toContain("Search, and playlists, albums and liked songs that play whole. No playlist editing, no opening Spotify playlists to their tracks, no saving, no recent plays.");
-    expect(text).toContain("Full Spotify: open and edit your playlists, liked songs, save from the player and recently played, on top of everything the Sonos link gives.");
+    expect(button("Connect Spotify")).toBeTruthy();
+    expect(button("Add playlist editing and saving")).toBeTruthy();
+    expect(text).toContain("Log in once for search, playing, Discover Weekly and your mixes, and artist pages.");
+    expect(text).toContain("Optional, on top: open and edit your playlists, save songs and see recently played.");
     const links = [...el.shadowRoot!.querySelectorAll<HTMLAnchorElement>("a")];
     expect(links.map((a) => a.href)).toEqual([
       "https://github.com/ErlendLarsen/RoomEncore/blob/main/docs/guides/spotify-developer-app.md",
@@ -89,6 +89,21 @@ describe("<re-accounts>", () => {
     const { q, button } = await mount([{ ...prov("spotify", "Spotify", "connected"), own_app: true }]);
     expect(q("input[name=client-id]")).toBeNull();
     expect(button("Disconnect")).toBeTruthy();
+  });
+
+  it("still offers the Sonos link after the own app, until Spotify has it", async () => {
+    const own = { ...prov("spotify", "Spotify", "connected"), own_app: true };
+    const { el, api, button, settle } = await mount([{ ...own, capabilities: ["search"] }]);
+    expect(el.shadowRoot!.textContent).toContain("Discover Weekly");
+    api.connect.mockResolvedValueOnce({ step: "open_url", url: "https://link.example/x" } as never);
+    vi.spyOn(window, "open").mockReturnValue({ opener: {}, location: { href: "" }, close: vi.fn() } as never);
+    button("Add Discover Weekly")!.click();
+    await settle();
+    expect(api.connect).toHaveBeenCalledWith("spotify", {});
+    expect(el.shadowRoot!.textContent).toContain("finishes by itself");
+    document.body.innerHTML = "";
+    const linked = await mount([{ ...own, capabilities: ["search", "recommendations"] }]);
+    expect(linked.button("Add Discover Weekly")).toBeFalsy();
   });
 
   it("sends paste mode and origin while the relay is off, and shows only the paste address", async () => {
@@ -211,20 +226,40 @@ describe("<re-accounts>", () => {
     expect(q(".banner")).toBeNull();
   });
 
-  it("links Spotify via Sonos: opens the login, then Done completes it", async () => {
+  it("links Spotify via Sonos: opens the login, then finishes by itself once logged in", async () => {
     const tab = { opener: {}, location: { href: "" }, close: vi.fn() };
     vi.spyOn(window, "open").mockReturnValue(tab as never);
-    const { api, button, settle, el } = await mount([prov("spotify", "Spotify", "not_connected")]);
+    const { api, button, el } = await mount([prov("spotify", "Spotify", "not_connected")]);
     api.connect.mockResolvedValueOnce({ step: "open_url", url: "https://link.example/x" } as never);
+    api.completeConnect.mockRejectedValueOnce(new Error("not yet"));
     const changed = vi.fn(); el.addEventListener("changed", changed);
-    button("Link via Sonos")!.click();
-    await settle();
-    expect(api.connect).toHaveBeenCalledWith("spotify", {});
+    vi.useFakeTimers();
+    button("Connect Spotify")!.click();
+    await vi.advanceTimersByTimeAsync(0);
     expect(tab.location.href).toBe("https://link.example/x");
-    button("Done – I've logged in")!.click();
-    await settle();
+    expect(button("Done – I've logged in")).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(changed).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(3000);
     expect(api.completeConnect).toHaveBeenCalledWith("spotify", {});
     expect(changed).toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(30000);
+    expect(api.completeConnect).toHaveBeenCalledTimes(2);
+    vi.useRealTimers();
+  });
+
+  it("stops waiting for the Sonos login on Cancel", async () => {
+    vi.spyOn(window, "open").mockReturnValue({ opener: {}, location: { href: "" }, close: vi.fn() } as never);
+    const { api, button } = await mount([prov("spotify", "Spotify", "not_connected")]);
+    api.connect.mockResolvedValueOnce({ step: "open_url", url: "https://link.example/x" } as never);
+    vi.useFakeTimers();
+    button("Connect Spotify")!.click();
+    await vi.advanceTimersByTimeAsync(0);
+    button("Cancel")!.click();
+    await vi.advanceTimersByTimeAsync(30000);
+    expect(api.completeConnect).not.toHaveBeenCalled();
+    expect(button("Connect Spotify")).toBeTruthy();
+    vi.useRealTimers();
   });
 
   it("links Spotify with an own developer app: client id, then the pasted redirect URL", async () => {

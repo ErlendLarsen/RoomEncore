@@ -6,18 +6,22 @@ Open **Library**, then **Music services** (or **Discover**, then **Music service
 
 ## Spotify
 
-Two ways to link Spotify, and you can link both: your own developer app adds the full feature set on top of the Sonos link.
+Start with **Connect Spotify**: one login through Sonos. The developer app is an optional extra on top, for what the Sonos login can't do. Spotify keeps Discover Weekly and its mixes away from developer apps, so the two can't be merged.
 
-- **Link via Sonos** (simple, reduced). Search, and playlists, albums and liked songs that play whole. No playlist editing, no opening Spotify playlists to their tracks, no saving, no recent plays.
-- **Use your own developer app** (full). Open playlists and edit them, liked songs, save from the player, recently played, plus everything the Sonos link gives. RoomEncore then uses it for everything Spotify.
+| Login | Gives you |
+|---|---|
+| **Connect Spotify** (through Sonos) | Search; playlists, albums and liked songs that play whole; Discover Weekly and your mixes; artist pages and song radio |
+| **Add playlist editing and saving** (your own developer app) | Open and edit your playlists, save songs, recently played |
 
-### Sonos link
+### Sonos login
 
-1. In the Music accounts sheet, tap **Link via Sonos** under Spotify.
+1. In the Music accounts sheet, tap **Connect Spotify**.
 2. Log in on the Sonos page that opens.
-3. Back in RoomEncore, tap **Done - I've logged in**.
+3. Go back to RoomEncore. The sheet finishes the link by itself within a few seconds; keep it open. **Cancel** stops waiting.
 
-If it says "Not linked yet", finish logging in and tap again. The token is stored in `<data dir>/music-tokens.json` (file mode 600) and is never logged.
+If you connected your developer app first, Spotify shows **Add Discover Weekly** until the Sonos link is in place. A reinstalled app (or moving from a local add-on to the store one) has its own data, so log in again there.
+
+If it says "Not linked. Try again." (after 15 minutes), start over. The token is stored in `<data dir>/music-tokens.json` (file mode 600) and is never logged.
 
 ### Own developer app
 
@@ -25,7 +29,7 @@ A step-by-step version with the Spotify dashboard is in [Spotify with your own d
 
 1. Create an app at `developer.spotify.com/dashboard`.
 2. In its settings add the redirect address the sheet shows, and copy the app's **Client ID**. Relay sign-in needs `https://erlendlarsen.github.io/RoomEncore/spotify-callback/`; paste sign-in needs `http://127.0.0.1:8585/callback`.
-3. In the sheet tap **Use your own developer app** (its description sits under the button), paste the Client ID and tap **Continue**.
+3. In the sheet tap **Add playlist editing and saving** (its description sits under the button), paste the Client ID and tap **Continue**.
 
 **Relay sign-in** (one tap). Sign in and approve in the tab that opens. It passes through a small static page, then returns to RoomEncore, which finishes the link. It is not offered when RoomEncore is served behind a path prefix (for example Home Assistant ingress); that uses paste.
 
