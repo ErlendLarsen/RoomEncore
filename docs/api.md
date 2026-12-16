@@ -129,7 +129,7 @@ curl $BASE/health
 | `version` | string | Server version. |
 | `https_url` | string or null | The HTTPS address: the public address if it is `https`, else the first non-wildcard DNS name in the certificate, with the port of the request's `Host` header (none if the header has none). |
 
-`https_url` is `null` when no certificate is in use, or when the public address is not `https` and the certificate is unreadable or has no non-wildcard DNS name.
+`https_url` is `null` when no certificate is in use (none is configured, or it could not be loaded at startup), or when the public address is not `https` and the certificate is unreadable or has no non-wildcard DNS name.
 
 Errors: none. (`HEAD /api/v1/health` also works and returns the headers only.)
 

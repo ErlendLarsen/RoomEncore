@@ -12,6 +12,8 @@ import socket
 
 import uvicorn
 
+from roomencore.certificate import Tls
+
 log = logging.getLogger("uvicorn.error")
 
 TLS_HANDSHAKE = b"\x16"  # first byte of a TLS ClientHello; no HTTP method starts with it
@@ -20,9 +22,13 @@ TLS_HANDSHAKE = b"\x16"  # first byte of a TLS ClientHello; no HTTP method start
 class DualServer(uvicorn.Server):
     """Serves TLS or plain HTTP per connection; the config must have a certificate."""
 
-    def __init__(self, config: uvicorn.Config, first_byte_timeout_s: float = 10.0) -> None:
+    def __init__(self, config: uvicorn.Config, first_byte_timeout_s: float = 10.0,
+                 tls: Tls | None = None, reload_interval_s: float = 60.0) -> None:
         super().__init__(config)
         self.first_byte_timeout_s = first_byte_timeout_s
+        self.tls = tls
+        self.reload_interval_s = reload_interval_s
+        self._reloading: asyncio.Task | None = None
         self._handlers: set[asyncio.Task] = set()
 
     async def startup(self, sockets: list[socket.socket] | None = None) -> None:
@@ -38,9 +44,19 @@ class DualServer(uvicorn.Server):
             return
         self._listener = listener
         self._accepting = asyncio.create_task(self._accept())
+        if self.tls is not None:
+            self._reloading = asyncio.create_task(self._reload())
         self.servers = []  # the listener is ours; uvicorn's shutdown has none to close
         self.started = True
         log.info("HTTP and HTTPS on %s port %d", self.config.host, self.config.port)
+
+    async def _reload(self) -> None:
+        while True:
+            await asyncio.sleep(self.reload_interval_s)
+            try:
+                self.tls.reload_if_changed(self.config.ssl)
+            except Exception:
+                log.exception("Certificate reload failed")
 
     async def _accept(self) -> None:
         loop = asyncio.get_running_loop()
@@ -82,9 +98,9 @@ class DualServer(uvicorn.Server):
             raise
 
     async def shutdown(self, sockets: list[socket.socket] | None = None) -> None:
-        self._accepting.cancel()
-        for task in self._handlers:
+        tasks = [t for t in (self._accepting, self._reloading, *self._handlers) if t]
+        for task in tasks:
             task.cancel()
-        await asyncio.gather(self._accepting, *self._handlers, return_exceptions=True)
+        await asyncio.gather(*tasks, return_exceptions=True)
         self._listener.close()
         await super().shutdown(sockets)

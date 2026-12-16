@@ -9,7 +9,7 @@ import sys
 import uvicorn
 
 from roomencore.app import create_app
-from roomencore.config import Settings, tls_files
+from roomencore.config import Settings
 from roomencore.logs import RedactToken
 from roomencore.model import MediaItem
 from roomencore.music.apple import AppleCatalog
@@ -87,14 +87,18 @@ def main() -> None:
     for target in (logging.getLogger("uvicorn.error"), logging.getLogger("uvicorn.access"),
                    *logging.getLogger().handlers):
         target.addFilter(redact)
-    tls = tls_files(settings)
-    if not tls:
-        logging.getLogger("roomencore").info("HTTPS off: certificate not found")
+    tls = app.state.tls
+    if not tls.serving:
+        reason = tls.problem
+        if reason in (None, "cert_missing", "key_missing"):
+            reason = "certificate not found"
+        logging.getLogger("roomencore").info("HTTPS off: %s", reason)
     options = {"host": settings.host, "port": settings.port, "log_level": settings.log_level}
-    if not tls:
+    if not tls.serving:
         uvicorn.run(app, **options)
         return
-    server = DualServer(uvicorn.Config(app, ssl_certfile=tls[0], ssl_keyfile=tls[1], **options))
+    server = DualServer(uvicorn.Config(app, ssl_certfile=settings.certfile,
+                                       ssl_keyfile=settings.keyfile, **options), tls=tls)
     with contextlib.suppress(KeyboardInterrupt):  # as uvicorn.run does
         server.run()
     if not server.started:

@@ -38,7 +38,8 @@ from roomencore.auth import Unauthorized, load_or_create_token, require_token
 from roomencore.automations.build import build_registry as automation_registry
 from roomencore.automations.engine import Engine
 from roomencore.automations.store import AutomationStore
-from roomencore.config import Settings, tls_files
+from roomencore.certificate import Tls
+from roomencore.config import Settings
 from roomencore.db import open_db
 from roomencore.errors import RoomEncoreError, error_code
 from roomencore.history.recorder import HistoryRecorder
@@ -98,6 +99,7 @@ def create_app(settings: Settings, backend: SonosBackend | None = None,
 
     app = FastAPI(title="RoomEncore", version=__version__, lifespan=lifespan)
     app.state.settings = settings
+    app.state.tls = tls = Tls(settings)
     app.state.token = load_or_create_token(settings)
     app.state.store = store
     app.state.backend = backend
@@ -144,8 +146,9 @@ def create_app(settings: Settings, backend: SonosBackend | None = None,
 
     @public.api_route("/health", methods=["GET", "HEAD"])
     async def health(request: Request) -> dict:
-        tls = tls_files(settings)
-        url = https_url(settings_store.public_url(), tls[0] if tls else None, request.url.port)
+        # What the server loaded, not the files now: a renewal may be half-written.
+        url = https_url(settings_store.public_url(),
+                        settings.certfile if tls.serving else None, request.url.port)
         return {"status": "ok", "version": __version__, "https_url": url}
 
     protected = APIRouter(prefix="/api/v1", dependencies=[Depends(require_token)])

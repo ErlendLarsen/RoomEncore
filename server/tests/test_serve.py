@@ -11,6 +11,8 @@ import uvicorn
 from fastapi import FastAPI, Request, WebSocket
 from websockets.asyncio.client import connect
 
+from roomencore.certificate import Tls
+from roomencore.config import Settings
 from roomencore.serve import DualServer
 from tests.certs import make_cert
 
@@ -149,3 +151,31 @@ def test_run_uses_the_production_event_loop(cert):
         thread.join(5)
     assert not thread.is_alive()
     assert events == ["start", "stop"]
+
+
+async def _served_cert(port: int) -> bytes:
+    _, writer = await asyncio.open_connection("127.0.0.1", port, ssl=_client_tls())
+    try:
+        return writer.get_extra_info("ssl_object").getpeercert(binary_form=True)
+    finally:
+        writer.close()
+
+
+async def test_renewed_certificate_is_served_without_a_restart(tmp_path):
+    (tmp_path / "new").mkdir()
+    live, new = make_cert(tmp_path), make_cert(tmp_path / "new")
+    old_der = ssl.PEM_cert_to_DER_cert(live[0].read_text())
+    new_der = ssl.PEM_cert_to_DER_cert(new[0].read_text())
+    tls = Tls(Settings(certfile=live[0], keyfile=live[1]))
+    async with running(live, tls=tls, reload_interval_s=0.02) as (port, *_):
+        assert await _served_cert(port) == old_der
+        live[0].write_bytes(new[0].read_bytes())  # key not written yet
+        async with asyncio.timeout(5):
+            while tls.problem != "key_mismatch":
+                await asyncio.sleep(0.01)
+        assert tls.serving and await _served_cert(port) == old_der
+        live[1].write_bytes(new[1].read_bytes())
+        async with asyncio.timeout(5):
+            while await _served_cert(port) != new_der:
+                await asyncio.sleep(0.02)
+        assert tls.problem is None

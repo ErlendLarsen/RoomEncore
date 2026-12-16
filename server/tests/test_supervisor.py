@@ -2,6 +2,7 @@ import logging
 
 from roomencore.config import Settings
 from roomencore.supervisor import announce
+from tests.certs import make_cert
 
 TOKEN = "secret-api-token"
 
@@ -33,9 +34,7 @@ async def test_posts_discovery():
 
 
 async def test_ssl_true_when_tls_configured(tmp_path):
-    cert, key = tmp_path / "cert.pem", tmp_path / "key.pem"
-    cert.write_text("c")
-    key.write_text("k")
+    cert, key = make_cert(tmp_path)
     post = Recorder()
     await announce(Settings(supervisor_token="sup", certfile=cert, keyfile=key), TOKEN, post)
     assert post.calls[0][2]["config"]["ssl"] is True

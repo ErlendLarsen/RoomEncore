@@ -8,6 +8,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
+from roomencore.certificate import pair_problem
+
 ADDON_OPTIONS = Path("/data/options.json")  # written by the HA Supervisor
 ADDON_SSL = Path("/ssl")
 
@@ -62,6 +64,6 @@ def _services(raw: str | None) -> tuple[str, ...]:
 
 
 def tls_files(settings: Settings) -> tuple[Path, Path] | None:
-    """Cert and key when both exist; None means serve plain HTTP."""
+    """Cert and key when both load; None means serve plain HTTP."""
     c, k = settings.certfile, settings.keyfile
-    return (c, k) if c and k and c.is_file() and k.is_file() else None
+    return (c, k) if c and k and pair_problem(c, k) is None else None
