@@ -24,4 +24,7 @@ key belongs to another certificate or the key is password-protected, it does the
 `HTTPS off:` with `cert_unreadable`, `key_mismatch` or `key_encrypted`. A renewed certificate is picked up
 within about a minute, without a restart.
 
+The [HTTPS guide](https://github.com/ErlendLarsen/RoomEncore/blob/main/docs/guides/https.md) covers the name, the
+Let's Encrypt app, renewal and troubleshooting.
+
 **Warning:** Plain `http` is not encrypted: the token and pairing codes travel in clear text. Use the `https` address outside your home network, and don't expose port 8584 to the internet.

@@ -12,9 +12,6 @@ Small things found while using the app. Not scheduled; pick up in a polish pass.
 - Home reads the last 90 days of plays on every load. Fine at today's size (max 20,000 rows); cache or pre-aggregate if Home gets slow.
 - Switching source without a pause (e.g. TV straight to Spotify) is recorded after 30 s on the new track, by design.
 
-## HTTPS setup (found on first public install, 2026-12-15)
-- Add a guided HTTPS setup: explain what it needs (a certificate and a hostname it names), check the files and show the working address.
-
 ## Not checked yet
 - Speaker switcher, queue and group sheets on a real iPhone after the 17pt body change (checked at 390×844 in a browser only).
 - Landscape safe-area insets.
