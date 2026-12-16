@@ -35,6 +35,17 @@ def https_art(art: str | None) -> str | None:
     return art or None
 
 
+def rank(items: list[Item], query: str) -> list[Item]:
+    """Exact title first, then titles starting with the query, then containing it (stable)."""
+    q = query.casefold()
+
+    def score(item: Item) -> int:
+        title = item.title.casefold()
+        return 0 if title == q else 1 if title.startswith(q) else 2 if q in title else 3
+
+    return sorted(items, key=score)
+
+
 def _kind(meta: Any) -> tuple[Kind, bool, bool]:
     """(kind, playable, browsable)."""
     item_type = meta.get("item_type")
@@ -57,6 +68,7 @@ def to_item(raw: Any, provider_id: str) -> Item | None:
     art = info.get("album_art_uri") or info.get("logo")
     art = https_art(art)
     kind, playable, browsable = _kind(meta)
+    subtitle = info.get("artist") or None
     return Item(ref=make_ref(provider_id, kind, id_), kind=kind, title=title,
-                subtitle=info.get("artist") or None, art_url=art,
+                subtitle=None if subtitle == title else subtitle, art_url=art,
                 playable=playable, browsable=browsable, provider=provider_id)

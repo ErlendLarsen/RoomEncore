@@ -57,7 +57,7 @@ class Svc:
         self._check(("search", category))
         if category in self.broken:
             raise MusicServiceException("boom")
-        return Result(self.found[category])
+        return Result(self.found[category][:count])
 
     def get_metadata(self, item="root", index=0, count=100):
         self._check(("meta", item, index, count))
@@ -113,7 +113,7 @@ def linked_provider(tmp_path):
 async def test_anonymous_browses_without_token(provider):
     page = await provider.library("browse")
     assert [i.title for i in page.items] == ["Channels"]
-    assert provider.fake.calls == [("meta", "root", 0, 50)]
+    assert provider.fake.calls == [("meta", "root", 0, 50), ("meta", "root", 1, 50)]
     assert (provider.id, provider.service_id, provider.library_kinds) == ("s277", 277, ["browse"])
     assert provider.status() == "connected"
 
@@ -198,10 +198,84 @@ async def test_cache_is_bounded(provider):
     assert len(provider._seen) == CACHE_MAX
 
 
-async def test_search_puts_folders_under_playlists(provider):
-    pages = await provider.search("x", ["station", "playlist"], 10)
-    assert [i.kind for i in pages["playlist"].items] == ["shelf"]
+async def test_search_puts_folders_under_shelf(provider):
+    provider.fake.pages["show:1"] = lambda i, n: Result([])
+    pages = await provider.search("x", ["station", "shelf", "playlist"], 10)
+    assert [i.kind for i in pages["shelf"].items] == ["shelf"]
+    assert pages["playlist"].items == []
     assert [i.title for i in pages["station"].items] == ["P3"]
+
+
+async def test_search_ranks_by_title_before_the_limit(provider):
+    titles = ["Other", "My News Hour", "news daily", "NEWS", "Old news", "Newsroom"]
+    provider.fake.categories = ["stations"]
+    provider.fake.found["stations"] = [raw(f"s{n}", t, "stream") for n, t in enumerate(titles)]
+    pages = await provider.search("News", ["station"], 5)
+    assert [i.title for i in pages["station"].items] == [
+        "NEWS", "news daily", "Newsroom", "My News Hour", "Old news"]
+
+
+def folders(provider, count):
+    provider.fake.categories = ["shows"]
+    provider.fake.found["shows"] = [raw(f"cat:{n}", f"Folder {n}", "container")
+                                    for n in range(count)]
+    for n in range(count):
+        provider.fake.pages[f"cat:{n}"] = lambda i, c, n=n: Result(
+            [raw(f"e{n}", f"Episode {n}", "track")])
+
+
+async def test_a_few_folders_are_replaced_by_their_contents(provider):
+    folders(provider, 3)
+    pages = await provider.search("x", ["shelf", "track"], 10)
+    assert pages["shelf"].items == []
+    assert [i.title for i in pages["track"].items] == ["Episode 0", "Episode 1", "Episode 2"]
+
+
+async def test_many_folders_or_mixed_results_are_kept(provider):
+    folders(provider, 4)
+    assert len((await provider.search("x", ["shelf"], 10))["shelf"].items) == 4
+    folders(provider, 1)
+    provider.fake.found["shows"].append(raw("live", "Live", "stream"))
+    assert len((await provider.search("x", ["shelf"], 10))["shelf"].items) == 1
+    assert not [c for c in provider.fake.calls if c[0] == "meta"]
+
+
+async def test_an_empty_or_failing_folder_is_kept(provider):
+    folders(provider, 2)
+    provider.fake.pages["cat:0"] = lambda i, c: Result([])
+    del provider.fake.pages["cat:1"]  # KeyError: a service error
+    pages = await provider.search("x", ["shelf", "track"], 10)
+    assert [i.title for i in pages["shelf"].items] == ["Folder 0", "Folder 1"]
+    assert pages["track"].items == []
+
+
+def calls_to(provider, container):
+    return [c[2] for c in provider.fake.calls if c[:2] == ("meta", container)]
+
+
+async def test_no_cursor_when_the_next_page_has_nothing_new(provider):
+    provider.fake.pages["c"] = numbered(3, 3)
+    assert (await provider.children("s277:shelf:c")).next is None
+    assert calls_to(provider, "c") == [0, 3]
+    provider.fake.pages["d"] = lambda i, n: Result([raw("a", "A", "track")])  # ignores index
+    assert (await provider.children("s277:shelf:d")).next is None
+
+
+async def test_no_cursor_when_the_peek_fails(provider):
+    def page(index, count):
+        if index:
+            raise MusicServiceException("boom")
+        return Result([raw("a", "A", "track")])
+    provider.fake.pages["c"] = page
+    result = await provider.children("s277:shelf:c")
+    assert [i.title for i in result.items] == ["A"] and result.next is None
+
+
+@pytest.mark.parametrize(("give", "total"), [(50, None), (3, 7)])
+async def test_full_pages_and_totals_need_no_peek(provider, give, total):
+    provider.fake.pages["c"] = numbered(70, give, total)
+    assert (await provider.children("s277:shelf:c")).next == str(give)
+    assert calls_to(provider, "c") == [0]
 
 
 async def test_search_returns_only_requested_sections_up_to_limit(provider):

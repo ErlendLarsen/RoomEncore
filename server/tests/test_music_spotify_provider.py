@@ -168,6 +168,11 @@ async def test_search_refs_equal_smapi_refs(api, accounts):
     assert query["type"] == "track,artist" and query["limit"] == "10"
 
 
+async def test_search_ignores_shelf(api, accounts):
+    assert await _prov(api, accounts).search("song", ["shelf"], 10) == {}
+    assert api.calls == []
+
+
 async def test_library_editable_when_owned_or_collaborative(api, accounts):
     items = (await _prov(api, accounts).library("playlists")).items
     assert [(i.ref, i.editable) for i in items] == [

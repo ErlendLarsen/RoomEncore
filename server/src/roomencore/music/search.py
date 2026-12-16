@@ -13,6 +13,7 @@ from .providers.base import Provider
 from .ref_registry import Registry
 
 log = logging.getLogger(__name__)
+SECTION_ORDER = ("station", "shelf", "track", "album", "artist", "playlist")
 
 
 class SearchCache:
@@ -62,7 +63,8 @@ async def _one(p: Provider, q: str, kinds: list[str], limit: int, timeout_s: flo
         log.warning("search failed for %s: %s", p.id, type(exc).__name__)
         return _group(p, "error")
     group = _group(p, "ok",
-                   {k: [i.to_json() for i in page.items] for k, page in pages.items()},
+                   {k: [i.to_json() for i in pages[k].items]
+                    for k in SECTION_ORDER if k in pages},
                    {k: page.next for k, page in pages.items() if page.next})
     if cache is not None:
         cache.put(key, group)

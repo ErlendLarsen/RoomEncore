@@ -29,7 +29,7 @@ Ed = Annotated[PlaylistEditor, Depends(get_editor)]
 Fac = Annotated[ProviderFactory, Depends(get_factory)]
 Ids = Annotated[list[str], Field(min_length=1, max_length=1000)]
 
-SEARCH_KINDS = ["track", "album", "artist", "playlist", "station"]
+SEARCH_KINDS = ["track", "album", "artist", "playlist", "station", "shelf"]
 
 
 def _csv(raw: str | None) -> list[str] | None:
