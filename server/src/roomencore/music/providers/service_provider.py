@@ -246,6 +246,7 @@ class ServiceProvider(ProviderBase):
                     art_url=https_art(nested.get("albumArtURI") or nested.get("logo")),
                     duration_s=seconds(nested.get("duration")),
                     description=meta.get("summary") or None, provider=self.id,
+                    show=nested.get("podcast") or None,
                     published=self._released(meta),
                     episode=kind == "track" and is_episode(meta.get("semanticType")))
         self._remember(item, meta.get("mimeType"))

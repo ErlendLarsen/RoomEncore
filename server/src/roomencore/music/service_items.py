@@ -94,5 +94,6 @@ def to_item(raw: Any, provider_id: str) -> Item | None:
                 subtitle=None if subtitle == title else subtitle, art_url=art,
                 playable=playable, browsable=browsable, provider=provider_id,
                 duration_s=seconds(info.get("duration")), description=summary or None,
+                show=info.get("podcast") or None,
                 published=iso_date(meta.get("release_date") or info.get("release_date")),
                 episode=kind == "track" and is_episode(meta.get("semantic_type")))

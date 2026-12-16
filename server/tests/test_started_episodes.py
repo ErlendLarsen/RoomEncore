@@ -1,11 +1,13 @@
 """An episode the server started is a podcast, whatever the speaker says about it."""
 import asyncio
+from types import SimpleNamespace
 
 from roomencore.model import Track
 from roomencore.music.ref_registry import Registry
+from roomencore.music.service_items import to_item
 from roomencore.state import StateStore
 
-from .test_music_service_provider import Svc, build
+from .test_music_service_provider import Svc, build, raw
 from .test_soco_backend import LibrarySpeaker, start
 
 URI = "x-sonosapi-rtrecent:p1%3at2?sid=277&flags=8224&sn=0"
@@ -16,7 +18,8 @@ def registry(tmp_path):
     svc = Svc()
     svc.media["p1:t2"] = {"title": "Episode 2", "mimeType": "audio/vnd.radiotime",
                           "semanticType": "episode", "releaseDate": "2026-01-02",
-                          "trackMetadata": {"artist": "The show", "duration": "1800"}}
+                          "trackMetadata": {"artist": "The host", "podcast": "The show",
+                                            "duration": "1800"}}
     out = Registry()
     out.add(build(tmp_path, svc=svc))
     return out
@@ -61,3 +64,10 @@ async def test_episode_already_playing_is_recognised_after_a_restart(tmp_path):
         assert group.queue_position is None
     finally:
         await backend.stop()
+
+
+def test_list_entry_keeps_the_show_name():
+    entry = raw("e1", "E", "track", semantic_type="episode",
+                track_metadata=SimpleNamespace(metadata={"artist": "Host", "podcast": "Show"}))
+    item = to_item(entry, "s277")
+    assert (item.show, item.subtitle) == ("Show", "Host") and "show" not in item.to_json()

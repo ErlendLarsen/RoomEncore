@@ -40,7 +40,7 @@ class Episodes:
             track, uri=uri, kind="podcast",
             title=item.title if junk else track.title,
             artist=track.artist or item.subtitle,
-            source=item.subtitle or track.source or track.album or track.artist,
+            source=item.show or item.subtitle or track.source or track.album or track.artist,
             art_url=track.art_url or item.art_url,
             duration_s=track.duration_s or item.duration_s,
             published=item.published or track.published)

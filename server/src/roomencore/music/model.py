@@ -41,10 +41,11 @@ class Item:
     description: str | None = None  # a podcast episode's summary
     published: str | None = None  # a podcast episode's release date, ISO
     episode: bool = False  # a podcast episode; not sent to clients
+    show: str | None = None  # the episode's show, for the player; not sent to clients
 
     def to_json(self) -> dict[str, Any]:
         data = asdict(self)
-        del data["episode"]
+        del data["episode"], data["show"]
         for key in ("entry_id", "track_ref", "album_ref", "description"):
             if data[key] is None:
                 del data[key]
