@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.24.0
+
+Update the integration too, then reload the browser.
+
+**Added:**
+
+- **Other music services**: services added in the Sonos app, such as NRK Radio or TuneIn, can be added to RoomEncore to browse, search and play.
+- **Radio on Home**: add stations from any service to your own list, and put them in your order under Edit Home.
+- A Home section per service for the shows, stations and episodes you choose.
+- **Radio** and **Shows** filters in Search.
+
+**Changed:**
+
+- Search results from added services show stations first, with close title matches on top.
+
 ## 0.23.1
 
 Update the integration too, then reload the browser.
