@@ -97,7 +97,7 @@ async def home(request: Request, registry: Reg) -> dict:
         logger.exception("local history shelves failed")
         local = []
     layout = stored_layout(st.settings_store.home_layout())
-    return _shelves(await build_home(registry, layout, local))
+    return _shelves(await build_home(registry, layout, local, pinned=st.settings_store.pins()))
 
 
 def _shelves(shelves: list[Shelf]) -> dict:

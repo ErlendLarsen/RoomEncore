@@ -5,8 +5,16 @@ import asyncio
 import logging
 from collections.abc import Awaitable, Callable
 
-from .home_layout import HOME_KINDS, LOCAL, Section, default_layout, library_kind
+from .home_layout import (
+    HOME_KINDS,
+    LOCAL,
+    RADIO_NAME,
+    Section,
+    default_layout,
+    library_kind,
+)
 from .model import Shelf
+from .pins import present
 from .providers.base import Provider
 from .ref_registry import Registry
 
@@ -28,15 +36,27 @@ async def _library(p: Provider, s: Section) -> list[Shelf]:
     return [Shelf(f"{p.name} {s.kind}", p.id, page.items[:SHELF_LIMIT], s.kind)]
 
 
+def _pinned(registry: Registry, s: Section,
+            pinned: dict[str, list[dict]]) -> list[Shelf]:
+    """A pinned list as a shelf; a removed service has none."""
+    p = registry.peek(s.provider)
+    if s.provider != LOCAL and p is None:
+        return []
+    name = RADIO_NAME if s.provider == LOCAL else p.name
+    return [Shelf(name, s.provider, present(pinned.get(s.pin_list, []), registry), "pins")]
+
+
 def _connected(registry: Registry, id_: str) -> Provider | None:
     p = registry.peek(id_)
     return p if p is not None and p.status() == "connected" else None
 
 
 async def build_home(registry: Registry, sections: list[Section] | None,
-                     local: list[Shelf], timeout_s: float = 5.0) -> list[Shelf]:
-    sections = default_layout(registry) if sections is None else sections
-    live = {s: p for s in sections if s.provider != LOCAL
+                     local: list[Shelf], timeout_s: float = 5.0,
+                     pinned: dict[str, list[dict]] | None = None) -> list[Shelf]:
+    pinned = pinned or {}
+    sections = default_layout(registry, pinned) if sections is None else sections
+    live = {s: p for s in sections if s.provider != LOCAL and s.kind != "pins"
             and (p := _connected(registry, s.provider)) is not None}
     homes = {p.id: p for s, p in live.items() if s.kind in HOME_KINDS}
     libs = [s for s in live if s.kind not in HOME_KINDS]
@@ -48,7 +68,9 @@ async def build_home(registry: Registry, sections: list[Section] | None,
     by_lib = dict(zip(libs, results[len(home_ids):], strict=True))
     out: list[Shelf] = []
     for s in sections:
-        if s.provider == LOCAL:
+        if s.kind == "pins":
+            out += _pinned(registry, s, pinned)
+        elif s.provider == LOCAL:
             out += [sh for sh in local if sh.section == s.kind]
         elif s in by_lib:
             out += by_lib[s]

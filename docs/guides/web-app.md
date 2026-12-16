@@ -58,6 +58,10 @@ Home shows a list of sections. Each section is one kind of shelf from one source
 | Suggestions | Play history, or any service with recommendations | Picks for you. Spotify (linked through Sonos) gives Made for you (Discover Weekly, Release Radar) and the Spotify mixes saved in your playlists |
 | Playlists | Any service with a playlist library (Sonos, Spotify, Apple Music) | Up to 20 of your playlists |
 | Favourites | Sonos | Up to 20 Sonos favourites |
+| Radio | Your Radio list | Up to 50 stations you pinned, from any service |
+| A service's name | Any service except Sonos | Up to 50 shows, stations or episodes you pinned from it |
+
+The last two are [pinned lists](../api.md#get-apiv1settingshomepins), shared by the household. They appear once they hold something, after Recently played; if you have changed the layout, they are added at the end.
 
 "Play history" is RoomEncore's own record of what was played in the house (Settings › Play history).
 

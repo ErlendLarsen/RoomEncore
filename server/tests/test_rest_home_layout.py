@@ -68,7 +68,7 @@ def test_delete_resets(app_client):
     ([{"kind": "recent", "provider": "sonos"}], 400),
     ([{"kind": "recent", "provider": "gone"}], 400),
     ([{"kind": "albums", "provider": "fake"}], 422),
-    ([{"kind": "recent", "provider": f"p{i}"} for i in range(21)], 422),
+    ([{"kind": "recent", "provider": f"p{i}"} for i in range(51)], 422),
 ])
 def test_put_rejects(app_client, sections, status):
     r = app_client.put(URL, json={"sections": sections})

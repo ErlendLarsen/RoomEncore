@@ -1060,7 +1060,7 @@ curl -H "Authorization: Bearer $TOKEN" $BASE/music/home
 }
 ```
 
-`shelves[].title` is the shelf's English label, `provider` the provider id (`roomencore` for the two local shelves, "Usually played now" and "Recently played", built from play history), `section` the layout kind it belongs to (`recent`, `suggestions`, `playlists` or `favourites`) and `items` a list of items. One section can give more than one shelf (Apple Music's suggestions are a station and recommendations); a `playlists` or `favourites` section gives one shelf titled with the provider's name, such as "Sonos favourites". A failing history lookup is left out, and a provider that fails or takes more than 5 seconds is skipped, as is an empty shelf, so the call returns `200` with what it has.
+`shelves[].title` is the shelf's English label, `provider` the provider id (`roomencore` for the two local shelves, "Usually played now" and "Recently played", built from play history), `section` the layout kind it belongs to (`recent`, `suggestions`, `playlists`, `favourites` or `pins`) and `items` a list of items. One section can give more than one shelf (Apple Music's suggestions are a station and recommendations); a `playlists` or `favourites` section gives one shelf titled with the provider's name, such as "Sonos favourites". A failing history lookup is left out, and a provider that fails or takes more than 5 seconds is skipped, as is an empty shelf, so the call returns `200` with what it has.
 
 In the two local shelves an album has `browsable: true` while its service is connected, and so does a playlist that can be listed (Sonos playlists, Apple Music, Spotify with the developer app; not Spotify through the Sonos link alone, nor a Sonos favourite). A played Sonos favourite stays `browsable: false` and carries `album_ref` when it is a Spotify album (see the item fields under [search](#get-apiv1search)), for example `{"ref": "sonos:album:fav:FV:2/1", "kind": "album", "browsable": false, "album_ref": "spotify:album:spotify:album:4LH4d3cOWNNsVw41Gqt2kv", "...": ""}`.
 
@@ -2382,8 +2382,9 @@ The Home layout: which sections Home shows, in what order and from which provide
 | `suggestions` | Suggestions | `roomencore` ("Usually played now") and providers with recommendations (Apple Music: your station and picks) |
 | `playlists` | The first 20 playlists in the provider's library | providers with a playlist library (Sonos, Apple Music, Spotify) |
 | `favourites` | The first 20 Sonos favourites | `sonos` |
+| `pins` | A [pinned list](#get-apiv1settingshomepins). From `roomencore`: the `radio` list, titled "Radio". From a provider: that provider's list, titled with its name | `roomencore` and every provider except `sonos` |
 
-`roomencore` is not a music provider: it stands for RoomEncore's own play history.
+`roomencore` is not a music provider: it stands for what RoomEncore keeps itself, the play history and the Radio list.
 
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
@@ -2415,14 +2416,14 @@ curl -H "Authorization: Bearer $TOKEN" $BASE/settings/home
 | Response field | Type | Meaning |
 | --- | --- | --- |
 | `sections` | list | The sections Home shows, top to bottom. A section not in the list is hidden. |
-| `sections[].kind` | string | `recent`, `suggestions`, `playlists` or `favourites`. |
+| `sections[].kind` | string | `recent`, `suggestions`, `playlists`, `favourites` or `pins`. |
 | `sections[].provider` | string | A provider id from [`/music/providers`](#get-apiv1musicproviders), or `roomencore`. |
-| `custom` | boolean | `false` while no layout is saved: `sections` is then the default, worked out from the providers there are now (play history suggestions and recent, then each provider's recent and suggestions). |
+| `custom` | boolean | `false` while no layout is saved: `sections` is then the default, worked out from the providers there are now (play history suggestions and recent, the `pins` sections of the non-empty pinned lists (Radio first), then each provider's recent and suggestions). |
 | `options` | list | Every section that can be shown, one per kind a provider offers, in registry order. |
-| `options[].provider_name` | string | The provider's display name (`Play history` for `roomencore`). |
+| `options[].provider_name` | string | The provider's display name (for `roomencore`: `Play history`, or `Radio` for `pins`). |
 | `options[].status` | string | The provider's [status](#get-apiv1musicproviders); a section from a provider that is not `connected` shows nothing until it is. |
 
-A saved section whose provider is later removed or disconnected stays in `sections` and shows nothing.
+A saved section whose provider is later removed or disconnected stays in `sections` and shows nothing. A `pins` section of a signed-out provider still shows.
 
 Errors: none besides `401`.
 
@@ -2432,8 +2433,8 @@ Save the Home layout. Sends `settings_changed`.
 
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
-| `sections` | list (body) | yes | 0 to 20 sections, top to bottom. An empty list hides every section. |
-| `sections[].kind` | string (body) | yes | `recent`, `suggestions`, `playlists` or `favourites`. |
+| `sections` | list (body) | yes | 0 to 50 sections, top to bottom. An empty list hides every section. |
+| `sections[].kind` | string (body) | yes | `recent`, `suggestions`, `playlists`, `favourites` or `pins`. |
 | `sections[].provider` | string (body) | yes | A provider that offers `kind` (see `options`), 1 to 64 characters. |
 
 ```bash
@@ -2449,7 +2450,7 @@ Errors:
 | Status | Code | When |
 | --- | --- | --- |
 | `400` | `invalid_request` | A section is listed twice (`section recent/apple is listed twice`), or its provider is unknown or does not offer that kind (`sonos does not offer a recent section`). |
-| `422` | (none) | An unknown `kind`, a missing field, or more than 20 sections. |
+| `422` | (none) | An unknown `kind`, a missing field, or more than 50 sections. |
 
 Nothing is saved when the request fails.
 
@@ -2466,6 +2467,74 @@ curl -X DELETE -H "Authorization: Bearer $TOKEN" $BASE/settings/home
 ```
 
 Response: `200` with the same shape as [`GET /settings/home`](#get-apiv1settingshome), `custom` `false`. Errors: none besides `401`.
+
+### GET /api/v1/settings/home/pins
+
+The pinned lists, shared by the household. `radio` holds stations from any service and is the Home section "Radio". Every other list is keyed by a provider id and holds what was put there from that service (shows, stations, episodes). Each entry is a copy of the item, so Home shows it without asking the service.
+
+No request fields.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" $BASE/settings/home/pins
+```
+
+```json
+{"lists": {"radio": [
+  {"ref": "s333:station:s123", "kind": "station", "title": "Example FM", "subtitle": null,
+   "art_url": "https://art.example.com/fm.png", "playable": true, "browsable": false,
+   "provider": "s333"}
+]}}
+```
+
+| Response field | Type | Meaning |
+| --- | --- | --- |
+| `lists` | object | List key to items, in order. `radio` is always there; other lists only while they hold something. |
+| `lists.*[].ref` | string | The item's ref, as [play](#post-apiv1groupsgroup_idqueueitems) takes it. |
+| `lists.*[].kind` | string | The item's kind, such as `station` or `shelf`. |
+| `lists.*[].title`, `subtitle`, `art_url` | string (the last two or null) | As they were when pinned. |
+| `lists.*[].playable`, `browsable` | boolean | Whether it can be played, and whether it can be opened. |
+| `lists.*[].provider` | string | The provider id it came from. |
+
+The lists of a removed service, and its stations in `radio`, are kept and returned here but left out of Home. A signed-out service's entries still show on Home.
+
+Errors: `401`.
+
+### PUT /api/v1/settings/home/pins/{list_id}
+
+Replace one list: this is how items are added, removed and reordered. Sends `settings_changed`. When a list goes from empty to non-empty and a saved [Home layout](#put-apiv1settingshome) lacks its `pins` section, the section is added at the end.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `list_id` | string (path) | yes | `radio`, or the id of a provider other than `sonos`. |
+| `items` | list (body) | yes | 0 to 50 items, in order. An empty list clears it. |
+| `items[].ref` | string (body) | yes | 1 to 500 characters, not repeated. |
+| `items[].kind` | string (body) | yes | `track`, `album`, `artist`, `playlist`, `station` or `shelf`. `radio` takes only `station`. |
+| `items[].title` | string (body) | yes | Up to 500 characters. |
+| `items[].subtitle` | string or null (body) | no | Up to 500 characters. |
+| `items[].art_url` | string or null (body) | no | Up to 2000 characters. |
+| `items[].playable` | boolean (body) | no | Default `true`. |
+| `items[].browsable` | boolean (body) | no | Default `false`. |
+| `items[].provider` | string (body) | yes | The provider the ref names (the part before the first `:`). |
+
+An item as another endpoint lists it can be sent as it is; other fields are ignored.
+
+```bash
+curl -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"items": [{"ref": "s333:station:s123", "kind": "station", "title": "Example FM", "provider": "s333"}]}' \
+  $BASE/settings/home/pins/radio
+```
+
+Response: `200` with the same shape as [`GET /settings/home/pins`](#get-apiv1settingshomepins).
+
+Errors:
+
+| Status | Code | When |
+| --- | --- | --- |
+| `400` | `invalid_request` | A malformed ref, a ref listed twice, a `provider` that is not the ref's, something other than a station in `radio`, or another provider's item in a provider list. |
+| `404` | `not_found` | `list_id` is neither `radio` nor a provider with a list. |
+| `422` | (none) | More than 50 items, a missing field or a value that is too long. |
+
+Nothing is saved when the request fails.
 
 ### GET /api/v1/settings/timezones
 
