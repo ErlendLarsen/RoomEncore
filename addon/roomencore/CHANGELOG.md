@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.23.1
+
+Update the integration too, then reload the browser.
+
+**Fixed:**
+
+- The HTTPS page no longer says Problem when only the server cannot look up your name, which happens when a router hides names that point to private addresses. It is now a note.
+
 ## 0.23.0
 
 Update the integration too, then reload the browser.
