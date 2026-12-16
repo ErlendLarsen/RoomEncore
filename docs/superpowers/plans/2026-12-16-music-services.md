@@ -62,6 +62,13 @@ Nothing after this is built until the findings are written. The script takes `--
 - `target(info: ServiceInfo, kind: str, item_id: str, title: str, mime: str | None, account: ServiceAccount | None) -> PlayTarget`
 - `ref_for_uri(info: ServiceInfo, uri: str) -> str | None`
 
+**Spike results (override anything below that differs; see `docs/spikes/2026-12-16-music-service-playback.md`):**
+- `track` with mime `application/vnd.apple.mpegurl`: `x-sonosapi-hls-static:{q}?sid={sid}&flags=8232&sn={sn}`, no extension, DIDL as for a track. Other tracks as in task 1.
+- `sn` is `0` without an account.
+- `ref_for_uri` matches `sid` and these schemes: `x-sonosapi-stream`, `x-sonosapi-hls` → `station`; `x-sonosapi-hls-static`, `x-sonosapi-rtrecent`, `x-sonos-http` (strip `.mp3`/`.mp4`) → `track`; `x-rincon-cpcontainer` with `1004206c`/`1006206c` → `album`/`playlist`. The speaker rewrites `flags` and `sn`, so ignore them.
+- `ServiceInfo` lives in `service_items.py`.
+- Add tests: an HLS episode target and its round trip; `x-sonosapi-rtrecent:x?sid=277&flags=24616&sn=8` → track ref.
+
 Mapping: `stream` → `station` (playable); `track` → `track` (playable); `album`/`playlist` with `can_play` → same kind, playable and browsable; every other type → `shelf`, not playable, browsable. No `id` or title → `None`. Art: `album_art_uri`, else `logo`, with `http://` rewritten to `https://` (the art proxy only serves speaker URLs). Subtitle: `artist`, else `None`.
 
 - [ ] **Step 1: Failing tests**
