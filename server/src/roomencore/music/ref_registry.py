@@ -1,8 +1,8 @@
 """Connected providers, looked up by id or by ref."""
 from __future__ import annotations
 
-from ..errors import NotSupported, ProviderNotConnected
-from .model import Capability, parse_ref
+from ..errors import NotSupported, ProviderNotConnected, RoomEncoreError
+from .model import Capability, Item, parse_ref
 from .providers.base import Provider
 
 ORDER = ("apple", "spotify", "sonos")
@@ -58,6 +58,16 @@ class Registry:
             if ref is not None:
                 return ref
         return None
+
+    async def episode_for_uri(self, uri: str) -> Item | None:
+        """The podcast episode a speaker uri points at, when a service knows it is one."""
+        try:
+            ref = self.ref_for_uri(uri)
+            if ref is None or parse_ref(ref)[1] != "track":
+                return None
+            return await self.for_ref(ref).episode(ref)
+        except RoomEncoreError:
+            return None
 
     async def art_for_uri(self, uri: str) -> str | None:
         """The picture of the item a speaker uri points at, when a service knows it."""

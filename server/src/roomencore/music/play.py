@@ -40,6 +40,8 @@ async def play_ref(backend: SonosBackend, store: StateStore, registry: Registry,
     parse_ref(ref)
     if start is not None and context is None:
         raise InvalidRequest("start needs a context")
+    if context is not None and await registry.for_ref(ref).episode(ref):
+        context = start = None  # an episode plays on its own, not as part of its show
     in_context = context is not None and mode in ("play_now", "replace")
     if in_context:
         parse_ref(context)

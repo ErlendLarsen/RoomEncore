@@ -63,7 +63,6 @@ class SpeakerPlayer(MediaPlayerEntity):
     _attr_has_entity_name = True
     _attr_name = None  # the device (the speaker) names the entity
     _attr_should_poll = False
-    _attr_supported_features = FEATURES
     _attr_media_content_type = MediaType.MUSIC
 
     def __init__(self, data: RoomEncoreData, speaker_id: str,
@@ -94,6 +93,14 @@ class SpeakerPlayer(MediaPlayerEntity):
     @property
     def _station(self) -> str | None:
         return self._track.get("source") if self._track.get("kind") == "radio" else None
+
+    @property
+    def supported_features(self) -> MediaPlayerEntityFeature:
+        # A station or episode outside the queue has nothing to skip to.
+        if self._track.get("kind") and self._group.get("queue_position") is None:
+            return FEATURES & ~(MediaPlayerEntityFeature.NEXT_TRACK
+                                | MediaPlayerEntityFeature.PREVIOUS_TRACK)
+        return FEATURES
 
     @property
     def available(self) -> bool:

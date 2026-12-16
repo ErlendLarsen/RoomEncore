@@ -2074,6 +2074,39 @@
         "summary": "Move"
       }
     },
+    "/api/v1/groups/{group_id}/queue/resume": {
+      "post": {
+        "description": "Back to the queue, at the track it was on before a station or episode took over.",
+        "operationId": "resume_api_v1_groups__group_id__queue_resume_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "group_id",
+            "required": true,
+            "schema": {
+              "title": "Group Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Resume"
+      }
+    },
     "/api/v1/groups/{group_id}/queue/{position}": {
       "delete": {
         "operationId": "remove_api_v1_groups__group_id__queue__position__delete",

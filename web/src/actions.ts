@@ -126,6 +126,9 @@ export class Actions {
   removeFromQueue(g: string, position: number) {
     return this.queueEdit(g, (c) => (position < c ? c - 1 : c), () => this.api.removeFromQueue(g, position));
   }
+  resumeQueue(g: string) {
+    void this.store.act((s) => s, () => this.api.resumeQueue(g), `qplay:${g}`);
+  }
   clearQueue(g: string) {
     return this.queueEdit(g, () => 0, () => this.api.clearQueue(g));
   }

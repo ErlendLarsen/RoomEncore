@@ -210,7 +210,8 @@ Group:
 | `track` | object or null | The current track, see below. |
 | `position_s` | integer or null | Playback position in seconds, as of `position_at`. |
 | `position_at` | number or null | Epoch seconds when `position_s` was read. Add the time since then while `playing`. |
-| `queue_position` | integer or null | 0-based position of the current track in the queue. |
+| `queue_position` | integer or null | 0-based position of the current track in the queue. `null` while a station or episode plays outside the queue. |
+| `resume_position` | integer or null | While a station or episode plays outside the queue, the position the queue was on; see [resume](#post-apiv1groupsgroup_idqueueresume). Else `null`. |
 | `queue_version` | integer | Counts up whenever the queue changes. |
 | `shuffle` | boolean | |
 | `repeat` | string | `off`, `all` or `one`. |
@@ -231,6 +232,7 @@ Track (also used in the queue):
 | `service` | string or null | The music service, when known. |
 | `kind` | string or null | `radio` (a live stream), `podcast` (an episode) or `null` (music). Players show no neighbouring covers for the first two. |
 | `source` | string or null | The station name for `radio`, the show name for `podcast`, else `null`. For `radio`, `title` and `artist` are the song the stream sends (`title` is `""` when it sends none) and `art_url` is the station logo. |
+| `published` | string or null | A podcast episode's release date, ISO 8601, when the speaker reports it. |
 | `ref` | string | Added when a connected provider recognises the `uri`. |
 | `raw_ref` | string | Added when no provider does: `sonos:raw:` plus the URL-safe base64 of the `uri`. Accepted wherever a playlist item is added. |
 
@@ -632,7 +634,7 @@ Play or queue an item by its ref (see [Music](#music)). The ref is checked strai
 | `group_id` | string (path) | yes | Group id. |
 | `ref` | string (body) | yes | `provider:kind:id`, 1 to 500 characters. |
 | `mode` | string (body) | no | `play_now` (default), `next`, `end` or `replace`. Same meanings as above. A station always plays now. |
-| `context` | string or null (body) | no | A ref for the album or playlist `ref` belongs to, up to 500 characters. With `play_now` or `replace`, the whole container is queued and playback jumps to the item. With `next` or `end` it is ignored. |
+| `context` | string or null (body) | no | A ref for the album or playlist `ref` belongs to, up to 500 characters. With `play_now` or `replace`, the whole container is queued and playback jumps to the item. With `next` or `end` it is ignored, and for a podcast episode (which plays on its own) it is always ignored. |
 | `start` | integer or null (body) | no | 0-based index of the track to start from inside the context. Needs `context`. |
 
 ```bash
@@ -652,6 +654,8 @@ Errors:
 - `409 provider_not_connected`, `409 provider_auth_expired`, `409 needs_link`: the ref's provider is not usable.
 - `422`: `ref` empty or too long, `start` negative, unknown `mode`.
 - Later, on the WebSocket: `error` messages for failures at the speaker.
+
+A podcast episode from an added service played with `play_now` becomes the group's source instead of a queue entry: the queue is left alone, [resume](#post-apiv1groupsgroup_idqueueresume) goes back to it. The same holds for the plain queue route, scenes and automations. `next`, `end` and `replace` use the queue as for music.
 
 ### POST /api/v1/groups/{group_id}/radio
 
@@ -750,6 +754,22 @@ Response: `204`, no body.
 
 Errors: `400 invalid_request` (either position out of range), `404 not_found`, `422` (negative or missing position), `502 speaker_error`.
 
+### POST /api/v1/groups/{group_id}/queue/resume
+
+Go back to the queue while a station or podcast episode plays outside it: plays the track the queue was on (the group's `resume_position`), or the last track if the queue has become shorter. Starts at the first track when nothing is remembered.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `group_id` | string (path) | yes | Group id. |
+
+```bash
+curl -X POST -H "Authorization: Bearer $TOKEN" $BASE/groups/RINCON_DEMO_A/queue/resume
+```
+
+Response: `204`, no body.
+
+Errors: `400 invalid_request` (the queue is empty), `404 not_found`, `502 speaker_error`.
+
 ### POST /api/v1/groups/{group_id}/queue/{position}/play
 
 Jump to an item in the queue and play it.
@@ -831,6 +851,7 @@ Item:
 | `art_url` | string or null | |
 | `duration_s` | integer or null | Tracks only. |
 | `description` | string | A podcast episode's summary, from added services that send one. Left out otherwise. |
+| `published` | string or null | A podcast episode's release date, ISO 8601 (`2026-01-02` or `2026-01-02T03:04:05Z`), from added services. Where a list does not send it, the server looks it up per episode for up to 2 seconds; `null` if unknown. |
 | `playable` | boolean | Can be sent to the queue. |
 | `browsable` | boolean | Has children, see `GET /music/items/{ref}/children`. Albums are browsable, Spotify albums through the Sonos link included; playlists through the Sonos link are not. |
 | `editable` | boolean | A playlist RoomEncore can edit. |

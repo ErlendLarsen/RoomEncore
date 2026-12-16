@@ -3,7 +3,7 @@ import { customElement, property } from "lit/decorators.js";
 import type { MediaItem, MusicItem } from "@roomencore/client";
 import { artSrc } from "../art";
 import { icon } from "../icons";
-import { clock } from "../progress";
+import { clock, shortDate } from "../progress";
 import { parts, shared } from "../shared";
 import { classifySwipe } from "../swipe";
 
@@ -103,7 +103,7 @@ export class MediaRow extends LitElement {
 
   render() {
     const it = this.item;
-    const line = [it.subtitle, "duration_s" in it && it.duration_s ? clock(it.duration_s) : null].filter(Boolean).join(" · ");
+    const line = [it.subtitle, "published" in it && it.published ? shortDate(it.published) : null, "duration_s" in it && it.duration_s ? clock(it.duration_s) : null].filter(Boolean).join(" · ");
     return html`<div class="under"><span></span></div>
       <div class="row" @pointerdown=${this.onDown} @pointermove=${this.onMove} @pointerup=${this.onUp} @pointercancel=${this.onUp}>
         <button class="main" aria-label="${opens(it) ? "Open" : "Play"} ${it.title}" @click=${this.tap}>

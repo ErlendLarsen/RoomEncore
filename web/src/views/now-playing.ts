@@ -5,13 +5,13 @@ import type { Actions } from "../actions";
 import { artSrc } from "../art";
 import { icon } from "../icons";
 import { playerMenuItems, type PlayerMenuId } from "../player-menu";
-import { clock, progressAt } from "../progress";
+import { clock, progressAt, shortDate } from "../progress";
 import type { QueueModel } from "../queue-model";
 import { parts, shared } from "../shared";
 import { songRef, type ViewLinks } from "../song-ref";
 import { Ticker } from "../ticker";
 import { classifySwipe } from "../swipe";
-import { cover, formatBadges, isTv, pct, playButton, shownTrack } from "./bits";
+import { cover, formatBadges, isTv, outsideQueue, pct, playButton, shownTrack } from "./bits";
 import "./eq-sheet";
 import "./player-menu";
 import "./sleep-sheet";
@@ -53,6 +53,7 @@ export class NowPlaying extends LitElement {
     .ctl .mode { width: 44px; height: 44px; border-radius: 50%; --icon: 20px; color: var(--fg-2); }
     .ctl .mode[aria-pressed=true] { color: var(--fg); }
     .ctl .play { --icon: 28px; }
+    .ctl [data-none] { visibility: hidden; }
     /* The deck takes the height the controls leave, and the art is the largest square that fits it, so the controls
        never need a scroll. Below 140px of art the panel scrolls instead. */
     .deck { flex: 1 1 0; min-height: 180px; container-type: size; display: grid; place-items: center;
@@ -193,7 +194,7 @@ export class NowPlaying extends LitElement {
             ${this.alone ? nothing : html`<div data-slot="next" aria-hidden="true">${cover(this.pending ? undefined : this.neighbour(1), "big")}</div>`}
           </div></div>
           <h2>${t?.title ?? "Nothing playing"}</h2>
-          <div class="sub muted">${[t?.artist, t?.album].filter(Boolean).join(" · ")}</div>
+          <div class="sub muted">${[t?.artist, t?.album, t?.published && shortDate(t.published)].filter(Boolean).join(" · ")}</div>
           ${formatBadges(g)}
           <input type="range" min="0" max=${dur} step="1" .value=${String(Math.floor(pos))} style=${pct(pos, dur)}
             aria-label="Seek" ?disabled=${!dur}
@@ -203,9 +204,9 @@ export class NowPlaying extends LitElement {
           <div class="ctl">
             <button class="mode" aria-label="Shuffle" aria-pressed=${g.shuffle ? "true" : "false"}
               @click=${() => this.actions?.toggleShuffle(g.id)}>${icon("shuffle")}</button>
-            <button aria-label="Previous" @click=${() => this.actions?.previous(g.id)}>${icon("prev")}</button>
+            <button aria-label="Previous" ?data-none=${outsideQueue(g)} @click=${() => this.actions?.previous(g.id)}>${icon("prev")}</button>
             ${playButton(g, () => this.actions?.togglePlay(g.id), 64)}
-            <button aria-label="Next" @click=${() => this.actions?.next(g.id)}>${icon("next")}</button>
+            <button aria-label="Next" ?data-none=${outsideQueue(g)} @click=${() => this.actions?.next(g.id)}>${icon("next")}</button>
             <button class="mode" aria-label="Repeat: ${g.repeat}" aria-pressed=${g.repeat !== "off" ? "true" : "false"}
               @click=${() => this.actions?.cycleRepeat(g.id)}>${icon(g.repeat === "one" ? "repeatOne" : "repeat")}</button>
           </div>

@@ -9,7 +9,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, Query, Response
 from pydantic import BaseModel, Field
 
 from roomencore.api.deps import get_backend, get_registry, get_store
-from roomencore.errors import RoomEncoreError, error_code
+from roomencore.errors import InvalidRequest, RoomEncoreError, error_code
 from roomencore.model import to_jsonable
 from roomencore.music.play import Run, play_ref, safe_uri
 from roomencore.music.radio import radio_ref
@@ -108,6 +108,18 @@ async def remove(group_id: str, position: int, backend: Backend) -> Response:
 @router.post("/move", status_code=204)
 async def move(group_id: str, body: Move, backend: Backend) -> Response:
     await backend.queue_move(group_id, body.from_position, body.to_position)
+    return Response(status_code=204)
+
+
+@router.post("/resume", status_code=204)
+async def resume(group_id: str, backend: Backend, store: Store) -> Response:
+    """Back to the queue, at the track it was on before a station or episode took over."""
+    _, total = await backend.get_queue(group_id, 0, 1)
+    if not total:
+        raise InvalidRequest("the queue is empty")
+    group = store.snapshot().groups.get(group_id)
+    position = (group.resume_position if group else None) or 0
+    await backend.queue_play(group_id, min(position, total - 1))
     return Response(status_code=204)
 
 

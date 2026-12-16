@@ -26,7 +26,7 @@ async def play_source(ctx, cfg: dict) -> None:
         raise InvalidRequest("none of the speakers are available")
     item = _item(cfg["source"])
     gid = await ctx.backend.regroup(speakers[0], speakers[1:])
-    if item.queueable:
+    if item.queueable and not await ctx.backend.is_episode(item.uri):
         await ctx.backend.queue_clear(gid)
     await ctx.backend.enqueue(gid, item.uri, item.metadata, "play_now")
     ctx.store.source_started(gid, item.id, item.uri, item.title, item.art_url)

@@ -9,7 +9,7 @@ from urllib.parse import unquote
 from xml.etree import ElementTree
 
 from roomencore.model import Track
-from roomencore.music.service_items import https_art
+from roomencore.music.service_items import https_art, iso_date
 from roomencore.music.streams import is_stream
 from roomencore.sonos.mapping import art_url
 
@@ -50,7 +50,8 @@ def describe(track: Track | None, info: dict, coord: Any) -> tuple[Track | None,
     cls, root = _didl(info.get("metadata"))
     if cls.startswith("object.item.audioItem.podcast"):
         show = root.findtext(f".//{_SONOS}podcast")
-        return replace(track, kind="podcast", source=show or None), None
+        published = iso_date(root.findtext(f".//{_SONOS}releaseDate"))
+        return replace(track, kind="podcast", source=show or None, published=published), None
     if info.get("duration") not in ("", "0:00:00", None):
         return track, None
     try:

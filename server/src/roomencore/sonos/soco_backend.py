@@ -24,6 +24,7 @@ from soco.plugins.sharelink import ShareLinkPlugin
 from roomencore.config import Settings
 from roomencore.errors import InvalidRequest, NotFound, SpeakerError
 from roomencore.model import Group, MediaItem, QueueItem, Repeat, Speaker, Track, group_name
+from roomencore.music.model import Item
 from roomencore.music.streams import is_stream
 from roomencore.sonos import library
 from roomencore.sonos.backend import EnqueueMode
@@ -38,6 +39,7 @@ from roomencore.sonos.mapping import (
     reorder_insert_before,
 )
 from roomencore.sonos.now_playing import describe
+from roomencore.sonos.queue_memory import remember
 from roomencore.sonos.queues import (
     active_queue_id,
     add_to_active_queue,
@@ -98,6 +100,10 @@ class SocoBackend:
         # The art of a station whose speaker has none, looked up through the music services.
         self.art_for_uri: Callable[[str], Awaitable[str | None]] | None = None
         self._station_art: dict[str, tuple[str | None, float]] = {}  # uri -> art, when tried
+        # The podcast episode behind a speaker uri, looked up through the music services.
+        self.episode_for_uri: Callable[[str], Awaitable[Item | None]] | None = None
+        self._episodes: dict[str, int | None] = {}  # uri started as a source -> duration
+        self._resume: dict[str, int] = {}  # group -> last queue position
         self._wanted_art: set[str] = set()
         self._tasks: list[asyncio.Task] = []
         self._side_tasks: set[asyncio.Task] = set()  # short-lived; removed when done
@@ -324,6 +330,12 @@ class SocoBackend:
                         group = replace(group, track=replace(group.track, art_url=art))
                     elif time.monotonic() - tried >= ART_RETRY_S:
                         self._wanted_art.add(wanted)
+                track = group.track
+                if track and track.uri in self._episodes:  # as a source it is never radio
+                    group = replace(group, track=replace(
+                        track, kind="podcast",
+                        duration_s=track.duration_s or self._episodes[track.uri]))
+                group = remember(self._resume, group, self._outside_queue(coord, group.track))
                 groups[gid] = group
                 if gid in self._group_sound:
                     crossfade, sleep_s, read_at = self._group_sound[gid]
@@ -336,6 +348,16 @@ class SocoBackend:
                 log.debug("Group read failed for %s: %s", gid, exc)
                 speakers[gid] = replace(speakers[gid], available=False)
         return speakers, groups, sizes
+
+    @staticmethod
+    def _outside_queue(coord: SoCoSpeaker, track: Track | None) -> bool:
+        """A station, or an episode that is the source itself rather than a queue entry."""
+        if track is None or track.kind is None:
+            return False
+        if track.kind == "radio":
+            return True
+        uri = coord.avTransport.GetMediaInfo([("InstanceID", 0)]).get("CurrentURI") or ""
+        return not uri.startswith("x-rincon-queue:")
 
     def _read_ht(self, uid: str, spk: SoCoSpeaker) -> None:
         """Sub/surround levels; a failure keeps what we had and never marks EQ unsupported."""
@@ -596,18 +618,25 @@ class SocoBackend:
     async def enqueue(self, group_id: str, uri: str, metadata: str | None,
                       mode: EnqueueMode) -> None:
         coord = self._coordinator(group_id)
-        if is_stream(uri):
-            await self._play_station(group_id, coord, uri, metadata, mode)
+        if is_stream(uri) or (mode == "play_now" and await self.is_episode(uri)):
+            await self._play_source(group_id, coord, uri, metadata, mode)
             return
-        current = self._store.snapshot().groups[group_id].queue_position if self._store else None
+        group = self._store.snapshot().groups[group_id] if self._store else None
+        current = group.queue_position if group else None
+        resume = group.resume_position if group and current is None else None
         # SoCo/UPnP positions are 1-based; 0 means "append at the end".
         position = 0 if mode in ("end", "replace") else (current + 2 if current is not None
                                                          else 1)
 
         def apply() -> None:
+            nonlocal position
             # Writes go to the queue that is playing, even another app's private one.
             if mode == "replace":
                 clear_active_queue(coord)
+                self._resume.pop(group_id, None)
+            elif resume is not None and mode != "end":  # after the remembered track
+                total = queue_total(coord, active_queue_id(coord))
+                position = min(resume + 2, total + 1)
             first = _add_to_queue(coord, uri, metadata, position)
             if mode in ("play_now", "replace"):
                 play_from_active_queue(coord, first - 1)
@@ -617,10 +646,17 @@ class SocoBackend:
             self._store.queue_changed(group_id)
         await self._refresh()
 
-    async def _play_station(self, group_id: str, coord: SoCoSpeaker, uri: str,
-                            metadata: str | None, mode: EnqueueMode) -> None:
-        """A stream replaces the transport source; the queue (even a private one) is
-        left alone. Streams cannot be queued."""
+    async def is_episode(self, uri: str) -> bool:
+        """A podcast episode, which plays as the source and leaves the queue alone."""
+        episode = await self.episode_for_uri(uri) if self.episode_for_uri else None
+        if episode:
+            self._episodes[uri] = episode.duration_s
+        return episode is not None
+
+    async def _play_source(self, group_id: str, coord: SoCoSpeaker, uri: str,
+                           metadata: str | None, mode: EnqueueMode) -> None:
+        """A stream or episode replaces the transport source; the queue (even a private one)
+        is left alone. Streams cannot be queued."""
         if mode != "play_now":
             raise InvalidRequest("a radio station can only be played now, not queued")
         await self._run(group_id, coord.play_uri, uri, metadata or "")
@@ -658,6 +694,7 @@ class SocoBackend:
                                       lambda c: reorder_active_queue(c, from_position, before))
 
     async def queue_clear(self, group_id: str) -> None:
+        self._resume.pop(group_id, None)
         await self._checked_queue_cmd(group_id, [], clear_active_queue)
 
     async def queue_play(self, group_id: str, position: int) -> None:

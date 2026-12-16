@@ -39,9 +39,12 @@ class Item:
     track_ref: str | None = None  # the Spotify song behind a Sonos favourite or entry
     album_ref: str | None = None  # the Spotify album behind a Sonos favourite
     description: str | None = None  # a podcast episode's summary
+    published: str | None = None  # a podcast episode's release date, ISO
+    episode: bool = False  # a podcast episode; not sent to clients
 
     def to_json(self) -> dict[str, Any]:
         data = asdict(self)
+        del data["episode"]
         for key in ("entry_id", "track_ref", "album_ref", "description"):
             if data[key] is None:
                 del data[key]

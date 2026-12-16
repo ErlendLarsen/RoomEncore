@@ -17,6 +17,9 @@ export const shownTrack = (g: Group | null | undefined, t: Track | null | undefi
   return t?.kind === "podcast" ? { ...t, artist: t.source ?? t.artist, album: null } : t;
 };
 
+/** A station or episode that is the source itself: the queue waits, and there is nothing to skip to. */
+export const outsideQueue = (g: Group | null | undefined) => !!g?.track?.kind && g.queue_position == null;
+
 export const cover = (track: Track | null | undefined, cls = "", glyph: "music" | "tv" = "music") => html`<div class="art ${cls}">
   ${icon(glyph)}${track?.art_url ? keyed(track.art_url, html`<img src=${artSrc(track.art_url)} alt="" decoding="async" data-fade
     @load=${(e: Event) => (e.target as HTMLElement).setAttribute("data-ready", "")} @error=${(e: Event) => (e.target as HTMLElement).remove()} />`) : ""}

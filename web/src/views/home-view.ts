@@ -8,7 +8,8 @@ import { progressAt } from "../progress";
 import { type QueueModel, startTimes } from "../queue-model";
 import { parts, shared } from "../shared";
 import { Ticker } from "../ticker";
-import { cover, pct, playButton, shownTrack } from "./bits";
+import { cover, outsideQueue, pct, playButton, shownTrack } from "./bits";
+import { yourQueue } from "./your-queue";
 import "./https-link";
 import "./row-group";
 import "./scenes-shelf";
@@ -115,6 +116,7 @@ export class HomeView extends LitElement {
   /** The next two tracks with when they start; tap for the whole queue. */
   private upNext(g: Group | null, pos: number) {
     const q = this.queue, cur = g?.queue_position;
+    if (g && q?.groupId === g.id && outsideQueue(g)) return yourQueue(g, q, this.actions, () => this.emit("queue"));
     if (!g || !q || cur == null || q.groupId !== g.id) return nothing;
     q.ensure(cur, cur + 3);
     const items = [cur, cur + 1, cur + 2].map((p) => q.item(p)).filter((i) => i !== undefined);

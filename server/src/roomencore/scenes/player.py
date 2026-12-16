@@ -38,8 +38,8 @@ async def play_scene(backend: SonosBackend, store: StateStore, scene: Scene) -> 
     source = scene.source
     if source is None:
         await backend.set_play_mode(group_id, scene.shuffle, scene.repeat)
-    elif not source.queueable:
-        # radio: shuffle/repeat mean nothing
+    elif not source.queueable or await backend.is_episode(source.uri):
+        # radio or an episode (both leave the queue alone): shuffle/repeat mean nothing
         await backend.enqueue(group_id, source.uri, source.metadata, "play_now")
         store.source_started(group_id, source.id, source.uri, source.title, source.art_url)
     else:

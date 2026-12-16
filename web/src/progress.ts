@@ -14,6 +14,12 @@ export function clock(s: number): string {
   return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
 }
 
+/** An ISO date as the locale writes it; a date alone is that day here, not UTC midnight. */
+export function shortDate(iso: string): string {
+  const d = new Date(iso.length === 10 ? `${iso}T00:00` : iso);
+  return Number.isNaN(d.getTime()) ? "" : new Intl.DateTimeFormat(undefined, { dateStyle: "short" }).format(d);
+}
+
 /** Whole minutes left on the sleep timer at `nowS` epoch seconds (rounded up), or null when it is off or has run out. */
 export function sleepLeftMin(g: Group, nowS: number): number | null {
   if (g.sleep_timer_s === null || g.sleep_timer_at === null) return null;

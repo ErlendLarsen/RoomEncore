@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
 
 from .model import Item, Kind, make_ref
@@ -51,6 +52,20 @@ def seconds(value: Any) -> int | None:
     return int(text) or None if text.isdigit() else None
 
 
+def iso_date(value: Any) -> str | None:
+    """A date or date-time string as ISO 8601, or None."""
+    try:
+        text = str(value or "").strip()
+        datetime.fromisoformat(text)
+    except ValueError:
+        return None
+    return text
+
+
+def is_episode(semantic_type: Any) -> bool:
+    return str(semantic_type or "").startswith("episode")
+
+
 def _kind(meta: Any) -> tuple[Kind, bool, bool]:
     """(kind, playable, browsable)."""
     item_type = meta.get("item_type")
@@ -78,4 +93,6 @@ def to_item(raw: Any, provider_id: str) -> Item | None:
     return Item(ref=make_ref(provider_id, kind, id_), kind=kind, title=title,
                 subtitle=None if subtitle == title else subtitle, art_url=art,
                 playable=playable, browsable=browsable, provider=provider_id,
-                duration_s=seconds(info.get("duration")), description=summary or None)
+                duration_s=seconds(info.get("duration")), description=summary or None,
+                published=iso_date(meta.get("release_date") or info.get("release_date")),
+                episode=kind == "track" and is_episode(meta.get("semantic_type")))

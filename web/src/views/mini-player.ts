@@ -4,7 +4,7 @@ import type { Group } from "@roomencore/client";
 import type { Actions } from "../actions";
 import { icon } from "../icons";
 import { parts, shared } from "../shared";
-import { cover, isTv, playButton, shownTrack } from "./bits";
+import { cover, isTv, outsideQueue, playButton, shownTrack } from "./bits";
 import "./volume";
 
 /** Floating player above the tabs. Tap to open now playing. */
@@ -55,9 +55,9 @@ export class MiniPlayer extends LitElement {
           ${cover(t, "", isTv(g) ? "tv" : "music")}
           <span class="t"><b>${t.title}</b><span class="muted">${t.artist ?? g.name}</span></span>
         </button>
-        <button class="ctl" data-prev aria-label="Previous" @click=${() => this.actions?.previous(g.id)}>${icon("prev")}</button>
+        ${outsideQueue(g) ? nothing : html`<button class="ctl" data-prev aria-label="Previous" @click=${() => this.actions?.previous(g.id)}>${icon("prev")}</button>`}
         ${playButton(g, () => this.actions?.togglePlay(g.id), 40)}
-        <button class="ctl" aria-label="Next" @click=${() => this.actions?.next(g.id)}>${icon("next")}</button>
+        ${outsideQueue(g) ? nothing : html`<button class="ctl" aria-label="Next" @click=${() => this.actions?.next(g.id)}>${icon("next")}</button>`}
         <button class="ctl" data-queue aria-label="Queue" @click=${q}>${icon("queue")}</button>
       </div>
       <div class="row row2">

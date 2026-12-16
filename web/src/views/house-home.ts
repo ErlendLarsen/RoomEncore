@@ -3,12 +3,13 @@ import { customElement, property } from "lit/decorators.js";
 import type { Group, HouseholdState, Scene, Shelf } from "@roomencore/client";
 import type { Actions } from "../actions";
 import { icon } from "../icons";
-import { clock, progressAt } from "../progress";
+import { clock, progressAt, shortDate } from "../progress";
 import { type QueueModel, startTimes } from "../queue-model";
 import { parts, shared } from "../shared";
 import { swipeHandlers } from "../swipe";
 import { Ticker } from "../ticker";
-import { cover, formatBadges, isTv, playButton, shownTrack } from "./bits";
+import { cover, formatBadges, isTv, outsideQueue, playButton, shownTrack } from "./bits";
+import { yourQueue } from "./your-queue";
 import "./scenes-shelf";
 import "./shelf";
 import { sortedSpeakers, speakerPanel, speakerPanelStyles } from "./speaker-panel";
@@ -114,6 +115,7 @@ export class HouseHome extends LitElement {
 
   private upNext(g: Group | null, pos: number) {
     const q = this.queue, cur = g?.queue_position;
+    if (g && q?.groupId === g.id && outsideQueue(g)) return yourQueue(g, q, this.actions, () => this.emit("queue"));
     if (!g || !q || cur == null || q.groupId !== g.id) return nothing;
     q.ensure(cur, cur + 4);
     const items = [cur, cur + 1, cur + 2, cur + 3].map((p) => q.item(p)).filter((i) => i !== undefined);
@@ -146,7 +148,7 @@ export class HouseHome extends LitElement {
         <div class="coverwrap" data-cover @pointerdown=${this.coverSwipe.down} @pointermove=${this.coverSwipe.move}
           @pointerup=${this.coverSwipe.up} @pointercancel=${this.coverSwipe.cancel}>${cover(t, "", isTv(g) ? "tv" : "music")}</div>
         <button class="title" aria-label="Open now playing" @click=${() => this.emit("expand")}>${t?.title ?? "Nothing playing"}</button>
-        <div class="artist" ?data-one=${!!t}>${t ? [t.artist, t.album].filter(Boolean).join(" · ") : g ? `${g.name} is quiet. Pick something in Search or Library.` : ""}</div>
+        <div class="artist" ?data-one=${!!t}>${t ? [t.artist, t.album, t.published && shortDate(t.published)].filter(Boolean).join(" · ") : g ? `${g.name} is quiet. Pick something in Search or Library.` : ""}</div>
         ${formatBadges(g)}
         ${g?.track ? html`
           <div class="bar"><i style="width:${dur ? Math.min(100, (100 * pos) / dur) : 0}%"></i></div>
@@ -154,9 +156,9 @@ export class HouseHome extends LitElement {
           <div class="ctl">
             <button class="mode" aria-label="Shuffle" aria-pressed=${g.shuffle ? "true" : "false"}
               @click=${() => this.actions?.toggleShuffle(g.id)}>${icon("shuffle")}</button>
-            <button class="round" aria-label="Previous" @click=${() => this.actions?.previous(g.id)}>${icon("prev")}</button>
+            <button class="round" aria-label="Previous" style=${outsideQueue(g) ? "visibility:hidden" : ""} @click=${() => this.actions?.previous(g.id)}>${icon("prev")}</button>
             ${playButton(g, () => this.actions?.togglePlay(g.id), 72)}
-            <button class="round" aria-label="Next" @click=${() => this.actions?.next(g.id)}>${icon("next")}</button>
+            <button class="round" aria-label="Next" style=${outsideQueue(g) ? "visibility:hidden" : ""} @click=${() => this.actions?.next(g.id)}>${icon("next")}</button>
             <button class="mode" aria-label="Repeat: ${g.repeat}" aria-pressed=${g.repeat !== "off" ? "true" : "false"}
               @click=${() => this.actions?.cycleRepeat(g.id)}>${icon(g.repeat === "one" ? "repeatOne" : "repeat")}</button>
           </div>` : nothing}

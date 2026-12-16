@@ -37,7 +37,7 @@ Attributes (Kitchen is in the Living Room's group; example from `test_media_play
 | `repeat` | `off` | `off`, `all` or `one` |
 | `audio_format` | `["Dolby Atmos"]` | the group's format badges (`Dolby Atmos`, `Dolby Digital`, `Multichannel PCM`, `Stereo PCM`, `Lossless`, `Hi-Res`); `[]` when the format is known but has no badge; `null` when unknown. The full object is `audio_format` in [`GET /state`](api.md#get-apiv1state). |
 
-Supported features: play, pause, stop (same as pause), next, previous, seek, volume set, volume step, mute, shuffle, repeat, grouping (`media_player.join` / `unjoin`), play media, enqueue.
+Supported features: play, pause, stop (same as pause), next, previous, seek, volume set, volume step, mute, shuffle, repeat, grouping (`media_player.join` / `unjoin`), play media, enqueue. While a station or podcast episode plays outside the queue, next and previous are left out.
 
 `media_player.play_media`: `media_content_id` is the item's `uri`; its DIDL goes in `extra: {metadata: ...}`. HA `enqueue` values map to the server's modes: `play` = `play_now`, `next` = `next`, `add` = `end`, `replace` = `replace`. Without metadata only plain URIs and stations are expected to work; use `roomencore.play` for the full path.
 
