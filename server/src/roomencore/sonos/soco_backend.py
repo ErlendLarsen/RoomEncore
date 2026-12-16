@@ -28,6 +28,7 @@ from roomencore.music.model import Item
 from roomencore.music.streams import is_stream
 from roomencore.sonos import library
 from roomencore.sonos.backend import EnqueueMode
+from roomencore.sonos.direct import DirectSources
 from roomencore.sonos.formats import read_audio_format
 from roomencore.sonos.home_theatre import HT, NO_HT, SOCO_NAMES, read_ht
 from roomencore.sonos.mapping import (
@@ -104,6 +105,7 @@ class SocoBackend:
         self.episode_for_uri: Callable[[str], Awaitable[Item | None]] | None = None
         self._episodes: dict[str, int | None] = {}  # uri started as a source -> duration
         self._resume: dict[str, int] = {}  # group -> last queue position
+        self.direct = DirectSources()  # for uris the speakers refuse
         self._wanted_art: set[str] = set()
         self._tasks: list[asyncio.Task] = []
         self._side_tasks: set[asyncio.Task] = set()  # short-lived; removed when done
@@ -330,12 +332,19 @@ class SocoBackend:
                         group = replace(group, track=replace(group.track, art_url=art))
                     elif time.monotonic() - tried >= ART_RETRY_S:
                         self._wanted_art.add(wanted)
+                masked = None
+                if self.direct and group.track:
+                    source = coord.avTransport.GetMediaInfo([("InstanceID", 0)])
+                    masked = self.direct.mask(group.track, source.get("CurrentURI") or "")
+                    if masked:
+                        group, wanted = replace(group, track=masked), None
                 track = group.track
                 if track and track.uri in self._episodes:  # as a source it is never radio
                     group = replace(group, track=replace(
                         track, kind="podcast",
                         duration_s=track.duration_s or self._episodes[track.uri]))
-                group = remember(self._resume, group, self._outside_queue(coord, group.track))
+                outside = bool(masked) or self._outside_queue(coord, group.track)
+                group = remember(self._resume, group, outside)
                 groups[gid] = group
                 if gid in self._group_sound:
                     crossfade, sleep_s, read_at = self._group_sound[gid]
@@ -618,8 +627,14 @@ class SocoBackend:
     async def enqueue(self, group_id: str, uri: str, metadata: str | None,
                       mode: EnqueueMode) -> None:
         coord = self._coordinator(group_id)
+        async def direct(address: str, didl: str) -> None:
+            await self._play_source(group_id, coord, address, didl, "play_now")
+
         if is_stream(uri) or (mode == "play_now" and await self.is_episode(uri)):
-            await self._play_source(group_id, coord, uri, metadata, mode)
+            try:
+                await self._play_source(group_id, coord, uri, metadata, mode)
+            except SpeakerError as exc:
+                await self.direct.instead_of(uri, exc, mode, direct)
             return
         group = self._store.snapshot().groups[group_id] if self._store else None
         current = group.queue_position if group else None
@@ -641,7 +656,11 @@ class SocoBackend:
             if mode in ("play_now", "replace"):
                 play_from_active_queue(coord, first - 1)
 
-        await self._run(group_id, apply)
+        try:
+            await self._run(group_id, apply)
+        except SpeakerError as exc:
+            await self.direct.instead_of(uri, exc, mode, direct)
+            return
         if self._store:
             self._store.queue_changed(group_id)
         await self._refresh()

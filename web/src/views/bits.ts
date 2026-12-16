@@ -18,7 +18,8 @@ export const shownTrack = (g: Group | null | undefined, t: Track | null | undefi
 };
 
 /** A station or episode that is the source itself: the queue waits, and there is nothing to skip to. */
-export const outsideQueue = (g: Group | null | undefined) => !!g?.track?.kind && g.queue_position == null;
+export const outsideQueue = (g: Group | null | undefined) =>
+  !!g?.track && g.queue_position == null && (!!g.track.kind || g.resume_position != null);
 
 export const cover = (track: Track | null | undefined, cls = "", glyph: "music" | "tv" = "music") => html`<div class="art ${cls}">
   ${icon(glyph)}${track?.art_url ? keyed(track.art_url, html`<img src=${artSrc(track.art_url)} alt="" decoding="async" data-fade

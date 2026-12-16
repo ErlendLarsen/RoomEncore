@@ -4,7 +4,7 @@ from __future__ import annotations
 from typing import Any, Protocol
 
 from ...errors import NotSupported
-from ..model import Capability, Item, Page, PlayTarget, ProviderStatus, Shelf
+from ..model import Capability, DirectPlay, Item, Page, PlayTarget, ProviderStatus, Shelf
 
 
 class Provider(Protocol):
@@ -27,6 +27,9 @@ class Provider(Protocol):
     async def radio(self, ref: str) -> list[Item]: ...
     async def episode(self, ref: str) -> Item | None:
         """The item if it is a podcast episode (they play outside the queue)."""
+        ...
+    async def direct_play(self, ref: str) -> DirectPlay | None:
+        """The item as a stream address, for speakers that refuse its Sonos uri."""
         ...
     async def sonos_target(self, ref: str) -> PlayTarget: ...
     async def sonos_targets(self, refs: list[str]) -> list[PlayTarget]: ...
@@ -91,6 +94,9 @@ class ProviderBase:
         raise _unsupported("artist")
 
     async def episode(self, ref) -> Item | None:
+        return None
+
+    async def direct_play(self, ref) -> DirectPlay | None:
         return None
 
     async def radio(self, ref) -> list[Item]:

@@ -123,6 +123,8 @@ def create_app(settings: Settings, backend: SonosBackend | None = None,
         backend.art_for_uri = app.state.registry.art_for_uri
     if hasattr(backend, "episode_for_uri"):
         backend.episode_for_uri = app.state.registry.episode_for_uri
+    if hasattr(backend, "direct"):  # speakers that refuse a service's Sonos uri
+        backend.direct.lookup = app.state.registry.direct_for_uri
     app.state.history = history
     recorder = (HistoryRecorder(store, history, settings_store, app.state.registry)
                 if backend is not None else None)

@@ -6,8 +6,10 @@ import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field, replace
 
+from soco.exceptions import SoCoUPnPException
+
 from roomencore.audio_format import AudioFormat, for_track
-from roomencore.errors import InvalidRequest, NotFound, PlaylistChanged
+from roomencore.errors import InvalidRequest, NotFound, PlaylistChanged, SpeakerError
 from roomencore.model import (
     Group,
     MediaItem,
@@ -21,6 +23,7 @@ from roomencore.model import (
 from roomencore.music.model import Item
 from roomencore.music.streams import is_stream
 from roomencore.sonos.backend import EnqueueMode
+from roomencore.sonos.direct import DirectSources
 from roomencore.sonos.queue_memory import remember
 from roomencore.sonos.sound import check_eq, check_ht, check_ht_present, check_sleep
 from roomencore.state import StateStore
@@ -77,6 +80,8 @@ class FakeBackend:
         self._resume: dict[str, int] = {}
         self.episode_for_uri: Callable[[str], Awaitable[Item | None]] | None = None
         self._episodes: dict[str, int | None] = {}
+        self.direct = DirectSources()
+        self.rejects: dict[str, str] = {}  # uri -> UPnP error code the "speaker" answers
 
     # --- test hooks ---
     def fail_next(self, exc: Exception) -> None:
@@ -235,6 +240,15 @@ class FakeBackend:
         g = self._cmd(group_id)
         if is_stream(uri) and mode != "play_now":
             raise InvalidRequest("a radio station can only be played now, not queued")
+        if uri in self.rejects:
+            async def play(address: str, _didl: str) -> None:
+                self._direct_source(group_id, address)
+
+            code = self.rejects[uri]
+            error = SpeakerError(f"UPnP Error {code} received")
+            error.__cause__ = SoCoUPnPException(str(error), code, "")
+            await self.direct.instead_of(uri, error, mode, play)
+            return
         track = _track(uri)
         if is_stream(uri) or (mode == "play_now" and await self.is_episode(uri)):
             kind = "radio" if is_stream(uri) else "podcast"
@@ -306,6 +320,14 @@ class FakeBackend:
         self._cmd(group_id).queue.extend(_track(uri) for uri, _ in items)
         self._publish()
         self._queue_changed(group_id)
+
+    def _direct_source(self, group_id: str, address: str) -> None:
+        g = self._group(group_id)
+        if g.queue_position is not None:
+            self._resume[group_id] = g.queue_position
+        g.source = self.direct.mask(replace(_track(address), duration_s=None), address)
+        g.queue_position, g.position_s, g.playback = None, 0, "playing"
+        self._publish()
 
     async def is_episode(self, uri: str) -> bool:
         episode = await self.episode_for_uri(uri) if self.episode_for_uri else None

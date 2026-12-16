@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from ..errors import NotSupported, ProviderNotConnected, RoomEncoreError
-from .model import Capability, Item, parse_ref
+from .model import Capability, DirectPlay, Item, parse_ref
 from .providers.base import Provider
 
 ORDER = ("apple", "spotify", "sonos")
@@ -66,6 +66,14 @@ class Registry:
             if ref is None or parse_ref(ref)[1] != "track":
                 return None
             return await self.for_ref(ref).episode(ref)
+        except RoomEncoreError:
+            return None
+
+    async def direct_for_uri(self, uri: str) -> DirectPlay | None:
+        """The stream address of the item a speaker uri points at, when its service has one."""
+        try:
+            ref = self.ref_for_uri(uri)
+            return await self.for_ref(ref).direct_play(ref) if ref else None
         except RoomEncoreError:
             return None
 

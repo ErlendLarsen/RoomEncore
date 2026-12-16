@@ -97,7 +97,8 @@ class SpeakerPlayer(MediaPlayerEntity):
     @property
     def supported_features(self) -> MediaPlayerEntityFeature:
         # A station or episode outside the queue has nothing to skip to.
-        if self._track.get("kind") and self._group.get("queue_position") is None:
+        outside = self._track.get("kind") or self._group.get("resume_position") is not None
+        if outside and self._group.get("queue_position") is None:
             return FEATURES & ~(MediaPlayerEntityFeature.NEXT_TRACK
                                 | MediaPlayerEntityFeature.PREVIOUS_TRACK)
         return FEATURES

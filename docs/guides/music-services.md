@@ -1,6 +1,6 @@
 # Sonos music services
 
-Add radio, podcast and streaming services from the Sonos catalogue, then browse, search and play them in RoomEncore. Speakers play straight from the service; RoomEncore never streams audio. Playing a podcast episode leaves your queue as it is (see [the player](web-app.md#player)).
+Add radio, podcast and streaming services from the Sonos catalogue, then browse, search and play them in RoomEncore. Speakers play straight from the service; RoomEncore never streams audio. Playing a podcast episode leaves your queue as it is (see [the player](web-app.md#player)). Some services' items are refused by the speakers when sent the usual way; **Play now** then plays the stream address the service gives, and they can't be added to the queue.
 
 In the web app, use **Music accounts** › **Add a service** ([how](web-app.md#added-services)). The same steps over the API are below (`$BASE` and `$TOKEN` as in the [API reference](../api.md#basics)). In Home Assistant, adding, removing and signing in need an admin.
 

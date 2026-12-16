@@ -72,6 +72,14 @@ class PlayTarget:
     how: Literal["enqueue", "set_uri"] = "enqueue"
 
 
+@dataclass(frozen=True)
+class DirectPlay:
+    """An item as the service's own stream address: short-lived and personal (never log it)."""
+    uri: str
+    metadata: str
+    item: Item
+
+
 def make_ref(provider: str, kind: Kind, id_: str) -> str:
     return f"{provider}:{kind}:{id_}"
 

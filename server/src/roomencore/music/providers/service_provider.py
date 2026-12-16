@@ -18,7 +18,7 @@ from ...errors import (
     RoomEncoreError,
     ServiceError,
 )
-from ..model import Capability, Item, Page, PlayTarget, ProviderStatus, parse_ref
+from ..model import Capability, DirectPlay, Item, Page, PlayTarget, ProviderStatus, parse_ref
 from ..service_items import (
     ServiceInfo,
     https_art,
@@ -28,7 +28,7 @@ from ..service_items import (
     seconds,
     to_item,
 )
-from ..service_targets import ref_for_uri, target
+from ..service_targets import direct, ref_for_uri, target
 from ..smapi import SmapiService
 from ..sonos_accounts import ServiceAccount, SonosAccounts
 from .base import ProviderBase
@@ -271,6 +271,17 @@ class ServiceProvider(ProviderBase):
             return None
         item = await self.item(ref)
         return item if item.episode else None
+
+    async def direct_play(self, ref: str) -> DirectPlay | None:
+        """The stream address, asked for each time: it expires and can name the listener."""
+        _, kind, id_ = parse_ref(ref)
+        if kind not in ("track", "station"):
+            return None
+        item = await self.item(ref)
+        url = await self._call(lambda s: s.get_media_uri(id_))
+        if not str(url or "").startswith(("http://", "https://")):
+            return None
+        return direct(item, str(url))
 
     async def _target(self, ref: str, account: ServiceAccount | None) -> PlayTarget:
         _, kind, id_ = parse_ref(ref)
