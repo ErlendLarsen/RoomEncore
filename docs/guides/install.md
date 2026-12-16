@@ -15,8 +15,9 @@ Options (the app's Configuration tab):
 
 | Option | Default | Meaning |
 | --- | --- | --- |
-| `country` | from Home Assistant | Two-letter code (`us`, `gb`, ...) for the Apple Music catalogue storefront that search uses. Leave empty to use Home Assistant's country (then `us`). |
 | `certfile`, `keyfile` | empty | File names in Home Assistant's `/ssl` folder. When both files exist port 8584 answers both HTTP and HTTPS. |
+
+The Apple Music country is not an app option: pick it in RoomEncore under **Settings › Country**.
 
 HTTPS: put a certificate in `/ssl` (for example from the Let's Encrypt app), set `certfile` and `keyfile` (for example `fullchain.pem` and `privkey.pem`), and restart. The same port then answers both `http://` and `https://`. For HTTPS, use the hostname the certificate names, not the LAN IP. HTTPS lets the web app cache itself for offline start. If a file is missing the app serves HTTP only and logs `HTTPS off: certificate not found`.
 

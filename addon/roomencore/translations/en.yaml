@@ -1,0 +1,11 @@
+configuration:
+  certfile:
+    name: Certificate file
+    description: >-
+      The file name only, such as fullchain.pem, not a path. The file must be in Home Assistant's
+      ssl folder, where the Let's Encrypt app puts it. Leave both fields empty for plain http.
+  keyfile:
+    name: Key file
+    description: >-
+      The file name only, such as privkey.pem, not a path. The file must be in Home Assistant's
+      ssl folder, where the Let's Encrypt app puts it. Leave both fields empty for plain http.

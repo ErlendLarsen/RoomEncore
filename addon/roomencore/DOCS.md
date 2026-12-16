@@ -7,7 +7,7 @@ Runs the RoomEncore server on your Home Assistant host.
   Use it as `Authorization: Bearer <token>`. It is stored in the add-on's `/data`.
 - **Host network:** the add-on uses the host network so it can discover speakers
   and receive their events. Speakers must be on the same LAN as Home Assistant.
-- **Country:** the `country` option (a two-letter code such as `us` or `gb`; when empty, Home Assistant's country is used, then `us`) sets the Apple Music catalogue storefront used by search.
+- **Country:** pick it in RoomEncore under **Settings › Country**; it sets the Apple Music catalogue that search uses. **Automatic** uses Home Assistant's country, then `us`.
 
 RoomEncore is not affiliated with Sonos. Speakers play music from the service directly;
 RoomEncore never streams audio.

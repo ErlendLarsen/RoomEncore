@@ -42,7 +42,7 @@ def _demo_providers() -> list[FakeProvider]:
 
 
 def _country(settings: Settings) -> str:
-    """The option or env wins; else Home Assistant's country; else "us"."""
+    """The env wins; else Home Assistant's country; else "us"."""
     if settings.country:
         return settings.country
     ha = asyncio.run(core_country(settings.supervisor_token)) if settings.supervisor_token else None
@@ -74,10 +74,13 @@ def main() -> None:
         spotify = smapi.get("Spotify") or SmapiService("Spotify", device=backend.any_speaker,
                                                        tokens=tokens)
         country = _country(settings)
-        music = Music([AppleCatalog(country), *smapi.values()])
+        def storefront() -> str:  # the Settings choice wins, and applies without a restart
+            return holder["app"].state.settings_store.country() or country
+
+        music = Music([AppleCatalog(storefront), *smapi.values()])
         build = real_build(backend, settings.data_dir, registry, spotify,
                            lambda ev: holder["app"].state.store.music_event(ev),
-                           lambda: holder["app"].state.settings_store.country() or country)
+                           storefront)
     app = create_app(settings, backend, music, registry=registry, build=build)
     holder["app"] = app
     redact = RedactToken()

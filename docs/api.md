@@ -917,7 +917,7 @@ The provider-based music routes. A music item is addressed by a **ref**, `provid
 
 In the paths below a `{ref}` may contain `:` and `/`, so the examples leave it as is. A ref that is not `provider:kind:id` with a known kind gives `400 invalid_request` (`bad ref: 'x'`). A provider that is unknown or not connected gives `409 provider_not_connected`.
 
-Apple Music works partly without sign-in: item, children, links, artist page, playing and Start Radio answer from Apple's catalogue for catalogue refs. Library refs (`i.`, `l.`, `p.`, `r.`) and everything about your library (search, library, shelves, playlists, save) still need the sign-in. The catalogue storefront is the signed-in account's, else the [country setting](#put-apiv1settingscountry), else the server's `country` option or Home Assistant's country, else `us`.
+Apple Music works partly without sign-in: item, children, links, artist page, playing and Start Radio answer from Apple's catalogue for catalogue refs. Library refs (`i.`, `l.`, `p.`, `r.`) and everything about your library (search, library, shelves, playlists, save) still need the sign-in. The catalogue storefront is the signed-in account's, else the [country setting](#put-apiv1settingscountry), else the server's `ROOMENCORE_COUNTRY` or Home Assistant's country, else `us`.
 
 The last five routes (`/music/search`, `/music/albums/...` and `/music/services/...`) belong to the first music implementation. They take no refs, and are kept for existing clients.
 
@@ -2239,7 +2239,7 @@ Errors: `400 invalid_request` (`unknown time zone: x`), `422` (`lat` or `lon` ou
 
 ### PUT /api/v1/settings/country
 
-Set or clear the country. It also picks the Apple Music catalogue storefront while Apple Music is signed out (it applies at once, ahead of the server's `country` option and Home Assistant's country).
+Set or clear the country. It also picks the Apple Music catalogue storefront for search and, while Apple Music is signed out, for albums and artist pages. It applies at once, ahead of the server's `ROOMENCORE_COUNTRY` and Home Assistant's country.
 
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |

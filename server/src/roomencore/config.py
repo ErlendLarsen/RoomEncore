@@ -52,7 +52,7 @@ class Settings:
             supervisor_token=env.get("SUPERVISOR_TOKEN") or None,
             advertise_host=env.get("ROOMENCORE_ADVERTISE_HOST") or None,
             smapi_services=_services(env.get("ROOMENCORE_SMAPI_SERVICES")),
-            country=(env.get("ROOMENCORE_COUNTRY") or options.get("country") or "").lower() or None,
+            country=env.get("ROOMENCORE_COUNTRY", "").lower() or None,
         )
 
 

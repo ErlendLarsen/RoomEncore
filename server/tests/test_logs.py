@@ -34,7 +34,15 @@ def test_token_in_the_message_itself_is_redacted():
 def test_addon_https_is_opt_in():
     cfg = yaml.safe_load((Path(__file__).parents[2] / "addon/roomencore/config.yaml").read_text())
     assert cfg["options"] == {"certfile": "", "keyfile": ""}
-    assert cfg["schema"] == {"certfile": "str?", "keyfile": "str?", "country": "str?"}
+    assert cfg["schema"] == {"certfile": "str?", "keyfile": "str?"}
+
+
+def test_addon_options_are_explained():
+    addon = Path(__file__).parents[2] / "addon/roomencore"
+    cfg = yaml.safe_load((addon / "config.yaml").read_text())
+    texts = yaml.safe_load((addon / "translations/en.yaml").read_text())["configuration"]
+    for key in cfg["schema"]:
+        assert texts[key]["name"] and texts[key]["description"]
 
 
 def test_bearer_header_in_handshake_debug_is_redacted():

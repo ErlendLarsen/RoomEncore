@@ -20,4 +20,3 @@ options:
 schema:
   certfile: str?
   keyfile: str?
-  country: str?
