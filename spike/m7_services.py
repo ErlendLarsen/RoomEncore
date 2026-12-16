@@ -5,8 +5,8 @@ Run in spike/:  uv run python m7_services.py <command> [options]
   link-begin    --service NAME
   link-complete --service NAME
   find          --service NAME [--item ID | --category C --term T] [--meta]
-  play          --ip IP --service NAME --item ID --kind station|track|album [--sn N] [--title T]
-  playlist-test --ip IP --service NAME --item ID [--sn N]
+  play          --ip IP --service NAME --item ID --kind station|track|album [--sn N] [--title T] [--scheme http|hls]
+  playlist-test --ip IP --service NAME --item ID [--sn N] [--scheme http|hls]
 """
 import argparse
 import json
@@ -40,8 +40,11 @@ def encode(item_id: str) -> str:
     return re.sub(r"%[0-9A-F]{2}", lambda m: m.group(0).lower(), quote(item_id, safe=""))
 
 
-def build_uri(kind: str, item_id: str, sid: int, sn: int, mime: str = "") -> str:
+def build_uri(kind: str, item_id: str, sid: int, sn: int, mime: str = "",
+              scheme: str = "http") -> str:
     q = encode(item_id)
+    if kind == "track" and scheme == "hls":
+        return f"x-sonosapi-hls-static:{q}?sid={sid}&flags=8232&sn={sn}"
     if kind == "station":
         return f"x-sonosapi-stream:{q}?sid={sid}&flags=8224&sn={sn}"
     if kind == "track":
@@ -196,12 +199,63 @@ def check_idle(sp) -> None:
         sys.exit(f"refusing: the speaker is already {state}")
 
 
-def enqueue(sp, uri: str, didl: str) -> tuple[int, int]:
-    """Append to the queue; returns (first track number, 1-based; number added)."""
+def enqueue(sp, uri: str, didl: str) -> int:
+    """Append to the queue; returns the number added (the returned position is unreliable)."""
     res = sp.avTransport.AddURIToQueue([
         ("InstanceID", 0), ("EnqueuedURI", uri), ("EnqueuedURIMetaData", didl),
         ("DesiredFirstTrackNumberEnqueued", 0), ("EnqueueAsNext", 0)])
-    return int(res["FirstTrackNumberEnqueued"]), int(res["NumTracksAdded"])
+    return int(res["NumTracksAdded"])
+
+
+def queue_uris(sp) -> list[str]:
+    uris: list[str] = []
+    while True:
+        batch = sp.get_queue(start=len(uris), max_items=10000)
+        uris += [item.resources[0].uri if item.resources else "" for item in batch]
+        if not batch or len(uris) >= batch.total_matches:
+            return uris
+
+
+def find_added(before: list[str], after: list[str], count: int) -> list[tuple[int, str]] | None:
+    """(0-based position, URI) of the entries that are new in after, or None if unsure."""
+    old = set(before)
+    new = [(i, u) for i, u in enumerate(after) if u not in old]
+    if len(new) != count or [u for u in after if u in old] != before:
+        return None
+    return new
+
+
+def queue_and_play(sp, uri: str, didl: str, queued: dict) -> None:
+    """Append to the queue and play it; positions come from the queue itself, not the reply."""
+    queued["before"] = before = queue_uris(sp)
+    count = enqueue(sp, uri, didl)
+    entries = find_added(before, queue_uris(sp), count)
+    if not entries:
+        print(f"cannot tell which queue entries are ours ({count} reported added); "
+              "playing nothing, removing nothing. Check the queue by hand.")
+        return
+    queued["entries"] = entries
+    print("queued at positions", [i + 1 for i, _ in entries])
+    sp.play_from_queue(entries[0][0])
+    current = sp.get_current_track_info().get("uri")
+    ours = current in [u for _, u in entries]
+    print("current track is ours:" if ours else "WARNING: current track is NOT ours:",
+          redact(str(current)))
+
+
+def remove_added(sp, queued: dict) -> None:
+    entries = queued["entries"]
+    if not entries:
+        return
+    now = queue_uris(sp)
+    if any(i >= len(now) or now[i] != u for i, u in entries):
+        print("queue moved; removing nothing. Remove the test entry by hand.")
+        return
+    for i, _ in reversed(entries):
+        sp.avTransport.RemoveTrackRangeFromQueue([
+            ("InstanceID", 0), ("UpdateID", 0),
+            ("StartingIndex", i + 1), ("NumberOfTracks", 1)])
+        print("removed queue entry at position", i + 1)
 
 
 def watch(sp, seconds: float) -> None:
@@ -237,28 +291,29 @@ def with_test_volume(sp, seconds: float, start) -> None:
 
     If playback cannot be confirmed stopped, leave the queue and the test volume as they are.
 
-    start appends every (first, count) it queues to `added`.
+    start fills `queued` if it uses the queue.
     """
     volume = sp.volume
     print(f"volume {volume} -> {TEST_VOLUME}, muted={sp.mute}")
-    added: list[tuple[int, int]] = []
+    queued: dict = {"before": None, "entries": []}
     stopped = False
     try:
         sp.volume = TEST_VOLUME
         try:
-            start(added)
+            start(queued)
             watch(sp, seconds)
         finally:
             halt(sp)
             stopped = is_stopped(sp)
-            for first, count in reversed(added if stopped else []):
+            if queued["before"] is not None:
                 try:
-                    sp.avTransport.RemoveTrackRangeFromQueue([
-                        ("InstanceID", 0), ("UpdateID", 0),
-                        ("StartingIndex", first), ("NumberOfTracks", count)])
-                    print(f"removed {count} queue entries from position {first}")
+                    if stopped:
+                        remove_added(sp, queued)
+                    same = queue_uris(sp) == queued["before"]
+                    print("queue equals the snapshot" if same
+                          else "WARNING: queue differs from the snapshot; check it by hand")
                 except Exception as exc:  # noqa: BLE001
-                    report("remove queue entry", exc)
+                    report("queue cleanup (check the queue by hand)", exc)
     finally:
         if stopped:
             sp.volume = volume
@@ -277,7 +332,7 @@ def ref(args, kind: str) -> tuple[str, str]:
         meta = media_metadata(ms, args.item)
         mime = meta.get("mimeType") or ""
         print("mime:", mime or "-", "| metadata keys:", ", ".join(key_tree(meta)) or "-")
-    uri = build_uri(kind, args.item, sid, args.sn, mime)
+    uri = build_uri(kind, args.item, sid, args.sn, mime, args.scheme)
     didl = build_didl(kind, args.item, sid, ms.auth_type == "Anonymous", args.title)
     print("URI: ", uri)
     print("DIDL:", didl)
@@ -289,14 +344,11 @@ def cmd_play(args) -> None:
     check_idle(sp)
     uri, didl = ref(args, args.kind)
 
-    def start(added) -> None:
+    def start(queued) -> None:
         if args.kind == "station":
             sp.play_uri(uri, didl)
-            return
-        first, count = enqueue(sp, uri, didl)
-        added.append((first, count))
-        print(f"queued {count} at position {first}")
-        sp.play_from_queue(first - 1)
+        else:
+            queue_and_play(sp, uri, didl, queued)
 
     with_test_volume(sp, args.seconds, start)
 
@@ -315,12 +367,8 @@ def cmd_playlist_test(args) -> None:
             ("EnqueuedURIMetaData", didl), ("AddAtIndex", 4294967295)])
         print("added the item to the playlist")
 
-        def start(added) -> None:
-            first, count = enqueue(sp, playlist.resources[0].uri, to_didl_string(playlist))
-            added.append((first, count))
-            print(f"queued {count} from the playlist at position {first}")
-            if count:
-                sp.play_from_queue(first - 1)
+        def start(queued) -> None:
+            queue_and_play(sp, playlist.resources[0].uri, to_didl_string(playlist), queued)
 
         with_test_volume(sp, args.seconds, start)
     finally:
@@ -353,6 +401,7 @@ def parser() -> argparse.ArgumentParser:
         p = command(name, fn, ip=True)
         p.add_argument("--item", required=True)
         p.add_argument("--sn", type=int, default=0)
+        p.add_argument("--scheme", choices=("http", "hls"), default="http", help="track only")
         p.add_argument("--title", default="spike")
         p.add_argument("--seconds", type=float, default=12)
         if name == "play":
