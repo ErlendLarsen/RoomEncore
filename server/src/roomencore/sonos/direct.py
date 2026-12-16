@@ -13,7 +13,7 @@ from roomencore.errors import NotSupported, SpeakerError
 from roomencore.model import Track
 from roomencore.music.model import DirectPlay, Item
 
-REJECTED = {"402", "800"}
+REJECTED = {"402", "714", "800"}
 _KEEP = 50
 
 
@@ -23,10 +23,11 @@ def _code(error: Exception) -> str | None:
 
 
 def without_query(track: Track) -> Track:
-    """For a plain web address the memory doesn't know (a restart): drop what may identify
-    the listener, from the uri and from a speaker picture address built on it."""
+    """Drop what may identify the listener from a web stream address (a speaker adds it even
+    to stations played normally, and keeps it after a restart), and from a speaker picture
+    address built on it. Speaker ids and service uris have no "://"."""
     uri = track.uri or ""
-    if "?" not in uri or not uri.startswith(("http://", "https://", "x-rincon-mp3radio://")):
+    if "?" not in uri or "://" not in uri:
         return track
     art = track.art_url
     if art and "/getaa?" in art:

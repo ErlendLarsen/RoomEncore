@@ -52,6 +52,7 @@ def _ids(found: list) -> tuple:
 class ServiceProvider(ProviderBase):
     capabilities = {Capability.SEARCH, Capability.LIBRARY}
     library_kinds = ["browse"]
+    has_episodes = True
 
     def __init__(self, info: ServiceInfo, service: SmapiService, accounts: SonosAccounts):
         self.info, self.service, self.accounts = info, service, accounts

@@ -65,6 +65,8 @@ def test_resume_returns_to_the_track_even_after_the_queue_shrank(client, fake):
     assert client.post(f"{base}/resume").status_code == 204
     assert client.get("/api/v1/state").json()["groups"]["RINCON_A"]["queue_position"] == 1
     client.delete(base)
+    assert client.post(f"{base}/resume").status_code == 204  # on the queue: nothing to do
+    client.post(base, json={"uri": "x-sonosapi-stream:s1", "mode": "play_now"})
     assert client.post(f"{base}/resume").status_code == 400
 
 

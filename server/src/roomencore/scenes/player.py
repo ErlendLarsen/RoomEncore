@@ -6,7 +6,7 @@ import asyncio
 import logging
 from collections.abc import Awaitable
 
-from roomencore.errors import InvalidRequest
+from roomencore.errors import InvalidRequest, NotSupported, RoomEncoreError
 from roomencore.scenes.model import Scene
 from roomencore.sonos.backend import SonosBackend
 from roomencore.state import StateStore
@@ -38,16 +38,13 @@ async def play_scene(backend: SonosBackend, store: StateStore, scene: Scene) -> 
     source = scene.source
     if source is None:
         await backend.set_play_mode(group_id, scene.shuffle, scene.repeat)
-    elif not source.queueable or await backend.is_episode(source.uri):
-        # radio or an episode (both leave the queue alone): shuffle/repeat mean nothing
-        await backend.enqueue(group_id, source.uri, source.metadata, "play_now")
-        store.source_started(group_id, source.id, source.uri, source.title, source.art_url)
     else:
-        await backend.queue_clear(group_id)
-        await backend.enqueue(group_id, source.uri, source.metadata, "play_now")
+        queued = await start_source(backend, group_id, source.uri, source.metadata,
+                                    source.queueable)
         store.source_started(group_id, source.id, source.uri, source.title, source.art_url)
-        # after the source starts: Sonos can reset play mode when the queue changes
-        await backend.set_play_mode(group_id, scene.shuffle, scene.repeat)
+        if queued:  # radio and episodes: shuffle/repeat mean nothing
+            # after the source starts: Sonos can reset play mode when the queue changes
+            await backend.set_play_mode(group_id, scene.shuffle, scene.repeat)
 
     if scene.crossfade is not None:
         await _best_effort("crossfade", backend.set_crossfade(group_id, scene.crossfade))
@@ -56,6 +53,26 @@ async def play_scene(backend: SonosBackend, store: StateStore, scene: Scene) -> 
         await _best_effort(
             "sleep timer", backend.set_sleep_timer(group_id, scene.sleep_timer_min * 60)
         )
+
+
+async def start_source(backend: SonosBackend, group_id: str, uri: str, metadata: str | None,
+                       queueable: bool) -> bool:
+    """Play a saved source; True when it replaced the queue. Stations, episodes, refused items
+    and ones a service can't describe right now never clear the queue for nothing."""
+    if queueable:
+        try:
+            episode = await backend.is_episode(uri)
+        except RoomEncoreError as exc:
+            log.warning("Episode lookup failed, keeping the queue: %s", type(exc).__name__)
+            episode = True
+        if not episode:
+            try:
+                await backend.enqueue(group_id, uri, metadata, "replace")
+                return True
+            except NotSupported:
+                pass  # refused by the speaker: play_now takes the stream address
+    await backend.enqueue(group_id, uri, metadata, "play_now")
+    return False
 
 
 async def _best_effort(what: str, call: Awaitable[None]) -> None:

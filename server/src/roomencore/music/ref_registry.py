@@ -60,14 +60,14 @@ class Registry:
         return None
 
     async def episode_for_uri(self, uri: str) -> Item | None:
-        """The podcast episode a speaker uri points at, when a service knows it is one."""
-        try:
-            ref = self.ref_for_uri(uri)
-            if ref is None or parse_ref(ref)[1] != "track":
-                return None
-            return await self.for_ref(ref).episode(ref)
-        except RoomEncoreError:
+        """The podcast episode a speaker uri points at, when a service knows it is one.
+        Raises when a service that has episodes can't say."""
+        ref = self.ref_for_uri(uri)
+        if ref is None or parse_ref(ref)[1] != "track":
             return None
+        if not getattr(self.peek(parse_ref(ref)[0]), "has_episodes", False):
+            return None
+        return await self.for_ref(ref).episode(ref)
 
     async def direct_for_uri(self, uri: str) -> DirectPlay | None:
         """The stream address of the item a speaker uri points at, when its service has one."""

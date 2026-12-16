@@ -47,6 +47,9 @@ class SonosBackend(Protocol):
     async def enqueue(
         self, group_id: str, uri: str, metadata: str | None, mode: EnqueueMode
     ) -> None: ...
+    async def resume_queue(self, group_id: str) -> None:
+        """Back to the queue that was attached, at its remembered track; on it, nothing."""
+        ...
     async def is_episode(self, uri: str) -> bool:
         """True when play_now sets `uri` as the source instead of adding it to the queue."""
         ...

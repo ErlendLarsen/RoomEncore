@@ -9,7 +9,13 @@ from dataclasses import dataclass, field, replace
 from soco.exceptions import SoCoUPnPException
 
 from roomencore.audio_format import AudioFormat, for_track
-from roomencore.errors import InvalidRequest, NotFound, PlaylistChanged, SpeakerError
+from roomencore.errors import (
+    InvalidRequest,
+    NotFound,
+    PlaylistChanged,
+    RoomEncoreError,
+    SpeakerError,
+)
 from roomencore.model import (
     Group,
     MediaItem,
@@ -250,7 +256,7 @@ class FakeBackend:
             await self.direct.instead_of(uri, error, mode, play)
             return
         track = _track(uri)
-        if is_stream(uri) or (mode == "play_now" and await self.is_episode(uri)):
+        if is_stream(uri) or (mode == "play_now" and await self._is_episode_if_known(uri)):
             kind = "radio" if is_stream(uri) else "podcast"
             duration = None if is_stream(uri) else self._episodes[uri]
             g.source = replace(track, kind=kind, duration_s=duration)
@@ -320,6 +326,20 @@ class FakeBackend:
         self._cmd(group_id).queue.extend(_track(uri) for uri, _ in items)
         self._publish()
         self._queue_changed(group_id)
+
+    async def _is_episode_if_known(self, uri: str) -> bool:
+        try:
+            return await self.is_episode(uri)
+        except RoomEncoreError:  # queueing keeps what is there
+            return False
+
+    async def resume_queue(self, group_id: str) -> None:
+        g = self._cmd(group_id)
+        if g.source is None:
+            return  # already on the queue
+        if not g.queue:
+            raise InvalidRequest("the queue is empty")
+        await self.queue_play(group_id, min(self._resume.get(group_id, 0), len(g.queue) - 1))
 
     def _direct_source(self, group_id: str, address: str) -> None:
         g = self._group(group_id)

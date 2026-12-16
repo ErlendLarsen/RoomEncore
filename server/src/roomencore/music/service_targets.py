@@ -16,6 +16,7 @@ from .sonos_accounts import ServiceAccount
 
 _EXTENSIONS = {"audio/mpeg": ".mp3", "audio/mp4": ".mp4", "audio/aac": ".mp4"}
 _HLS = "application/vnd.apple.mpegurl"
+_RADIOTIME = "audio/vnd.radiotime"  # speakers answer 714 to these over x-sonos-http
 # kind -> (DIDL item id prefix, upnp class)
 _DIDL_KIND = {
     "station": ("10092020", "object.item.audioItem.audioBroadcast"),
@@ -40,6 +41,8 @@ def target(info: ServiceInfo, kind: str, item_id: str, title: str, mime: str | N
     encoded = _encode(item_id)
     if kind == "station":
         base, flags = f"x-sonosapi-stream:{encoded}", 8224
+    elif kind == "track" and mime == _RADIOTIME:
+        base, flags = f"x-sonosapi-rtrecent:{encoded}", 8224
     elif kind == "track" and mime == _HLS:
         base, flags = f"x-sonosapi-hls-static:{encoded}", 8232
     elif kind == "track":

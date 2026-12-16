@@ -6,6 +6,7 @@ from roomencore.automations.registry import Field, TypeSpec
 from roomencore.errors import InvalidRequest
 from roomencore.model import MediaItem
 from roomencore.scenes.player import play_scene as _play_scene
+from roomencore.scenes.player import start_source
 
 
 async def play_scene(ctx, cfg: dict) -> None:
@@ -26,9 +27,7 @@ async def play_source(ctx, cfg: dict) -> None:
         raise InvalidRequest("none of the speakers are available")
     item = _item(cfg["source"])
     gid = await ctx.backend.regroup(speakers[0], speakers[1:])
-    if item.queueable and not await ctx.backend.is_episode(item.uri):
-        await ctx.backend.queue_clear(gid)
-    await ctx.backend.enqueue(gid, item.uri, item.metadata, "play_now")
+    await start_source(ctx.backend, gid, item.uri, item.metadata, item.queueable)
     ctx.store.source_started(gid, item.id, item.uri, item.title, item.art_url)
 
 
