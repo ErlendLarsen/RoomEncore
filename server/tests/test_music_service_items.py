@@ -1,0 +1,59 @@
+from types import SimpleNamespace
+
+import pytest
+
+from roomencore.music.service_items import ServiceInfo, to_item
+
+
+def raw(item_type, **meta):
+    return SimpleNamespace(metadata={"item_type": item_type, **meta})
+
+
+def nested(**meta):
+    return SimpleNamespace(metadata=meta)
+
+
+def test_folder_is_browsable_not_playable():
+    i = to_item(raw("container", id="live", title="Channels"), "s277")
+    assert (i.kind, i.playable, i.browsable) == ("shelf", False, True)
+    assert (i.ref, i.title, i.provider) == ("s277:shelf:live", "Channels", "s277")
+
+
+def test_stream_is_a_playable_station_with_https_logo():
+    i = to_item(raw("stream", id="p3", title="P3",
+                    stream_metadata=nested(logo="http://img/p3.png")), "s1")
+    assert (i.kind, i.playable, i.browsable) == ("station", True, False)
+    assert i.art_url == "https://img/p3.png" and i.subtitle is None
+
+
+def test_track_takes_artist_and_art_from_nested_metadata():
+    i = to_item(raw("track", id="t", title="T", track_metadata=nested(
+        artist="A", album_art_uri="https://img/a.jpg", logo="https://img/l.png")), "s1")
+    assert (i.kind, i.playable, i.subtitle) == ("track", True, "A")
+    assert i.art_url == "https://img/a.jpg"
+
+
+@pytest.mark.parametrize("kind", ["album", "playlist"])
+@pytest.mark.parametrize("can_play", [True, "true"])
+def test_playable_collections_keep_their_kind(kind, can_play):
+    i = to_item(raw(kind, id="x", title="X", can_play=can_play), "s1")
+    assert (i.kind, i.playable, i.browsable) == (kind, True, True)
+
+
+@pytest.mark.parametrize("can_play", [None, False, "false"])
+def test_unplayable_album_is_a_shelf(can_play):
+    i = to_item(raw("album", id="x", title="X", can_play=can_play), "s1")
+    assert (i.kind, i.playable, i.browsable) == ("shelf", False, True)
+
+
+@pytest.mark.parametrize("meta", [{"title": "X"}, {"id": "x"}, {"id": "x", "title": ""}])
+def test_missing_id_or_title_is_skipped(meta):
+    assert to_item(raw("track", **meta), "s1") is None
+
+
+def test_service_info():
+    info = ServiceInfo(277, "Radio", "Anonymous")
+    assert (info.service_type, info.anonymous, info.desc) == (70919, True, "SA_RINCON70919_")
+    linked = ServiceInfo(277, "Radio", "AppLink")
+    assert not linked.anonymous
+    assert linked.desc == "SA_RINCON70919_X_#Svc70919-0-Token"
