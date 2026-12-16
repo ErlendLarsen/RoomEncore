@@ -110,5 +110,8 @@ async def test_soco_retries_a_refused_station_and_hides_the_address(tmp_path):
         track = store.snapshot().groups["A"].track
         assert (track.kind, track.source, track.uri) == ("radio", "P3", STATION)
         assert "s3cret" not in repr(store.snapshot())
+        backend.direct = type(backend.direct)()  # as after a restart
+        await backend.play("A")
+        assert "s3cret" not in repr(store.snapshot())
     finally:
         await backend.stop()

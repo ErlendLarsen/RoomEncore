@@ -22,6 +22,18 @@ def _code(error: Exception) -> str | None:
     return str(cause.error_code) if isinstance(cause, SoCoUPnPException) else None
 
 
+def without_query(track: Track) -> Track:
+    """For a plain web address the memory doesn't know (a restart): drop what may identify
+    the listener, from the uri and from a speaker picture address built on it."""
+    uri = track.uri or ""
+    if "?" not in uri or not uri.startswith(("http://", "https://", "x-rincon-mp3radio://")):
+        return track
+    art = track.art_url
+    if art and "/getaa?" in art:
+        art = None
+    return replace(track, uri=uri.partition("?")[0], art_url=art)
+
+
 class DirectSources:
     def __init__(self) -> None:
         self.lookup: Callable[[str], Awaitable[DirectPlay | None]] | None = None

@@ -28,7 +28,7 @@ from roomencore.music.model import Item
 from roomencore.music.streams import is_stream
 from roomencore.sonos import library
 from roomencore.sonos.backend import EnqueueMode
-from roomencore.sonos.direct import DirectSources
+from roomencore.sonos.direct import DirectSources, without_query
 from roomencore.sonos.formats import read_audio_format
 from roomencore.sonos.home_theatre import HT, NO_HT, SOCO_NAMES, read_ht
 from roomencore.sonos.mapping import (
@@ -338,6 +338,8 @@ class SocoBackend:
                     masked = self.direct.mask(group.track, source.get("CurrentURI") or "")
                     if masked:
                         group, wanted = replace(group, track=masked), None
+                if group.track and not masked:
+                    group = replace(group, track=without_query(group.track))
                 track = group.track
                 if track and track.uri in self._episodes:  # as a source it is never radio
                     group = replace(group, track=replace(
