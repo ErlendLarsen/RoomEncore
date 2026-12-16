@@ -149,7 +149,7 @@ The page says whether HTTPS works and what to do if not.
 
 - **Off:** no certificate is set. It lists what is needed (a name, a certificate, the two settings) and links to the [HTTPS guide](https://github.com/ErlendLarsen/RoomEncore/blob/main/docs/guides/https.md).
 - **On:** shows the address as a link and the date the certificate is valid until. A reverse proxy that handles HTTPS also shows as On.
-- **Problem:** each thing to fix is one sentence: a file that is missing or cannot be loaded, an expired certificate, a public address the certificate does not cover, no address to open, or a name that does not resolve or points somewhere else. If HTTPS is down, restart the server after fixing the files.
+- **Problem:** each thing to fix is one sentence: a file that is missing or cannot be loaded, an expired certificate, a public address the certificate does not cover, no address to open, or a name that points somewhere else. A name only the server cannot look up, or a certificate expiring soon, is shown as a note and the row stays On. If HTTPS is down, restart the server after fixing the files.
 - A certificate that expires within 21 days is mentioned on the page, but the row still says On.
 
 **Test from this device** opens the address's health check from your browser. If that fails, the likely causes are a certificate the device does not trust, a router that blocks names pointing to local addresses (DNS rebinding protection), or a name the device does not know. **Check again** reads the status anew. The fields behind the page are in the [API reference](../api.md#get-apiv1settingshttps).
