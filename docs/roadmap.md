@@ -24,6 +24,7 @@ Each milestone goes brainstorm → spec → plan → TDD → review → release.
 | 11 | Albums open from every screen with one-tap play; Start Radio | 0.18.0 | PRs #84, #85 |
 | 12 | View album, View artist and Start Radio for Apple Music | 0.19.0 | PR #87 |
 | 13 | Manage playlists: create, rename, delete (row menu, Edit mode, New playlist in the Library) | 0.20.0 | PR #89 |
+| 14 | HTTP and HTTPS on one port, link to the https address, real error on address save | 0.22.0 | PR #2 |
 
 ## Next
 
