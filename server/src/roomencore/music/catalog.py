@@ -1,10 +1,10 @@
 """The Sonos service catalogue, and which of its services the household has added."""
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Callable
 from typing import Any, Protocol
-
-import soco.music_services
+from xml.etree import ElementTree
 
 from ..errors import NotFound, SpeakerError
 from .accounts import AccountStore
@@ -28,28 +28,33 @@ class Catalogue(Protocol):
         """Drop the service's saved sign-in (works with no speaker)."""
 
 
+def _parse(xml: str) -> list[ServiceInfo]:
+    found = []
+    for service in ElementTree.fromstring(xml).iter("Service"):
+        try:
+            sid, name = int(service.get("Id", "")), service.get("Name")
+            auth = service.find("Policy").get("Auth")
+        except (ValueError, AttributeError):  # one junk entry must not sink the list
+            continue
+        if name and auth:
+            found.append(ServiceInfo(sid, name, auth))
+    return found
+
+
 class SonosCatalogue:
-    def __init__(self, device: Callable[[], Any], tokens: TokenFile, accounts: SonosAccounts,
-                 music_service: Any = soco.music_services.MusicService) -> None:
+    def __init__(self, device: Callable[[], Any], tokens: TokenFile,
+                 accounts: SonosAccounts) -> None:
         self._device, self._tokens, self._accounts = device, tokens, accounts
-        self._music_service = music_service
         self._all: list[ServiceInfo] = []
 
     def all(self) -> list[ServiceInfo]:
-        """Blocking the first time: SoCo asks a speaker."""
+        """Blocking until a read gives services: it asks a configured speaker (no discovery)."""
         if not self._all:
             try:
-                names = self._music_service.get_all_music_services_names()
-            except Exception as exc:
+                res = self._device().musicServices.ListAvailableServices()
+                self._all = _parse(res["AvailableServiceDescriptorList"])
+            except Exception as exc:  # also no speaker at all
                 raise SpeakerError("could not read the service list from Sonos") from exc
-            found = []
-            for name in names:
-                try:
-                    data = self._music_service.get_data_for_name(name)
-                    found.append(ServiceInfo(int(data["Id"]), name, str(data["Auth"])))
-                except Exception:  # noqa: BLE001 - one junk entry must not sink the list
-                    continue
-            self._all = found
         return self._all
 
     def provider(self, info: ServiceInfo) -> ServiceProvider:
@@ -81,23 +86,26 @@ class ServiceShelf:
             info = ServiceInfo(int(sid), saved["name"], saved["auth"])
             self._registry.add(self.catalogue.provider(info))
 
-    def _offered(self) -> dict[int, ServiceInfo]:
-        return {i.id: i for i in self.catalogue.all()
+    async def _offered(self) -> dict[int, ServiceInfo]:
+        # Off the loop: reading asks a speaker. An empty result is not cached, so read once.
+        infos = await asyncio.to_thread(self.catalogue.all)
+        return {i.id: i for i in infos
                 if i.auth in OFFERED_AUTH and i.id not in OWN_PROVIDERS}
 
-    def listing(self, seen: set[int]) -> list[dict]:
+    async def listing(self, seen: set[int]) -> list[dict]:
+        offered = await self._offered()
         added = self.store.get(KEY)
         rows = [{"id": i.id, "name": i.name, "login": not i.anonymous,
                  "added": str(i.id) in added, "suggested": i.id in seen}
-                for i in self._offered().values()]
+                for i in offered.values()]
         return sorted(rows, key=lambda r: (not r["suggested"], r["name"].lower()))
 
-    def add(self, sid: int) -> dict:
-        added = self.store.get(KEY)
-        if str(sid) not in added:
-            info = self._offered().get(sid)
+    async def add(self, sid: int) -> dict:
+        if str(sid) not in self.store.get(KEY):
+            info = (await self._offered()).get(sid)
             if info is None:
                 raise NotFound(f"unknown music service: {sid}")
+            added = self.store.get(KEY)  # after the await: another add may have finished
             self.store.set(KEY, {**added, str(sid): {"name": info.name, "auth": info.auth}})
             self._registry.add(self.catalogue.provider(info))
         return provider_row(self._registry.peek(f"s{sid}"))

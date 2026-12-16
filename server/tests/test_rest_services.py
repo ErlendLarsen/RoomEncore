@@ -1,5 +1,7 @@
 """Adding and removing Sonos music services (fake catalogue, fake speakers)."""
+import asyncio
 import json
+from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
@@ -139,37 +141,65 @@ def test_a_party_cannot_use_an_added_service(client):
     assert res.status_code == 400 and res.json()["error"] == "invalid_request"
 
 
-class _MusicService:
-    """SoCo's MusicService class methods."""
-    fail = False
-    reads = 0
-
-    @classmethod
-    def get_all_music_services_names(cls):
-        cls.reads += 1
-        if cls.fail:
-            raise OSError("no speakers")
-        return ["Radio", "Junk"]
-
-    @classmethod
-    def get_data_for_name(cls, name):
-        return {"Radio": {"Id": "277", "Auth": "Anonymous"}, "Junk": {}}[name]
+def _speaker(xml, reads=None):
+    """A speaker answering ListAvailableServices."""
+    def list_services():
+        if reads is not None:
+            reads.append(1)
+        return {"AvailableServiceDescriptorList": xml}
+    return SimpleNamespace(musicServices=SimpleNamespace(ListAvailableServices=list_services))
 
 
-def test_sonos_catalogue(tmp_path, backend):
+SERVICES = """<Services>
+  <Service Id="277" Name="Radio"><Policy Auth="Anonymous"/></Service>
+  <Service Id="x" Name="Bad id"><Policy Auth="Anonymous"/></Service>
+  <Service Id="5" Name="No policy"/>
+  <Service Id="6"><Policy Auth="Anonymous"/></Service>
+</Services>"""
+
+
+def _sonos_catalogue(tmp_path, backend, device):
+    return SonosCatalogue(device, TokenFile(tmp_path / "t.json"),
+                          SonosAccounts(backend, tmp_path / "a.json"))
+
+
+def test_sonos_catalogue_reads_the_configured_speaker(tmp_path, backend):
+    reads = []
+    speaker = _speaker(SERVICES, reads)
+    catalogue = _sonos_catalogue(tmp_path, backend, lambda: speaker)
+    assert catalogue.all() == [ServiceInfo(277, "Radio", "Anonymous")]
+    catalogue.all()
+    assert len(reads) == 1
+    assert catalogue.provider(catalogue.all()[0]).id == "s277"
     tokens = TokenFile(tmp_path / "t.json")
     tokens.save_token_pair("277", "house", ("a", "b"))
-    catalogue = SonosCatalogue(lambda: None, tokens,
-                               SonosAccounts(backend, tmp_path / "a.json"),
-                               music_service=_MusicService)
-    _MusicService.fail = True
-    with pytest.raises(SpeakerError):
-        catalogue.all()
-    _MusicService.fail = False
-    assert catalogue.all() == [ServiceInfo(277, "Radio", "Anonymous")]
-    reads = _MusicService.reads
-    catalogue.all()
-    assert _MusicService.reads == reads
-    assert catalogue.provider(catalogue.all()[0]).id == "s277"
     catalogue.forget(277)
     assert not tokens.has_service("277")
+
+
+@pytest.mark.parametrize("device", [None, _speaker("not xml")])
+def test_sonos_catalogue_without_a_readable_speaker(tmp_path, backend, device):
+    with pytest.raises(SpeakerError, match="could not read the service list"):
+        _sonos_catalogue(tmp_path, backend, lambda: device).all()
+
+
+@pytest.mark.parametrize(("method", "path"), [("get", CATALOG), ("post", f"{CATALOG}/1")])
+def test_an_empty_catalogue_is_never_read_on_the_event_loop(tmp_path, backend, method, path):
+    on_loop = []
+
+    def list_services():
+        try:
+            asyncio.get_running_loop()
+            on_loop.append(True)
+        except RuntimeError:
+            on_loop.append(False)
+        return {"AvailableServiceDescriptorList": "<Services/>"}
+
+    speaker = SimpleNamespace(musicServices=SimpleNamespace(ListAvailableServices=list_services))
+    catalogue = _sonos_catalogue(tmp_path, backend, lambda: speaker)
+    shelf = ServiceShelf(catalogue, AccountStore(tmp_path / "music-accounts.json"), Registry())
+    app = create_app(Settings(data_dir=tmp_path, token=TOKEN), backend=backend, shelf=shelf,
+                     sonos_accounts=SonosAccounts(backend, tmp_path / "s.json"))
+    with TestClient(app, headers=AUTH) as c:
+        getattr(c, method)(path)
+    assert on_loop and not any(on_loop)

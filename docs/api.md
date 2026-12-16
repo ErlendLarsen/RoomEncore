@@ -1018,7 +1018,7 @@ Remove an added service and delete RoomEncore's sign-in for it. A link made in t
 curl -X DELETE -H "Authorization: Bearer $TOKEN" $BASE/music/catalog/254
 ```
 
-Response: `204`, no body. Errors: `404 not_found` (`music service 254 is not added`), `422`, `502 speaker_error`, `503 unavailable`.
+Response: `204`, no body. Errors: `404 not_found` (`music service 254 is not added`), `422`, `503 unavailable`.
 
 ### GET /api/v1/music/home
 
