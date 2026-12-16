@@ -37,6 +37,7 @@ import "./views/automations-view";
 import "./views/automation-editor";
 import "./views/party-sheet";
 import "./views/pair-phone-sheet";
+import "./views/https-sheet";
 import type { PartySheet } from "./views/party-sheet";
 import "./party/guest-page";
 import "./views/spotify-callback";
@@ -741,7 +742,7 @@ export class AppRoot extends LitElement {
       ? html`<re-discover .api=${this.api} .group=${group} .actions=${this.actions} .rev=${this.libraryRev}
         @toast=${(e: CustomEvent<string>) => this.say(e.detail)}></re-discover>`
       : this.tab === "system"
-      ? html`<re-system .state=${this.store?.state ?? null} .pairing=${!this.embedded}></re-system>`
+      ? html`<re-system .state=${this.store?.state ?? null} .pairing=${!this.embedded} .httpsApi=${this.embedded ? null : this.api}></re-system>`
       : html`<re-library ?house=${this.house} .api=${this.api} .rev=${this.libraryRev} .group=${group} .actions=${this.actions}
         @new-playlist=${(e: CustomEvent<{ provider: string }>) => this.askCreate(e.detail.provider)}
         @toast=${(e: CustomEvent<string>) => this.say(e.detail)}></re-library>`;
@@ -837,6 +838,7 @@ export class AppRoot extends LitElement {
         @party=${(e: Event) => { e.stopPropagation(); this.sheet = "party"; }} .pairing=${!this.embedded}
         @pair-phone=${(e: Event) => { e.stopPropagation(); this.sheet = "pair-phone"; }}></re-settings>
       <re-pair-phone ?open=${this.sheet === "pair-phone"} .api=${this.api} @close=${close}></re-pair-phone>
+      <re-https ?open=${this.sheet === "https"} .api=${this.api} @close=${close}></re-https>
       <re-party-sheet ?open=${this.sheet === "party"} .api=${this.api} .canEdit=${this.canEdit} .selected=${id}
         .groups=${s ? Object.values(s.groups).sort((a, b) => a.name.localeCompare(b.name)) : []} @close=${close}></re-party-sheet>
       <re-automations ?open=${this.sheet === "automations"} .api=${this.api} .canEdit=${this.canEdit}

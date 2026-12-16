@@ -1,10 +1,11 @@
 import { LitElement, css, html, nothing } from "lit";
-import { customElement, property } from "lit/decorators.js";
-import type { HouseholdState } from "@roomencore/client";
+import { customElement, property, state } from "lit/decorators.js";
+import type { ApiClient, HouseholdState } from "@roomencore/client";
+import { summary } from "../https-status";
 import { shared } from "../shared";
 import "./row-group";
 
-type Sheet = "group" | "accounts" | "automations" | "party" | "pair-phone" | "settings";
+type Sheet = "group" | "accounts" | "automations" | "party" | "pair-phone" | "https" | "settings";
 
 /** System: speakers, accounts, automations, phones and app settings, as grouped rows that each open a sheet.
  *  Fires `open-sheet` with the sheet's name. */
@@ -17,6 +18,17 @@ export class SystemView extends LitElement {
   @property({ attribute: false }) state: HouseholdState | null = null;
   /** False in the Home Assistant card, which has no phone pairing. */
   @property({ type: Boolean }) pairing = true;
+
+  /** Null hides the HTTPS row (the Home Assistant card). */
+  @property({ attribute: false }) httpsApi: Pick<ApiClient, "httpsStatus"> | null = null;
+  @state() private https = "";
+
+  willUpdate(changed: Map<string, unknown>) {
+    const api = this.httpsApi;
+    if (!changed.has("httpsApi") || !api) return;
+    // An older server has no such route: the row then shows no value.
+    Promise.resolve().then(() => api.httpsStatus()).then((s) => { this.https = summary(s, Date.now()); }, () => {});
+  }
 
   private open(sheet: Sheet) {
     this.dispatchEvent(new CustomEvent("open-sheet", { detail: sheet, bubbles: true, composed: true }));
@@ -38,6 +50,6 @@ export class SystemView extends LitElement {
       <re-row-group heading="Music">${this.row("accounts", "Accounts")}</re-row-group>
       <re-row-group heading="Automation">${this.row("automations", "Automations")}${this.row("party", "Party mode")}</re-row-group>
       ${this.pairing ? html`<re-row-group heading="Phones">${this.row("pair-phone", "Add a phone")}</re-row-group>` : nothing}
-      <re-row-group heading="App">${this.row("settings", "Settings")}</re-row-group>`;
+      <re-row-group heading="App">${this.httpsApi ? this.row("https", "HTTPS", this.https) : nothing}${this.row("settings", "Settings")}</re-row-group>`;
   }
 }

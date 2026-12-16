@@ -23,4 +23,4 @@ export const titleOf = (tab: Tab, house: boolean): string =>
 
 /** The overlay sheet `re-app` has open, or "none". */
 export type SheetName = "none" | "player" | "speakers" | "group" | "queue" | "services" | "accounts" | "settings" | "automations" | "party"
-  | "pair-phone";
+  | "pair-phone" | "https";
