@@ -17,7 +17,29 @@ Small things found while using the app. Not scheduled; pick up in a polish pass.
 - A certificate file without its intermediate chain shows "On", though some phones reject it; only "Test from this device" catches it.
 - Files that were bad at startup need a restart after fixing; only renewals are picked up live.
 
+## Added music services (0.24.0, 0.25.0)
+- SoundCloud refuses the sign-in (`NOT_AUTHORIZED`), so no sign-in window opens. Other services may do the same; the app only says it failed.
+- The speaker accepts a service's Sonos address only when the service is added in the Sonos app. Otherwise "play now" falls back to the stream address: no queueing, and some items are refused both ways. Add a Service should say "add it in the Sonos app too"; Sonos does not list which services are added.
+- No way to tell which services are added without playing a real item, so the Add list shows the whole catalogue.
+- Discover shows nothing from added services.
+- A removed service's items stay in your lists, and its Home section can only be hidden.
+- Adding to a hidden Home section says "Added" but nothing shows.
+- Two devices adding to the same Home list at once can lose one item.
+- A signed-out service's item does not say to sign in again.
+- Opening a show from search lists at most 50 entries.
+
+## Radio, podcasts and Your queue (0.25.0)
+- The resume position and the stream-address mapping are lost on a server restart.
+- The resume position does not shift when earlier queue rows are removed or moved.
+- "Play now" never queues an episode, so lining up several takes "Add to queue".
+- The stream-address fallback plays an https station over plain http (`x-rincon-mp3radio`).
+- One extra speaker call per group on every state refresh.
+- UPnP 701 has been seen on play and not reproduced; the warning in the log now names the item.
+- With shuffle on, the speaker reports the wrong position for a queued item, so "play now" of a song may start another one.
+
 ## Not checked yet
+- Radio and podcast players, Your queue, Add a Service and publish dates in a browser, on a phone with the keyboard open, and in the Home Assistant card.
+- A private app queue (such as Apple Music radio) across a podcast episode, then Resume.
 - The Docker compose file and certbot commands in the HTTPS guide have never been run.
 - The HTTPS guide's Let's Encrypt and renewal steps, followed from scratch by a new user.
 - The HTTPS page with "Test from this device", and Settings › Country, on a real phone.

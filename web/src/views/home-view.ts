@@ -9,7 +9,7 @@ import { type QueueModel, startTimes } from "../queue-model";
 import { parts, shared } from "../shared";
 import { Ticker } from "../ticker";
 import { cover, outsideQueue, pct, playButton, shownTrack } from "./bits";
-import { yourQueue } from "./your-queue";
+import { yourQueue, yourQueueStyles } from "./your-queue";
 import "./https-link";
 import "./row-group";
 import "./scenes-shelf";
@@ -18,7 +18,7 @@ import "./shelf";
 /** The dashboard: what's playing, then every speaker with its volume, on one screen. */
 @customElement("re-home")
 export class HomeView extends LitElement {
-  static styles = [shared, parts, css`
+  static styles = [shared, parts, yourQueueStyles, css`
     :host { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s3); }
     .now { display: flex; gap: var(--s3); align-items: center; padding: var(--s3); width: 100%; box-sizing: border-box;
       text-align: left; justify-content: flex-start; }

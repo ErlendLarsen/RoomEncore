@@ -1,3 +1,4 @@
+import { DATE_FORMATS, loadAppearance } from "./appearance";
 import type { Group } from "@roomencore/client";
 
 /** Seconds into the track at `nowMs`: ticks from position_s at position_at while playing, capped at the duration. */
@@ -14,10 +15,13 @@ export function clock(s: number): string {
   return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
 }
 
-/** An ISO date as the locale writes it; a date alone is that day here, not UTC midnight. */
+/** A publish date in the format picked in Settings; "" when it can't be read. */
 export function shortDate(iso: string): string {
   const d = new Date(iso.length === 10 ? `${iso}T00:00` : iso);
-  return Number.isNaN(d.getTime()) ? "" : new Intl.DateTimeFormat(undefined, { dateStyle: "short" }).format(d);
+  if (Number.isNaN(d.getTime())) return "";
+  const two = (n: number) => String(n).padStart(2, "0"), y = String(d.getFullYear());
+  const part: Record<string, string> = { DD: two(d.getDate()), MM: two(d.getMonth() + 1), YYYY: y, YY: y.slice(-2) };
+  return DATE_FORMATS[loadAppearance().dates].replace(/YYYY|YY|MM|DD/g, (k) => part[k]!);
 }
 
 /** Whole minutes left on the sleep timer at `nowS` epoch seconds (rounded up), or null when it is off or has run out. */

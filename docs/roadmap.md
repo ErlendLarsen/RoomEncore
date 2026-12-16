@@ -28,6 +28,7 @@ Each milestone goes brainstorm → spec → plan → TDD → review → release.
 | 15 | Guided HTTPS setup: System › HTTPS page, country in Settings, [HTTPS guide](guides/https.md) | 0.23.0 | PR #4 |
 | 16 | Other music services from the Sonos app (browse, search, play), your own Radio and per-service sections on Home, better search | 0.24.0 | PRs #7, #8 |
 | 17 | Radio and podcast players, publish dates, podcasts outside the music queue with Your queue and Resume, stream fallback for services not added in the Sonos app | 0.25.0 | PR #9 |
+| 18 | Date format setting; fixes for Spotify developer-app search, the Your queue layout and dates on folders | 0.25.1 | PR #10 |
 
 ## Next
 

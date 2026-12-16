@@ -120,7 +120,7 @@ curl $BASE/health
 ```
 
 ```json
-{"status": "ok", "version": "0.25.0", "https_url": "https://music.example.com:8584"}
+{"status": "ok", "version": "0.25.1", "https_url": "https://music.example.com:8584"}
 ```
 
 | Response field | Type | Meaning |
@@ -802,7 +802,7 @@ Search all providers.
 | `q` | string (query) | yes | Search text, 1 to 200 characters. |
 | `kinds` | string (query) | no | Comma-separated kinds: `track`, `album`, `artist`, `playlist`, `station`, `shelf`. Default `track,album,artist,playlist,station,shelf`. Only [added services](#get-apiv1musiccatalog) return `shelf` (folders); other providers ignore it. |
 | `providers` | string (query) | no | Comma-separated provider ids to search, for example `spotify,apple`. Default: all. |
-| `limit` | integer (query) | no | Items per kind per provider. Default `10`, 1 to 50. |
+| `limit` | integer (query) | no | Items per kind per provider. Default `10`, 1 to 50. Spotify through your developer app returns at most 10 per page (Spotify's own cap); use `next` for more. |
 
 ```bash
 curl -H "Authorization: Bearer $TOKEN" "$BASE/search?q=radiohead&kinds=track,album&limit=5"
@@ -853,7 +853,7 @@ Item:
 | `art_url` | string or null | |
 | `duration_s` | integer or null | Tracks only. |
 | `description` | string | A podcast episode's summary, from added services that send one. Left out otherwise. |
-| `published` | string or null | A podcast episode's release date, ISO 8601 (`2026-01-02` or `2026-01-02T03:04:05Z`), from added services. Where a list does not send it, the server looks it up per episode for up to 2 seconds; `null` if unknown. |
+| `published` | string or null | A podcast episode's release date, ISO 8601 (`2026-01-02` or `2026-01-02T03:04:05Z`), from added services. Where a list does not send it, the server looks it up per episode for up to 2 seconds; `null` if unknown, on anything but a track, and for placeholder dates before 1900. |
 | `playable` | boolean | Can be sent to the queue. |
 | `browsable` | boolean | Has children, see `GET /music/items/{ref}/children`. Albums are browsable, Spotify albums through the Sonos link included; playlists through the Sonos link are not. |
 | `editable` | boolean | A playlist RoomEncore can edit. |

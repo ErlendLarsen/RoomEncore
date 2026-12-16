@@ -51,7 +51,7 @@ describe("settings panel", () => {
     const { el, events } = await panel();
     $(el, '[data-background="plain"]').click();
     await el.updateComplete;
-    expect(JSON.parse(localStorage.getItem(APPEARANCE_KEY)!)).toEqual({ background: "plain", side: "favourites", queue: false });
+    expect(JSON.parse(localStorage.getItem(APPEARANCE_KEY)!)).toEqual({ background: "plain", side: "favourites", queue: false, dates: "dmy" });
     expect(events).toContain("appearance-change");
     expect($(el, '[data-background="plain"]').getAttribute("aria-pressed")).toBe("true");
   });
@@ -60,7 +60,7 @@ describe("settings panel", () => {
     localStorage.setItem(APPEARANCE_KEY, JSON.stringify({ background: "artwork", density: "tight" }));
     const { el } = await panel();
     $(el, '[data-background="plain"]').click();
-    expect(JSON.parse(localStorage.getItem(APPEARANCE_KEY)!)).toEqual({ background: "plain", side: "favourites", density: "tight", queue: false });
+    expect(JSON.parse(localStorage.getItem(APPEARANCE_KEY)!)).toEqual({ background: "plain", side: "favourites", density: "tight", queue: false, dates: "dmy" });
   });
 
   it("side column row on wide", async () => {
@@ -202,7 +202,7 @@ describe("settings panel", () => {
 
   it("groups appear in order", async () => {
     const { el } = await panel();
-    expect(groups(el).map((g) => g.heading)).toEqual(["Appearance", "Home", "Location", "Country", "Play history", "Queue", "Party", "Address for QR codes", "Phones", "Automations", "About"]);
+    expect(groups(el).map((g) => g.heading)).toEqual(["Appearance", "Home", "Location", "Country", "Dates", "Play history", "Queue", "Party", "Address for QR codes", "Phones", "Automations", "About"]);
   });
 
   it("contains the queue group after Play history", async () => {

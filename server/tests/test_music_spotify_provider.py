@@ -168,6 +168,12 @@ async def test_search_refs_equal_smapi_refs(api, accounts):
     assert query["type"] == "track,artist" and query["limit"] == "10"
 
 
+async def test_search_asks_for_at_most_ten(api, accounts):
+    # Spotify refuses a bigger page from a developer app; the web app asks for 20
+    await _prov(api, accounts).search("song", ["track"], 20)
+    assert api.calls[0][2]["limit"] == "10"
+
+
 async def test_search_ignores_shelf(api, accounts):
     assert await _prov(api, accounts).search("song", ["shelf"], 10) == {}
     assert api.calls == []

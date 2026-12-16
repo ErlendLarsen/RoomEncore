@@ -3,8 +3,11 @@ import { render } from "lit";
 import "../src/views/queue-view";
 import "../src/views/mini-player";
 import type { QueueView } from "../src/views/queue-view";
-import { yourQueue } from "../src/views/your-queue";
+import { yourQueue, yourQueueStyles } from "../src/views/your-queue";
+import { HomeView } from "../src/views/home-view";
+import { HouseHome } from "../src/views/house-home";
 import { shortDate } from "../src/progress";
+import { saveAppearance } from "../src/appearance";
 
 afterEach(() => { document.body.innerHTML = ""; vi.unstubAllGlobals(); });
 
@@ -26,6 +29,8 @@ describe("your queue", () => {
     render(yourQueue(group, model(3, calls), actions(calls), () => {}), box);
     expect(box.textContent).toContain("Your queue");
     expect(box.textContent).toContain("t2");
+    expect(box.querySelectorAll(".yr .art")).toHaveLength(1);
+    for (const view of [HomeView, HouseHome]) expect(view.styles).toContain(yourQueueStyles);
     box.querySelector<HTMLElement>("[data-resume]")!.click();
     box.querySelector<HTMLElement>("[data-clear]")!.click();
     expect(calls).toEqual(["resume:g1", "clear:g1"]);
@@ -49,6 +54,13 @@ describe("your queue", () => {
 });
 
 it("writes a date-only publish date as that day", () => {
-  expect(shortDate("2026-01-02")).toBe(new Intl.DateTimeFormat(undefined, { dateStyle: "short" }).format(new Date(2026, 0, 2)));
+  localStorage.clear();
+  expect(shortDate("2026-01-02")).toBe("02/01/26");
+  const all = { dmy4: "02/01/2026", mdy: "01/02/26", iso: "2026-01-02" } as const;
+  for (const [dates, text] of Object.entries(all)) {
+    saveAppearance({ dates: dates as keyof typeof all });
+    expect(shortDate("2026-01-02")).toBe(text);
+  }
+  localStorage.clear();
   expect(shortDate("junk")).toBe("");
 });

@@ -194,6 +194,7 @@ Open Settings from **System › Settings** or the gear in the header. It is a sh
 | Home | The section editor ([above](#change-it)). |
 | Location | **Coordinates** ("Not set" until a location exists), **Source** (From Home Assistant, From this device, Set by hand), **Timezone** (a picker), **Use this device's location**. Sunrise and sunset automations use it. |
 | Country | **Country**: **Automatic** (the server's own: `ROOMENCORE_COUNTRY`, else Home Assistant's country, else `us`) or a country name. It picks the Apple Music catalogue used while signed out (albums, artist pages, links, radio) and by Home Assistant's search action, and applies at once. The app's own search needs a signed-in account, which uses its own country. |
+| Dates | **Date format** for episode publish dates ([details](#date-format)). |
 | Play history | **Remember what's played** (a switch; off stops recording and hides the history shelves on Home) and **Clear play history** (asks first). |
 | Queue | **Swipe right** and **Swipe left**: Play next or Remove from queue. Saved on this device. |
 | Party | **Party mode** opens the party sheet. |
@@ -293,6 +294,19 @@ It is stored in the browser's `localStorage` under `roomencore.appearance`, as J
 ```
 
 `background` is `"artwork"` or `"plain"`; anything else counts as `"artwork"`. `side` is `"favourites"` or `"radio"`; anything else counts as `"favourites"`. Each key is checked on its own, so changing one never resets the other.
+
+## Date format
+
+**Settings** › **Dates** › **Date format** sets how episode publish dates are written.
+
+| Value | 2 January 2026 reads |
+|---|---|
+| `DD/MM/YY` (default) | 02/01/26 |
+| `DD/MM/YYYY` | 02/01/2026 |
+| `MM/DD/YY` | 01/02/26 |
+| `YYYY-MM-DD` | 2026-01-02 |
+
+The choice is saved on this device only (`dates` under `roomencore.appearance`: `dmy`, `dmy4`, `mdy` or `iso`). Dashboard cards on the same device and Home Assistant address use it too. Folders and stations show no date, and a placeholder date from a service (before 1900) is left out.
 
 ## Party
 
