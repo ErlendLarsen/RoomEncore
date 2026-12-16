@@ -29,7 +29,8 @@ export class HttpsSheet extends LitElement {
   @property({ type: Boolean, reflect: true }) open = false;
   @property({ attribute: false }) api: Pick<ApiClient, "httpsStatus"> | null = null;
   /** Rejects when this device can't reach the address. `no-cors`: any answer counts, an untrusted certificate doesn't. */
-  @property({ attribute: false }) probe: (url: string) => Promise<unknown> = (url) => fetch(url, { mode: "no-cors" });
+  @property({ attribute: false }) probe: (url: string) => Promise<unknown> = (url) =>
+    fetch(url, { mode: "no-cors", signal: AbortSignal.timeout(10_000) });
   @property({ attribute: false }) now: () => number = Date.now;
   @state() private status: HttpsStatus | null = null;
   @state() private failed = false;
@@ -82,7 +83,8 @@ export class HttpsSheet extends LitElement {
   }
 
   render() {
-    const address = this.status?.address;
+    // In "error" the server answers over http only, so there is nothing to test.
+    const address = this.status?.state === "error" ? null : this.status?.address;
     return html`<div class="sheet" ?open=${this.open} ?inert=${!this.open}>
       <div class="scrim" @click=${this.close}></div>
       <div class="panel glass" role="dialog" aria-modal="true" aria-label="HTTPS"

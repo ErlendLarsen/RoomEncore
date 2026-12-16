@@ -8,7 +8,7 @@ const NOW = Date.parse("2026-12-16T00:00:00Z");
 const day = (n: number) => new Date(NOW + n * 86_400_000).toISOString();
 const ADDR = "https://roomencore.example.com:8584";
 const status = (p: Partial<HttpsStatus> = {}): HttpsStatus => ({
-  state: "on", problem: null, names: ["roomencore.example.com"], expires: day(80), address: ADDR, public_url_covered: null,
+  state: "on", problem: null, names: ["roomencore.example.com"], expires: day(80), address: ADDR, public_url_covered: null, port_mismatch: false,
   dns: { name: "roomencore.example.com", addresses: ["192.168.1.5"], points_here: true }, ...p,
 });
 const off = status({ state: "off", names: [], expires: null, address: null, dns: null });
@@ -28,6 +28,7 @@ describe("warnings", () => {
     ["expired", status({ expires: day(-1) })],
     ["expires_soon", status({ expires: day(20) })],
     ["not_covered", status({ public_url_covered: false })],
+    ["wrong_port", status({ port_mismatch: true })],
     ["no_address", status({ names: ["*.example.com"], address: null, dns: null })],
     ["no_resolve", status({ dns: dns([], false) })],
     ["elsewhere", status({ dns: dns(["192.168.1.9"], false) })],
@@ -112,6 +113,23 @@ describe("<re-https>", () => {
     await test(el);
     expect(body(el)).toContain("This device can't open the address");
     for (const cause of ["not trusted", "router", "name"]) expect(body(el)).toContain(cause);
+  });
+
+  it("offers no device test when the server answers over http only", async () => {
+    const { el } = await mount(status({ state: "error", problem: "key_mismatch" }));
+    expect(button(el, "Test from this device")).toBeUndefined();
+  });
+
+  it("gives the default probe a time limit", async () => {
+    const fetch = vi.fn(async (_url: string, _init?: RequestInit) => new Response());
+    vi.stubGlobal("fetch", fetch);
+    const timeout = vi.spyOn(AbortSignal, "timeout");
+    const el = document.createElement("re-https") as HttpsSheet;
+    await el.probe(ADDR);
+    expect(timeout).toHaveBeenCalledWith(10_000);
+    expect(fetch).toHaveBeenCalledWith(ADDR, { mode: "no-cors", signal: timeout.mock.results[0]!.value });
+    vi.unstubAllGlobals();
+    timeout.mockRestore();
   });
 
   it("says so when the status can't be read", async () => {

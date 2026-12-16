@@ -168,6 +168,7 @@ export interface HttpsStatus {
   expires: string | null;
   address: string | null;
   public_url_covered: boolean | null;
+  port_mismatch: boolean;
   dns: { name: string; addresses: string[]; points_here: boolean | null } | null;
 }
 

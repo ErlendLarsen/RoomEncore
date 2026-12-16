@@ -22,21 +22,22 @@ def _tls(tmp_path, san="DNS:roomencore.example.com", **settings):
     return Tls(Settings(data_dir=tmp_path, **settings))
 
 
-def _status(tls, public_url=None, port=8584, resolve=lambda _: [LAN], lan=lambda: LAN, **kw):
-    return https_status(tls, public_url, port, resolve=resolve, lan=lan, **kw)
+def _status(tls, public_url=None, port=8584, resolve=lambda _: [LAN], lan=lambda: LAN,
+            server_port=8584, **kw):
+    return https_status(tls, public_url, port, server_port, resolve=resolve, lan=lan, **kw)
 
 
 def test_off(tmp_path):
     assert _status(_tls(tmp_path, san=None), "http://192.168.1.5:8584") == {
         "state": "off", "problem": None, "names": [], "expires": None,
-        "address": None, "public_url_covered": None, "dns": None}
+        "address": None, "public_url_covered": None, "port_mismatch": False, "dns": None}
 
 
 def test_external(tmp_path):
     url = "https://roomencore.example.com"
     assert _status(_tls(tmp_path, san=None), url) == {
         "state": "external", "problem": None, "names": [], "expires": None,
-        "address": url, "public_url_covered": None, "dns": None}
+        "address": url, "public_url_covered": None, "port_mismatch": False, "dns": None}
 
 
 def test_on(tmp_path):
@@ -46,6 +47,7 @@ def test_on(tmp_path):
     assert status == {
         "state": "on", "problem": None, "names": ["roomencore.example.com"],
         "address": "https://roomencore.example.com:8584", "public_url_covered": None,
+        "port_mismatch": False,
         "dns": {"name": "roomencore.example.com", "addresses": [LAN], "points_here": True}}
 
 
@@ -110,6 +112,34 @@ def test_uncovered_public_url_falls_back_to_certificate(tmp_path):
     status = _status(_tls(tmp_path), "https://other.example.com")
     assert status["public_url_covered"] is False
     assert status["address"] == "https://roomencore.example.com:8584"
+
+
+@pytest.mark.parametrize("url, server_port, mismatch", [
+    ("https://roomencore.example.com", 8584, True),
+    ("https://roomencore.example.com:9443", 8584, True),
+    ("https://roomencore.example.com:8584", 8584, False),
+    ("https://roomencore.example.com", 443, False),
+    ("https://other.example.com", 8584, False),  # not the address in use
+    (None, 8584, False),
+])
+def test_port_mismatch(tmp_path, url, server_port, mismatch):
+    status = _status(_tls(tmp_path), url, server_port=server_port)
+    assert status["port_mismatch"] is mismatch
+
+
+def test_no_port_mismatch_when_the_name_points_elsewhere(tmp_path):
+    status = _status(_tls(tmp_path), "https://roomencore.example.com",
+                     resolve=lambda _: ["192.168.1.9"])
+    assert status["port_mismatch"] is False
+
+
+def test_endpoint_compares_with_the_configured_port(tmp_path, monkeypatch):
+    seen = []
+    monkeypatch.setattr("roomencore.api.settings.https_status",
+                        lambda *args: seen.append(args[2:]) or {})
+    app = create_app(Settings(data_dir=tmp_path, token=TOKEN, port=9000))
+    TestClient(app, base_url="http://testserver:1234").get(URL, headers=AUTH)
+    assert seen == [(1234, 9000)]
 
 
 @pytest.mark.parametrize("addresses, lan, here", [

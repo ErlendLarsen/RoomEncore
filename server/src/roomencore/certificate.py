@@ -107,6 +107,8 @@ class Tls:
         """
         stamp = self._files_stamp()  # taken first, so a write during the load is seen next time
         if stamp == self._stamp:
+            if self.serving:  # a failed renewal was undone
+                self.problem = None
             return None
         context = None
         problem = pair_problem(self._cert, self._key)  # first, so nothing ever prompts

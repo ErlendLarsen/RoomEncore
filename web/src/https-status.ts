@@ -33,6 +33,9 @@ export function warnings(s: HttpsStatus, now: number): HttpsWarning[] {
   if (s.public_url_covered === false) {
     add("not_covered", "The certificate doesn't cover your public address: change the address for QR codes in Settings, or get a certificate for that name.");
   }
+  if (s.port_mismatch) {
+    add("wrong_port", "The public address doesn't use the server's port: add the port to the address for QR codes in Settings (for example https://roomencore.example.com:8584), or ignore this if a reverse proxy on the same machine forwards that port.");
+  }
   if (!s.address && s.state === "on" && !s.names.length) {
     add("no_address", "The certificate names no host, so there is no address to open: get a certificate for a name such as roomencore.example.com.");
   } else if (!s.address && s.names.length) {

@@ -24,11 +24,11 @@ Options (the app's Configuration tab):
 
 | Option | Default | Meaning |
 | --- | --- | --- |
-| `certfile`, `keyfile` | empty | File names in Home Assistant's `/ssl` folder. When both files exist port 8584 answers both HTTP and HTTPS. |
+| `certfile`, `keyfile` | empty | File names in Home Assistant's `/ssl` folder. When both files exist and load, port 8584 answers both HTTP and HTTPS. |
 
 The Apple Music country is not an app option: pick it in RoomEncore under **Settings › Country**.
 
-HTTPS: put a certificate in `/ssl` (for example from the Let's Encrypt app), set `certfile` and `keyfile` (for example `fullchain.pem` and `privkey.pem`), and restart. The same port then answers both `http://` and `https://`. For HTTPS, use the hostname the certificate names, not the LAN IP. HTTPS lets the web app cache itself for offline start. If a file is missing the app serves HTTP only and logs `HTTPS off: certificate not found`. The [HTTPS guide](https.md) covers the name, the certificate, renewal and troubleshooting.
+HTTPS: put a certificate in `/ssl` (for example from the Let's Encrypt app), set `certfile` and `keyfile` (for example `fullchain.pem` and `privkey.pem`), and restart. The same port then answers both `http://` and `https://`. For HTTPS, use the hostname the certificate names, not the LAN IP. HTTPS lets the web app cache itself for offline start. If a file is missing or does not load, the app serves HTTP only and logs `HTTPS off:` with the reason. The [HTTPS guide](https.md) covers the name, the certificate, renewal and troubleshooting.
 
 **Warning:** Plain `http` is not encrypted: the token and pairing codes travel in clear text. Use the `https` address outside your home network, and don't expose port 8584 to the internet. On the `https` page, connect with a code: see [the web app guide](web-app.md).
 
@@ -62,7 +62,7 @@ Settings come from environment variables. The ones most people use:
 | `ROOMENCORE_PORT` | `8584` | Port. |
 | `ROOMENCORE_DATA_DIR` | `/data` | Where the token, scenes and settings live. |
 | `ROOMENCORE_COUNTRY`, `ROOMENCORE_SMAPI_SERVICES` | `us`, `Spotify` | Apple Music country (signed out, and Home Assistant's search action) and linked services; see [accounts](accounts.md#settings-that-matter). |
-| `ROOMENCORE_CERTFILE`, `ROOMENCORE_KEYFILE` | none | Also serve HTTPS, on the same port, when both files exist. |
+| `ROOMENCORE_CERTFILE`, `ROOMENCORE_KEYFILE` | none | Also serve HTTPS, on the same port, when both files exist and load. |
 
 ## Local development
 
@@ -86,4 +86,4 @@ Checking against real speakers is manual: keep them muted or at low volume.
 - **Lost the token.** Read it from the log, or from the `token` file in the data folder. To connect a phone, [add it with a code](web-app.md#adding-a-phone) from a device that's still connected.
 - **401 from the API.** Send `Authorization: Bearer <token>`. See [authentication](../api.md#authentication).
 - **Port 8584 is taken.** In Docker, set `ROOMENCORE_PORT`. The add-on's port is fixed.
-- **HTTPS is off although you set files.** Check the names in the add-on log; both files must exist in `/ssl`. **System › HTTPS** names the problem; see [HTTPS troubleshooting](https.md#troubleshooting).
+- **HTTPS is off although you set files.** Check the names in the add-on log; both files must exist in `/ssl` and load. **System › HTTPS** names the problem; see [HTTPS troubleshooting](https.md#troubleshooting).

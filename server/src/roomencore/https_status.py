@@ -43,14 +43,14 @@ def _covers(pattern: str, host: str) -> bool:
     return host == pattern
 
 
-def https_status(tls: Tls, public_url: str | None, port: int | None,
+def https_status(tls: Tls, public_url: str | None, port: int | None, server_port: int,
                  resolve: Callable[[str], list[str]] = _resolve,
                  lan: Callable[[], str | None] = lan_ip,
                  timeout_s: float = LOOKUP_TIMEOUT_S) -> dict:
     """Blocks for up to timeout_s on the DNS lookup."""
     public = public_url if public_url and urlsplit(public_url).scheme == "https" else None
     status = {"state": "off", "problem": None, "names": [], "expires": None,
-              "address": None, "public_url_covered": None, "dns": None}
+              "address": None, "public_url_covered": None, "port_mismatch": False, "dns": None}
     if not tls.configured:
         if public:  # something else, such as a reverse proxy, handles HTTPS
             status.update(state="external", address=public)
@@ -76,4 +76,8 @@ def https_status(tls: Tls, public_url: str | None, port: int | None,
         ip = lan()
         status["dns"] = {"name": name, "addresses": addresses,
                          "points_here": None if ip is None else ip in addresses}
+        # Phones open the saved address as written (443 without a port).
+        status["port_mismatch"] = bool(
+            status["state"] == "on" and status["address"] == public
+            and status["dns"]["points_here"] and (urlsplit(public).port or 443) != server_port)
     return status

@@ -26,6 +26,7 @@ Anti-goal: a green status while phones cannot open the address.
   - `address`: the https address to use. The saved public address if it is https and the certificate covers it, else as `https_url` today.
   - `dns`: `{name, addresses, points_here}` for that address as the server resolves it; null without a name. `points_here` compares with the server's LAN address.
   - Warnings, derived by the client from these fields: expired, expires within 21 days, saved address not covered, name does not resolve, name points elsewhere. Also `public_url_covered` (bool or null) for the third, and "set your public address" when there is no usable address (a wildcard-only certificate). With `external`, `address` is the saved one, there is no certificate or DNS check, and the sheet offers the device test.
+- `port_mismatch` (bool): HTTPS is on, the address is the saved public one and points here, but its port is not the server's; the client warns (a local reverse proxy may forward it).
 - Loading: a certificate that cannot be loaded means HTTP only and one log line with the reason. An expired one is still served. An encrypted key never prompts for a password.
 - Renewal: when the files change on disk, the server loads them for new connections without a restart. A failed reload keeps the old certificate and is reported in `problem` with `state: on`.
 

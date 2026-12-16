@@ -53,7 +53,7 @@ describe("<re-system>", () => {
     expect(row(el, "group")!.value).toBe("No speakers found yet.");
   });
 
-  const status = { state: "off" as const, problem: null, names: [], expires: null, address: null, public_url_covered: null, dns: null };
+  const status = { state: "off" as const, problem: null, names: [], expires: null, address: null, public_url_covered: null, port_mismatch: false, dns: null };
   const settle = async (el: SystemView) => { await new Promise((r) => setTimeout(r)); await el.updateComplete; };
 
   it("no HTTPS row without an api", async () => {

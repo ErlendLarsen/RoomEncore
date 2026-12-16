@@ -103,7 +103,8 @@ async def put_public_url(body: PublicUrlIn, settings: Settings, store: Store) ->
 async def get_https(request: Request, settings: Settings) -> dict:
     # The store is read here on the loop; only the DNS lookup goes to a thread.
     return await asyncio.to_thread(
-        https_status, request.app.state.tls, settings.public_url(), request.url.port)
+        https_status, request.app.state.tls, settings.public_url(), request.url.port,
+        request.app.state.settings.port)
 
 
 @router.get("/timezones")

@@ -2410,7 +2410,7 @@ curl -H "Authorization: Bearer $TOKEN" $BASE/settings/https
 ```json
 {"state": "on", "problem": null, "names": ["roomencore.example.com"],
  "expires": "2027-03-16T06:00:00Z", "address": "https://roomencore.example.com:8584",
- "public_url_covered": null,
+ "public_url_covered": null, "port_mismatch": false,
  "dns": {"name": "roomencore.example.com", "addresses": ["192.168.1.5"], "points_here": true}}
 ```
 
@@ -2422,6 +2422,7 @@ curl -H "Authorization: Bearer $TOKEN" $BASE/settings/https
 | `expires` | string or null | When the certificate expires, ISO 8601 UTC. In `error`, as read at startup. An expired certificate is still served. |
 | `address` | string or null | The HTTPS address to use: the public address if it is `https` and the certificate covers it (always, in `external`), else `https://` plus the certificate's first non-wildcard name, with the port of the request's `Host` header. `null` when there is neither. In `error` it does not answer over HTTPS yet. |
 | `public_url_covered` | boolean or null | Whether the certificate covers the host of the `https` public address (the port is ignored; a wildcard covers one label). `null` without an `https` public address or certificate names, and in `external`. |
+| `port_mismatch` | boolean | `true` only in `on`, when `address` is the saved public address, `dns.points_here` is `true` and the address's port (443 when it names none) differs from the server's configured port. A reverse proxy on the same machine that forwards that port makes this harmless. |
 | `dns` | object or null | The lookup of `address`'s name. `null` without an address, and in `off` and `external`. |
 | `dns.name` | string | The host name looked up. |
 | `dns.addresses` | string array | The IP addresses the server got. Empty when the name does not resolve or the lookup took too long. |

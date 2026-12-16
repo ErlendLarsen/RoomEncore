@@ -131,6 +131,22 @@ def test_half_written_renewal_recovers(tmp_path):
     assert tls.info.names == ("other.example.com",)
 
 
+def test_problem_clears_when_the_served_files_come_back(tmp_path):
+    cert, key = make_cert(tmp_path)
+    link = tmp_path / "live.pem"
+    link.symlink_to(cert)
+    tls = Tls(Settings(certfile=link, keyfile=key))
+    build = _builder(link, key)
+    link.unlink()
+    link.symlink_to(_other(tmp_path)[0])
+    assert tls.reload_if_changed(build) is None
+    assert tls.problem == "key_mismatch"
+    link.unlink()
+    link.symlink_to(cert)
+    assert tls.reload_if_changed(build) is None
+    assert (tls.serving, tls.problem) == (True, None)
+
+
 def test_health_keeps_the_https_url_during_a_half_written_renewal(tmp_path):
     cert, key = make_cert(tmp_path)
     client = TestClient(create_app(Settings(data_dir=tmp_path, certfile=cert, keyfile=key)))

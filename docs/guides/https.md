@@ -145,7 +145,7 @@ Renewal needs nothing else: RoomEncore picks up the new files within about a min
 
 ## Troubleshooting
 
-Open **System › HTTPS**, fix what it says, and press **Check again**. **Test from this device** shows whether this phone can open the address.
+Open **System › HTTPS**, fix what it says, and press **Check again**. **Test from this device** shows whether this phone can open the address (it is hidden while HTTPS is down).
 
 ### HTTPS is down, or the old certificate is still served
 
@@ -168,6 +168,7 @@ The log says `HTTPS off:` with the same code at start (`certificate not found` f
 | `expired` | The certificate expired on (date), so devices reject it: renew it. | Run the Let's Encrypt app, or `docker compose run --rm --entrypoint certbot certbot renew`, and read its log. |
 | `expires_soon` | The certificate expires on (date): check that its renewal runs. | Shown 21 days ahead. Check the automation or the `certbot` container. |
 | `not_covered` | The certificate doesn't cover your public address: change the address for QR codes in Settings, or get a certificate for that name. | A wildcard `*.example.com` covers one level only. |
+| `wrong_port` | The public address doesn't use the server's port: add the port to the address for QR codes in Settings (for example https://roomencore.example.com:8584), or ignore this if a reverse proxy on the same machine forwards that port. | Phones try port 443 when the address names none. |
 | `no_address` | There is no address to open: set the address for QR codes in Settings to an https name the certificate covers. | Needed with a wildcard certificate. |
 | `no_address` | The certificate names no host, so there is no address to open: get a certificate for a name such as roomencore.example.com. | Issue it for a name, not an IP address. |
 | `no_resolve` | The server can't look up (name): add a DNS record that points it at this server's network address. | See [the name](#1-a-name-that-points-at-the-server), including DNS rebinding protection. |
