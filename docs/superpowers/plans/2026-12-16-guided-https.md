@@ -70,19 +70,23 @@ Warning keys: `problem`, `expired`, `expires_soon` (21 days), `not_covered`, `no
 - [ ] Run `npm test`; expect failures. Implement, following `pair-phone-sheet.ts`.
 - [ ] `npm test`, `npm run typecheck`, `npm run build` pass. Check the sheet in a browser at 390×844 against the fake server. Commit `feat: HTTPS page under System`.
 
-### Task 4: Plain-language Configuration tab
+### Task 4: Country in Settings, plain-language certificate fields
 
-**Files:** Create `addon/roomencore/translations/en.yaml`. Modify `server/tests/test_logs.py`.
+**Files:** Create `addon/roomencore/translations/en.yaml`, `web/src/countries.ts`. Modify `addon/roomencore/config.yaml` (drop `country`), `server/src/roomencore/config.py` (stop reading the option; keep the env var), `music/apple.py`, `__main__.py`, `web/src/views/settings-panel.ts`, `custom_components/roomencore/www/roomencore-panel.js` (rebuilt), `docs/api.md`, `tests/{test_logs,test_config,test_music_apple}.py`, `web/test/settings-panel.test.ts`.
 
-- [ ] Failing test: every key in `config.yaml`'s `schema` has a `configuration.<key>.name` and `.description` in the translations file.
-- [ ] Write the file: "Certificate file" / "Key file" (file name only such as `fullchain.pem` / `privkey.pem`, not a path; must be in Home Assistant's `ssl` folder; leave both empty for plain http) and "Country" (two letters, e.g. NO Norway, SE Sweden, GB United Kingdom, US United States; empty uses Home Assistant's country; affects Apple Music search). Keep `country` a text field.
-- [ ] Test passes. Commit `feat: explain the app options in plain words`.
+**Interfaces:** `AppleCatalog(country: str | Callable[[], str], ...)`; `__main__` passes the same callable it gives `real_build`. `COUNTRIES: readonly string[]` (the two-letter codes Apple Music sells in); names come from `Intl.DisplayNames(["en"], {type: "region"})`, sorted by name. The panel uses the existing `ApiClient.setCountry(code | null)`.
+
+- [ ] Failing tests: after the setting changes, the next catalogue search sends the new `country` and does not return results cached for the old one; the `country` add-on option is ignored; every `schema` key has `configuration.<key>.name` and `.description`; the dropdown shows "Automatic" for null, "Norway" for `no`, saves null for Automatic, and keeps a saved code missing from the list as an entry.
+- [ ] Run server and web tests; expect failures. Implement.
+- [ ] Translations: "Certificate file" / "Key file": file name only (`fullchain.pem` / `privkey.pem`), not a path; in Home Assistant's `ssl` folder; leave both empty for plain http.
+- [ ] All tests, ruff, typecheck and build pass. Commit `feat: pick the country in Settings`.
 
 ### Task 5: Guides
 
-**Files:** Create `docs/guides/https.md`. Modify `docs/guides/install.md`, `addon/roomencore/DOCS.md`, `docs/README.md`, `docs/backlog.md`, `docs/roadmap.md`.
+**Files:** Create `docs/guides/https.md`. Modify `docs/guides/install.md`, `addon/roomencore/DOCS.md`, `docs/guides/accounts.md`, `docs/README.md`, `docs/backlog.md`, `docs/roadmap.md`.
 
 - [ ] Read the current Let's Encrypt app documentation (`github.com/home-assistant/addons`, `letsencrypt/DOCS.md`) and certbot's Docker and DNS plugin docs; take option names and commands from them.
 - [ ] Write `https.md` with the sections the spec's Docs list names; troubleshooting is one entry per warning and problem code, using the sheet's wording. Include a YAML automation that starts the Let's Encrypt app on a schedule (`hassio.addon_start`, slug `core_letsencrypt`, checked against current HA docs) and a runnable compose example for Docker. Say that the Home Assistant `ssl` folder is where both apps share the files.
+- [ ] Replace the `country` option in `install.md`, `accounts.md` and `DOCS.md` with the Settings dropdown.
 - [ ] Add the first-time checklist to `install.md`; link the guide from the others; close the backlog item and add the roadmap row.
 - [ ] `uv run pytest -q` passes (doc tests). Commit `docs: HTTPS and first-time setup guide`.

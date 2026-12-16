@@ -37,9 +37,11 @@ Anti-goal: a green status while phones cannot open the address.
 ### Home Assistant Configuration tab
 - `addon/roomencore/translations/en.yaml` gives every option a readable name and help text in everyday words:
   - Certificate file and key file: the file name only (`fullchain.pem`, `privkey.pem`), not a path like `/ssl/fullchain.pem`; the file must be in Home Assistant's `ssl` folder, where the Let's Encrypt app puts it; leave both empty for plain http.
-  - Country: the two-letter code with common examples (NO Norway, SE Sweden, GB United Kingdom, US United States); leave empty to use Home Assistant's country. Also what it affects (Apple Music search).
-- A full path typed into a file field still works if it points into `/ssl`.
-- Country stays a text field: turning it into a list would reject codes people have already saved.
+
+### Country moves into RoomEncore
+- Settings gets a **Country** dropdown with country names, plus **Automatic** (the default). It saves through the existing `PUT /settings/country` and works the same in Docker and Home Assistant.
+- It applies at once to Apple Music search and albums, signed out. A signed-in account's own storefront still wins.
+- The add-on's `country` option is removed (the only install so far is the owner's). Automatic means `ROOMENCORE_COUNTRY` if set, else Home Assistant's country, else `us`.
 
 ### Docs
 - New `docs/guides/https.md`:
