@@ -1750,6 +1750,8 @@ Add one item to a Sonos playlist. Give either a `uri`, or a queue position to co
 
 Send `uri` (with optional `metadata`), or both `group_id` and `queue_position`. Any other mix is a `422`.
 
+A station (a radio stream such as `x-sonosapi-stream:`) is refused with `400 not_supported`, whichever form it came from. Episodes (`x-sonosapi-hls-static:`) are not stations and are added.
+
 ```bash
 curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
   -d '{"group_id": "RINCON_DEMO_A", "queue_position": 2}' \
@@ -1758,7 +1760,7 @@ curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/jso
 
 Response: `204`, no body.
 
-Errors: `400 invalid_request` (`queue_position` past the end of the queue), `404 not_found` (unknown playlist or group), `422` (neither form, both forms, or half of the queue form), `502 speaker_error`.
+Errors: `400 invalid_request` (`queue_position` past the end of the queue), `400 not_supported` (a station), `404 not_found` (unknown playlist or group), `422` (neither form, both forms, or half of the queue form), `502 speaker_error`.
 
 ## Media
 
