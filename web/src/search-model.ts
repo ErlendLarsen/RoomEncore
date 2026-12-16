@@ -29,6 +29,7 @@ export class SearchModel {
     try {
       const list = (await this.api.providers?.()) ?? [];
       this.services = list.filter((p) => p.status === "connected" && p.capabilities.includes("search"));
+      if (this.provider !== "all" && !this.services.some((p) => p.id === this.provider)) this.setProvider("all");
     } catch { this.services = []; }
     this.onChange();
   }
@@ -58,8 +59,9 @@ export class SearchModel {
     void this.run();
   }
 
-  /** Ask again for the current query, e.g. after a service was linked. */
+  /** Ask again for the services and the current query, e.g. after a service was linked, added or removed. */
   refresh() {
+    void this.loadServices();
     if (this.query.trim().length < MIN_CHARS) return;
     this.clear();
     void this.run();

@@ -2,7 +2,7 @@
 
 Add radio, podcast and streaming services from the Sonos catalogue, then browse, search and play them in RoomEncore. Speakers play straight from the service; RoomEncore never streams audio.
 
-The web app has no screen for adding services yet; use the API (`$BASE` and `$TOKEN` as in the [API reference](../api.md#basics)). In Home Assistant, adding, removing and signing in need an admin.
+In the web app, use **Music accounts** › **Add a service** ([how](web-app.md#added-services)). The same steps over the API are below (`$BASE` and `$TOKEN` as in the [API reference](../api.md#basics)). In Home Assistant, adding, removing and signing in need an admin.
 
 ## Add a service
 

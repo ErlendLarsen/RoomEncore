@@ -3,7 +3,7 @@ import type {
   SearchSection,
 } from "./types";
 import type {
-  ArtistPage, ConnectStep, HistoryItem, HomeLayout, HomeSection, MusicItem, MusicLinks, MusicPage, MusicProvider, SearchGroup,
+  ArtistPage, CatalogService, ConnectStep, HistoryItem, HomeLayout, HomeSection, MusicItem, MusicLinks, MusicPage, MusicProvider, SearchGroup,
   Shelf, SuggestedItem,
 } from "./music";
 import type { AppSettings, Automation, AutomationDraft, Catalog, Location, Run, TestResult } from "./automations";
@@ -204,6 +204,9 @@ export class ApiClient {
 
   // -- music providers (M3) --------------------------------------------------------------
   providers() { return this.req<MusicProvider[]>("GET", "/music/providers"); }
+  services() { return this.req<CatalogService[]>("GET", "/music/catalog"); }
+  addService(id: number) { return this.req<MusicProvider>("POST", `/music/catalog/${id}`); }
+  removeService(id: number) { return this.req<void>("DELETE", `/music/catalog/${id}`); }
   async home(): Promise<Shelf[]> {
     return (await this.req<{ shelves: Shelf[] }>("GET", "/music/home")).shelves;
   }

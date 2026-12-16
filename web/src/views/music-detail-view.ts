@@ -70,8 +70,9 @@ export class MusicDetailView extends LitElement {
       const [head, page] = await Promise.all([
         this.item.kind === "shelf" ? this.item : this.api.item(ref), this.api.children(ref, undefined)]);
       const rows = [...page.items];
-      // Albums show whole. A playlist stays at one page: editing works on exactly what was loaded.
-      for (let next = page.next, n = 1; this.item.kind === "album" && next && n < MAX_PAGES && id === this.loadId; n++) {
+      // Albums and folders show whole. A playlist stays at one page: editing works on exactly what was loaded.
+      const whole = this.item.kind === "album" || this.item.kind === "shelf";
+      for (let next = page.next, n = 1; whole && next && n < MAX_PAGES && id === this.loadId; n++) {
         const more = await this.api.children(ref, next);
         rows.push(...more.items);
         next = more.next;
@@ -192,8 +193,8 @@ export class MusicDetailView extends LitElement {
         ${this.edit ? html`<button class="primary done" ?disabled=${this.saving || !this.name.trim()} @click=${() => this.save()}>Done</button>
             <button class="cancel" @click=${() => { this.edit = null; this.asking = false; }}>Cancel</button>
             <button class="delete danger" ?disabled=${this.saving} @click=${() => { this.asking = true; }}>Delete playlist</button>`
-          : html`${it.playable ? html`<button class="primary" @click=${() => this.play(it, "play_now")}>${icon("play")}Play</button>
-              <button @click=${() => this.play(it, "next")}>${icon("playNext")}Play next</button>
+          : html`${it.playable ? html`<button class="primary" @click=${() => this.play(it, "play_now")}>${icon("play")}Play</button>` : nothing}
+            ${it.playable && it.kind !== "station" ? html`<button @click=${() => this.play(it, "next")}>${icon("playNext")}Play next</button>
               <button @click=${() => this.play(it, "end")}>${icon("queue")}Add to queue</button>` : nothing}
             ${this.head?.editable && this.status === "ready" ? html`<button class="edit" @click=${() => this.startEdit(it)}>Edit</button>` : nothing}`}
       </div>

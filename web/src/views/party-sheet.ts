@@ -36,7 +36,8 @@ export class PartySheet extends LitElement {
   private async load() {
     if (!this.api) return;
     const [ps, st] = await Promise.allSettled([this.api.providers(), this.api.settings()]);
-    if (ps.status === "fulfilled") this.services = ps.value.filter((p) => p.status !== "not_connected" && p.capabilities.includes("search"));
+    if (ps.status === "fulfilled") this.services = ps.value.filter((p) => p.status !== "not_connected" && p.capabilities.includes("search")
+      && p.service_id === undefined); // party mode refuses added services
     if (st.status === "fulfilled") this.publicUrl = st.value.public_url ?? "";
     await this.refresh();
   }

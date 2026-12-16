@@ -464,3 +464,28 @@ describe("<re-library> New playlist", () => {
     expect(el.shadowRoot!.textContent).toContain("Spotify linked through Sonos can't be edited here.");
   });
 });
+
+describe("<re-library> an added service", () => {
+  const fav = item({ id: "f1", title: "Fave" });
+  const folder = { ref: "s303:shelf:f", kind: "shelf", title: "Podcasts", playable: false, browsable: true, editable: false, provider: "s303" };
+  const svc = { id: "s303", name: "Cloud Tunes", status: "connected", capabilities: ["library", "search"], library_kinds: ["browse"], service_id: 303 };
+
+  it("shows its folders with no chip for the only kind, and drops the tab on rev once removed", async () => {
+    let list = [svc];
+    const api = { favorites: vi.fn(async () => [fav]), playlists: vi.fn(async () => []),
+      providers: vi.fn(async () => list), library: vi.fn(async () => ({ items: [folder], next: null })) };
+    const { el } = await library(api);
+    const tabs = () => [...el.shadowRoot!.querySelectorAll<HTMLButtonElement>("[role=tab]")];
+    tabs()[1]!.click(); await flush(el);
+    expect(api.library).toHaveBeenCalledWith("s303", "browse");
+    expect(el.shadowRoot!.querySelectorAll(".chips .chip")).toHaveLength(0);
+    const r = rows(el)[0]!;
+    await r.updateComplete;
+    expect(r.shadowRoot!.querySelector(".more")).toBeNull();
+    expect(r.shadowRoot!.querySelector(".main")!.getAttribute("aria-label")).toBe("Open Podcasts");
+    list = [];
+    el.rev = 1; await flush(el); await flush(el);
+    expect(tabs()).toHaveLength(0);
+    expect(rows(el).map((x) => x.item.title)).toEqual(["Fave"]);
+  });
+});

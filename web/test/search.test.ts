@@ -289,3 +289,18 @@ describe("search chips", () => {
     expect(t).toMatch(/\.chips button \{[^}]*flex: none;[^}]*white-space: nowrap;/);
   });
 });
+
+describe("SearchModel refresh", () => {
+  it("asks for the services again, and falls back to all when the picked one is gone", async () => {
+    let list = [{ id: "s303", name: "Cloud Tunes", status: "connected", capabilities: ["search"], library_kinds: [] }];
+    const api = { providers: vi.fn(async () => list), searchAll: vi.fn(async () => []) };
+    const m = new SearchModel(api as never, () => {});
+    await m.ready;
+    m.setProvider("s303");
+    list = [];
+    m.refresh();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(m.services).toEqual([]);
+    expect(m.provider).toBe("all");
+  });
+});

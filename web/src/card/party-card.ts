@@ -112,7 +112,8 @@ export class RoomEncorePartyCard extends RoomEncoreCardBase {
       const group_id = this.group?.id;
       if (!group_id) throw new Error("No speaker to start a party in.");
       const providers = await s.api.providers();
-      const service = providers.find((p) => p.status !== "not_connected" && p.capabilities.includes("search"))?.id;
+      const service = providers.find((p) => p.status !== "not_connected" && p.capabilities.includes("search")
+        && p.service_id === undefined)?.id; // party mode refuses added services
       if (!service) throw new Error("Connect a music service that can search first.");
       await s.api.startParty({ group_id, service });
     });

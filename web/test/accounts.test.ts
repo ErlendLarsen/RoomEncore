@@ -23,6 +23,7 @@ function fakeApi(list: MusicProvider[]) {
     connect: vi.fn(async (_p: string, _b?: Record<string, unknown>) => ({ step: "done" as const })),
     completeConnect: vi.fn(async (_p: string, _b: Record<string, unknown>) => ({ step: "done" as const })),
     disconnect: vi.fn(async () => {}),
+    removeService: vi.fn(async (_id: number) => {}),
   };
 }
 
@@ -258,5 +259,53 @@ describe("<re-accounts>", () => {
     const labels = [...el.shadowRoot!.querySelectorAll("button")].map((b) => b.textContent!.trim());
     expect(labels).not.toContain("Disconnect");
     expect(labels).not.toContain("Connect");
+  });
+});
+
+describe("<re-accounts> added services", () => {
+  const svc = (status: MusicProvider["status"]): MusicProvider =>
+    ({ ...prov("s303", "Cloud Tunes", status), service_id: 303, sonos_account: false });
+
+  it("offers Remove, and no Disconnect or favourite hint, when connected", async () => {
+    const { el, api, button, settle } = await mount([svc("connected")]);
+    expect(button("Disconnect")).toBeUndefined();
+    expect(button("Connect")).toBeUndefined();
+    expect(el.shadowRoot!.textContent).not.toContain("favourite in the Sonos app");
+    const changed = vi.fn();
+    el.addEventListener("changed", changed);
+    button("Remove")!.click();
+    await settle();
+    expect(api.removeService).toHaveBeenCalledWith(303);
+    expect(changed).toHaveBeenCalled();
+  });
+
+  it.each([["not_connected", "Connect"], ["needs_reconnect", "Reconnect"]] as const)(
+    "signs in from a %s row", async (status, label) => {
+      const tab = { opener: {}, location: { href: "" }, close: vi.fn() };
+      const open = vi.spyOn(window, "open").mockReturnValue(tab as never);
+      const { api, button, settle } = await mount([svc(status)]);
+      api.connect.mockResolvedValueOnce({ step: "open_url", url: "https://login.example/x" } as never);
+      expect(button("Remove")).toBeTruthy();
+      button(label)!.click();
+      expect(open).toHaveBeenCalledWith("", "_blank");
+      await settle();
+      expect(api.connect).toHaveBeenCalledWith("s303", {});
+      expect(tab.location.href).toBe("https://login.example/x");
+      button("Done, I've logged in")!.click();
+      await settle();
+      expect(api.completeConnect).toHaveBeenCalledWith("s303", {});
+    });
+
+  it("gives non-admins no controls, and admins an Add a service button", async () => {
+    const guest = await mount([svc("not_connected")], false);
+    expect(guest.button("Remove")).toBeUndefined();
+    expect(guest.button("Connect")).toBeUndefined();
+    expect(guest.button("Add a service")).toBeUndefined();
+    document.body.innerHTML = "";
+    const admin = await mount([svc("connected")]);
+    const asked = vi.fn();
+    admin.el.addEventListener("add-service", asked);
+    admin.button("Add a service")!.click();
+    expect(asked).toHaveBeenCalled();
   });
 });

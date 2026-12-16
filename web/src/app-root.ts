@@ -29,6 +29,7 @@ import "./views/library-view";
 import "./views/playlist-view";
 import "./views/services-sheet";
 import "./views/accounts-view";
+import "./views/add-service-sheet";
 import "./views/item-menu";
 import "./views/playlist-sheet";
 import "./views/scene-editor";
@@ -332,7 +333,7 @@ export class AppRoot extends LitElement {
       }
       if (e.type === "automation_ran" && !e.ok) this.say(`${e.name}: ${e.error ?? "failed"}`);
       if (e.type === "notice" && e.code === "spotify_fallback") this.say("Spotify isn't reachable directly; playing through Sonos");
-      if (e.type === "music_accounts_changed") { this.libraryRev++; void this.loadShelves(); this.loadProviders(); }
+      if (e.type === "music_accounts_changed") this.accountsChanged();
       if (e.type === "playlist_changed") this.libraryRev++;
       if (e.type === "party_changed") void this.child<PartySheet>("re-party-sheet")?.refresh();
       this.requestUpdate();
@@ -469,6 +470,14 @@ export class AppRoot extends LitElement {
         @back=${this.back} @toast=${toast}></re-playlist>`
       : html`<re-album .api=${this.api} .item=${p.item} .group=${group} .actions=${this.actions}
         @back=${this.back} @toast=${toast}></re-album>`;
+  }
+
+  /** A music service was linked, unlinked, added or removed: reload everything that lists them. */
+  private accountsChanged() {
+    this.libraryRev++;
+    this.search?.refresh();
+    void this.loadShelves();
+    this.loadProviders();
   }
 
   private applySpeaker() {
@@ -846,8 +855,11 @@ export class AppRoot extends LitElement {
       <re-services ?open=${this.sheet === "services"} .api=${this.api} .canEdit=${this.canEdit} @close=${close}
         @linked=${() => { this.libraryRev++; this.search?.refresh(); this.loadProviders(); }}></re-services>
       <re-accounts ?open=${this.sheet === "accounts"} .api=${this.api} .canEdit=${this.canEdit} @close=${close}
-        @changed=${() => { this.libraryRev++; this.search?.refresh(); void this.loadShelves(); this.loadProviders(); }}
+        @changed=${() => this.accountsChanged()}
+        @add-service=${(e: Event) => { e.stopPropagation(); this.sheet = "add-service"; }}
         @services=${(e: Event) => { e.stopPropagation(); this.sheet = "services"; }}></re-accounts>
+      <re-add-service ?open=${this.sheet === "add-service"} .api=${this.api} .canEdit=${this.canEdit}
+        @close=${() => { this.sheet = "accounts"; }} @changed=${() => this.accountsChanged()}></re-add-service>
       <re-settings ?open=${this.sheet === "settings"} .api=${this.api} .canEdit=${this.canEdit} ?house=${this.house} ?wide=${this.layout === "wide"} @close=${close}
         @automations=${(e: Event) => { e.stopPropagation(); this.sheet = "automations"; }}
         @party=${(e: Event) => { e.stopPropagation(); this.sheet = "party"; }} .pairing=${!this.embedded}
