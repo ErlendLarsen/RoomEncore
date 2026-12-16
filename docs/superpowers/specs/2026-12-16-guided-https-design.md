@@ -31,7 +31,7 @@ Anti-goal: a green status while phones cannot open the address.
 - Renewal: when the files change on disk, the server loads them for new connections without a restart. A failed reload keeps the old certificate and is reported in `problem` with `state: on`.
 
 ### Web app
-- System gets an **HTTPS** row (hidden when embedded in Home Assistant) with a value: Off, Problem, On. Problem covers `error` and every warning except "expires soon"; `external` shows On.
+- System gets an **HTTPS** row (hidden when embedded in Home Assistant) with a value: Off, Problem, On. Problem covers `error` and every warning except "expires soon" and "name does not resolve" (routers that filter private addresses make a working setup look unresolved to the server); `external` shows On.
 - The sheet shows the status, each warning with one sentence on the fix, the address as a link, and **Test from this device**: the browser requests the address's `/api/v1/health` (`no-cors`), so it also catches an untrusted certificate, router DNS blocking and a phone that cannot resolve the name.
 - When off, it lists the three things needed (a name, a certificate, the two settings) and links to the guide.
 

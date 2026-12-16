@@ -34,6 +34,12 @@ describe("warnings", () => {
     ["elsewhere", status({ dns: dns(["192.168.1.9"], false) })],
   ])("%s", (key, s) => { expect(keys(s)).toEqual([key]); });
 
+  it("a name only the server can't look up is a note, not a Problem", () => {
+    const s = status({ dns: dns([], false) });
+    expect(summary(s, NOW)).toBe("On");
+    expect(warnings(s, NOW)[0]!.text).toContain("Test from this device");
+  });
+
   it("expires soon from 21 days", () => {
     expect(keys(status({ expires: day(21) }))).toEqual(["expires_soon"]);
     expect(keys(status({ expires: day(22) }))).toEqual([]);
@@ -63,7 +69,7 @@ describe("summary", () => {
     expect(summary(status({ expires: day(5) }), NOW)).toBe("On");
     expect(summary(status({ expires: day(-5) }), NOW)).toBe("Problem");
     expect(summary(status({ state: "error", problem: null }), NOW)).toBe("Problem");
-    expect(summary(status({ dns: dns([], false) }), NOW)).toBe("Problem");
+    expect(summary(status({ dns: dns(["192.168.1.9"], false) }), NOW)).toBe("Problem");
   });
 });
 

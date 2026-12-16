@@ -3,6 +3,8 @@ import type { HttpsStatus } from "@roomencore/client";
 export type HttpsWarning = { key: string; text: string };
 
 const SOON_MS = 21 * 86_400_000;
+/** Worth telling, but the setup can still work: they leave the row "On". */
+const NOTES = new Set(["expires_soon", "no_resolve"]);
 
 const PROBLEMS: Record<string, [what: string, fix: string]> = {
   cert_missing: ["the certificate file is missing", "check the certificate file setting"],
@@ -42,7 +44,7 @@ export function warnings(s: HttpsStatus, now: number): HttpsWarning[] {
     add("no_address", "There is no address to open: set the address for QR codes in Settings to an https name the certificate covers.");
   }
   if (s.dns && !s.dns.addresses.length) {
-    add("no_resolve", `The server can't look up ${s.dns.name}: add a DNS record that points it at this server's network address.`);
+    add("no_resolve", `The server can't look up ${s.dns.name}. Some routers hide names that point to private addresses, so if Test from this device works, your devices are fine; if not, add a DNS record that points the name at this server's network address.`);
   } else if (s.dns && s.dns.points_here === false) {
     add("elsewhere", `${s.dns.name} points to ${s.dns.addresses.join(", ")}, not to this server: change its DNS record to the server's network address.`);
   }
@@ -52,5 +54,5 @@ export function warnings(s: HttpsStatus, now: number): HttpsWarning[] {
 /** The value on the System row. */
 export function summary(s: HttpsStatus, now: number): "Off" | "Problem" | "On" {
   if (s.state === "off") return "Off";
-  return s.state === "error" || warnings(s, now).some((w) => w.key !== "expires_soon") ? "Problem" : "On";
+  return s.state === "error" || warnings(s, now).some((w) => !NOTES.has(w.key)) ? "Problem" : "On";
 }

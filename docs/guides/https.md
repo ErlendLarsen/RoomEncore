@@ -171,7 +171,7 @@ The log says `HTTPS off:` with the same code at start (`certificate not found` f
 | `wrong_port` | The public address doesn't use the server's port: add the port to the address for QR codes in Settings (for example https://roomencore.example.com:8584), or ignore this if a port mapping (such as Docker's) or a reverse proxy on the same machine forwards that port. | Phones try port 443 when the address names none. |
 | `no_address` | There is no address to open: set the address for QR codes in Settings to an https name the certificate covers. | Needed with a wildcard certificate. |
 | `no_address` | The certificate names no host, so there is no address to open: get a certificate for a name such as roomencore.example.com. | Issue it for a name, not an IP address. |
-| `no_resolve` | The server can't look up (name): add a DNS record that points it at this server's network address. | See [the name](#1-a-name-that-points-at-the-server), including DNS rebinding protection. |
+| `no_resolve` | The server can't look up (name). Some routers hide names that point to private addresses, so if Test from this device works, your devices are fine; if not, add a DNS record that points the name at this server's network address. | A note, not a Problem. Common when your devices use another DNS server than the server does. See [the name](#1-a-name-that-points-at-the-server). |
 | `elsewhere` | (name) points to (addresses), not to this server: change its DNS record to the server's network address. | Often a DuckDNS updater that set the public address. |
 
 ### This device can't open the address
