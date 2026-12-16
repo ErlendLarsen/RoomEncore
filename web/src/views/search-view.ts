@@ -7,7 +7,9 @@ import type { SearchModel } from "../search-model";
 import { shared } from "../shared";
 import "./media-row";
 
-const CHIPS: Array<[string, string]> = [["all", "All"], ["track", "Songs"], ["album", "Albums"], ["playlist", "Playlists"]];
+const CHIPS: Array<[string, string]> = [["all", "All"], ["station", "Radio"], ["shelf", "Shows"], ["track", "Songs"], ["album", "Albums"], ["playlist", "Playlists"]];
+/** How many of each section "All" shows per service. */
+const PREVIEW = 5;
 const items = (g: SearchGroup) => Object.values(g.sections).flat();
 
 /** The Search tab: a field, kind chips, service chips when there's a choice, and one section per music provider. Fires `toast`, `open`, `more` and `link-service`. */
@@ -49,7 +51,7 @@ export class SearchView extends LitElement {
   }
 
   private section(g: SearchGroup) {
-    const list = items(g);
+    const list = this.model?.kind === "all" ? Object.values(g.sections).flatMap((s) => s.slice(0, PREVIEW)) : items(g);
     if (g.status === "ok" && !list.length) return nothing;
     return html`<section><h2>${g.name}</h2>
       ${g.status === "needs_reconnect"

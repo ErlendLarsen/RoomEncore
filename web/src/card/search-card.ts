@@ -10,7 +10,8 @@ import { registerCard, RoomEncoreCardBase, type CardConfig } from "./base-card";
 
 const DEFAULT_HEIGHT = 420;
 const STYLE = html`<style>
-  .scroll { overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; padding: var(--s1) var(--s3) var(--s3); }
+  .scroll { overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; padding: var(--s1) var(--s3) var(--s3);
+    --folder-more: none; /* the card has no ⋯ sheet */ }
 </style>`;
 
 type Pushed = { item: MusicItem; artist: boolean };

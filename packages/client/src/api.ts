@@ -3,7 +3,7 @@ import type {
   SearchSection,
 } from "./types";
 import type {
-  ArtistPage, CatalogService, ConnectStep, HistoryItem, HomeLayout, HomeSection, MusicItem, MusicLinks, MusicPage, MusicProvider, SearchGroup,
+  ArtistPage, CatalogService, ConnectStep, HistoryItem, HomeLayout, HomePins, HomeSection, MusicItem, MusicLinks, MusicPage, MusicProvider, SearchGroup,
   Shelf, SuggestedItem,
 } from "./music";
 import type { AppSettings, Automation, AutomationDraft, Catalog, Location, Run, TestResult } from "./automations";
@@ -160,6 +160,8 @@ export class ApiClient {
   homeLayout() { return this.req<HomeLayout>("GET", "/settings/home"); }
   setHomeLayout(sections: HomeSection[]) { return this.req<HomeLayout>("PUT", "/settings/home", { sections }); }
   resetHomeLayout() { return this.req<HomeLayout>("DELETE", "/settings/home"); }
+  pins() { return this.req<HomePins>("GET", "/settings/home/pins"); }
+  setPins(list: string, items: MusicItem[]) { return this.req<HomePins>("PUT", `/settings/home/pins/${enc(list)}`, { items }); }
   clearHistory() { return this.req<void>("DELETE", "/history"); }
   recent(opts: { limit?: number; speakerId?: string } = {}) {
     return this.req<{ items: HistoryItem[] }>("GET", `/history/recent${listQuery(opts)}`);

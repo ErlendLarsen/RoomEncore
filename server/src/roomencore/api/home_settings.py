@@ -74,7 +74,7 @@ async def get_home_layout(settings: Settings, registry: Reg) -> dict:
 async def put_home_layout(body: HomeLayoutIn, settings: Settings, registry: Reg,
                           store: Store) -> dict:
     sections = [Section(s.kind, s.provider) for s in body.sections]
-    validate(sections, registry)
+    validate(sections, registry, stored_layout(settings.home_layout()) or [])
     settings.set_home_layout([s.to_json() for s in sections])
     store.settings_changed()
     return _layout_json(settings, registry)

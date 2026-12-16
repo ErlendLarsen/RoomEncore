@@ -2435,7 +2435,7 @@ Save the Home layout. Sends `settings_changed`.
 | --- | --- | --- | --- |
 | `sections` | list (body) | yes | 0 to 50 sections, top to bottom. An empty list hides every section. |
 | `sections[].kind` | string (body) | yes | `recent`, `suggestions`, `playlists`, `favourites` or `pins`. |
-| `sections[].provider` | string (body) | yes | A provider that offers `kind` (see `options`), 1 to 64 characters. |
+| `sections[].provider` | string (body) | yes | A provider that offers `kind` (see `options`), 1 to 64 characters. A section already in the saved layout is accepted even if its provider has since been removed, so the rest can still be reordered. |
 
 ```bash
 curl -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \

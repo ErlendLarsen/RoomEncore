@@ -132,3 +132,15 @@ def test_signed_out_service_still_shows(client):
     put(client, "s1", show())
     client.app.state.registry.peek("s1").set_status("needs_reconnect")
     assert [s["title"] for s in home(client)] == ["Radio One"]
+
+
+def test_stored_sections_of_a_removed_service_can_be_saved_again(client):
+    gone = {"kind": "pins", "provider": "s1"}
+    radio = {"kind": "pins", "provider": "roomencore"}
+    assert client.put(HOME, json={"sections": [gone, radio]}).status_code == 200
+    client.app.state.registry.remove("s1")
+    r = client.put(HOME, json={"sections": [radio, gone]})
+    assert r.status_code == 200
+    assert r.json()["sections"] == [radio, gone]
+    new = {"kind": "recent", "provider": "s1"}
+    assert client.put(HOME, json={"sections": [radio, gone, new]}).status_code == 400

@@ -61,7 +61,18 @@ Home shows a list of sections. Each section is one kind of shelf from one source
 | Radio | Your Radio list | Up to 50 stations you pinned, from any service |
 | A service's name | Any service except Sonos | Up to 50 shows, stations or episodes you pinned from it |
 
-The last two are [pinned lists](../api.md#get-apiv1settingshomepins), shared by the household. They appear once they hold something, after Recently played; if you have changed the layout, they are added at the end.
+The last two are [pinned lists](../api.md#get-apiv1settingshomepins), shared by the household. They appear once they hold something, after Recently played; if you have changed the layout, they are added at the end. On Home, tap a station to play it or a folder to open it.
+
+### Pin to Home
+
+Only users who can change settings see these; it also works in the Home Assistant card. Use the **…** on a row in Search, the Library or a folder:
+
+| Item | Menu rows |
+| --- | --- |
+| Station | **Add to Radio** and **Add to \<service\> section** |
+| Folder, or an episode or show from an [added service](#added-services) | **Add to \<service\> section** |
+
+An item already in a list offers **Remove from …** instead. Sonos items have no service section. A folder or show page also has an **Add to Home** button (**Remove from Home** once added). Each list holds up to 50 items; if a change can't be saved you see "Couldn't save that. Try again." and the list stays as it was. The `roomencore-search` dashboard card has no **…** menu for folders.
 
 "Play history" is RoomEncore's own record of what was played in the house (Settings › Play history).
 
@@ -72,6 +83,7 @@ Open **Settings › Home**, or tap **Edit Home** at the end of Home, which opens
 - **Change the source:** pick another service in the section's dropdown. A service you have not connected is marked "(not connected)". You can still pick it, but the section stays empty until you connect it.
 - **Reorder:** use ↑ and ↓.
 - **Hide:** ✕ takes the section off Home.
+- **Pinned items:** a Radio or service section is named after its list, has no source dropdown, and lists its items underneath, each with ↑, ↓ and ✕ to remove it. In **Add a section…** these appear as **Pinned · \<name\>**.
 - **Add:** pick a hidden section from **Add a section…**.
 - **Reset to default:** shown once you have changed anything. It brings back the built-in layout: Play history suggestions and recently played, then each connected service's recently played and suggestions.
 
@@ -250,7 +262,7 @@ The player or queue you started it from stays open.
 
 ## Search
 
-The search button opens Search as a full page. Back returns to the page you were on, and the words you typed are still there if you open Search again. Open an album or playlist from a result and it appears over Search; Back from there returns to the results. Choosing a tab or a speaker closes Search.
+The search button opens Search as a full page. The chips **All**, **Radio**, **Shows** (folders), **Songs**, **Albums** and **Playlists** choose what to look for. **All** shows up to 5 of each kind per service; a chip shows all it got back. Back returns to the page you were on, and the words you typed are still there if you open Search again. Open an album or playlist from a result and it appears over Search; Back from there returns to the results. Choosing a tab or a speaker closes Search.
 
 ### Artist page
 

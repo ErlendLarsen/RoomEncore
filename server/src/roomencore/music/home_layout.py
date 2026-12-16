@@ -83,12 +83,16 @@ def stored_layout(raw: list[dict] | None) -> list[Section] | None:
             and isinstance(d.get("provider"), str)]
 
 
-def validate(sections: list[Section], registry: Registry) -> None:
+def validate(sections: list[Section], registry: Registry,
+             stored: tuple[Section, ...] | list[Section] = ()) -> None:
+    """A section already stored is kept even if its service has since been removed."""
     seen: set[Section] = set()
     for s in sections:
         if s in seen:
             raise InvalidRequest(f"section {s.kind}/{s.provider} is listed twice")
         seen.add(s)
+        if s in stored:
+            continue
         if s.provider == LOCAL:
             ok = s.kind in LOCAL_KINDS
         else:
