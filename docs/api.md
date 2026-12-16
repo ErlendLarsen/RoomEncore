@@ -120,16 +120,16 @@ curl $BASE/health
 ```
 
 ```json
-{"status": "ok", "version": "0.22.0", "https_url": "https://music.example.com:8584"}
+{"status": "ok", "version": "0.23.0", "https_url": "https://music.example.com:8584"}
 ```
 
 | Response field | Type | Meaning |
 | --- | --- | --- |
 | `status` | string | Always `"ok"`. |
 | `version` | string | Server version. |
-| `https_url` | string or null | The HTTPS address: the public address if it is `https`, else the first non-wildcard DNS name in the certificate, with the port of the request's `Host` header (none if the header has none). |
+| `https_url` | string or null | The HTTPS address: the public address if it is `https` and the certificate covers its host name, else the first non-wildcard DNS name in the certificate, with the port of the request's `Host` header (none if the header has none). Same rule as `address` in [`GET /api/v1/settings/https`](#get-apiv1settingshttps). |
 
-`https_url` is `null` when no certificate is in use, or when the public address is not `https` and the certificate is unreadable or has no non-wildcard DNS name.
+`https_url` is `null` when no certificate is in use (none is configured, or it could not be loaded at startup), or when the public address is not an `https` one the certificate covers and the certificate has no non-wildcard DNS name. The names are those of the certificate the server loaded (at startup or at the last successful renewal), not of the file on disk.
 
 Errors: none. (`HEAD /api/v1/health` also works and returns the headers only.)
 
@@ -917,7 +917,7 @@ The provider-based music routes. A music item is addressed by a **ref**, `provid
 
 In the paths below a `{ref}` may contain `:` and `/`, so the examples leave it as is. A ref that is not `provider:kind:id` with a known kind gives `400 invalid_request` (`bad ref: 'x'`). A provider that is unknown or not connected gives `409 provider_not_connected`.
 
-Apple Music works partly without sign-in: item, children, links, artist page, playing and Start Radio answer from Apple's catalogue for catalogue refs. Library refs (`i.`, `l.`, `p.`, `r.`) and everything about your library (search, library, shelves, playlists, save) still need the sign-in. The catalogue storefront is the signed-in account's, else the [country setting](#put-apiv1settingscountry), else the server's `country` option or Home Assistant's country, else `us`.
+Apple Music works partly without sign-in: item, children, links, artist page, playing and Start Radio answer from Apple's catalogue for catalogue refs. Library refs (`i.`, `l.`, `p.`, `r.`) and everything about your library (search, library, shelves, playlists, save) still need the sign-in. The catalogue storefront is the signed-in account's, else the [country setting](#put-apiv1settingscountry), else the server's `ROOMENCORE_COUNTRY` or Home Assistant's country, else `us`.
 
 The last five routes (`/music/search`, `/music/albums/...` and `/music/services/...`) belong to the first music implementation. They take no refs, and are kept for existing clients.
 
@@ -1457,7 +1457,7 @@ Response: `204`, no body. A `music_accounts_changed` WebSocket message follows. 
 
 ### GET /api/v1/music/search
 
-The first music implementation's search, one section per service, without refs. Use [`GET /search`](#get-apiv1search) for new work. Items are Sonos media items, see [Library](#library).
+The first music implementation's search, one section per service, without refs. Use [`GET /search`](#get-apiv1search) for new work. Items are Sonos media items, see [Library](#library). The Apple Music section uses the [country setting](#put-apiv1settingscountry), also when signed in.
 
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
@@ -2239,7 +2239,7 @@ Errors: `400 invalid_request` (`unknown time zone: x`), `422` (`lat` or `lon` ou
 
 ### PUT /api/v1/settings/country
 
-Set or clear the country. It also picks the Apple Music catalogue storefront while Apple Music is signed out (it applies at once, ahead of the server's `country` option and Home Assistant's country).
+Set or clear the country. It also picks the Apple Music catalogue storefront for [`GET /music/search`](#get-apiv1musicsearch) (which Home Assistant's search action calls) and, while Apple Music is signed out, for items, albums, artist pages, links and radio. A signed-in account's own storefront wins everywhere except `GET /music/search`. It applies at once, ahead of the server's `ROOMENCORE_COUNTRY` and Home Assistant's country.
 
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
@@ -2396,6 +2396,39 @@ curl -H "Authorization: Bearer $TOKEN" $BASE/settings/timezones
 ```
 
 Errors: none besides `401`.
+
+### GET /api/v1/settings/https
+
+Whether HTTPS works, and what address to use. The server looks the address's name up in DNS while answering, waiting at most 3 seconds.
+
+No request fields.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" $BASE/settings/https
+```
+
+```json
+{"state": "on", "problem": null, "names": ["roomencore.example.com"],
+ "expires": "2027-03-16T06:00:00Z", "address": "https://roomencore.example.com:8584",
+ "public_url_covered": null, "port_mismatch": false,
+ "dns": {"name": "roomencore.example.com", "addresses": ["192.168.1.5"], "points_here": true}}
+```
+
+| Response field | Type | Meaning |
+| --- | --- | --- |
+| `state` | string | `off`: no certificate or key file is configured. `external`: none is configured, but the [`public_url`](#put-apiv1settingspublic-url) setting is `https`, so something else (such as a reverse proxy) handles HTTPS. `error`: configured, but the server serves HTTP only. `on`: HTTPS is served. |
+| `problem` | string or null | `cert_missing`, `key_missing`, `cert_unreadable` (the certificate or the key cannot be read or loaded: not valid PEM, a damaged chain, or a key too weak), `key_mismatch` (the key belongs to another certificate) or `key_encrypted`. In `error`, what was found at startup: it does not change when the files are fixed, restart the server. In `on`, set when renewed files could not be loaded and the old certificate is still served. |
+| `names` | string array | DNS names in the certificate, wildcards included. Empty when there is none to read. In `error`, as read at startup. |
+| `expires` | string or null | When the certificate expires, ISO 8601 UTC. In `error`, as read at startup. An expired certificate is still served. |
+| `address` | string or null | The HTTPS address to use: the public address if it is `https` and the certificate covers it (always, in `external`), else `https://` plus the certificate's first non-wildcard name, with the port of the request's `Host` header. `null` when there is neither. In `error` it does not answer over HTTPS yet. |
+| `public_url_covered` | boolean or null | Whether the certificate covers the host of the `https` public address (the port is ignored; a wildcard covers one label). `null` without an `https` public address or certificate names, and in `external`. |
+| `port_mismatch` | boolean | `true` only in `on`, when `address` is the saved public address, `dns.points_here` is `true` and the address's port (443 when it names none) differs from the server's configured port. Ignore it when a port mapping (such as Docker publishing port 443 to the server's port) or a reverse proxy on the same machine forwards that port. |
+| `dns` | object or null | The lookup of `address`'s name. `null` without an address, and in `off` and `external`. |
+| `dns.name` | string | The host name looked up. |
+| `dns.addresses` | string array | The IP addresses the server got. Empty when the name does not resolve or the lookup took too long. |
+| `dns.points_here` | boolean or null | Whether one of them is the server's network address. `null` when the server cannot tell its own address. |
+
+Errors: `401`.
 
 ## Party
 

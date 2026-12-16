@@ -11,10 +11,10 @@ const $ = (el: Element, sel: string) => el.shadowRoot!.querySelector<HTMLElement
 
 function fakeApi() {
   return {
-    settings: vi.fn(async () => ({ location: { lat: 59.9, lon: 10.7, tz: "Europe/Oslo", source: "ha" }, country: "NO", history_enabled: true })),
+    settings: vi.fn(async () => ({ location: { lat: 59.9, lon: 10.7, tz: "Europe/Oslo", source: "ha" }, country: "no", history_enabled: true })),
     timezones: vi.fn(async () => ["Europe/London", "Europe/Oslo", "UTC"]),
     setLocation: vi.fn(async () => ({ accepted: true })),
-    setCountry: vi.fn(async () => ({ location: null, country: "NO" })),
+    setCountry: vi.fn(async (country: string | null) => ({ location: null, country, history_enabled: true })),
     setHistoryEnabled: vi.fn(async (enabled: boolean) => ({ location: null, country: "NO", history_enabled: enabled })),
     clearHistory: vi.fn(async () => undefined),
     setPublicUrl: vi.fn(async (url: string | null) => ({ location: null, country: "NO", history_enabled: true, public_url: url })),
@@ -202,7 +202,7 @@ describe("settings panel", () => {
 
   it("groups appear in order", async () => {
     const { el } = await panel();
-    expect(groups(el).map((g) => g.heading)).toEqual(["Appearance", "Home", "Location", "Play history", "Queue", "Party", "Address for QR codes", "Phones", "Automations", "About"]);
+    expect(groups(el).map((g) => g.heading)).toEqual(["Appearance", "Home", "Location", "Country", "Play history", "Queue", "Party", "Address for QR codes", "Phones", "Automations", "About"]);
   });
 
   it("contains the queue group after Play history", async () => {
@@ -298,5 +298,64 @@ describe("settings public address", () => {
     api.setPublicUrl.mockRejectedValueOnce(error);
     await save(el, "http://x");
     expect(el.shadowRoot!.querySelector("[role=alert]")!.textContent).toContain(shown);
+  });
+});
+
+describe("settings country", () => {
+  const select = (el: Element) => $(el, "select[name=country]") as HTMLSelectElement;
+  const shown = (el: Element) => select(el).selectedOptions[0]!.textContent!.trim();
+  const pick = async (el: SettingsPanel, value: string) => {
+    select(el).value = value; select(el).dispatchEvent(new Event("change"));
+    await tick(); await el.updateComplete;
+  };
+  const load = async (country: string | null) => {
+    const p = await panel();
+    p.api.settings.mockResolvedValue({ location: null, country, history_enabled: true } as never);
+    await p.el.refresh(); await p.el.updateComplete;
+    return p;
+  };
+
+  it("shows Automatic when no country is set", async () => {
+    const { el } = await load(null);
+    expect(shown(el)).toBe("Automatic");
+  });
+
+  it("shows the country by name, sorted", async () => {
+    const { el } = await load("no");
+    expect(shown(el)).toBe("Norway");
+    const names = [...select(el).options].slice(1).map((o) => o.textContent!.trim());
+    expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b, "en")));
+    expect(names.length).toBeGreaterThan(150);
+  });
+
+  it("saves the picked code, and null for Automatic", async () => {
+    const { el, api } = await load("no");
+    await pick(el, "se");
+    expect(api.setCountry).toHaveBeenLastCalledWith("se");
+    expect(shown(el)).toBe("Sweden");
+    await pick(el, "");
+    expect(api.setCountry).toHaveBeenLastCalledWith(null);
+    expect(shown(el)).toBe("Automatic");
+  });
+
+  it("keeps a saved code that is not in the list", async () => {
+    const { el } = await load("aq");
+    expect(select(el).value).toBe("aq");
+    expect(shown(el)).toBe("Antarctica");
+  });
+
+  it("goes back to the saved country when saving fails", async () => {
+    const { el, api } = await load("no");
+    api.setCountry.mockRejectedValueOnce(new Error("boom"));
+    await pick(el, "se");
+    await tick(); await el.updateComplete;
+    expect(select(el).value).toBe("no");
+    expect(el.shadowRoot!.querySelector("[role=alert]")!.textContent).toContain("Couldn't change the country");
+  });
+
+  it("is disabled when settings can't be edited", async () => {
+    const { el } = await panel();
+    el.canEdit = false; await el.updateComplete;
+    expect(select(el).disabled).toBe(true);
   });
 });

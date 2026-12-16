@@ -138,3 +138,21 @@ async def test_album_rate_limited_serves_stale_then_busy_without_cache():
     assert await cat.album("77") == first
     with pytest.raises(ProviderBusy):
         await AppleCatalog("us", fetch=Fetch((403, {}))).album("1")
+
+
+async def test_a_new_country_applies_at_once_and_skips_the_old_cache():
+    f, country = Fetch(ok(SONG)), ["us"]
+    cat = AppleCatalog(lambda: country[0], fetch=f)
+    await cat.search("hello", ["track"], 5)
+    country[0] = "no"
+    await cat.search("hello", ["track"], 5)
+    assert [p["country"] for _, p in f.calls] == ["us", "no"]
+
+
+async def test_a_new_country_skips_the_cached_album():
+    f, country = Fetch(ok(ALBUM, SONG)), ["us"]
+    cat = AppleCatalog(lambda: country[0], fetch=f)
+    await cat.album("77")
+    country[0] = "no"
+    await cat.album("77")
+    assert [p["country"] for _, p in f.calls] == ["us", "no"]

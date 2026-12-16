@@ -140,7 +140,19 @@ System lists the places you change the setup, in five groups. Each row opens a s
 | Automation | Automations | Automation list |
 | Automation | Party mode | Party sheet |
 | Phones | Add a phone | Pairing code and QR (not shown in the Home Assistant card) |
+| App | HTTPS (shows "Off", "On" or "Problem"; no value if the server is too old to say) | [HTTPS page](#https) (not shown in the Home Assistant card) |
 | App | Settings | Settings sheet |
+
+### HTTPS
+
+The page says whether HTTPS works and what to do if not.
+
+- **Off:** no certificate is set. It lists what is needed (a name, a certificate, the two settings) and links to the [HTTPS guide](https://github.com/ErlendLarsen/RoomEncore/blob/main/docs/guides/https.md).
+- **On:** shows the address as a link and the date the certificate is valid until. A reverse proxy that handles HTTPS also shows as On.
+- **Problem:** each thing to fix is one sentence: a file that is missing or cannot be loaded, an expired certificate, a public address the certificate does not cover, no address to open, or a name that does not resolve or points somewhere else. If HTTPS is down, restart the server after fixing the files.
+- A certificate that expires within 21 days is mentioned on the page, but the row still says On.
+
+**Test from this device** opens the address's health check from your browser. If that fails, the likely causes are a certificate the device does not trust, a router that blocks names pointing to local addresses (DNS rebinding protection), or a name the device does not know. **Check again** reads the status anew. The fields behind the page are in the [API reference](../api.md#get-apiv1settingshttps).
 
 ## Settings
 
@@ -151,6 +163,7 @@ Open Settings from **System › Settings** or the gear in the header. It is a sh
 | Appearance | **Background**: Artwork or Plain ([details](#background)). Hidden in the Home Assistant panel. |
 | Home | The section editor ([above](#change-it)). |
 | Location | **Coordinates** ("Not set" until a location exists), **Source** (From Home Assistant, From this device, Set by hand), **Timezone** (a picker), **Use this device's location**. Sunrise and sunset automations use it. |
+| Country | **Country**: **Automatic** (the server's own: `ROOMENCORE_COUNTRY`, else Home Assistant's country, else `us`) or a country name. It picks the Apple Music catalogue used while signed out (albums, artist pages, links, radio) and by Home Assistant's search action, and applies at once. The app's own search needs a signed-in account, which uses its own country. |
 | Play history | **Remember what's played** (a switch; off stops recording and hides the history shelves on Home) and **Clear play history** (asks first). |
 | Queue | **Swipe right** and **Swipe left**: Play next or Remove from queue. Saved on this device. |
 | Party | **Party mode** opens the party sheet. |
@@ -158,7 +171,7 @@ Open Settings from **System › Settings** or the gear in the header. It is a sh
 | Automations | **Automations** opens the list. |
 | About | **Version** (the server's, left out if it can't be read) and **Licence** (Apache-2.0). |
 
-Texts you may see under Location: "Not set. Sunrise and sunset automations need a location." (no location yet), "This browser can't share its location.", "Location permission was denied.", "Couldn't change the timezone." Under Play history: "Couldn't change play history." or "Couldn't clear play history." People who can't change settings see the pickers and switches disabled.
+Texts you may see under Location: "Not set. Sunrise and sunset automations need a location." (no location yet), "This browser can't share its location.", "Location permission was denied.", "Couldn't change the timezone." Under Country: "Couldn't change the country." Under Play history: "Couldn't change play history." or "Couldn't clear play history." People who can't change settings see the pickers and switches disabled.
 
 ## Player
 

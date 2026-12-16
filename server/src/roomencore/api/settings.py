@@ -5,6 +5,7 @@ Async handlers so SettingsStore runs on the event loop (shared SQLite connection
 
 from __future__ import annotations
 
+import asyncio
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Request
@@ -12,6 +13,7 @@ from pydantic import BaseModel, Field, StrictBool
 
 from roomencore.api.deps import get_store
 from roomencore.errors import InvalidRequest
+from roomencore.https_status import https_status
 from roomencore.settings.location import timezones, valid_tz
 from roomencore.settings.public_url import normalize
 from roomencore.settings.store import Location, SettingsStore
@@ -95,6 +97,15 @@ async def put_public_url(body: PublicUrlIn, settings: Settings, store: Store) ->
     settings.set_public_url(None if body.url is None else normalize(body.url))
     store.settings_changed()
     return _settings_json(settings)
+
+
+@router.get("/https")
+async def get_https(request: Request, settings: Settings) -> dict:
+    # The store is read here on the loop: its SQLite connection is not for other threads.
+    # The rest runs in a thread because of the DNS lookup.
+    return await asyncio.to_thread(
+        https_status, request.app.state.tls, settings.public_url(), request.url.port,
+        request.app.state.settings.port)
 
 
 @router.get("/timezones")

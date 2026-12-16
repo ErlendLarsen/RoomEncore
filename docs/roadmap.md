@@ -25,6 +25,7 @@ Each milestone goes brainstorm → spec → plan → TDD → review → release.
 | 12 | View album, View artist and Start Radio for Apple Music | 0.19.0 | PR #87 |
 | 13 | Manage playlists: create, rename, delete (row menu, Edit mode, New playlist in the Library) | 0.20.0 | PR #89 |
 | 14 | HTTP and HTTPS on one port, link to the https address, real error on address save | 0.22.0 | PR #2 |
+| 15 | Guided HTTPS setup: System › HTTPS page, country in Settings, [HTTPS guide](guides/https.md) | 0.23.0 | PR #4 |
 
 ## Next
 

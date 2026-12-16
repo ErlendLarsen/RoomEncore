@@ -1,5 +1,5 @@
 import type {
-  EnqueueMode, HouseholdState, MediaItem, MediaListSection, MusicService, QueuePage, Repeat, SpeakerEq, Scene, SceneDraft,
+  EnqueueMode, HouseholdState, HttpsStatus, MediaItem, MediaListSection, MusicService, QueuePage, Repeat, SpeakerEq, Scene, SceneDraft,
   SearchSection,
 } from "./types";
 import type {
@@ -198,6 +198,7 @@ export class ApiClient {
   blockGuest(id: number, blocked: boolean) { return this.req<PartyGuest>("PUT", `/party/guests/${id}`, { blocked }); }
   /** A 6-digit code a new phone claims for this token (5 minutes, one use). */
   createPairingCode() { return this.req<PairingCode>("POST", "/pairing"); }
+  httpsStatus() { return this.req<HttpsStatus>("GET", "/settings/https"); }
   /** `null` clears it; the join link then uses the address the app was opened on. */
   setPublicUrl(url: string | null) { return this.req<AppSettings>("PUT", "/settings/public-url", { url }); }
 

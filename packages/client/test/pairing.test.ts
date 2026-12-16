@@ -11,6 +11,12 @@ describe("pairing", () => {
     expect(`${f.calls[0]!.init.method} ${f.calls[0]!.url}`).toBe("POST http://h/api/v1/pairing");
   });
 
+  it("reads the HTTPS status", async () => {
+    const f = fakeFetch([{ status: 200, body: { state: "off" } }]);
+    expect(await new ApiClient("http://h", "t", f.fn).httpsStatus()).toEqual({ state: "off" });
+    expect(`${f.calls[0]!.init.method} ${f.calls[0]!.url}`).toBe("GET http://h/api/v1/settings/https");
+  });
+
   it("claims a code without a token and returns the API token", async () => {
     const f = fakeFetch([{ status: 200, body: { token: "api" } }]);
     expect(await claimPairing("http://h", "042917", f.fn)).toBe("api");

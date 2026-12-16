@@ -2,6 +2,8 @@ import json
 
 from roomencore.config import Settings, tls_files
 
+from .certs import make_cert
+
 
 def test_addon_options_resolve_cert_under_ssl(tmp_path):
     options = tmp_path / "options.json"
@@ -22,11 +24,9 @@ def test_https_off_when_cert_missing(tmp_path):
     assert tls_files(s) is None
 
 
-def test_https_on_when_both_files_exist(tmp_path):
-    (tmp_path / "c.pem").write_text("c")
-    (tmp_path / "k.pem").write_text("k")
-    s = Settings(certfile=tmp_path / "c.pem", keyfile=tmp_path / "k.pem")
-    assert tls_files(s) == (tmp_path / "c.pem", tmp_path / "k.pem")
+def test_https_on_when_both_files_load(tmp_path):
+    cert, key = make_cert(tmp_path)
+    assert tls_files(Settings(certfile=cert, keyfile=key)) == (cert, key)
 
 
 def test_web_dir_from_env(tmp_path):
@@ -34,22 +34,16 @@ def test_web_dir_from_env(tmp_path):
     assert s.web_dir == tmp_path
 
 
-def test_country_from_addon_options(tmp_path):
+def test_country_comes_from_the_env(tmp_path):
+    env = {"ROOMENCORE_COUNTRY": "NO"}
+    assert Settings.from_env(env, options_path=tmp_path / "x").country == "no"
+    assert Settings.from_env({}, options_path=tmp_path / "x").country is None
+
+
+def test_country_addon_option_is_ignored(tmp_path):
     options = tmp_path / "options.json"
     options.write_text(json.dumps({"country": "GB"}))
-    assert Settings.from_env({}, options_path=options).country == "gb"
-    assert Settings.from_env({"ROOMENCORE_COUNTRY": "NO"}, options_path=options).country == "no"
-    assert Settings.from_env({}, options_path=tmp_path / "x").country is None
-
-
-def test_country_unset_is_none(tmp_path):
-    assert Settings.from_env({}, options_path=tmp_path / "x").country is None
-
-
-def test_country_option_overrides(tmp_path):
-    options = tmp_path / "options.json"
-    options.write_text(json.dumps({"country": "SE"}))
-    assert Settings.from_env({}, options_path=options).country == "se"
+    assert Settings.from_env({}, options_path=options).country is None
 
 
 def test_smapi_services_default_and_env(tmp_path):

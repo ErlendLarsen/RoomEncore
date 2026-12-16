@@ -53,6 +53,30 @@ describe("<re-system>", () => {
     expect(row(el, "group")!.value).toBe("No speakers found yet.");
   });
 
+  const status = { state: "off" as const, problem: null, names: [], expires: null, address: null, public_url_covered: null, port_mismatch: false, dns: null };
+  const settle = async (el: SystemView) => { await new Promise((r) => setTimeout(r)); await el.updateComplete; };
+
+  it("no HTTPS row without an api", async () => {
+    const el = await mount();
+    expect(row(el, "https")).toBeNull();
+  });
+
+  it("HTTPS row shows the summary and opens its sheet", async () => {
+    const el = await mount({ state: household(), httpsApi: { httpsStatus: async () => status } });
+    await settle(el);
+    expect(row(el, "https")!.value).toBe("Off");
+    const seen: string[] = [];
+    el.addEventListener("open-sheet", (e) => seen.push((e as CustomEvent<string>).detail));
+    (row(el, "https")!.shadowRoot!.querySelector("button") as HTMLElement).click();
+    expect(seen).toEqual(["https"]);
+  });
+
+  it("HTTPS row has no value when the server can't say", async () => {
+    const el = await mount({ state: household(), httpsApi: { httpsStatus: async () => { throw new Error("404"); } } });
+    await settle(el);
+    expect(row(el, "https")!.value).toBeFalsy();
+  });
+
   it("no phones group without pairing", async () => {
     const el = await mount({ state: household(), pairing: false });
     expect(row(el, "pair-phone")).toBeNull();

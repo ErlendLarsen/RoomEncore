@@ -976,7 +976,7 @@
   },
   "info": {
     "title": "RoomEncore",
-    "version": "0.22.0"
+    "version": "0.23.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -4693,6 +4693,26 @@
           }
         },
         "summary": "Put Home Layout"
+      }
+    },
+    "/api/v1/settings/https": {
+      "get": {
+        "operationId": "get_https_api_v1_settings_https_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Https Api V1 Settings Https Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Https"
       }
     },
     "/api/v1/settings/location": {

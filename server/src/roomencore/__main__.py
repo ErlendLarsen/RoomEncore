@@ -9,7 +9,7 @@ import sys
 import uvicorn
 
 from roomencore.app import create_app
-from roomencore.config import Settings, tls_files
+from roomencore.config import Settings
 from roomencore.logs import RedactToken
 from roomencore.model import MediaItem
 from roomencore.music.apple import AppleCatalog
@@ -42,7 +42,7 @@ def _demo_providers() -> list[FakeProvider]:
 
 
 def _country(settings: Settings) -> str:
-    """The option or env wins; else Home Assistant's country; else "us"."""
+    """The env wins; else Home Assistant's country; else "us"."""
     if settings.country:
         return settings.country
     ha = asyncio.run(core_country(settings.supervisor_token)) if settings.supervisor_token else None
@@ -74,10 +74,13 @@ def main() -> None:
         spotify = smapi.get("Spotify") or SmapiService("Spotify", device=backend.any_speaker,
                                                        tokens=tokens)
         country = _country(settings)
-        music = Music([AppleCatalog(country), *smapi.values()])
+        def storefront() -> str:  # the Settings choice wins, and applies without a restart
+            return holder["app"].state.settings_store.country() or country
+
+        music = Music([AppleCatalog(storefront), *smapi.values()])
         build = real_build(backend, settings.data_dir, registry, spotify,
                            lambda ev: holder["app"].state.store.music_event(ev),
-                           lambda: holder["app"].state.settings_store.country() or country)
+                           storefront)
     app = create_app(settings, backend, music, registry=registry, build=build)
     holder["app"] = app
     redact = RedactToken()
@@ -87,14 +90,18 @@ def main() -> None:
     for target in (logging.getLogger("uvicorn.error"), logging.getLogger("uvicorn.access"),
                    *logging.getLogger().handlers):
         target.addFilter(redact)
-    tls = tls_files(settings)
-    if not tls:
-        logging.getLogger("roomencore").info("HTTPS off: certificate not found")
+    tls = app.state.tls
+    if not tls.serving:
+        reason = tls.problem
+        if reason in (None, "cert_missing", "key_missing"):
+            reason = "certificate not found"
+        logging.getLogger("roomencore").info("HTTPS off: %s", reason)
     options = {"host": settings.host, "port": settings.port, "log_level": settings.log_level}
-    if not tls:
+    if not tls.serving:
         uvicorn.run(app, **options)
         return
-    server = DualServer(uvicorn.Config(app, ssl_certfile=tls[0], ssl_keyfile=tls[1], **options))
+    server = DualServer(uvicorn.Config(app, ssl_certfile=settings.certfile,
+                                       ssl_keyfile=settings.keyfile, **options), tls=tls)
     with contextlib.suppress(KeyboardInterrupt):  # as uvicorn.run does
         server.run()
     if not server.started:

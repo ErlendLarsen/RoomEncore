@@ -44,14 +44,14 @@ def _art(raw: dict) -> str | None:
 class AppleCatalog:
     name = "Apple Music"
 
-    def __init__(self, country: str, fetch: Fetch | None = None, ttl_s: float = 600,
-                 now: Callable[[], float] = time.monotonic) -> None:
-        self._country = country
+    def __init__(self, country: str | Callable[[], str], fetch: Fetch | None = None,
+                 ttl_s: float = 600, now: Callable[[], float] = time.monotonic) -> None:
+        self._country = country if callable(country) else lambda: country
         self._fetch = fetch or _http_fetch
         self._ttl_s = ttl_s
         self._now = now
         self._cache: dict[tuple, tuple[float, list[MediaItem]]] = {}
-        self._albums: dict[str, tuple[float, tuple[MediaItem, list[MediaItem]]]] = {}
+        self._albums: dict[tuple[str, str], tuple[float, tuple[MediaItem, list[MediaItem]]]] = {}
 
     async def search(self, query: str, kinds: list[MediaKind], limit: int) -> list[MediaItem]:
         wanted = [k for k in ("track", "album") if k in kinds]
@@ -59,11 +59,12 @@ class AppleCatalog:
         return [item for r in results for item in r]
 
     async def _search_kind(self, query: str, kind: MediaKind, limit: int) -> list[MediaItem]:
-        key = (query.casefold(), kind, limit)
+        country = self._country()  # in the cache key: it can change while we run
+        key = (country, query.casefold(), kind, limit)
         cached = self._cache.get(key)
         if cached and self._now() - cached[0] < self._ttl_s:
             return list(cached[1])
-        params = {"term": query, "country": self._country, "limit": limit,
+        params = {"term": query, "country": country, "limit": limit,
                   "media": "music", "entity": ENTITY[kind]}
         status, body = await self._fetch(SEARCH_URL, params)
         if status != 200:  # 403/429 mean rate-limited; fall back to whatever we last knew
@@ -76,10 +77,11 @@ class AppleCatalog:
         return list(items)
 
     async def album(self, album_id: str) -> tuple[MediaItem, list[MediaItem]]:
-        cached = self._albums.get(album_id)
+        country = self._country()
+        cached = self._albums.get((country, album_id))
         if cached and self._now() - cached[0] < self._ttl_s:
             return cached[1][0], list(cached[1][1])
-        params = {"id": album_id, "entity": "song", "country": self._country}
+        params = {"id": album_id, "entity": "song", "country": country}
         status, body = await self._fetch(LOOKUP_URL, params)
         if status != 200:  # rate-limited: serve the stale album if we have one
             if cached:
@@ -92,7 +94,7 @@ class AppleCatalog:
         raw_tracks = sorted((r for r in results if r.get("wrapperType") == "track"),
                             key=lambda r: (r.get("discNumber", 1), r.get("trackNumber", 0)))
         out = (self._item(head), [self._item(r) for r in raw_tracks])
-        self._albums[album_id] = (self._now(), out)
+        self._albums[country, album_id] = (self._now(), out)
         return out[0], list(out[1])
 
     def _item(self, r: dict) -> MediaItem:

@@ -160,6 +160,18 @@ export type ServerMessage =
   | { type: "error"; group_id: string; error: string; detail: string }
   | { type: "pong" };
 
+/** `GET /settings/https`: whether HTTPS works and what address to use. */
+export interface HttpsStatus {
+  state: "off" | "external" | "error" | "on";
+  problem: "cert_missing" | "key_missing" | "cert_unreadable" | "key_mismatch" | "key_encrypted" | null;
+  names: string[];
+  expires: string | null;
+  address: string | null;
+  public_url_covered: boolean | null;
+  port_mismatch: boolean;
+  dns: { name: string; addresses: string[]; points_here: boolean | null } | null;
+}
+
 /** Music events the server sends as-is: accounts changed, a playlist edited, or a notice (e.g. `spotify_fallback`). */
 export type MusicEvent =
   | { type: "music_accounts_changed" }

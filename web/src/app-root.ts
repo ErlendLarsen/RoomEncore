@@ -37,6 +37,7 @@ import "./views/automations-view";
 import "./views/automation-editor";
 import "./views/party-sheet";
 import "./views/pair-phone-sheet";
+import "./views/https-sheet";
 import type { PartySheet } from "./views/party-sheet";
 import "./party/guest-page";
 import "./views/spotify-callback";
@@ -217,6 +218,8 @@ export class AppRoot extends LitElement {
   @state() private spotifyCallback = false;
   /** From `/health`; only the web app asks, never the HA card. */
   @state() private httpsUrl: string | null = null;
+  /** The System page asks for the HTTPS status again when this changes. */
+  @state() private httpsRev = 0;
   private api: ApiClient | null = null;
   private queue: QueueModel | null = null;
   private search: SearchModel | null = null;
@@ -280,7 +283,14 @@ export class AppRoot extends LitElement {
     const store = new HouseholdStore(api, (onMessage, onStatus) => new StateSocket(wsUrl, token, { onMessage, onStatus }));
     this.attach(store, new Actions(store, api), api);
     void store.start();
-    api.health().then((h) => { this.httpsUrl = h.https_url ?? null; }, () => {});
+    this.loadHealth();
+  }
+
+  /** The Home page's HTTPS link. Never asked in the HA card. */
+  private loadHealth() {
+    if (this.embedded) return;
+    const api = this.api;
+    if (api) Promise.resolve().then(() => api.health()).then((h) => { this.httpsUrl = h.https_url ?? null; }, () => {});
   }
 
   /** Attach a store (tests pass a fake). */
@@ -295,7 +305,11 @@ export class AppRoot extends LitElement {
     this.unsubscribe = store.subscribe((e) => {
       if (e.type === "auth_required") return this.unpair();
       if (e.type === "change") {
-        if (store.status === "open" && status !== "open") this.loadProviders(); // a missed or failed answer
+        if (store.status === "open" && status !== "open") {
+          this.loadProviders(); // a missed or failed answer
+          this.loadHealth(); // a restarted server may have another certificate
+          this.httpsRev++;
+        }
         status = store.status;
         this.onStatus();
         this.applySpeaker();
@@ -313,6 +327,8 @@ export class AppRoot extends LitElement {
         void this.child<SettingsPanel>("re-settings")?.refresh();
         void this.child<AutomationsView>("re-automations")?.refresh();
         void this.loadShelves(); // the Home layout is a setting
+        this.httpsRev++; // so is the public address
+        this.loadHealth();
       }
       if (e.type === "automation_ran" && !e.ok) this.say(`${e.name}: ${e.error ?? "failed"}`);
       if (e.type === "notice" && e.code === "spotify_fallback") this.say("Spotify isn't reachable directly; playing through Sonos");
@@ -741,7 +757,7 @@ export class AppRoot extends LitElement {
       ? html`<re-discover .api=${this.api} .group=${group} .actions=${this.actions} .rev=${this.libraryRev}
         @toast=${(e: CustomEvent<string>) => this.say(e.detail)}></re-discover>`
       : this.tab === "system"
-      ? html`<re-system .state=${this.store?.state ?? null} .pairing=${!this.embedded}></re-system>`
+      ? html`<re-system .state=${this.store?.state ?? null} .pairing=${!this.embedded} .httpsApi=${this.embedded ? null : this.api} .rev=${this.httpsRev}></re-system>`
       : html`<re-library ?house=${this.house} .api=${this.api} .rev=${this.libraryRev} .group=${group} .actions=${this.actions}
         @new-playlist=${(e: CustomEvent<{ provider: string }>) => this.askCreate(e.detail.provider)}
         @toast=${(e: CustomEvent<string>) => this.say(e.detail)}></re-library>`;
@@ -837,6 +853,7 @@ export class AppRoot extends LitElement {
         @party=${(e: Event) => { e.stopPropagation(); this.sheet = "party"; }} .pairing=${!this.embedded}
         @pair-phone=${(e: Event) => { e.stopPropagation(); this.sheet = "pair-phone"; }}></re-settings>
       <re-pair-phone ?open=${this.sheet === "pair-phone"} .api=${this.api} @close=${close}></re-pair-phone>
+      <re-https ?open=${this.sheet === "https"} .api=${this.api} @close=${() => { close(); this.httpsRev++; }}></re-https>
       <re-party-sheet ?open=${this.sheet === "party"} .api=${this.api} .canEdit=${this.canEdit} .selected=${id}
         .groups=${s ? Object.values(s.groups).sort((a, b) => a.name.localeCompare(b.name)) : []} @close=${close}></re-party-sheet>
       <re-automations ?open=${this.sheet === "automations"} .api=${this.api} .canEdit=${this.canEdit}

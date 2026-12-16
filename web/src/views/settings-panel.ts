@@ -9,18 +9,23 @@ import "./row-group";
 import { loadAppearance, saveAppearance, type Appearance, type Background, type Side } from "../appearance";
 import "./settings-queue";
 import "./settings-about";
+import { COUNTRIES } from "../countries";
 import "./home-editor";
 import type { HomeEditor } from "./home-editor";
 
-type Api = Pick<ApiClient, "settings" | "timezones" | "setLocation" | "setHistoryEnabled" | "clearHistory"
+type Api = Pick<ApiClient, "settings" | "timezones" | "setLocation" | "setCountry" | "setHistoryEnabled" | "clearHistory"
   | "setPublicUrl" | "health" | "homeLayout" | "setHomeLayout" | "resetHomeLayout">;
+
+const regions = new Intl.DisplayNames(["en"], { type: "region" });
+const countryName = (code: string) => regions.of(code.toUpperCase()) ?? code.toUpperCase();
+const BY_NAME = COUNTRIES.map((code) => [code, countryName(code)] as const).sort((a, b) => a[1].localeCompare(b[1], "en"));
 
 const SOURCE: Record<Location["source"], string> = {
   ha: "From Home Assistant", device: "From this device", manual: "Set by hand",
 };
 
 /** Settings: the way into Automations, the Home layout, location and timezone (used by time and sun
- *  automations) and play history.
+ *  automations), the country for Apple Music and play history.
  *  Fires `close`, `automations`, `party`, `pair-phone` and `appearance-change`. */
 @customElement("re-settings")
 export class SettingsPanel extends LitElement {
@@ -59,9 +64,10 @@ export class SettingsPanel extends LitElement {
   @state() private busy = false;
   @state() private error = "";
   @state() private addressError = "";
+  @state() private countryError = "";
 
   willUpdate(changed: Map<string, unknown>) {
-    if (changed.has("open") && this.open) { const a = loadAppearance(); this.background = a.background; this.side = a.side; this.error = ""; this.addressError = ""; void this.refresh(); }
+    if (changed.has("open") && this.open) { const a = loadAppearance(); this.background = a.background; this.side = a.side; this.error = ""; this.addressError = ""; this.countryError = ""; void this.refresh(); }
   }
 
   /** Reload (also called by the app on `settings_changed`). */
@@ -142,6 +148,27 @@ export class SettingsPanel extends LitElement {
       ${this.error ? html`<p class="err" role="alert">${this.error}</p>` : nothing}`;
   }
 
+  private async setCountry(code: string) {
+    this.busy = true; this.countryError = "";
+    try { this.data = await this.api!.setCountry(code || null); }
+    catch { this.countryError = "Couldn't change the country."; } finally { this.busy = false; }
+  }
+
+  private country() {
+    const saved = this.data?.country ?? "";
+    const list = saved && !COUNTRIES.includes(saved) ? [[saved, countryName(saved)] as const, ...BY_NAME] : BY_NAME;
+    const option = (code: string, name: string) =>
+      html`<option value=${code} .selected=${live(code === saved)}>${name}</option>`;
+    return html`<re-row-group heading="Country" data-group="country">
+        <re-row label="Country"><select name="country" aria-label="Country" ?disabled=${!this.data || !this.canEdit || this.busy}
+          @change=${(e: Event) => void this.setCountry((e.target as HTMLSelectElement).value)}>
+          ${option("", "Automatic")}${list.map(([code, name]) => option(code, name))}
+        </select></re-row>
+      </re-row-group>
+      <p class="muted hint">Used by Home Assistant's search action, and for Apple Music when you're not signed in. Signed in, the app uses your account's country.</p>
+      ${this.countryError ? html`<p class="err" role="alert">${this.countryError}</p>` : nothing}`;
+  }
+
   private async toggleHistory(enabled: boolean) {
     this.busy = true; this.error = "";
     try { this.data = await this.api!.setHistoryEnabled(enabled); }
@@ -204,6 +231,7 @@ export class SettingsPanel extends LitElement {
           <re-home-editor .api=${this.api} .canEdit=${this.canEdit}></re-home-editor>
         </re-row-group>
         ${this.location()}
+        ${this.country()}
         ${this.history()}
         <re-settings-queue></re-settings-queue>
         <re-row-group heading="Party" data-group="party">
