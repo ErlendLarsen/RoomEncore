@@ -20,3 +20,12 @@ def test_safe_uri_keeps_speaker_ids_and_drops_url_secrets():
     assert safe_uri(speaker) == speaker
     wrapped = "aac://https://u:pw@host.example/s?key=SECRET"
     assert safe_uri(wrapped) == "aac://https://host.example/s"
+
+
+def test_safe_uri_sees_a_percent_encoded_web_address():
+    uri = "x-sonos-http:https%3a%2f%2fu%3apw%40host.example%2fa.mp3%3ftoken%3dSECRET?sid=1"
+    assert safe_uri(uri) == "x-sonos-http:https://host.example/a.mp3"
+    twice = "x-sonos-http:https%253a%252f%252fhost.example%252fa%253fk%253dSECRET"
+    assert safe_uri(twice) == "x-sonos-http:https://host.example/a"
+    track = "x-sonos-spotify:spotify%3atrack%3a1?sid=12"
+    assert safe_uri(track) == track

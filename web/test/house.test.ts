@@ -119,6 +119,15 @@ describe("House stage cover and modes", () => {
     expect(calls).toEqual(["next:LR", "prev:LR"]);
   });
 
+  it.each(["radio", "podcast"] as const)("does not skip on a %s swipe", async (kind) => {
+    const { el, cov, calls } = await stage();
+    el.group = { ...el.group!, track: { ...el.group!.track!, kind } };
+    await el.updateComplete;
+    swipe(cov, -120);
+    swipe(cov, 120);
+    expect(calls).toEqual([]);
+  });
+
   it("shows Shuffle and Repeat around the transport controls", async () => {
     const { el, calls } = await stage();
     const labels = [...el.shadowRoot!.querySelectorAll(".ctl button")].map((b) => b.getAttribute("aria-label"));

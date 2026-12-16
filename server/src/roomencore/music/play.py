@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
-from urllib.parse import urlsplit, urlunsplit
+from urllib.parse import unquote
 
 from roomencore.errors import InvalidRequest
 from roomencore.music.model import parse_ref
@@ -14,16 +14,20 @@ Run = Callable[[], Awaitable[None]]  # may carry `.detail`: what it plays, for t
 
 
 def safe_uri(uri: str) -> str:
-    """For logs: speaker ids as they are; a web address loses its query and sign-in."""
-    scheme, sep, rest = uri.partition("://")
-    if not sep:
+    """For logs: speaker ids as they are; a web address, percent-encoded or not, loses its
+    sign-in and everything from the query on."""
+    plain = uri
+    while (decoded := unquote(plain)) != plain:
+        plain = decoded
+    if "://" not in plain:
         return uri
-    wrapper = ""
-    if "://" in rest:  # aac://https://...
-        wrapper, (scheme, _, rest) = scheme + "://", rest.partition("://")
-    parts = urlsplit(f"{scheme}://{rest}")
-    host = parts.netloc.rpartition("@")[2]
-    return wrapper + urlunsplit((parts.scheme, host, parts.path, "", ""))
+    head, _, rest = plain.partition("://")
+    while "://" in rest:  # aac://https://...
+        inner, _, rest = rest.partition("://")
+        head = f"{head}://{inner}"
+    host, slash, path = rest.partition("/")
+    address = host.rpartition("@")[2] + slash + path
+    return f"{head}://{address.partition('?')[0].partition('#')[0]}"
 
 
 async def play_ref(backend: SonosBackend, store: StateStore, registry: Registry,

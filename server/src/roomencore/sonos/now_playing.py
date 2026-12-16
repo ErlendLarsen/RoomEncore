@@ -29,10 +29,16 @@ def _didl(text: str | None) -> tuple[str, ElementTree.Element | None]:
     return root.findtext(f".//{_UPNP}class") or "", root
 
 
+def _file_names(uri: str) -> set[str]:
+    """The address's last part, as speakers use it for a title: with and without its query."""
+    name = unquote(uri).rstrip("/").rpartition("/")[2]
+    return {name, name.partition("?")[0]}
+
+
 def _song(title: str, uri: str, station: str | None) -> str:
     """The stream's song title, or "" for the filler speakers put there instead."""
     junk = (title.casefold() == "stream" or "://" in title or title.startswith("ZPSTR_")
-            or title in uri or title in unquote(uri) or title == station)
+            or title in _file_names(uri) or title == station)
     return "" if junk else title
 
 

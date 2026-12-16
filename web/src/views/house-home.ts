@@ -102,7 +102,7 @@ export class HouseHome extends LitElement {
 
   private coverSwipe = swipeHandlers((dir) => {
     const g = this.group;
-    if (!g) return;
+    if (!g || g.track?.kind) return; // a station or episode stands alone
     if (dir === "left") this.actions?.next(g.id); else this.actions?.previous(g.id);
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const out = dir === "left" ? -40 : 40;

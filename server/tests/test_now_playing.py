@@ -3,6 +3,7 @@ import asyncio
 from types import SimpleNamespace
 
 from roomencore.music.ref_registry import Registry
+from roomencore.sonos import soco_backend
 from tests.test_soco_backend import StubSpeaker, start
 
 NS = ('xmlns:dc="http://purl.org/dc/elements/1.1/" '
@@ -100,3 +101,32 @@ async def test_art_for_uri_asks_the_item_behind_the_ref():
                                  ref_for_uri=lambda u: "s1:station:9" if u == MEDIA else None))
     assert await registry.art_for_uri(MEDIA) == "art:s1:station:9"
     assert await registry.art_for_uri("other") is None
+
+
+async def test_radio_song_that_appears_in_the_stream_address_is_kept():
+    t = await read(Playing({"title": "live", "uri": STREAM}, station()))
+    assert t.title == "live"
+
+
+async def test_failed_station_art_lookup_is_retried_later(monkeypatch):
+    answers = [None, "https://img.example/item.png"]
+
+    async def art(uri):
+        return answers.pop(0)
+
+    backend, store = await start([Playing({}, station(art=None))], poll=60)
+    try:
+        backend.art_for_uri = art
+
+        async def refresh():
+            await backend._refresh()
+            for _ in range(10):
+                await asyncio.sleep(0.01)
+            return store.snapshot().groups["A"].track.art_url
+
+        assert await refresh() is None
+        assert await refresh() is None and len(answers) == 1  # not on every read
+        monkeypatch.setattr(soco_backend, "ART_RETRY_S", 0)
+        assert await refresh() == "https://img.example/item.png"
+    finally:
+        await backend.stop()

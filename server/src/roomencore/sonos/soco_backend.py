@@ -56,6 +56,7 @@ log = logging.getLogger(__name__)
 
 ENQUEUE_TIMEOUT_S = 120  # M0: a 2,166-track playlist took >20 s to enqueue
 REDISCOVER_S = 60
+ART_RETRY_S = 600  # a station logo that could not be looked up
 SOUND_POLL_S = 60  # EQ, crossfade and sleep timer raise no usable events
 UPNP_UNSUPPORTED = {"401", "402"}  # invalid action / invalid args: no tone controls
 EVENT_GRACE_S = 5.0  # Sonos sends an initial NOTIFY right after SUBSCRIBE
@@ -96,7 +97,7 @@ class SocoBackend:
         self._queue_sizes: dict[str, int] = {}
         # The art of a station whose speaker has none, looked up through the music services.
         self.art_for_uri: Callable[[str], Awaitable[str | None]] | None = None
-        self._station_art: dict[str, str | None] = {}
+        self._station_art: dict[str, tuple[str | None, float]] = {}  # uri -> art, when tried
         self._wanted_art: set[str] = set()
         self._tasks: list[asyncio.Task] = []
         self._side_tasks: set[asyncio.Task] = set()  # short-lived; removed when done
@@ -255,8 +256,8 @@ class SocoBackend:
                   if gid in previous else g for gid, g in groups.items()}
         self._store.replace(speakers, groups)
         if self.art_for_uri:
-            for uri in self._wanted_art - self._station_art.keys():
-                self._station_art[uri] = None  # one lookup per station, found or not
+            for uri in self._wanted_art:
+                self._station_art[uri] = (None, time.monotonic())
                 self._spawn(self._find_station_art(uri))
         coordinators = frozenset(groups)
         if coordinators != self._coordinators:  # regroup: read the new coordinators' sound
@@ -277,7 +278,7 @@ class SocoBackend:
             log.debug("Station art lookup failed", exc_info=True)
             return
         if art:
-            self._station_art[uri] = art
+            self._station_art[uri] = (art, time.monotonic())
             await self._refresh()
 
     def _read_household(self, check_queues: bool
@@ -317,10 +318,12 @@ class SocoBackend:
                                           if m.uid in speakers and m.uid != gid)])
             try:
                 group, wanted = self._read_group(coord, members, speakers)
-                if wanted and (art := self._station_art.get(wanted)):
-                    group = replace(group, track=replace(group.track, art_url=art))
-                elif wanted and wanted not in self._station_art:
-                    self._wanted_art.add(wanted)
+                if wanted:
+                    art, tried = self._station_art.get(wanted, (None, float("-inf")))
+                    if art:
+                        group = replace(group, track=replace(group.track, art_url=art))
+                    elif time.monotonic() - tried >= ART_RETRY_S:
+                        self._wanted_art.add(wanted)
                 groups[gid] = group
                 if gid in self._group_sound:
                     crossfade, sleep_s, read_at = self._group_sound[gid]
