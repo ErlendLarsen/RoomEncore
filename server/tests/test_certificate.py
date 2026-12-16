@@ -12,8 +12,12 @@ from roomencore.config import Settings, tls_files
 from .certs import make_cert
 
 
-def _context() -> ssl.SSLContext:
-    return ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+def _builder(cert, key):
+    def build() -> ssl.SSLContext:
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        context.load_cert_chain(cert, key)
+        return context
+    return build
 
 
 def _other(tmp_path, san="DNS:other.example.com"):
@@ -116,14 +120,13 @@ def test_half_written_renewal_recovers(tmp_path):
     cert, key = make_cert(tmp_path)
     new_cert, new_key = _other(tmp_path)
     tls = Tls(Settings(certfile=cert, keyfile=key))
-    context = _context()
-    context.load_cert_chain(cert, key)
+    build = _builder(cert, key)
     cert.write_bytes(new_cert.read_bytes())
-    tls.reload_if_changed(context)
+    assert tls.reload_if_changed(build) is None
     assert (tls.serving, tls.problem) == (True, "key_mismatch")
     assert tls.info.names == ("music.example.com",)
     key.write_bytes(new_key.read_bytes())
-    tls.reload_if_changed(context)
+    assert tls.reload_if_changed(build) is not None
     assert (tls.serving, tls.problem) == (True, None)
     assert tls.info.names == ("other.example.com",)
 

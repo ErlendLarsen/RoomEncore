@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import ssl
 import stat
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -98,17 +99,21 @@ class Tls:
             return s and (s.st_ino, s.st_size, s.st_mtime_ns, s.st_ctime_ns)
         return one(self._cert), one(self._key)
 
-    def reload_if_changed(self, context: ssl.SSLContext) -> None:
-        """Load renewed files into the serving context; keep the old certificate if they fail."""
+    def reload_if_changed(
+            self, build: Callable[[], ssl.SSLContext]) -> ssl.SSLContext | None:
+        """A context for renewed files, or None to keep serving the old one.
+
+        A new context each time: loading into the live one keeps a certificate per key type.
+        """
         stamp = self._files_stamp()  # taken first, so a write during the load is seen next time
         if stamp == self._stamp:
-            return
-        # Checked on a fresh context first: a failed load can leave the live one unusable.
-        problem = pair_problem(self._cert, self._key)
+            return None
+        context = None
+        problem = pair_problem(self._cert, self._key)  # first, so nothing ever prompts
         if problem is None:
             try:
-                _load(context, self._cert, self._key)
-            except (_Encrypted, OSError):  # changed again since the check
+                context = build()
+            except OSError:  # includes SSLError: changed again since the check
                 problem = pair_problem(self._cert, self._key) or "cert_unreadable"
         if problem is None:
             self._stamp = stamp  # only on success, so a failure is retried
@@ -117,3 +122,4 @@ class Tls:
         elif problem != self.problem:
             log.warning("HTTPS certificate not reloaded, keeping the old one: %s", problem)
         self.problem = problem
+        return context

@@ -179,3 +179,17 @@ async def test_renewed_certificate_is_served_without_a_restart(tmp_path):
             while await _served_cert(port) != new_der:
                 await asyncio.sleep(0.02)
         assert tls.problem is None
+
+
+async def test_renewal_to_another_key_type_is_served(tmp_path):
+    (tmp_path / "new").mkdir()
+    live = make_cert(tmp_path, newkey=("ec", "-pkeyopt", "ec_paramgen_curve:prime256v1"))
+    new = make_cert(tmp_path / "new")  # RSA
+    tls = Tls(Settings(certfile=live[0], keyfile=live[1]))
+    async with running(live, tls=tls, reload_interval_s=0.02) as (port, *_):
+        live[0].write_bytes(new[0].read_bytes())
+        live[1].write_bytes(new[1].read_bytes())
+        new_der = ssl.PEM_cert_to_DER_cert(new[0].read_text())
+        async with asyncio.timeout(5):
+            while await _served_cert(port) != new_der:
+                await asyncio.sleep(0.02)

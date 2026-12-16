@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import socket
+import ssl
 
 import uvicorn
 
@@ -54,9 +55,23 @@ class DualServer(uvicorn.Server):
         while True:
             await asyncio.sleep(self.reload_interval_s)
             try:
-                self.tls.reload_if_changed(self.config.ssl)
+                renewed = self.tls.reload_if_changed(self._build_context)
+                if renewed is not None:
+                    self.config.ssl = renewed  # read per connection
             except Exception:
                 log.exception("Certificate reload failed")
+
+    def _build_context(self) -> ssl.SSLContext:
+        """A fresh context, built by uvicorn as it built the first one."""
+        c = self.config
+        fresh = uvicorn.Config(
+            c.app, ssl_certfile=c.ssl_certfile, ssl_keyfile=c.ssl_keyfile,
+            # Never used on an unencrypted key; without one OpenSSL prompts on the terminal.
+            ssl_keyfile_password="no-prompt", ssl_version=c.ssl_version,
+            ssl_cert_reqs=c.ssl_cert_reqs, ssl_ca_certs=c.ssl_ca_certs,
+            ssl_ciphers=c.ssl_ciphers, log_config=None)
+        fresh.load()
+        return fresh.ssl
 
     async def _accept(self) -> None:
         loop = asyncio.get_running_loop()
