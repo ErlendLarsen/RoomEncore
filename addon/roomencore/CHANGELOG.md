@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.23.0
+
+Update the integration too, then reload the browser.
+
+**Added:**
+
+- **System › HTTPS** shows whether HTTPS works, what is wrong and how to fix it, with a test from your device.
+- **Settings › Country**: pick your country from a list.
+- A [guide to HTTPS and first-time setup](https://github.com/ErlendLarsen/RoomEncore/blob/main/docs/guides/https.md), and plain-language help on the Configuration tab.
+
+**Changed:**
+
+- The `country` option is gone from the Configuration tab. If you had set it, pick it again under Settings, or Home Assistant's country applies.
+- A renewed certificate is picked up without a restart.
+
+**Fixed:**
+
+- A bad certificate no longer stops the server; it serves plain HTTP and says why.
+
 ## 0.22.0
 
 Update the integration too, then reload the browser.
