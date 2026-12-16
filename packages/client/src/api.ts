@@ -54,7 +54,7 @@ export class ApiClient {
     return jsonRequest<T>(this.fetchFn, `${this.baseUrl}/api/v1${path}`, method, this.token, body, signal);
   }
 
-  health() { return this.req<{ status: string; version: string }>("GET", "/health"); }
+  health() { return this.req<{ status: string; version: string; https_url?: string | null }>("GET", "/health"); }
   getState() { return this.req<HouseholdState>("GET", "/state"); }
 
   play(g: string) { return this.req<void>("POST", `/groups/${enc(g)}/play`); }

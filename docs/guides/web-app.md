@@ -2,6 +2,10 @@
 
 The RoomEncore web app runs in any browser at the server's address, and the same app runs inside Home Assistant as the `custom:roomencore-panel` card ([Dashboard cards](dashboard-cards.md)).
 
+If the server has a certificate and you open the app over `http`, Home shows **Install the app: open the https address**, which links there. **Dismiss** hides the line on this device; the Home Assistant cards never show it.
+
+The `https` page doesn't share the `http` page's sign-in, so it asks you to **Connect RoomEncore**. Before you tap the link, open **Settings › Add a phone** on the `http` page and note the 6 digits, then type them in **Code** on the `https` page and tap **Connect** (don't scan the QR, see [Adding a phone](#adding-a-phone)).
+
 ## Layouts
 
 The app picks its layout from the space it has, its own width and the visible height, never from the device or browser name. Resize a desktop window and it switches live; open or close an dual-screen phone and it follows.

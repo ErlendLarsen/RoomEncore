@@ -9,6 +9,7 @@ import { type QueueModel, startTimes } from "../queue-model";
 import { parts, shared } from "../shared";
 import { Ticker } from "../ticker";
 import { cover, pct, playButton } from "./bits";
+import "./https-link";
 import "./row-group";
 import "./scenes-shelf";
 import "./shelf";
@@ -65,6 +66,8 @@ export class HomeView extends LitElement {
   @property({ type: Boolean }) editable = false;
   /** Music shelves from the connected accounts, shown under the speaker content. */
   @property({ attribute: false }) shelves: Shelf[] = [];
+  /** The server's https address; null in the HA card, so it shows no link. */
+  @property({ attribute: false }) httpsUrl: string | null = null;
   constructor() { super(); new Ticker(this, () => this.group?.playback === "playing" && this.isConnected); }
 
   /** One group change at a time across all tiles, so regroup and ungroup calls never overlap. */
@@ -143,6 +146,7 @@ export class HomeView extends LitElement {
     const pos = g ? progressAt(g, Date.now()) ?? 0 : 0;
     const dur = g?.track?.duration_s ?? 0;
     return html`
+      <re-https-link .url=${this.httpsUrl}></re-https-link>
       ${g && this.nowCard ? html`<button class="now glass" @click=${() => this.emit("expand")} aria-label="Open now playing">
         ${cover(g.track)}
         <div class="t">

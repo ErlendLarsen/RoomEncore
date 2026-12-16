@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "@roomencore/client";
 import "../src/views/settings-panel";
 import { APPEARANCE_KEY, loadAppearance, saveAppearance } from "../src/appearance";
 import type { SettingsPanel } from "../src/views/settings-panel";
@@ -287,10 +288,15 @@ describe("settings public address", () => {
     expect(api.setPublicUrl).toHaveBeenLastCalledWith(null);
   });
 
-  it("says so when saving fails", async () => {
+  it.each([
+    ["the server's detail", new ApiError(422, "invalid_request", "url must not have a path, query or fragment"),
+      "url must not have a path, query or fragment"],
+    ["the fixed message without a detail", new ApiError(500, "http_error"), "Couldn't save the address"],
+    ["that the server can't be reached", new TypeError("Failed to fetch"), "Couldn't reach RoomEncore."],
+  ])("shows %s when saving fails", async (_name, error, shown) => {
     const { el, api } = await panel();
-    api.setPublicUrl.mockRejectedValueOnce(new Error("nope"));
+    api.setPublicUrl.mockRejectedValueOnce(error);
     await save(el, "http://x");
-    expect(el.shadowRoot!.textContent).toContain("Couldn't save the address");
+    expect(el.shadowRoot!.querySelector("[role=alert]")!.textContent).toContain(shown);
   });
 });

@@ -16,9 +16,11 @@ Options (the app's Configuration tab):
 | Option | Default | Meaning |
 | --- | --- | --- |
 | `country` | from Home Assistant | Two-letter code (`us`, `gb`, ...) for the Apple Music catalogue storefront that search uses. Leave empty to use Home Assistant's country (then `us`). |
-| `certfile`, `keyfile` | empty | File names in Home Assistant's `/ssl` folder. When both files exist the app serves HTTPS only on port 8584. |
+| `certfile`, `keyfile` | empty | File names in Home Assistant's `/ssl` folder. When both files exist port 8584 answers both HTTP and HTTPS. |
 
-HTTPS: put a certificate in `/ssl` (for example from the Let's Encrypt app), set `certfile` and `keyfile` (for example `fullchain.pem` and `privkey.pem`), and restart. Use the hostname the certificate names, not the LAN IP. HTTPS lets the web app cache itself for offline start. If a file is missing the app falls back to HTTP and logs `HTTPS off: certificate not found`.
+HTTPS: put a certificate in `/ssl` (for example from the Let's Encrypt app), set `certfile` and `keyfile` (for example `fullchain.pem` and `privkey.pem`), and restart. The same port then answers both `http://` and `https://`. For HTTPS, use the hostname the certificate names, not the LAN IP. HTTPS lets the web app cache itself for offline start. If a file is missing the app serves HTTP only and logs `HTTPS off: certificate not found`.
+
+**Warning:** Plain `http` is not encrypted: the token and pairing codes travel in clear text. Use the `https` address outside your home network, and don't expose port 8584 to the internet. On the `https` page, connect with a code: see [the web app guide](web-app.md).
 
 Local install without GitHub: copy `addon/roomencore` into the host's `local_apps` folder (with the Samba or SSH app), then App store, menu, Check for updates, **Local apps**, RoomEncore.
 
@@ -48,7 +50,7 @@ Settings come from environment variables. The ones most people use:
 | `ROOMENCORE_PORT` | `8584` | Port. |
 | `ROOMENCORE_DATA_DIR` | `/data` | Where the token, scenes and settings live. |
 | `ROOMENCORE_COUNTRY`, `ROOMENCORE_SMAPI_SERVICES` | `us`, `Spotify` | Search storefront and linked services; see [accounts](accounts.md#settings-that-matter). |
-| `ROOMENCORE_CERTFILE`, `ROOMENCORE_KEYFILE` | none | Serve HTTPS when both files exist. |
+| `ROOMENCORE_CERTFILE`, `ROOMENCORE_KEYFILE` | none | Also serve HTTPS, on the same port, when both files exist. |
 
 ## Local development
 

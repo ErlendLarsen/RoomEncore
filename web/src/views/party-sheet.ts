@@ -1,7 +1,8 @@
 import { LitElement, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { ApiError, type ApiClient, type Group, type HostParty, type MusicProvider } from "@roomencore/client";
+import type { ApiClient, Group, HostParty, MusicProvider } from "@roomencore/client";
 import { parts, shared } from "../shared";
+import { errorText } from "../error-text";
 import { partyStyles } from "./party-styles";
 import { hostView, isLocal } from "./party-host";
 
@@ -52,10 +53,9 @@ export class PartySheet extends LitElement {
   private async run(fn: () => Promise<unknown>) {
     if (this.busy) return;
     this.busy = true; this.error = "";
-    try { await fn(); await this.refresh(); } catch (e) {
-      const said = e instanceof ApiError && e.message !== `${e.status} ${e.code}`; // the server's detail, when it sent one
-      this.error = said ? (e as ApiError).message : "Something went wrong. Try again.";
-    } finally { this.busy = false; }
+    try { await fn(); await this.refresh(); }
+    catch (e) { this.error = errorText(e, "Something went wrong. Try again."); }
+    finally { this.busy = false; }
   }
 
   private start() {

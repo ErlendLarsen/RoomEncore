@@ -17,6 +17,8 @@ RoomEncore never streams audio.
 Put a certificate in Home Assistant's `/ssl` folder (for example from the Let's Encrypt app)
 and set `certfile`/`keyfile` in the app's Configuration tab (for example `fullchain.pem` and
 `privkey.pem`). Both are empty by default, so the app serves plain HTTP until you opt in. When
-both files exist the app serves HTTPS on port 8584 (HTTPS only), which lets the web app cache
-itself for offline start. Use the hostname the certificate names, not the LAN IP. If a file is
-missing the app falls back to HTTP and logs `HTTPS off: certificate not found`.
+both files exist port 8584 answers both HTTP and HTTPS. HTTPS lets the web app cache
+itself for offline start. For HTTPS, use the hostname the certificate names, not the LAN IP. If a file is
+missing the app serves HTTP only and logs `HTTPS off: certificate not found`.
+
+**Warning:** Plain `http` is not encrypted: the token and pairing codes travel in clear text. Use the `https` address outside your home network, and don't expose port 8584 to the internet.
