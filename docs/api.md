@@ -1457,7 +1457,7 @@ Response: `204`, no body. A `music_accounts_changed` WebSocket message follows. 
 
 ### GET /api/v1/music/search
 
-The first music implementation's search, one section per service, without refs. Use [`GET /search`](#get-apiv1search) for new work. Items are Sonos media items, see [Library](#library).
+The first music implementation's search, one section per service, without refs. Use [`GET /search`](#get-apiv1search) for new work. Items are Sonos media items, see [Library](#library). The Apple Music section uses the [country setting](#put-apiv1settingscountry), also when signed in.
 
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
@@ -2239,7 +2239,7 @@ Errors: `400 invalid_request` (`unknown time zone: x`), `422` (`lat` or `lon` ou
 
 ### PUT /api/v1/settings/country
 
-Set or clear the country. It also picks the Apple Music catalogue storefront for search and, while Apple Music is signed out, for albums and artist pages. It applies at once, ahead of the server's `ROOMENCORE_COUNTRY` and Home Assistant's country.
+Set or clear the country. It also picks the Apple Music catalogue storefront for [`GET /music/search`](#get-apiv1musicsearch) (which Home Assistant's search action calls) and, while Apple Music is signed out, for items, albums, artist pages, links and radio. A signed-in account's own storefront wins everywhere except `GET /music/search`. It applies at once, ahead of the server's `ROOMENCORE_COUNTRY` and Home Assistant's country.
 
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |

@@ -165,7 +165,7 @@ export class SettingsPanel extends LitElement {
           ${option("", "Automatic")}${list.map(([code, name]) => option(code, name))}
         </select></re-row>
       </re-row-group>
-      <p class="muted hint">The Apple Music catalogue to search. A signed-in account uses its own country for albums and artists.</p>
+      <p class="muted hint">Used by Home Assistant's search action, and for Apple Music when you're not signed in. Signed in, the app uses your account's country.</p>
       ${this.countryError ? html`<p class="err" role="alert">${this.countryError}</p>` : nothing}`;
   }
 

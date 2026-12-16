@@ -50,7 +50,7 @@ Settings come from environment variables. The ones most people use:
 | `ROOMENCORE_TOKEN` | generated | The API token. |
 | `ROOMENCORE_PORT` | `8584` | Port. |
 | `ROOMENCORE_DATA_DIR` | `/data` | Where the token, scenes and settings live. |
-| `ROOMENCORE_COUNTRY`, `ROOMENCORE_SMAPI_SERVICES` | `us`, `Spotify` | Search storefront and linked services; see [accounts](accounts.md#settings-that-matter). |
+| `ROOMENCORE_COUNTRY`, `ROOMENCORE_SMAPI_SERVICES` | `us`, `Spotify` | Apple Music country (signed out, and Home Assistant's search action) and linked services; see [accounts](accounts.md#settings-that-matter). |
 | `ROOMENCORE_CERTFILE`, `ROOMENCORE_KEYFILE` | none | Also serve HTTPS, on the same port, when both files exist. |
 
 ## Local development

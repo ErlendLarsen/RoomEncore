@@ -40,7 +40,7 @@ Anti-goal: a green status while phones cannot open the address.
 
 ### Country moves into RoomEncore
 - Settings gets a **Country** dropdown with country names, plus **Automatic** (the default). It saves through the existing `PUT /settings/country` and works the same in Docker and Home Assistant.
-- It applies at once to Apple Music search and albums, signed out. A signed-in account's own storefront still wins.
+- It applies at once to Apple Music when signed out (albums, artist pages, links, radio) and to Home Assistant's search action. The web app's own search needs a signed-in account, whose storefront wins.
 - The add-on's `country` option is removed (the only install so far is the owner's). Automatic means `ROOMENCORE_COUNTRY` if set, else Home Assistant's country, else `us`.
 
 ### Docs
