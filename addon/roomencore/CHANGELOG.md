@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.25.2
+
+Update the integration too.
+
+**Changed:**
+
+- When Spotify refuses a request, the app's log now says why. This is to find out why search through your own developer app still fails; 0.25.1 did not fix it for everyone.
+
 ## 0.25.1
 
 Update the integration too, then reload the browser.
@@ -10,7 +18,7 @@ Update the integration too, then reload the browser.
 
 **Fixed:**
 
-- Spotify search through your own developer app works again.
+- Spotify search through your own developer app asks for no more results than Spotify allows.
 - **Your queue** is laid out properly, with square covers and artist names.
 - Folders and stations no longer show a date such as 1/1/01.
 
