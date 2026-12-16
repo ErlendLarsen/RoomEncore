@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 from roomencore.api.deps import get_backend, get_registry, get_store
 from roomencore.errors import RoomEncoreError, error_code
 from roomencore.model import to_jsonable
-from roomencore.music.play import Run, play_ref
+from roomencore.music.play import Run, play_ref, safe_uri
 from roomencore.music.radio import radio_ref
 from roomencore.music.ref_registry import Registry
 from roomencore.music.refs import annotate_refs
@@ -62,7 +62,7 @@ async def _guarded(store: StateStore, group_id: str, run: Run) -> None:
     try:
         await run()
     except RoomEncoreError as exc:
-        log.warning("Enqueue on %s failed: %s", group_id, exc)
+        log.warning("Enqueue on %s failed: %s (%s)", group_id, exc, run.detail)
         store.enqueue_failed(group_id, error_code(exc)[1], str(exc))
 
 
@@ -71,6 +71,7 @@ async def enqueue(group_id: str, body: Enqueue, backend: Backend, store: Store,
                   tasks: BackgroundTasks) -> dict:
     async def run() -> None:
         await backend.enqueue(group_id, body.uri, body.metadata, body.mode)
+    run.detail = f"mode={body.mode} uri={safe_uri(body.uri)}"
     tasks.add_task(_guarded, store, group_id, run)
     return {"accepted": True}
 

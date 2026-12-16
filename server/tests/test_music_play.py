@@ -105,3 +105,9 @@ def test_backend_failure_is_pushed(v2, fake):
     fake.fail_next(SpeakerError("timeout"))
     assert v2.post(ITEMS, json={"ref": "fake:track:t1"}).status_code == 202
     assert failures == [("RINCON_A", "speaker_error", "timeout")]
+
+
+def test_backend_failure_log_names_ref_mode_and_target(v2, fake, caplog):
+    fake.fail_next(SpeakerError("UPnP Error 701"))
+    v2.post(ITEMS, json={"ref": "fake:track:t1", "mode": "end"})
+    assert "ref=fake:track:t1 mode=end uri=x-fake:t1" in caplog.text
