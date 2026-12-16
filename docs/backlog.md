@@ -37,7 +37,17 @@ Small things found while using the app. Not scheduled; pick up in a polish pass.
 - UPnP 701 has been seen on play and not reproduced; the warning in the log now names the item.
 - With shuffle on, the speaker reports the wrong position for a queued item, so "play now" of a song may start another one.
 
+## Spotify setup and search (0.25.1 to 0.26.0)
+- Spotify search returns at most 10 of each kind to a developer app, and RoomEncore does not page for more.
+
+## Seen in the server log, not looked into
+- `RuntimeError: Unexpected ASGI message 'websocket.send', after sending 'websocket.close'`.
+- "home failed" warnings with `NotSupported` for some added services, and one service failing with `FileNotFoundError`.
+- Some album art requests answer 502.
+
 ## Not checked yet
+- The 0.26.0 Spotify sheet in a browser, and a real Sonos login finishing by itself (unit tests only).
+- Discover Weekly showing on Discover and Home after "Add Discover Weekly".
 - Radio and podcast players, Your queue, Add a Service and publish dates in a browser, on a phone with the keyboard open, and in the Home Assistant card.
 - A private app queue (such as Apple Music radio) across a podcast episode, then Resume.
 - The Docker compose file and certbot commands in the HTTPS guide have never been run.
