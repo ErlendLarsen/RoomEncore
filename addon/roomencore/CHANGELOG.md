@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.22.0
+
+Update the integration too, then reload the browser.
+
+**Changed:**
+
+- With a certificate set, port 8584 now answers both `http://` and `https://`. Over `http://`, Home shows a link to the `https://` address for installing the app.
+- The `https://` address is a separate site to the browser, so pair again there (Settings, add a phone).
+- **`http://` is not encrypted.** Use `https://` outside your home network and don't expose the port to the internet.
+
+**Fixed:**
+
+- When saving the public address fails, you see the reason.
+
 ## 0.21.3
 
 Update the integration too, then reload the browser.
