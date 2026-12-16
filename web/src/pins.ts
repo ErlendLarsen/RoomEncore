@@ -29,10 +29,25 @@ export function pinChoices(item: MusicItem, providers: MusicProvider[], pins: Pi
   return out;
 }
 
+export class ListFull extends Error {
+  constructor() { super(`That list is full (${MAX}). Remove something first.`); }
+}
+
+type Api = Pick<ApiClient, "pins" | "setPins">;
+
+/** A save replaces the whole list, so they run one at a time or a quick second one would drop the first. */
+let last: Promise<unknown> = Promise.resolve();
+
 /** Add or remove on the list as the server has it now, so another device's change isn't undone. */
-export async function setPinned(api: Pick<ApiClient, "pins" | "setPins">, list: string, item: MusicItem, on: boolean): Promise<Pins> {
+export function setPinned(api: Api, list: string, item: MusicItem, on: boolean): Promise<Pins> {
+  const run = last.then(() => save(api, list, item, on));
+  last = run.catch(() => {});
+  return run;
+}
+
+async function save(api: Api, list: string, item: MusicItem, on: boolean): Promise<Pins> {
   const current = (await api.pins()).lists[list] ?? [];
   const rest = current.filter((p) => p.ref !== item.ref);
-  if (on && rest.length >= MAX) throw new Error("list is full");
+  if (on && rest.length >= MAX) throw new ListFull();
   return (await api.setPins(list, on ? [...rest, item] : rest)).lists;
 }

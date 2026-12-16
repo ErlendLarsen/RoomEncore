@@ -196,6 +196,12 @@ class ServiceProvider(ProviderBase):
         self._remember(item, meta.get("mimeType"))
         return item, meta.get("mimeType")
 
+    def seed(self, item: Item) -> None:
+        """A stored copy of an album or playlist: its title can't be looked up after a restart.
+        Tracks and stations are asked for, since playing them needs the mime type."""
+        if item.kind in _CONTAINERS and item.title and item.ref not in self._seen:
+            self._remember(item, None)
+
     async def item(self, ref: str) -> Item:
         _, kind, id_ = parse_ref(ref)
         if ref in self._seen:

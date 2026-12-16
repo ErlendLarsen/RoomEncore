@@ -20,8 +20,16 @@ def snapshot(item: dict) -> dict:
 
 
 def present(items: list[dict], registry: Registry) -> list[Item]:
-    """The pins whose service is still there; a signed-out one counts."""
-    return [Item(**d) for d in items if registry.peek(parse_ref(d["ref"])[0]) is not None]
+    """The pins whose service is still there; a signed-out one counts.
+    A provider that forgets items over a restart gets these copies back."""
+    out = []
+    for d in items:
+        if (provider := registry.peek(parse_ref(d["ref"])[0])) is None:
+            continue
+        out.append(item := Item(**d))
+        if seed := getattr(provider, "seed", None):
+            seed(item)
+    return out
 
 
 def check(list_id: str, items: list[dict], registry: Registry) -> None:

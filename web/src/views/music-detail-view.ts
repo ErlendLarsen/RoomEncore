@@ -80,7 +80,10 @@ export class MusicDetailView extends LitElement {
         next = more.next;
       }
       if (id !== this.loadId) return;
-      this.head = head; this.rows = rows; this.status = "ready";
+      // An added service can't name a container it hasn't listed since it started: keep what we opened.
+      this.head = { ...head, title: head.title || this.item.title, subtitle: head.subtitle || this.item.subtitle,
+        art_url: head.art_url || this.item.art_url };
+      this.rows = rows; this.status = "ready";
     } catch {
       if (id === this.loadId) this.status = "failed";
     }

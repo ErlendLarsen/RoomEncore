@@ -72,7 +72,7 @@ Only users who can change settings see these; it also works in the Home Assistan
 | Station | **Add to Radio** and **Add to \<service\> section** |
 | Folder, or an episode or show from an [added service](#added-services) | **Add to \<service\> section** |
 
-An item already in a list offers **Remove from …** instead. Sonos items have no service section. A folder or show page also has an **Add to Home** button (**Remove from Home** once added). Each list holds up to 50 items; if a change can't be saved you see "Couldn't save that. Try again." and the list stays as it was. The `roomencore-search` dashboard card has no **…** menu for folders.
+An item already in a list offers **Remove from …** instead. Sonos items have no service section. A folder or show page also has an **Add to Home** button (**Remove from Home** once added). Each list holds up to 50 items; adding to a full one says "That list is full (50). Remove something first." If a change can't be saved you see "Couldn't save that. Try again." and the list stays as it was. The `roomencore-search` dashboard card has no **…** menu for folders.
 
 "Play history" is RoomEncore's own record of what was played in the house (Settings › Play history).
 

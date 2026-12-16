@@ -11,6 +11,7 @@ from roomencore.errors import (
     ProviderNotConnected,
     ServiceError,
 )
+from roomencore.music import pins
 from roomencore.music.providers import service_provider
 from roomencore.music.providers.service_provider import CACHE_MAX, ServiceProvider
 from roomencore.music.ref_registry import Registry
@@ -399,3 +400,13 @@ def test_ref_for_uri_recognises_play_from_outside(provider):
     uri = "x-sonosapi-stream:live%3ap3?sid=277&flags=8224&sn=3"
     assert provider.ref_for_uri(uri) == "s277:station:live:p3"
     assert provider.ref_for_uri(uri.replace("277", "9")) is None
+
+
+async def test_a_pinned_container_keeps_its_title_after_a_restart(provider):
+    registry = Registry()
+    registry.add(provider)
+    ref = f"{provider.id}:album:night"
+    pins.present([{"ref": ref, "kind": "album", "title": "Night Album", "playable": True,
+                   "browsable": True, "provider": provider.id}], registry)
+    assert (await provider.item(ref)).title == "Night Album"
+    assert "Night Album" in (await provider.sonos_target(ref)).metadata

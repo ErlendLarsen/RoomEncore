@@ -54,7 +54,7 @@ import type { Automation, AutomationDraft, Group, MediaItem, MusicItem, MusicPro
 import { artSrc, setArtToken } from "./art";
 import { QueueModel } from "./queue-model";
 import { dockClearance, watchHeight } from "./measure";
-import { pinChoices, RADIO, setPinned, type PinChoice, type Pins } from "./pins";
+import { ListFull, pinChoices, RADIO, setPinned, type PinChoice, type Pins } from "./pins";
 import { SearchModel } from "./search-model";
 import { loadAppearance, saveAppearance, type Appearance, type Background, type Side } from "./appearance";
 import { spareItems } from "./spare-items";
@@ -517,8 +517,8 @@ export class AppRoot extends LitElement {
     const on = c === "pin" || c === "pin_radio";
     try {
       this.pins = await setPinned(this.api, c === "pin" || c === "unpin" ? item.provider : RADIO, item, on);
-    } catch {
-      return this.say("Couldn't save that. Try again.");
+    } catch (e) {
+      return this.say(e instanceof ListFull ? e.message : "Couldn't save that. Try again.");
     }
     this.say(on ? "Added" : "Removed");
     void this.loadShelves();
