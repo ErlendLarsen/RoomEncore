@@ -128,7 +128,7 @@ Search finds Spotify both ways too; when both are linked, the developer app is u
 Any other service in the Sonos catalogue, such as a radio or podcast service, can be added (Spotify and Apple Music have their own set-up). Only admins see the controls below.
 
 1. Open **Music accounts** (the link button in Library) and tap **Add a service**.
-2. Find it with **Search services**; the ones Sonos has seen you use come first. Tap **Add**.
+2. Find it with **Search services**; the ones Sonos has seen you use come first. The sheet keeps its height while you search and stays above the on-screen keyboard. Tap **Add**.
 3. A service without a sign-in is ready at once. Otherwise its sign-in page opens in a new tab: log in there, come back and tap **Done, I've logged in**.
 
 The service's row in Music accounts has **Remove**, and **Connect** or **Reconnect** when it isn't signed in.

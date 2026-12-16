@@ -44,6 +44,20 @@ describe("<re-add-service>", () => {
     expect(rows()).toEqual(["Cloud Tunes"]);
   });
 
+  it("keeps one height and rises above an on-screen keyboard", async () => {
+    const vv = Object.assign(new EventTarget(), { height: window.innerHeight, offsetTop: 0 });
+    vi.stubGlobal("visualViewport", vv);
+    Object.defineProperty(window, "visualViewport", { configurable: true, value: vv });
+    const { el } = await mount();
+    const css = (el.constructor as unknown as { styles: { cssText: string }[] }).styles.map((s) => s.cssText).join("");
+    expect(css).toContain("height: min(80dvh, calc(var(--vvh, 100dvh)");
+    vv.height = window.innerHeight - 300;
+    vv.dispatchEvent(new Event("resize"));
+    expect(el.style.getPropertyValue("--kb")).toBe("300px");
+    expect(el.style.getPropertyValue("--vvh")).toBe(`${vv.height}px`);
+    vi.unstubAllGlobals();
+  });
+
   it("adds a service without a sign-in", async () => {
     const open = vi.spyOn(window, "open").mockReturnValue(null);
     const { api, changed, press, row } = await mount();
