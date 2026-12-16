@@ -82,6 +82,10 @@ ROUTES: list[tuple[str, re.Pattern[str], bool, frozenset[str]]] = [
         ("GET", "/search", False, frozenset({"q", "kinds", "providers", "limit"})),
         ("GET", "/search/more", False, frozenset({"provider", "kind", "q", "cursor", "limit"})),
         ("GET", "/music/providers", False, frozenset()),
+        # api/services.py: adding and removing a music service is admin, like linking
+        ("GET", "/music/catalog", False, frozenset()),
+        ("POST", rf"/music/catalog/{POS}", True, frozenset()),
+        ("DELETE", rf"/music/catalog/{POS}", True, frozenset()),
         ("GET", "/music/home", False, frozenset()),
         ("GET", rf"/music/items/{REF}", False, frozenset()),
         ("GET", rf"/music/items/{REF}/children", False, CURSOR),

@@ -102,7 +102,7 @@ class PartySwitch(SwitchEntity, RestoreEntity):
         if not body.get("service"):
             providers = await call(self._data.client, "GET", "/music/providers")
             service = next((p["id"] for p in providers or []
-                            if p.get("status") != "not_connected"
+                            if p.get("status") != "not_connected" and "service_id" not in p
                             and "search" in (p.get("capabilities") or [])), None)
             if service is None:
                 raise HomeAssistantError("No connected music service can search for guests")

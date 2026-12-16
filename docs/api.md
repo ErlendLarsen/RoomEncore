@@ -913,7 +913,7 @@ Errors: `422` (`limit` out of range).
 
 ## Music
 
-The provider-based music routes. A music item is addressed by a **ref**, `provider:kind:id` (for example `spotify:album:abc`); the id part may itself contain colons. Provider ids are `apple`, `spotify` and `sonos`. Use refs from [search](#get-apiv1search), the home shelves and the browse routes below. Item objects have the fields listed under [search](#get-apiv1search). A page of items is `{"items": [...], "next": <cursor or null>}`; pass `next` back as `cursor` to get the following page.
+The provider-based music routes. A music item is addressed by a **ref**, `provider:kind:id` (for example `spotify:album:abc`); the id part may itself contain colons. Provider ids are `apple`, `spotify` and `sonos`, plus `s<service id>` (for example `s277`) for each [added music service](#get-apiv1musiccatalog); their refs look like `s277:station:<item id>`. After a service is removed its refs give `409 provider_not_connected`. Use refs from [search](#get-apiv1search), the home shelves and the browse routes below. Item objects have the fields listed under [search](#get-apiv1search). A page of items is `{"items": [...], "next": <cursor or null>}`; pass `next` back as `cursor` to get the following page.
 
 In the paths below a `{ref}` may contain `:` and `/`, so the examples leave it as is. A ref that is not `provider:kind:id` with a known kind gives `400 invalid_request` (`bad ref: 'x'`). A provider that is unknown or not connected gives `409 provider_not_connected`.
 
@@ -950,10 +950,75 @@ curl -H "Authorization: Bearer $TOKEN" $BASE/music/providers
 | `status` | string | `connected`, `needs_reconnect` (sign-in expired) or `not_connected`. |
 | `capabilities` | string[] | Sorted subset of `library`, `playlist_edit`, `save`, `search`, `stations`, `recommendations`, `recent`, `links`. A route that needs a capability the provider lacks gives `400 not_supported`. `links` means [links](#get-apiv1musicitemsreflinks) and the [artist page](#get-apiv1musicartistsref) work; Spotify has it only while the Spotify account linked in the Sonos app is `connected`. Apple Music always has it, and while `not_connected` it is the only capability listed. |
 | `library_kinds` | string[] | The kinds `GET /music/{provider}/library/{kind}` accepts. |
+| `service_id` | integer | Only on [added services](#get-apiv1musiccatalog): the id in the Sonos catalogue. |
 | `own_app` | boolean | Only on `spotify`: `true` while the user's own Spotify developer app is signed in and working (full feature set), `false` for the Sonos link or nothing. |
 | `sonos_account` | boolean or null | Whether the matching service is linked in the Sonos app, so speakers can play it. `null` when that does not apply or the speakers could not be asked. |
 
 Errors: none besides `401`.
+
+### GET /api/v1/music/catalog
+
+The services in the Sonos catalogue that can be added to RoomEncore, suggested ones first, then by name. Spotify and Apple Music are left out (they have their own providers), as are services with a sign-in RoomEncore cannot do (only no sign-in and link sign-in are offered). Sonos cannot say which services a household has added, so `suggested` marks those seen in your Sonos favourites or recently played.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| (none) | | | |
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" $BASE/music/catalog
+```
+
+```json
+[
+  {"id": 254, "name": "TuneIn", "login": false, "added": false, "suggested": true},
+  {"id": 303, "name": "Some Podcasts", "login": true, "added": false, "suggested": false}
+]
+```
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `id` | integer | The service's id in the Sonos catalogue. |
+| `name` | string | The service's name. |
+| `login` | boolean | `true` when it needs a sign-in after adding. |
+| `added` | boolean | `true` when it is already added. |
+| `suggested` | boolean | `true` when it was seen in favourites or recently played. All `false` if no speaker could be asked. |
+
+Errors: `502 speaker_error` (the service list could not be read from Sonos), `503 unavailable` (the server runs without speakers).
+
+### POST /api/v1/music/catalog/{sid}
+
+Add a service. It becomes a provider `s{sid}` in [providers](#get-apiv1musicproviders), and stays after a restart. A service without a sign-in is `connected` at once; the others are `not_connected` until you [connect](#post-apiv1musicaccountsproviderconnect) them. Adding one that is already added changes nothing. Sends `music_accounts_changed`.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `sid` | integer (path) | yes | An `id` from [the catalogue](#get-apiv1musiccatalog). |
+
+```bash
+curl -X POST -H "Authorization: Bearer $TOKEN" $BASE/music/catalog/254
+```
+
+Response: `201` with the provider row.
+
+```json
+{"id": "s254", "name": "TuneIn", "status": "connected", "capabilities": ["library", "search"],
+ "library_kinds": ["browse"], "sonos_account": null, "service_id": 254}
+```
+
+Errors: `404 not_found` (`unknown music service: 1`), `422` (`sid` is not a number), `502 speaker_error`, `503 unavailable`.
+
+### DELETE /api/v1/music/catalog/{sid}
+
+Remove an added service and delete RoomEncore's sign-in for it. A link made in the Sonos app is left alone. Sends `music_accounts_changed`.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `sid` | integer (path) | yes | The `service_id` of an added service. |
+
+```bash
+curl -X DELETE -H "Authorization: Bearer $TOKEN" $BASE/music/catalog/254
+```
+
+Response: `204`, no body. Errors: `404 not_found` (`music service 254 is not added`), `422`, `502 speaker_error`, `503 unavailable`.
 
 ### GET /api/v1/music/home
 
@@ -1364,7 +1429,7 @@ Start connecting a provider account. The flow differs by provider, so the body a
 
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
-| `provider` | string (path) | yes | `apple`, `spotify` or `sonos`. Anything else is `404 not_found` (`unknown provider: x`). |
+| `provider` | string (path) | yes | `apple`, `spotify`, `sonos` or an [added service](#get-apiv1musiccatalog) such as `s303`. Anything else is `404 not_found` (`unknown provider: x`). |
 | body | object | yes | A JSON object. Contents depend on the provider, below. A body that is not a JSON object gives `400 invalid_request` (`body must be a JSON object`). It is read raw, so a rejected paste is never echoed back in an error. |
 
 | Provider | Body | Reply |
@@ -1373,6 +1438,7 @@ Start connecting a provider account. The flow differs by provider, so the body a
 | `spotify` with `client_id` | `{"client_id": "<your Spotify app's client id>"}` | `{"step": "paste_url", "url": "https://accounts.spotify.com/authorize?..."}`. Open the URL, sign in, then send the address the browser ends up on to [`complete`](#post-apiv1musicaccountsprovidercomplete). |
 | `spotify` without `client_id` | `{}` | `{"step": "open_url", "url": "<Sonos link URL>"}`. Open it to link Spotify through Sonos (search only), then call `complete` with `{}`. |
 | `sonos` | | `400 not_supported`: nothing to connect. |
+| `s...` (added service) | `{}` | `{"step": "open_url", "url": "<sign-in URL>"}`. Sign in there, then call `complete` with `{}`. A service without a sign-in replies `{"step": "done"}`. `502 service_error` when the service does not answer. |
 
 Spotify with `client_id` also takes these optional fields:
 
@@ -1403,6 +1469,7 @@ Finish connecting. Same path and body rules as [`connect`](#post-apiv1musicaccou
 | `spotify` (after `paste_url`) | `{"redirect_url": "<the full address the browser ended up on>"}` | `{"step": "done"}` |
 | `spotify` (after `open_url`) | `{}` | `{"step": "done"}` |
 | `apple`, `sonos` | | `400 not_supported`: `apple` finishes in `connect`. |
+| `s...` (added service) | `{}` | `{"step": "done"}`. `400 invalid_request` when the sign-in is not finished. |
 
 ```bash
 curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
@@ -2474,7 +2541,7 @@ Start a party, or change the running one (guests stay). Sends `party_changed`.
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
 | `group_id` | string (body) | yes | The speaker (group) the party plays in. `404 not_found` when unknown. |
-| `service` | string (body) | yes | The provider guests search, for example `spotify`. `400 invalid_request` when it is not connected or cannot search. |
+| `service` | string (body) | yes | The provider guests search, for example `spotify`. `400 invalid_request` when it is not connected, cannot search, or is an [added service](#get-apiv1musiccatalog) (`service_id`). |
 | `approval` | boolean (body) | no | Hold requests until approved. Default `true` on start. Omitted or `null` on an update: unchanged. |
 | `max_waiting` | integer (body) | no | Songs a guest may have waiting, 1 to 20. Default 3. Omitted or `null` on an update: unchanged. |
 | `max_total` | integer or null (body) | no | Songs a guest may request in all, 1 to 200, or `null` for no cap. |

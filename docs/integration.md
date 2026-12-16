@@ -55,7 +55,7 @@ One pair per server automation, named after the automation id slug. The switch t
 
 On means a party is running ([Party guide](guides/party.md)). It reads `GET /party` at setup, on every `party_changed` event and each time the link to the server comes back; it is `unknown` until the first read works and `unavailable` while the server is down.
 
-- **Turn on** starts a party with `PUT /party`. It reuses the last party's settings (`group_id`, `service`, `approval`, `max_waiting`, `max_total`), which it keeps across Home Assistant restarts. With none saved, it uses the first speaker and the first music service that is connected and can search, with the server's defaults (approval on, 3 songs waiting, no total cap). When the saved speaker no longer exists (speakers were regrouped), it uses the first speaker. With no speaker or no searchable service, the action fails with an error and nothing is sent. Turning it on while a party runs applies those settings to it; guests stay.
+- **Turn on** starts a party with `PUT /party`. It reuses the last party's settings (`group_id`, `service`, `approval`, `max_waiting`, `max_total`), which it keeps across Home Assistant restarts. With none saved, it uses the first speaker and the first music service that is connected and can search (added Sonos services are skipped), with the server's defaults (approval on, 3 songs waiting, no total cap). When the saved speaker no longer exists (speakers were regrouped), it uses the first speaker. With no speaker or no searchable service, the action fails with an error and nothing is sent. Turning it on while a party runs applies those settings to it; guests stay.
 - **Turn off** ends the party with `DELETE /party` (guests and requests are forgotten).
 
 | Attribute | Type | Meaning |
@@ -257,6 +257,8 @@ What `roomencore/request` may reach (copied from `custom_components/roomencore/p
 | GET | `/music/services` | any user | none |
 | POST | `/music/services/ID/link` | HA admin | none |
 | POST | `/music/services/ID/link/complete` | HA admin | none |
+| GET | `/music/catalog` | any user | none |
+| POST, DELETE | `/music/catalog/N` | HA admin | none |
 | GET | `/media` | any user | `sections`, `limit`, `speaker_id` |
 | GET | `/library/favorites` | any user | none |
 | GET | `/library/playlists` | any user | none |

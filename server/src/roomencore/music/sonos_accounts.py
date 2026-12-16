@@ -52,6 +52,16 @@ class SonosAccounts:
                 return account
         return None
 
+    async def seen_sids(self) -> set[int]:
+        """The services that favourites and recently played come from."""
+        found = set()
+        for item in await self._items():
+            try:
+                found.add(int(parse_qs(urlsplit(item.uri).query)["sid"][0]))
+            except (KeyError, ValueError):
+                pass
+        return found
+
     def refresh(self) -> None:
         self._path.unlink(missing_ok=True)
 

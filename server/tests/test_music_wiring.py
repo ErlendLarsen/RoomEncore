@@ -8,6 +8,7 @@ from roomencore.model import MediaItem
 from roomencore.music.model import Item, Page, Shelf
 from roomencore.music.providers.spotify_web.client import ACCOUNT
 from roomencore.music.ref_registry import Registry
+from roomencore.music.sonos_accounts import SonosAccounts
 from roomencore.music.wiring import real_build
 
 from .conftest import AUTH, TOKEN
@@ -34,7 +35,8 @@ class StubSmapi:
 def make(tmp_path, fake, music, linked=False, events=None, smapi=None):
     registry = Registry()
     sent = events if events is not None else []
-    build = real_build(fake, tmp_path, registry, smapi or StubSmapi(linked), sent.append)
+    build = real_build(fake, SonosAccounts(fake, tmp_path / "a.json"), registry,
+                       smapi or StubSmapi(linked), sent.append)
     app = create_app(Settings(data_dir=tmp_path, token=TOKEN), fake, music,
                      registry=registry, build=build)
     return TestClient(app, headers=AUTH), app

@@ -26,6 +26,7 @@ from roomencore.api import (
     queue,
     rest,
     scenes,
+    services,
     spotify_public,
     ws,
 )
@@ -46,11 +47,13 @@ from roomencore.history.recorder import HistoryRecorder
 from roomencore.history.store import HistoryStore
 from roomencore.https_url import https_address
 from roomencore.music.accounts import AccountStore
+from roomencore.music.catalog import ServiceShelf
 from roomencore.music.connect import Build, ProviderFactory
 from roomencore.music.playlist_edits import PlaylistEditor
 from roomencore.music.ref_registry import Registry
 from roomencore.music.registry import Music
 from roomencore.music.search import SearchCache
+from roomencore.music.sonos_accounts import SonosAccounts
 from roomencore.pairing import PairingCodes
 from roomencore.party.ratelimit import SlidingLimiter
 from roomencore.party.store import PartyStore
@@ -65,7 +68,8 @@ log = logging.getLogger(__name__)
 
 def create_app(settings: Settings, backend: SonosBackend | None = None,
                music: Music | None = None, registry: Registry | None = None,
-               build: dict[str, Build] | None = None) -> FastAPI:
+               build: dict[str, Build] | None = None, shelf: ServiceShelf | None = None,
+               sonos_accounts: SonosAccounts | None = None) -> FastAPI:
     store = StateStore()
     db = open_db(settings.data_dir / "roomencore.db")
     settings_store = SettingsStore(db)
@@ -119,12 +123,18 @@ def create_app(settings: Settings, backend: SonosBackend | None = None,
     recorder = (HistoryRecorder(store, history, settings_store, app.state.registry)
                 if backend is not None else None)
     app.state.history_recorder = recorder
-    app.state.accounts = AccountStore(settings.data_dir / "music-accounts.json")
+    # One AccountStore per file: it caches, so a second one would overwrite the first.
+    app.state.accounts = (shelf.store if shelf is not None
+                          else AccountStore(settings.data_dir / "music-accounts.json"))
+    app.state.shelf = shelf
+    app.state.sonos_accounts = sonos_accounts
     app.state.search_cache = SearchCache()
     app.state.playlist_editor = PlaylistEditor(app.state.registry, app.state.store)
     app.state.accounts_factory = ProviderFactory(app.state.accounts, app.state.registry,
                                                  build or {}, store)
     app.state.accounts_factory.restore()
+    if shelf is not None:
+        shelf.restore()
 
     @app.exception_handler(Unauthorized)
     async def unauthorized(_: Request, __: Unauthorized) -> JSONResponse:
@@ -159,6 +169,7 @@ def create_app(settings: Settings, backend: SonosBackend | None = None,
     protected.include_router(library.router)
     protected.include_router(scenes.router)
     protected.include_router(music_v2.router)
+    protected.include_router(services.router)
     protected.include_router(home_settings.router)
     protected.include_router(settings_api.router)
     protected.include_router(automations_api.router)
