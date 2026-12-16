@@ -310,7 +310,7 @@
             "items": {
               "$ref": "#/components/schemas/SectionIn"
             },
-            "maxItems": 20,
+            "maxItems": 50,
             "title": "Sections",
             "type": "array"
           }
@@ -496,6 +496,99 @@
           "service"
         ],
         "title": "PartyIn",
+        "type": "object"
+      },
+      "PinIn": {
+        "description": "An item as the API lists it; other item fields are ignored.",
+        "properties": {
+          "art_url": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Art Url"
+          },
+          "browsable": {
+            "default": false,
+            "title": "Browsable",
+            "type": "boolean"
+          },
+          "kind": {
+            "enum": [
+              "track",
+              "album",
+              "artist",
+              "playlist",
+              "station",
+              "shelf"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "playable": {
+            "default": true,
+            "title": "Playable",
+            "type": "boolean"
+          },
+          "provider": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Provider",
+            "type": "string"
+          },
+          "ref": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Ref",
+            "type": "string"
+          },
+          "subtitle": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subtitle"
+          },
+          "title": {
+            "maxLength": 500,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ref",
+          "kind",
+          "title",
+          "provider"
+        ],
+        "title": "PinIn",
+        "type": "object"
+      },
+      "PinsIn": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PinIn"
+            },
+            "maxItems": 50,
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "PinsIn",
         "type": "object"
       },
       "PlayItem": {
@@ -784,7 +877,8 @@
               "recent",
               "suggestions",
               "playlists",
-              "favourites"
+              "favourites",
+              "pins"
             ],
             "title": "Kind",
             "type": "string"
@@ -976,7 +1070,7 @@
   },
   "info": {
     "title": "RoomEncore",
-    "version": "0.23.1"
+    "version": "0.24.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -4787,6 +4881,77 @@
           }
         },
         "summary": "Put Home Layout"
+      }
+    },
+    "/api/v1/settings/home/pins": {
+      "get": {
+        "operationId": "get_pins_api_v1_settings_home_pins_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Pins Api V1 Settings Home Pins Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Pins"
+      }
+    },
+    "/api/v1/settings/home/pins/{list_id}": {
+      "put": {
+        "operationId": "put_pins_api_v1_settings_home_pins__list_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "list_id",
+            "required": true,
+            "schema": {
+              "title": "List Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PinsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Put Pins Api V1 Settings Home Pins  List Id  Put",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Pins"
       }
     },
     "/api/v1/settings/https": {

@@ -78,6 +78,9 @@ ROUTES: list[tuple[str, re.Pattern[str], bool, frozenset[str]]] = [
         ("DELETE", "/history", True, frozenset()),
         ("PUT", "/settings/history", True, frozenset()),
         ("PUT", "/settings/public-url", True, frozenset()),
+        # api/home_settings.py: pinned lists; changing them is admin, like the Home layout
+        ("GET", "/settings/home/pins", False, frozenset()),
+        ("PUT", rf"/settings/home/pins/{ID}", True, frozenset()),
         # api/music_v2.py (music providers, 0.5)
         ("GET", "/search", False, frozenset({"q", "kinds", "providers", "limit"})),
         ("GET", "/search/more", False, frozenset({"provider", "kind", "q", "cursor", "limit"})),

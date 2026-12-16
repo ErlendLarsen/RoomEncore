@@ -67,9 +67,9 @@ describe("<re-media-row> what it offers", () => {
     return el.shadowRoot!.querySelector<HTMLElement>(".under")!.dataset.dir;
   };
 
-  it("gives a folder no menu and no swipe", async () => {
+  it("gives a folder a menu (its pin rows) and no swipe", async () => {
     const { el, button } = await row(music({ kind: "shelf", playable: false, title: "Folder" }));
-    expect(button("More for Folder")).toBeNull();
+    expect(button("More for Folder")).not.toBeNull();
     expect(swipe(el)).toBeUndefined();
   });
 

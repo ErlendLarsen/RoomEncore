@@ -481,7 +481,7 @@ describe("<re-library> an added service", () => {
     expect(el.shadowRoot!.querySelectorAll(".chips .chip")).toHaveLength(0);
     const r = rows(el)[0]!;
     await r.updateComplete;
-    expect(r.shadowRoot!.querySelector(".more")).toBeNull();
+    expect(r.shadowRoot!.querySelector(".more")).not.toBeNull();
     expect(r.shadowRoot!.querySelector(".main")!.getAttribute("aria-label")).toBe("Open Podcasts");
     list = [];
     el.rev = 1; await flush(el); await flush(el);

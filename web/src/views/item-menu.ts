@@ -2,6 +2,7 @@ import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import type { MediaItem, MusicItem } from "@roomencore/client";
 import { icon } from "../icons";
+import type { PinChoice } from "../pins";
 import { parts, shared } from "../shared";
 
 /** Sheet chrome and row styling, shared with the player menu. */
@@ -13,10 +14,11 @@ export const menuStyles = css`
       font-size: 17px; --icon: 22px; }
   `;
 
-export type MenuChoice = "play_now" | "next" | "end" | "playlist" | "save" | "album" | "artist" | "radio" | "rename" | "delete";
+export type MenuChoice = "play_now" | "next" | "end" | "playlist" | "save" | "album" | "artist" | "radio" | "rename" | "delete" | PinChoice;
 
 /** Menu rows for a provider item: play rows when it plays, Save when its provider can save. A station only plays now. */
 export function musicChoices(item: MusicItem, caps: string[]): MenuChoice[] {
+  if (item.kind === "shelf") return []; // a folder only opens; its rows are the pin ones
   if (item.kind === "station") return item.playable ? ["play_now"] : [];
   const out: MenuChoice[] = item.playable ? ["play_now", "next", "end", "playlist"] : [];
   if (caps.includes("save")) out.push("save");
@@ -44,6 +46,8 @@ export class ItemMenu extends LitElement {
   @property({ type: Boolean, reflect: true }) open = false;
   @property() heading = "";
   @property({ attribute: false }) choices: MenuChoice[] = [];
+  /** The item's service, for its section rows. */
+  @property() service = "";
 
   protected updated(changed: Map<string, unknown>) {
     if (changed.has("open") && this.open) this.renderRoot.querySelector<HTMLElement>(".go")?.focus();
@@ -68,6 +72,8 @@ export class ItemMenu extends LitElement {
           ${this.row("play_now", "play", "Play now")}${this.row("next", "playNext", "Play next")}
           ${this.row("end", "queue", "Add to queue")}${this.row("playlist", "plus", "Add to playlist")}
           ${this.row("save", "check", "Save to library")}
+          ${this.row("pin_radio", "radio", "Add to Radio")}${this.row("unpin_radio", "remove", "Remove from Radio")}
+          ${this.row("pin", "plus", `Add to ${this.service} section`)}${this.row("unpin", "remove", `Remove from ${this.service} section`)}
           ${this.row("album", "album", "View album")}${this.row("artist", "music", "View artist")}
           ${this.row("radio", "radio", "Start Radio")}
           ${this.row("rename", "edit", "Rename")}${this.row("delete", "remove", "Delete")}

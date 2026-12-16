@@ -25,6 +25,8 @@ async function editor(start = layout([{ kind: "suggestions", provider: "roomenco
     homeLayout: vi.fn(async () => start),
     setHomeLayout: vi.fn(async (s: HomeSection[]) => layout(s)),
     resetHomeLayout: vi.fn(async () => start),
+    pins: vi.fn(async () => ({ lists: {} })),
+    setPins: vi.fn(async () => ({ lists: {} })),
   };
   const el = document.createElement("re-home-editor") as HomeEditor;
   el.api = api;
@@ -34,6 +36,56 @@ async function editor(start = layout([{ kind: "suggestions", provider: "roomenco
 }
 
 const settle = async (el: HomeEditor) => { await tick(); await el.updateComplete; };
+
+describe("home editor pins", () => {
+  const pin = (id: string) => ({ ref: `apple:station:${id}`, kind: "station", title: id.toUpperCase(), playable: true,
+    browsable: false, editable: false, provider: "apple" });
+  const options = [{ kind: "pins" as const, provider: "roomencore", provider_name: "Radio", status: "connected" }];
+
+  async function pinned(setPins?: () => Promise<never>, canEdit = true) {
+    const start = { sections: [{ kind: "pins" as const, provider: "roomencore" }], custom: true, options };
+    const api = {
+      homeLayout: vi.fn(async () => start), setHomeLayout: vi.fn(async () => start), resetHomeLayout: vi.fn(async () => start),
+      pins: vi.fn(async () => ({ lists: { radio: [pin("a"), pin("b")] } })),
+      setPins: vi.fn(setPins ?? (async (_: string, items: unknown[]) => ({ lists: { radio: items as never[] } }))),
+    };
+    const el = document.createElement("re-home-editor") as HomeEditor;
+    el.canEdit = canEdit;
+    el.api = api;
+    document.body.append(el);
+    await el.refresh(); await settle(el);
+    return { el, api };
+  }
+  const titles = (el: HomeEditor) => $$(el, "[data-pin] span").map((s) => s.textContent);
+
+  it("names the section after its list and lists its items", async () => {
+    const { el } = await pinned();
+    expect($(el, "[data-section] .name").textContent).toBe("Radio");
+    expect($$(el, "[data-section] select")).toHaveLength(0);
+    expect(titles(el)).toEqual(["A", "B"]);
+  });
+
+  it("moves and removes items", async () => {
+    const { el, api } = await pinned();
+    $$(el, "[data-pin-down]")[0]!.click(); await settle(el);
+    expect(api.setPins).toHaveBeenLastCalledWith("radio", [pin("b"), pin("a")]);
+    expect(titles(el)).toEqual(["B", "A"]);
+    $$(el, "[data-pin-remove]")[0]!.click(); await settle(el);
+    expect(api.setPins).toHaveBeenLastCalledWith("radio", [pin("a")]);
+  });
+
+  it("a failed save says so and leaves the list", async () => {
+    const { el } = await pinned(async () => { throw new Error("no"); });
+    $$(el, "[data-pin-remove]")[0]!.click(); await settle(el);
+    expect($(el, "[role=alert]").textContent).toContain("Couldn't save");
+    expect(titles(el)).toEqual(["A", "B"]);
+  });
+
+  it("is read-only without edit rights", async () => {
+    const { el } = await pinned(undefined, false);
+    expect(($$(el, "[data-pin-remove]")[0] as HTMLButtonElement).disabled).toBe(true);
+  });
+});
 
 describe("home editor", () => {
   it("lists the shown sections in order with their provider", async () => {

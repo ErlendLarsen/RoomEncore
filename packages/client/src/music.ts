@@ -60,13 +60,16 @@ export interface MusicProvider {
 /** A row of `GET /music/catalog`: a Sonos service that can be added. */
 export interface CatalogService { id: number; name: string; login: boolean; added: boolean; suggested: boolean }
 
-export type HomeSectionKind = "recent" | "suggestions" | "playlists" | "favourites";
+export type HomeSectionKind = "recent" | "suggestions" | "playlists" | "favourites" | "pins";
 /** The Home layout section a shelf belongs to. */
 export interface Shelf { title: string; provider: string; section?: HomeSectionKind; items: MusicItem[] }
 export interface HomeSection { kind: HomeSectionKind; provider: string }
 export interface HomeOption extends HomeSection { provider_name: string; status: string }
 /** `GET /settings/home`: shown sections in order; `custom` false means the computed default. */
 export interface HomeLayout { sections: HomeSection[]; custom: boolean; options: HomeOption[] }
+
+/** `/settings/home/pins`: `radio` and one list per service, keyed by provider id. */
+export interface HomePins { lists: Record<string, MusicItem[]> }
 
 export interface ConnectStep { step: "done" | "open_url" | "paste_url"; url?: string; storefront?: string }
 

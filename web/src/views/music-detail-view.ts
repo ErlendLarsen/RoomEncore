@@ -47,6 +47,8 @@ export class MusicDetailView extends LitElement {
   @property({ attribute: false }) group: Group | null = null;
   /** The item this view was opened with; refreshed from `api.item`. */
   @property({ attribute: false }) item!: MusicItem;
+  /** The text of the Home button; null shows none. Fires `pin`. */
+  @property({ attribute: false }) pinLabel: string | null = null;
   @state() private head: MusicItem | null = null;
   @state() private rows: MusicItem[] = [];
   @state() private status: "loading" | "ready" | "failed" = "loading";
@@ -78,7 +80,10 @@ export class MusicDetailView extends LitElement {
         next = more.next;
       }
       if (id !== this.loadId) return;
-      this.head = head; this.rows = rows; this.status = "ready";
+      // An added service can't name a container it hasn't listed since it started: keep what we opened.
+      this.head = { ...head, title: head.title || this.item.title, subtitle: head.subtitle || this.item.subtitle,
+        art_url: head.art_url || this.item.art_url };
+      this.rows = rows; this.status = "ready";
     } catch {
       if (id === this.loadId) this.status = "failed";
     }
@@ -196,7 +201,8 @@ export class MusicDetailView extends LitElement {
           : html`${it.playable ? html`<button class="primary" @click=${() => this.play(it, "play_now")}>${icon("play")}Play</button>` : nothing}
             ${it.playable && it.kind !== "station" ? html`<button @click=${() => this.play(it, "next")}>${icon("playNext")}Play next</button>
               <button @click=${() => this.play(it, "end")}>${icon("queue")}Add to queue</button>` : nothing}
-            ${this.head?.editable && this.status === "ready" ? html`<button class="edit" @click=${() => this.startEdit(it)}>Edit</button>` : nothing}`}
+            ${this.head?.editable && this.status === "ready" ? html`<button class="edit" @click=${() => this.startEdit(it)}>Edit</button>` : nothing}
+            ${this.pinLabel ? html`<button class="pin" @click=${() => this.fire("pin")}>${this.pinLabel}</button>` : nothing}`}
       </div>
       ${this.edit && this.asking ? html`<p class="ask">${this.deletePrompt(it)}</p>
         <div class="actions"><button class="keep" @click=${() => { this.asking = false; }}>Keep</button>

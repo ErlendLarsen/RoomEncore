@@ -176,6 +176,12 @@ async def test_search_limits_each_kind(prov):
     assert len(res["track"].items) == 2 and set(res) == {"track"}
 
 
+async def test_search_ignores_shelf(api, prov):
+    assert await prov.search("blue", ["shelf"], 10) == {}
+    assert api.calls == []
+    assert set(await prov.search("blue", ["shelf", "track"], 10)) == {"track"}
+
+
 async def test_art_url_sized_300(prov):
     res = await prov.search("blue", ["track"], 10)
     assert res["track"].items[1].art_url == \

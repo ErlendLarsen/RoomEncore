@@ -54,6 +54,7 @@ import type { Automation, AutomationDraft, Group, MediaItem, MusicItem, MusicPro
 import { artSrc, setArtToken } from "./art";
 import { QueueModel } from "./queue-model";
 import { dockClearance, watchHeight } from "./measure";
+import { ListFull, pinChoices, RADIO, setPinned, type PinChoice, type Pins } from "./pins";
 import { SearchModel } from "./search-model";
 import { loadAppearance, saveAppearance, type Appearance, type Background, type Side } from "./appearance";
 import { spareItems } from "./spare-items";
@@ -80,6 +81,7 @@ type StoreLike = Pick<HouseholdStore, "subscribe" | "stop" | "start" | "status" 
 export class AppRoot extends LitElement {
   static styles = [shared, css`
     :host { display: block; min-height: 100dvh; position: relative; isolation: isolate; }
+    :host([view-only]) { --folder-more: none; }
     .ambient { position: fixed; inset: -80px; z-index: -1; filter: blur(50px) saturate(1.3);
       background: radial-gradient(70% 45% at 30% 15%, rgb(var(--art)) 0%, rgb(var(--art) / .35) 55%, transparent 100%);
       transition: background var(--t-art) var(--ease-out); }
@@ -169,6 +171,9 @@ export class AppRoot extends LitElement {
   @state() private spare = false;
   /** Providers with `links`: their songs offer View album, View artist and Start Radio. */
   @state() private links: string[] = [];
+  @state() private providerList: MusicProvider[] = [];
+  /** The pinned lists behind the Radio and service sections. */
+  @state() private pins: Pins = {};
   @state() private queueOpen = false;
   @state() private side: Side = "favourites";
   @state() private favs: MediaItem[] = [];
@@ -201,7 +206,7 @@ export class AppRoot extends LitElement {
   @state() private pages: Pushed[] = [];
   /** The ⋯ menu and the playlist sheet float above everything, pushed layers and other sheets included. Their content stays
    *  while they animate out, so only the `Open` flags flip on close. */
-  @state() private menu: { heading: string; choices: MenuChoice[]; item?: MediaItem | MusicItem; source: PlaylistSource } | null = null;
+  @state() private menu: { heading: string; choices: MenuChoice[]; item?: MediaItem | MusicItem; source: PlaylistSource; service?: string } | null = null;
   @state() private menuOpen = false;
   @state() private adding: PlaylistSource | null = null;
   @state() private addOpen = false;
@@ -328,6 +333,7 @@ export class AppRoot extends LitElement {
         void this.child<SettingsPanel>("re-settings")?.refresh();
         void this.child<AutomationsView>("re-automations")?.refresh();
         void this.loadShelves(); // the Home layout is a setting
+        void this.loadPins();
         this.httpsRev++; // so is the public address
         this.loadHealth();
       }
@@ -342,6 +348,7 @@ export class AppRoot extends LitElement {
     this.applySpeaker();
     void this.loadScenes();
     void this.loadShelves();
+    void this.loadPins();
     this.links = [];
     this.loadProviders();
   }
@@ -462,7 +469,10 @@ export class AppRoot extends LitElement {
       return html`<re-artist .api=${this.api} .item=${p.item} .group=${group} .actions=${this.actions} @back=${this.back} @toast=${toast}></re-artist>`;
     }
     if (p.kind === "music") {
-      return html`<re-music-detail .api=${this.api} .item=${p.item} .group=${group} .actions=${this.actions}
+      // Only what can be opened from Home: a folder, or an added service's show.
+      const c = p.item.browsable ? this.pinChoices(p.item).find((x) => x === "pin" || x === "unpin") : undefined;
+      return html`<re-music-detail .pinLabel=${c ? (c === "pin" ? "Add to Home" : "Remove from Home") : null}
+        @pin=${() => c && void this.pin(p.item, c)} .api=${this.api} .item=${p.item} .group=${group} .actions=${this.actions}
         @back=${this.back} @toast=${toast} @playlist-changed=${this.onPlaylistChanged}></re-music-detail>`;
     }
     return p.kind === "playlist"
@@ -491,6 +501,27 @@ export class AppRoot extends LitElement {
   private async loadScenes() {
     if (!this.api) return;
     try { this.scenes = (await this.api.scenes()) ?? []; } catch { /* keep what we have */ }
+  }
+
+  private async loadPins() {
+    if (!this.api) return;
+    try { this.pins = (await this.api.pins()).lists; } catch { /* keep what we have */ }
+  }
+
+  private pinChoices(item: MusicItem, providers = this.providerList): PinChoice[] {
+    return this.canEdit ? pinChoices(item, providers, this.pins) : [];
+  }
+
+  private async pin(item: MusicItem, c: PinChoice) {
+    if (!this.api) return;
+    const on = c === "pin" || c === "pin_radio";
+    try {
+      this.pins = await setPinned(this.api, c === "pin" || c === "unpin" ? item.provider : RADIO, item, on);
+    } catch (e) {
+      return this.say(e instanceof ListFull ? e.message : "Couldn't save that. Try again.");
+    }
+    this.say(on ? "Added" : "Removed");
+    void this.loadShelves();
   }
 
   private async loadShelves() {
@@ -551,7 +582,11 @@ export class AppRoot extends LitElement {
     if (this.providersP) return this.providersP;
     const asked = this.providersP = (async () => api.providers())();
     asked.then(
-      (ps) => { if (this.providersP === asked) this.links = ps.filter((p) => p.capabilities.includes("links")).map((p) => p.id); },
+      (ps) => {
+        if (this.providersP !== asked) return;
+        this.providerList = ps;
+        this.links = ps.filter((p) => p.capabilities.includes("links")).map((p) => p.id);
+      },
       () => { if (this.providersP === asked) this.providersP = null; });
     return asked;
   }
@@ -590,13 +625,15 @@ export class AppRoot extends LitElement {
 
   /** Save shows only when the item's provider can save, which needs the provider list; fetch it once, lazily. */
   private onMusicMore(item: MusicItem) {
-    const choices = (caps: string[]) => [...musicChoices(item, caps), ...this.viewChoices(item), ...playlistChoices(item, caps)];
-    this.menu = { heading: item.title, choices: choices([]), item, source: { ref: item.ref, provider: item.provider } };
+    const choices = (caps: string[], ps?: MusicProvider[]) =>
+      [...musicChoices(item, caps), ...this.pinChoices(item, ps), ...this.viewChoices(item), ...playlistChoices(item, caps)];
+    const service = (ps: MusicProvider[]) => ps.find((p) => p.id === item.provider)?.name;
+    this.menu = { heading: item.title, choices: choices([]), item, source: { ref: item.ref, provider: item.provider }, service: service(this.providerList) };
     this.menuOpen = true;
     if (!this.api) return;
     this.providers(this.api).then((ps) => {
       const caps = ps.find((p) => p.id === item.provider)?.capabilities ?? [];
-      if (this.menu?.item === item) this.menu = { ...this.menu, choices: choices(caps) };
+      if (this.menu?.item === item) this.menu = { ...this.menu, choices: choices(caps, ps), service: service(ps) };
     }, () => {});
   }
 
@@ -612,6 +649,10 @@ export class AppRoot extends LitElement {
     if (c === "album" || c === "artist" || c === "radio") {
       const ref = item && songRef(item, this.links);
       if (ref) this.songAction(ref, c);
+      return;
+    }
+    if (c === "pin" || c === "unpin" || c === "pin_radio" || c === "unpin_radio") {
+      if (item && "ref" in item) void this.pin(item, c);
       return;
     }
     if (c === "save") {
@@ -719,6 +760,7 @@ export class AppRoot extends LitElement {
    * Embedded: tell the host (the HA card) when a sheet or layer opens or closes, so it can stop its own scrolling.
    */
   protected updated() {
+    this.toggleAttribute("view-only", !this.canEdit);
     this.watchLayout();
     const lock = !this.embedded && this.paired && !!this.store && (this.over || this.pages.length > 0 || this.searching);
     if (lock !== this.wasLocked) { this.wasLocked = lock; setScrollLock(lock); }
@@ -879,7 +921,7 @@ export class AppRoot extends LitElement {
         @saved=${() => void this.child<AutomationsView>("re-automations")?.refresh()}
         @duplicated=${(e: CustomEvent<Automation>) => { e.stopPropagation(); void this.child<AutomationsView>("re-automations")?.refresh(); this.automation = e.detail; }}
         @close=${(e: Event) => { e.stopPropagation(); this.automationOpen = false; }}></re-automation-editor>
-      <re-item-menu ?open=${this.menuOpen} .heading=${this.menu?.heading ?? ""} .choices=${this.menu?.choices ?? []}
+      <re-item-menu ?open=${this.menuOpen} .heading=${this.menu?.heading ?? ""} .choices=${this.menu?.choices ?? []} .service=${this.menu?.service ?? ""}
         @choose=${(e: CustomEvent<MenuChoice>) => this.onChoose(e.detail, group)} @close=${() => { this.menuOpen = false; }}></re-item-menu>
       <re-playlist-sheet ?house=${this.house} ?open=${this.addOpen} .api=${this.api} .source=${this.adding}
         @toast=${(e: CustomEvent<string>) => this.say(e.detail)} @close=${() => { this.addOpen = false; }}></re-playlist-sheet>

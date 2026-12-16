@@ -304,3 +304,34 @@ describe("SearchModel refresh", () => {
     expect(m.provider).toBe("all");
   });
 });
+
+describe("folder rows and chips", () => {
+  const folder = music({ ref: "fake:shelf:f", kind: "shelf", playable: false, browsable: true });
+
+  it("a folder row has the ⋯ button", async () => {
+    const row = document.createElement("re-media-row") as MediaRow;
+    row.item = folder;
+    document.body.append(row);
+    await row.updateComplete;
+    expect(row.shadowRoot!.querySelector(".more")).not.toBeNull();
+    expect(musicChoices(folder, ["save"])).toEqual([]);
+  });
+
+  it("All shows 5 per section, a chip shows all; chips include Radio and Shows", async () => {
+    const tracks = Array.from({ length: 7 }, (_, i) => music({ ref: `fake:track:${i}` }));
+    const model = { query: "dre", kind: "all", provider: "all", services: [], loading: false, failed: false,
+      groups: [group({ sections: { station: [music({ ref: "fake:station:s", kind: "station" })], track: tracks } })] };
+    const el = document.createElement("re-search") as SearchView;
+    el.model = model as never;
+    document.body.append(el);
+    await el.updateComplete;
+    const rows = () => el.shadowRoot!.querySelectorAll("re-media-row").length;
+    expect([...el.shadowRoot!.querySelectorAll('[aria-label="Show"] button')].map((b) => b.textContent!.trim()))
+      .toEqual(["All", "Radio", "Shows", "Songs", "Albums", "Playlists"]);
+    expect(rows()).toBe(6);
+    model.kind = "track";
+    el.rev = 1;
+    await el.updateComplete;
+    expect(rows()).toBe(8);
+  });
+});

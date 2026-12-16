@@ -5,6 +5,7 @@ import time
 import pytest
 from fastapi.testclient import TestClient
 
+from roomencore.api.music_v2 import SEARCH_KINDS
 from roomencore.app import create_app
 from roomencore.config import Settings
 from roomencore.music.model import Capability
@@ -146,3 +147,19 @@ def test_search_more_unknown_provider_is_409(v2):
 def test_search_requires_token(v2):
     v2.headers.pop("Authorization")
     assert v2.get("/api/v1/search", params={"q": "x"}).status_code == 401
+
+
+async def test_sections_come_in_a_fixed_order():
+    kinds = ["playlist", "artist", "album", "track", "shelf", "station"]
+    out = await search_all(reg(FakeProvider("apple")), "a", kinds)
+    assert list(out["groups"][0]["sections"]) == [
+        "station", "shelf", "track", "album", "artist", "playlist"]
+
+
+async def test_fake_provider_has_no_shelves():
+    pages = await FakeProvider("fake").search("a", ["shelf"], 10)
+    assert pages["shelf"].items == []
+
+
+def test_shelf_is_searched_by_default():
+    assert "shelf" in SEARCH_KINDS

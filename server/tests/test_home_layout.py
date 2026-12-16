@@ -39,14 +39,15 @@ def sonos() -> FakeProvider:
 def test_options_follow_capabilities():
     spotify = FakeProvider("spotify", "Spotify", caps={Capability.SEARCH, Capability.RECENT})
     got = {(o["kind"], o["provider"]) for o in options(reg(spotify, sonos()))}
-    assert got == {("recent", LOCAL), ("suggestions", LOCAL), ("recent", "spotify"),
+    assert got == {("recent", LOCAL), ("suggestions", LOCAL), ("pins", LOCAL),
+                   ("recent", "spotify"), ("pins", "spotify"),
                    ("playlists", "sonos"), ("favourites", "sonos")}
 
 
 def test_option_carries_name_and_status():
     off = FakeProvider("apple", "Apple Music", caps={Capability.RECENT})
     off.set_status("not_connected")
-    [_, _, opt] = options(reg(off))
+    [_, _, _, opt, _] = options(reg(off))
     assert opt == {"kind": "recent", "provider": "apple", "provider_name": "Apple Music",
                    "status": "not_connected"}
 
@@ -54,7 +55,7 @@ def test_option_carries_name_and_status():
 def test_default_is_history_then_each_provider_recent_then_suggestions():
     spotify = FakeProvider("spotify", caps={Capability.RECENT})
     apple = FakeProvider("apple")
-    assert default_layout(reg(spotify, apple, sonos())) == [
+    assert default_layout(reg(spotify, apple, sonos()), {}) == [
         Section("suggestions", LOCAL), Section("recent", LOCAL), Section("recent", "apple"),
         Section("suggestions", "apple"), Section("recent", "spotify")]
 

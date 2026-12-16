@@ -26,6 +26,7 @@ Each milestone goes brainstorm → spec → plan → TDD → review → release.
 | 13 | Manage playlists: create, rename, delete (row menu, Edit mode, New playlist in the Library) | 0.20.0 | PR #89 |
 | 14 | HTTP and HTTPS on one port, link to the https address, real error on address save | 0.22.0 | PR #2 |
 | 15 | Guided HTTPS setup: System › HTTPS page, country in Settings, [HTTPS guide](guides/https.md) | 0.23.0 | PR #4 |
+| 16 | Other music services from the Sonos app (browse, search, play), your own Radio and per-service sections on Home, better search | 0.24.0 | PRs #7, #8 |
 
 ## Next
 

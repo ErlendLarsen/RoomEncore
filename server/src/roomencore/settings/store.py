@@ -62,6 +62,15 @@ class SettingsStore:
     def set_home_layout(self, sections: list[dict] | None) -> None:
         self._put("home_layout", sections)
 
+    def pins(self) -> dict[str, list[dict]]:
+        """The pinned lists, keyed `radio` or a provider id; see music/pins.py."""
+        value = self._get("pins")
+        return value if isinstance(value, dict) else {}
+
+    def set_pins(self, list_id: str, items: list[dict]) -> None:
+        lists = {**self.pins(), list_id: items}
+        self._put("pins", {k: v for k, v in lists.items() if v})
+
     def public_url(self) -> str | None:
         value = self._get("public_url")
         return value if isinstance(value, str) else None

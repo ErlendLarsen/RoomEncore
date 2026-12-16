@@ -29,7 +29,7 @@ Ed = Annotated[PlaylistEditor, Depends(get_editor)]
 Fac = Annotated[ProviderFactory, Depends(get_factory)]
 Ids = Annotated[list[str], Field(min_length=1, max_length=1000)]
 
-SEARCH_KINDS = ["track", "album", "artist", "playlist", "station"]
+SEARCH_KINDS = ["track", "album", "artist", "playlist", "station", "shelf"]
 
 
 def _csv(raw: str | None) -> list[str] | None:
@@ -97,7 +97,7 @@ async def home(request: Request, registry: Reg) -> dict:
         logger.exception("local history shelves failed")
         local = []
     layout = stored_layout(st.settings_store.home_layout())
-    return _shelves(await build_home(registry, layout, local))
+    return _shelves(await build_home(registry, layout, local, pinned=st.settings_store.pins()))
 
 
 def _shelves(shelves: list[Shelf]) -> dict:

@@ -106,6 +106,8 @@ class AppleProvider(ProviderBase):
     # -- browse ----------------------------------------------------------------------------
     async def search(self, q, kinds, limit, cursor=None) -> dict[str, Page]:
         wanted = [k for k in kinds if k in TYPES]
+        if not wanted:
+            return {}
         cat_types = ",".join(TYPES[k][0] for k in wanted)
         lib_types = ",".join(TYPES[k][1] for k in wanted if TYPES[k][1])
         cat = await self._do("get", f"/v1/catalog/{self._sf()}/search",

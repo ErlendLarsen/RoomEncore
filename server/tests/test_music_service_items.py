@@ -33,6 +33,11 @@ def test_track_takes_artist_and_art_from_nested_metadata():
     assert i.art_url == "https://img/a.jpg"
 
 
+def test_subtitle_repeating_the_title_is_dropped():
+    i = to_item(raw("track", id="t", title="T", track_metadata=nested(artist="T")), "s1")
+    assert i.subtitle is None
+
+
 @pytest.mark.parametrize("kind", ["album", "playlist"])
 @pytest.mark.parametrize("can_play", [True, "true"])
 def test_playable_collections_keep_their_kind(kind, can_play):

@@ -26,6 +26,10 @@ curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/jso
 
 The token is stored in `<data dir>/music-tokens.json` (file mode 600) and is never logged. If the service later shows `needs_reconnect`, sign in again.
 
+## Search
+
+[Search](../api.md#get-apiv1search) covers added services too. Titles that match what you typed come first, and folders (shows, channels) are listed separately; when a search finds only a few folders, you see what is in them.
+
 ## Playlists
 
 Playlists here are **Sonos playlists**: anything that can be queued can be added to one. The service's own playlists cannot be created or changed. Stations play at once and cannot be queued or added to a playlist.

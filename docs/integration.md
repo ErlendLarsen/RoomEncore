@@ -259,6 +259,8 @@ What `roomencore/request` may reach (copied from `custom_components/roomencore/p
 | POST | `/music/services/ID/link/complete` | HA admin | none |
 | GET | `/music/catalog` | any user | none |
 | POST, DELETE | `/music/catalog/N` | HA admin | none |
+| GET | `/settings/home/pins` | any user | none |
+| PUT | `/settings/home/pins/ID` | HA admin | none |
 | GET | `/media` | any user | `sections`, `limit`, `speaker_id` |
 | GET | `/library/favorites` | any user | none |
 | GET | `/library/playlists` | any user | none |
