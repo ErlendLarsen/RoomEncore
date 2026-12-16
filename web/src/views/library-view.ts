@@ -174,7 +174,9 @@ export class LibraryView extends LitElement {
   private provider(id: string) {
     const kinds = this.provs.find((p) => p.id === id)?.library_kinds ?? [];
     const kind = this.kindOf(id), key = `${id}:${kind}`, page = this.pages[key];
-    const chips = kindChips(kinds.map((k): NavItem => ({ id: k, label: cap(k) })), kind, (k) => { this.kind = { ...this.kind, [id]: k }; });
+    // An added service only has its folders: a lone "Browse" chip picks nothing.
+    const picks = kinds.length === 1 && kinds[0] === "browse" ? [] : kinds;
+    const chips = kindChips(picks.map((k): NavItem => ({ id: k, label: cap(k) })), kind, (k) => { this.kind = { ...this.kind, [id]: k }; });
     const prov = this.provs.find((p) => p.id === id);
     const create = kind !== "playlists" || !prov ? nothing
       : prov.capabilities.includes("playlist_edit") ? this.newPlaylist(id)

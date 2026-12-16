@@ -10,7 +10,7 @@ import time
 from collections import Counter
 from collections.abc import Callable
 
-from ..errors import NotEditable, PlaylistChanged
+from ..errors import NotEditable, NotSupported, PlaylistChanged
 from ..state import StateStore
 from .model import Capability, Item, parse_ref
 from .providers.base import Provider
@@ -45,7 +45,8 @@ class PlaylistEditor:
 
     async def add(self, pl_ref: str, refs: list[str], position: int | None = None) -> dict:
         for ref in refs:
-            parse_ref(ref)
+            if parse_ref(ref)[1] == "station":
+                raise NotSupported("a station cannot be added to a playlist")
         provider = await self._editable(pl_ref)
         current = await self._read(pl_ref)
         present = {r for _, r in current}

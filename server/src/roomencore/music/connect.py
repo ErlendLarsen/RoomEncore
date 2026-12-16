@@ -57,10 +57,10 @@ class ProviderFactory:
         self._store.music_event({"type": "notice", "code": code})
 
     def _slot(self, pid: str) -> Provider:
-        if pid not in self._build:
-            raise NotFound(f"unknown provider: {pid}")
         provider = self._registry.peek(pid)
         if provider is None:
+            if pid not in self._build:
+                raise NotFound(f"unknown provider: {pid}")
             provider = self._build[pid](self._accounts)
             self._registry.set_slot(pid, provider)
         return provider

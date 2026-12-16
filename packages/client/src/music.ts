@@ -53,7 +53,12 @@ export interface MusicProvider {
   sonos_account?: boolean | null;
   /** Spotify only: true when the own developer-app sign-in exists. */
   own_app?: boolean;
+  /** Only on added services: the id in the Sonos catalogue. */
+  service_id?: number;
 }
+
+/** A row of `GET /music/catalog`: a Sonos service that can be added. */
+export interface CatalogService { id: number; name: string; login: boolean; added: boolean; suggested: boolean }
 
 export type HomeSectionKind = "recent" | "suggestions" | "playlists" | "favourites";
 /** The Home layout section a shelf belongs to. */

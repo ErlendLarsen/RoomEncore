@@ -75,6 +75,8 @@ async def put_party(body: PartyIn, request: Request, parties: Parties, store: St
     if body.group_id not in store.snapshot().groups:
         raise NotFound(f"unknown group {body.group_id}")
     provider = registry.peek(body.service)
+    if hasattr(provider, "service_id"):  # guests request songs; added services stay out
+        raise InvalidRequest(f"{body.service} cannot be used for a party")
     if (provider is None or provider.status() == "not_connected"
             or Capability.SEARCH not in provider.capabilities):
         raise InvalidRequest(f"{body.service} is not a connected service that can search")

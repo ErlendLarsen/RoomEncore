@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable
-from pathlib import Path
 from typing import Any
 
 from .accounts import AccountStore
@@ -139,9 +138,9 @@ class SpotifySlot(ProviderBase):
                 pass
 
 
-def real_build(backend: Any, data_dir: Path, registry: Registry, smapi_service: Any,
-               notify: Notify, country: Callable[[], str] = lambda: "us") -> dict[str, Build]:
-    sonos_accts = SonosAccounts(backend, data_dir / "sonos-accounts.json")
+def real_build(backend: Any, sonos_accts: SonosAccounts, registry: Registry,
+               smapi_service: Any, notify: Notify,
+               country: Callable[[], str] = lambda: "us") -> dict[str, Build]:
     devs: dict[int, DevToken] = {}
 
     def apple(acc: AccountStore) -> AppleProvider:

@@ -12,6 +12,7 @@ from roomencore.api.deps import get_editor, get_factory, get_registry
 from roomencore.errors import InvalidRequest, NotSupported, ProviderAuthExpired
 from roomencore.history.shelves import local_shelves, with_album_refs
 from roomencore.music.artist_page import artist_page
+from roomencore.music.catalog import provider_row
 from roomencore.music.connect import ProviderFactory
 from roomencore.music.home import build_home, provider_home
 from roomencore.music.home_layout import stored_layout
@@ -72,10 +73,7 @@ def _page(page: Page) -> dict:
 async def providers(registry: Reg) -> list[dict]:
     out = []
     for p in registry.providers():
-        row = {"id": p.id, "name": p.name, "status": p.status(),
-               "capabilities": sorted(c.value for c in p.capabilities),
-               "library_kinds": list(p.library_kinds),
-               "sonos_account": await _sonos_linked(p)}
+        row = {**provider_row(p), "sonos_account": await _sonos_linked(p)}
         if hasattr(p, "own_app"):
             row["own_app"] = p.own_app
         out.append(row)

@@ -19,6 +19,8 @@ ENTITY = "switch.roomencore_party"
 PROVIDERS = [
     {"id": "apple", "name": "Apple Music", "status": "not_connected", "capabilities": ["search"]},
     {"id": "radio", "name": "Radio", "status": "connected", "capabilities": ["browse"]},
+    {"id": "s277", "name": "Added", "status": "connected", "capabilities": ["search"],
+     "service_id": 277},  # the server refuses these for a party
     {"id": "spotify", "name": "Spotify", "status": "connected", "capabilities": ["search"]},
 ]
 
@@ -127,7 +129,7 @@ async def test_saved_speaker_gone_falls_back_to_first_group(hass: HomeAssistant,
 
 async def test_turn_on_without_search_provider_fails(hass: HomeAssistant, idle,
                                                      fake_server: FakeServer) -> None:
-    fake_server.reply("GET", "/api/v1/music/providers", 200, PROVIDERS[:2])
+    fake_server.reply("GET", "/api/v1/music/providers", 200, PROVIDERS[:3])
     with pytest.raises(HomeAssistantError):
         await turn(hass, "turn_on")
     assert calls(fake_server, "/api/v1/party") == []

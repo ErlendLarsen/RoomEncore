@@ -15,8 +15,9 @@ export const menuStyles = css`
 
 export type MenuChoice = "play_now" | "next" | "end" | "playlist" | "save" | "album" | "artist" | "radio" | "rename" | "delete";
 
-/** Menu rows for a provider item: play rows when it plays, Save when its provider can save. */
+/** Menu rows for a provider item: play rows when it plays, Save when its provider can save. A station only plays now. */
 export function musicChoices(item: MusicItem, caps: string[]): MenuChoice[] {
+  if (item.kind === "station") return item.playable ? ["play_now"] : [];
   const out: MenuChoice[] = item.playable ? ["play_now", "next", "end", "playlist"] : [];
   if (caps.includes("save")) out.push("save");
   return out;

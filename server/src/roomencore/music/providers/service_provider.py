@@ -1,0 +1,204 @@
+"""Any Sonos music service as a provider: browse, search and play (no per-service code)."""
+from __future__ import annotations
+
+import asyncio
+import logging
+from collections import OrderedDict
+from collections.abc import Callable
+from typing import Any
+
+from ...errors import (
+    InvalidRequest,
+    NeedsLink,
+    NotFound,
+    NotSupported,
+    ProviderAuthExpired,
+    ProviderNotConnected,
+    RoomEncoreError,
+    ServiceError,
+)
+from ..model import Capability, Item, Page, PlayTarget, ProviderStatus, parse_ref
+from ..service_items import ServiceInfo, https_art, to_item
+from ..service_targets import ref_for_uri, target
+from ..smapi import SmapiService
+from ..sonos_accounts import ServiceAccount, SonosAccounts
+from .base import ProviderBase
+
+log = logging.getLogger(__name__)
+PAGE = 50
+CACHE_MAX = 2000
+_SECTIONS = ("station", "track", "album", "playlist")
+_CONTAINERS = ("album", "playlist")
+
+
+class ServiceProvider(ProviderBase):
+    capabilities = {Capability.SEARCH, Capability.LIBRARY}
+    library_kinds = ["browse"]
+
+    def __init__(self, info: ServiceInfo, service: SmapiService, accounts: SonosAccounts):
+        self.info, self.service, self.accounts = info, service, accounts
+        self.id, self.name, self.service_id = f"s{info.id}", info.name, info.id
+        self._expired = False
+        self._seen: OrderedDict[str, tuple[Item, str | None]] = OrderedDict()  # ref -> item, mime
+        self._pages: OrderedDict[str, dict[tuple, int]] = OrderedDict()  # id -> page -> index
+
+    def status(self) -> ProviderStatus:
+        if self.info.anonymous:
+            return "connected"
+        if self._expired:  # first: the rejected token is already dropped
+            return "needs_reconnect"
+        return "connected" if self.service.has_token(self.service_id) else "not_connected"
+
+    def ref_for_uri(self, uri: str) -> str | None:
+        return ref_for_uri(self.info, uri)
+
+    async def _call(self, fn: Callable[[Any], Any]) -> Any:
+        try:
+            if self.status() == "not_connected":
+                raise ProviderNotConnected(f"connect {self.name} in RoomEncore")
+            return await self.service.call(fn)
+        except NeedsLink as exc:
+            if exc.__cause__ is not None:  # the service rejected a saved sign-in
+                self._expired = True
+            if self._expired:
+                raise ProviderAuthExpired(f"relink {self.name} in RoomEncore") from None
+            raise ProviderNotConnected(f"connect {self.name} in RoomEncore") from None
+        except RoomEncoreError:
+            raise
+        except Exception as exc:  # a service that is down or answers junk
+            log.warning("%s failed: %s", self.id, type(exc).__name__)
+            raise ServiceError(f"{self.name} is not answering") from exc
+
+    def _remember(self, item: Item, mime: str | None) -> None:
+        self._seen[item.ref] = (item, mime)
+        self._seen.move_to_end(item.ref)
+        while len(self._seen) > CACHE_MAX:
+            self._seen.popitem(last=False)
+
+    def _items(self, found: list) -> list[Item]:
+        out = []
+        for raw in found:
+            try:
+                item = to_item(raw, self.id)
+                if item:
+                    self._remember(item, raw.metadata.get("mime_type"))
+                    out.append(item)
+            except Exception:  # noqa: BLE001 - one junk entry must not sink the list
+                log.warning("%s: skipped an unreadable item", self.id)
+        return out
+
+    async def _page(self, container: str, cursor: str | None) -> Page:
+        if cursor is not None and not cursor.isdigit():
+            raise InvalidRequest("bad cursor")
+        index = int(cursor or 0)
+        res = await self._call(lambda s: s.get_metadata(item=container, index=index, count=PAGE))
+        found = list(res)
+        if not found or self._repeated(container, index, found):
+            return Page([])
+        # Services return more or fewer than asked. Without a total, only an empty page ends it.
+        total = getattr(res, "total_matches", None)
+        end = index + len(found)
+        more = total is None or end < int(total)
+        return Page(self._items(found), str(end) if more else None)
+
+    def _repeated(self, container: str, index: int, found: list) -> bool:
+        """True when this page was already served at an earlier index (index ignored)."""
+        key = tuple(getattr(r, "metadata", {}).get("id") for r in found)
+        if index == 0:
+            self._pages.pop(container, None)
+        pages = self._pages.setdefault(container, {})
+        while len(self._pages) > CACHE_MAX:
+            self._pages.popitem(last=False)
+        return pages.setdefault(key, index) < index
+
+    async def library(self, kind: str, cursor: str | None = None) -> Page:
+        if kind != "browse":
+            raise NotSupported(f"{self.name} has no {kind} library")
+        return await self._page("root", cursor)
+
+    async def children(self, ref: str, cursor: str | None = None) -> Page:
+        _, kind, id_ = parse_ref(ref)
+        if kind not in ("shelf", *_CONTAINERS):
+            raise NotSupported(f"{self.name} {kind} has no children")
+        return await self._page(id_, cursor)
+
+    async def search(self, q, kinds, limit, cursor=None) -> dict[str, Page]:
+        categories = await self._call(lambda s: s.available_search_categories)
+        results = await asyncio.gather(
+            *(self._call(lambda s, c=c: list(s.search(c, q, 0, limit))) for c in categories),
+            return_exceptions=True)
+        failed = [r for r in results if isinstance(r, BaseException)]
+        for exc in failed:
+            if isinstance(exc, ProviderAuthExpired):
+                raise exc
+        if failed and len(failed) == len(results):
+            raise failed[0]
+        out: dict[str, dict[str, Item]] = {k: {} for k in kinds if k in _SECTIONS}
+        for found in results:
+            if isinstance(found, BaseException):
+                continue
+            for item in self._items(found):
+                section = "playlist" if item.kind == "shelf" else item.kind
+                if section in out:
+                    out[section].setdefault(item.ref, item)
+        return {k: Page(list(v.values())[:limit]) for k, v in out.items()}
+
+    async def _lookup(self, id_: str, kind: str, ref: str) -> tuple[Item, str | None]:
+        """A track or station not seen since the start: ask the service."""
+        meta = await self._call(lambda s: s.get_media_metadata(id_))
+        if not meta or not meta.get("title"):
+            raise NotFound(f"{self.name} has no such item")
+        nested = meta.get("trackMetadata") or meta.get("streamMetadata") or {}
+        item = Item(ref=ref, kind=kind, title=meta["title"], subtitle=nested.get("artist"),
+                    art_url=https_art(nested.get("albumArtURI") or nested.get("logo")),
+                    provider=self.id)
+        self._remember(item, meta.get("mimeType"))
+        return item, meta.get("mimeType")
+
+    async def item(self, ref: str) -> Item:
+        _, kind, id_ = parse_ref(ref)
+        if ref in self._seen:
+            return self._seen[ref][0]
+        if kind in ("track", "station"):
+            return (await self._lookup(id_, kind, ref))[0]
+        if kind not in ("shelf", *_CONTAINERS):
+            raise NotSupported(f"{self.name} {kind} cannot be looked up")
+        return Item(ref=ref, kind=kind, title="", playable=kind != "shelf", browsable=True,
+                    provider=self.id)
+
+    async def _target(self, ref: str, account: ServiceAccount | None) -> PlayTarget:
+        _, kind, id_ = parse_ref(ref)
+        seen = self._seen.get(ref)
+        if seen is None and kind in ("track", "station"):
+            seen = await self._lookup(id_, kind, ref)
+        item, mime = seen or (None, None)
+        return target(self.info, kind, id_, item.title if item else "", mime, account)
+
+    async def sonos_target(self, ref: str) -> PlayTarget:
+        return await self._target(ref, await self.accounts.get(self.service_id))
+
+    async def sonos_targets(self, refs: list[str]) -> list[PlayTarget]:
+        account = await self.accounts.get(self.service_id)  # one lookup: a miss rescans
+        return [await self._target(ref, account) for ref in refs]
+
+    async def connect(self, body: dict[str, Any]) -> dict[str, Any]:
+        if self.info.anonymous:
+            return {"step": "done"}
+        try:
+            url = await self.service.begin_link()
+        except RoomEncoreError:
+            raise
+        except Exception as exc:
+            raise ServiceError(f"{self.name} is not answering") from exc
+        return {"step": "open_url", "url": url}
+
+    async def complete(self, body: dict[str, Any]) -> dict[str, Any]:
+        if not self.info.anonymous:
+            await self.service.complete_link()
+            self._expired = False
+        return {"step": "done"}
+
+    async def disconnect(self, which: str | None = None) -> None:
+        if not self.info.anonymous:
+            await self.service.unlink()
+            self._expired = False

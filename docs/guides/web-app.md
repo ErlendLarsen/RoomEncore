@@ -107,6 +107,18 @@ Spotify through the Sonos link:
 
 Search finds Spotify both ways too; when both are linked, the developer app is used.
 
+### Added services
+
+Any other service in the Sonos catalogue, such as a radio or podcast service, can be added (Spotify and Apple Music have their own set-up). Only admins see the controls below.
+
+1. Open **Music accounts** (the link button in Library) and tap **Add a service**.
+2. Find it with **Search services**; the ones Sonos has seen you use come first. Tap **Add**.
+3. A service without a sign-in is ready at once. Otherwise its sign-in page opens in a new tab: log in there, come back and tap **Done, I've logged in**.
+
+The service's row in Music accounts has **Remove**, and **Connect** or **Reconnect** when it isn't signed in.
+
+Each added service that is signed in gets a Library tab with its own folders, and is included in Search (folders there appear under Playlists). Tap a folder to open it; it has no **…** and no swipe. A station only plays at once: its **…** holds **Play now** alone, with no swipe, **Play next** or **Add to queue**. Added services are not offered to party guests.
+
 ### Manage playlists
 
 Controls show only for playlists you can change: Sonos playlists, and playlists of a service that can edit them (Spotify with your own developer app, Apple Music). Others show nothing, or "You can't edit this playlist."
@@ -125,7 +137,7 @@ Discover shows what Home and Library's All tab do not:
 - **Radio:** your Sonos favourites that are stations. Tap one to play it now; a station can't be added to the queue, so it has no "add to queue".
 - **One shelf per linked music service** that offers stations, such as "Apple Music stations".
 - **Discover shelves** from each linked service that has them. Spotify (linked through Sonos) shows Made for you, Your mixes, Popular playlists, Charts, New releases and Genres and moods. Tap a genre or mood to open its playlists. If Spotify needs relinking, its shelves are left out and the rest still shows.
-- **Music services:** opens the Music accounts sheet, where you link Spotify and Apple Music. Other Sonos services are under **Other services on Sonos** there.
+- **Music services:** opens the Music accounts sheet, where you link Spotify and Apple Music. [Added services](#added-services) are added there too; **Other services on Sonos** holds the Sonos-linked ones.
 
 A section with nothing to show is hidden. With no stations and no service linked you see "Nothing to discover yet. Link a music service to see what's on it here." and a Music services button. If Discover can't load at all it says "Couldn't load Discover." with a Retry button. Suggestions stay on Home and in Library's All tab.
 
@@ -262,7 +274,7 @@ It is stored in the browser's `localStorage` under `roomencore.appearance`, as J
 
 ## Party
 
-Open **Settings › Party mode** to let guests add songs from their phones by scanning a QR code. Guests land on a page of their own at `/party`, with no app, account or household token. See the [party guide](party.md).
+Open **Settings › Party mode** to let guests add songs from their phones by scanning a QR code. Guests land on a page of their own at `/party`, with no app, account or household token. Guests search one connected service; [added services](#added-services) can't be picked. See the [party guide](party.md).
 
 ## Adding a phone
 

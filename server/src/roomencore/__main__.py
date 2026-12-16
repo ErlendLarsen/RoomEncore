@@ -12,12 +12,15 @@ from roomencore.app import create_app
 from roomencore.config import Settings
 from roomencore.logs import RedactToken
 from roomencore.model import MediaItem
+from roomencore.music.accounts import AccountStore
 from roomencore.music.apple import AppleCatalog
-from roomencore.music.fake import FakeProvider
+from roomencore.music.catalog import ServiceShelf, SonosCatalogue
+from roomencore.music.fake import FakeCatalogue, FakeProvider
 from roomencore.music.providers.fake import FakeProvider as FakeV2
 from roomencore.music.ref_registry import Registry
 from roomencore.music.registry import Music
 from roomencore.music.smapi import SmapiService
+from roomencore.music.sonos_accounts import SonosAccounts
 from roomencore.music.tokens import TokenFile
 from roomencore.music.wiring import real_build
 from roomencore.serve import DualServer
@@ -61,14 +64,20 @@ def main() -> None:
     registry = Registry()
     build = None
     holder: dict = {}
-    if os.environ.get("ROOMENCORE_FAKE") == "1":
+    tokens = TokenFile(settings.data_dir / "music-tokens.json")
+    fake = os.environ.get("ROOMENCORE_FAKE") == "1"
+    if fake:
         backend = FakeBackend([("RINCON_DEMO_A", "Living Room"), ("RINCON_DEMO_B", "Kitchen"),
                                ("RINCON_DEMO_C", "Bathroom")])
         music = Music(_demo_providers())
         registry.add(FakeV2())
     else:
         backend = SocoBackend(settings)
-        tokens = TokenFile(settings.data_dir / "music-tokens.json")
+    sonos_accounts = SonosAccounts(backend, settings.data_dir / "sonos-accounts.json")
+    if fake:
+        catalogue = FakeCatalogue(tokens, sonos_accounts)
+    else:
+        catalogue = SonosCatalogue(backend.any_speaker, tokens, sonos_accounts)
         smapi = {n: SmapiService(n, device=backend.any_speaker, tokens=tokens)
                  for n in settings.smapi_services}
         spotify = smapi.get("Spotify") or SmapiService("Spotify", device=backend.any_speaker,
@@ -78,10 +87,13 @@ def main() -> None:
             return holder["app"].state.settings_store.country() or country
 
         music = Music([AppleCatalog(storefront), *smapi.values()])
-        build = real_build(backend, settings.data_dir, registry, spotify,
+        build = real_build(backend, sonos_accounts, registry, spotify,
                            lambda ev: holder["app"].state.store.music_event(ev),
                            storefront)
-    app = create_app(settings, backend, music, registry=registry, build=build)
+    shelf = ServiceShelf(catalogue, AccountStore(settings.data_dir / "music-accounts.json"),
+                         registry)
+    app = create_app(settings, backend, music, registry=registry, build=build, shelf=shelf,
+                     sonos_accounts=sonos_accounts)
     holder["app"] = app
     redact = RedactToken()
     redact.add_secrets(app.state.accounts.secrets)

@@ -1,0 +1,62 @@
+"""Items from any Sonos music service, as SoCo returns them (pure)."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any
+
+from .model import Item, Kind, make_ref
+
+
+@dataclass(frozen=True)
+class ServiceInfo:
+    id: int
+    name: str
+    auth: str
+
+    @property
+    def service_type(self) -> int:
+        return self.id * 256 + 7
+
+    @property
+    def anonymous(self) -> bool:
+        return self.auth == "Anonymous"
+
+    @property
+    def desc(self) -> str:
+        """The DIDL account token when no favourite has shown us a real one."""
+        suffix = "" if self.anonymous else f"X_#Svc{self.service_type}-0-Token"
+        return f"SA_RINCON{self.service_type}_{suffix}"
+
+
+def https_art(art: str | None) -> str | None:
+    """The art proxy only fetches speaker URLs over http."""
+    if art and art.startswith("http://"):
+        return "https://" + art.removeprefix("http://")
+    return art or None
+
+
+def _kind(meta: Any) -> tuple[Kind, bool, bool]:
+    """(kind, playable, browsable)."""
+    item_type = meta.get("item_type")
+    if item_type == "stream":
+        return "station", True, False
+    if item_type == "track":
+        return "track", True, False
+    if item_type in ("album", "playlist") and str(meta.get("can_play")).lower() == "true":
+        return item_type, True, True
+    return "shelf", False, True
+
+
+def to_item(raw: Any, provider_id: str) -> Item | None:
+    meta = raw.metadata
+    id_, title = meta.get("id"), meta.get("title")
+    if not id_ or not title:
+        return None
+    nested = meta.get("stream_metadata") or meta.get("track_metadata")
+    info = getattr(nested, "metadata", None) or meta
+    art = info.get("album_art_uri") or info.get("logo")
+    art = https_art(art)
+    kind, playable, browsable = _kind(meta)
+    return Item(ref=make_ref(provider_id, kind, id_), kind=kind, title=title,
+                subtitle=info.get("artist") or None, art_url=art,
+                playable=playable, browsable=browsable, provider=provider_id)

@@ -355,3 +355,10 @@ async def test_artist_search_does_not_make_artists_browse_items(make):
         StandIn.metadata = None
     assert (found.id, found.kind, found.art_url) == (
         "spotify:artist:AR", "artist", "http://art/a.jpg")
+
+
+async def test_anonymous_service_calls_without_a_token(make):
+    _, tokens = make()
+    svc = SmapiService("Radio", lambda: object(), tokens, factory=StandIn, anonymous=True)
+    assert svc.linked()
+    assert await svc.call(lambda s: s.service_id) == 9

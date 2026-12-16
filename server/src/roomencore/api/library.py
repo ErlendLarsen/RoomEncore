@@ -8,8 +8,10 @@ from fastapi import APIRouter, Depends, Query, Response
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from roomencore.api.deps import get_backend, get_registry
+from roomencore.errors import NotSupported
 from roomencore.model import to_jsonable
 from roomencore.music.ref_registry import Registry
+from roomencore.music.streams import is_stream
 from roomencore.sonos.backend import SonosBackend
 
 router = APIRouter(prefix="/library")
@@ -81,5 +83,7 @@ async def add_item(playlist_id: str, body: AddItem, backend: Backend) -> Respons
         uri, metadata = body.uri, body.metadata
     else:
         uri, metadata = await backend.queue_item_didl(body.group_id, body.queue_position)
+    if is_stream(uri):
+        raise NotSupported("a station cannot be added to a playlist")
     await backend.add_to_playlist(playlist_id, uri, metadata)
     return Response(status_code=204)

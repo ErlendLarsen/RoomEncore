@@ -1,10 +1,11 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import type { ApiClient, ConnectStep, MusicProvider } from "@roomencore/client";
+import { startSignIn } from "../service-signin";
 import { parts, shared } from "../shared";
 import { PASTE_URI, RELAY_ENABLED, RELAY_URI } from "../spotify-setup";
 
-type Api = Pick<ApiClient, "providers" | "connect" | "completeConnect" | "disconnect">;
+type Api = Pick<ApiClient, "providers" | "connect" | "completeConnect" | "disconnect" | "removeService">;
 type Wait = "sonos" | "paste" | "relay" | null;
 
 const SONOS_LINE = "Search, and playlists, albums and liked songs that play whole. No playlist editing, no opening Spotify playlists to their tracks, no saving, no recent plays.";
@@ -18,7 +19,8 @@ const STATUS: Record<MusicProvider["status"], string> = {
 
 /** Music accounts: status per provider, and Connect / Reconnect / Disconnect for admins.
  *  The Apple token is read from a password field, sent once and cleared; it is never kept or stored.
- *  Fires `close`, `changed` (an account was connected or disconnected) and `services` (open the Sonos services sheet). */
+ *  Added services get Remove, and their link sign-in. Fires `close`, `changed` (an account was connected, disconnected or
+ *  removed), `add-service` (open the catalogue) and `services` (open the Sonos services sheet). */
 @customElement("re-accounts")
 export class AccountsView extends LitElement {
   static styles = [shared, parts, css`
@@ -28,12 +30,12 @@ export class AccountsView extends LitElement {
     h2 { margin: 0; font-size: 17px; font-weight: 500; }
     .close { padding: 0 var(--s4); border-radius: 999px; background: var(--fg); color: var(--bg); font-weight: 500; }
     .banner { margin: var(--s3) 0 0; padding: var(--s2) var(--s3); border-radius: var(--r-tile); background: var(--track); font-size: 15px; }
-    ul { list-style: none; margin: var(--s2) 0 0; padding: 0; }
+    ul { list-style: none; margin: var(--s2) 0 0; padding: 0; max-height: 50dvh; overflow-y: auto; overscroll-behavior: contain; }
     li { padding: var(--s2); display: grid; gap: var(--s2); }
     .line { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); min-height: 44px; }
     .n { font-size: 17px; }
     .s { font-size: 15px; }
-    .form { display: flex; gap: var(--s2); }
+    .form { display: flex; flex-wrap: wrap; gap: var(--s2); }
     input { flex: 1; min-width: 0; min-height: 44px; padding: 0 var(--s3); border-radius: 12px; border: 0;
       background: var(--track); color: var(--fg); font: inherit; font-size: 16px; }
     a { color: var(--fg); }
@@ -59,6 +61,8 @@ export class AccountsView extends LitElement {
   @state() private wait: Wait = null;
   @state() private copied: string | null = null;
   @state() private devOpen = false;
+  /** The added service whose sign-in tab is open. */
+  @state() private linking: string | null = null;
   private lastId = "";
 
   willUpdate(changed: Map<string, unknown>) {
@@ -161,8 +165,44 @@ export class AccountsView extends LitElement {
     });
   }
 
+  private serviceControls(p: MusicProvider) {
+    const remove = html`<button class="act" ?disabled=${this.busy} @click=${() => this.removeAdded(p)}>Remove</button>`;
+    const waiting = this.linking === p.id;
+    const done = waiting
+      ? html`<button class="act primary" ?disabled=${this.busy} @click=${() => this.serviceDone(p.id)}>Done, I've logged in</button>` : nothing;
+    // Stays while waiting: the sign-in tab may have been closed.
+    const start = p.status !== "connected"
+      ? html`<button class="act ${waiting ? "" : "primary"}" ?disabled=${this.busy} @click=${() => this.serviceStart(p.id)}>${p.status === "needs_reconnect" ? "Reconnect" : "Connect"}</button>`
+      : nothing;
+    return html`<div class="form">${done}${start}${remove}</div>`;
+  }
+
+  private serviceStart(id: string) {
+    void this.run(id, "Couldn't start linking. Try again.", async () => {
+      if (await startSignIn(this.api!, id)) this.linking = id;
+      else await this.finished();
+    });
+  }
+
+  private serviceDone(id: string) {
+    void this.run(id, "Not linked yet. Finish logging in, then try again.", async () => {
+      await this.api!.completeConnect(id, {});
+      this.linking = null;
+      await this.finished();
+    });
+  }
+
+  private removeAdded(p: MusicProvider) {
+    void this.run(p.id, "Couldn't remove it. Try again.", async () => {
+      await this.api!.removeService(p.service_id!);
+      if (this.linking === p.id) this.linking = null;
+      await this.finished();
+    });
+  }
+
   private controls(p: MusicProvider) {
     if (!this.canEdit) return nothing;
+    if (p.service_id !== undefined) return this.serviceControls(p);
     const label = p.status === "needs_reconnect" ? "Reconnect" : "Connect";
     if (p.id === "apple" && p.status !== "connected") {
       return html`<div class="form">
@@ -197,12 +237,12 @@ export class AccountsView extends LitElement {
 
   private row(p: MusicProvider) {
     const err = this.error?.id === p.id ? this.error.text : null;
-    const disc = this.canEdit && p.status !== "not_connected"
+    const disc = this.canEdit && p.status !== "not_connected" && p.service_id === undefined
       ? html`<button class="act" ?disabled=${this.busy} @click=${() => this.disconnect(p.id)}>Disconnect</button>` : nothing;
     return html`<li><div class="line"><span class="n">${p.name}</span>
         <span class="s muted">${STATUS[p.status]}</span></div>
       ${this.controls(p)}
-      ${p.status === "connected" && p.sonos_account === false
+      ${p.status === "connected" && p.sonos_account === false && p.service_id === undefined
         ? html`<p class="muted hint">Save one ${p.name} favourite in the Sonos app so speakers can play from your account; until then it plays via share links.</p>`
         : nothing}
       ${disc !== nothing ? html`<div class="line">${disc}</div>` : nothing}
@@ -219,6 +259,7 @@ export class AccountsView extends LitElement {
         <div class="head"><h2>Music accounts</h2><button class="close" @click=${this.close}>Close</button></div>
         ${stale.length ? html`<p class="banner" role="alert">${stale.map((p) => p.name).join(" and ")} needs reconnecting</p>` : nothing}
         <ul>${this.list.map((p) => this.row(p))}</ul>
+        ${this.canEdit ? html`<button class="more" @click=${() => this.emit("add-service")}>Add a service</button>` : nothing}
         <button class="more" @click=${() => this.emit("services")}>Other services on Sonos</button>
       </div>
     </div>`;

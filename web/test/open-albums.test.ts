@@ -4,6 +4,9 @@ import "../src/views/media-row";
 import type { MediaRow } from "../src/views/media-row";
 import "../src/app-root";
 import type { AppRoot } from "../src/app-root";
+import "../src/views/music-detail-view";
+import type { MusicDetailView } from "../src/views/music-detail-view";
+import { musicChoices } from "../src/views/item-menu";
 
 const fakeStore = () => ({ status: "open", state: null, selectedGroupId: null, subscribe: () => () => {}, stop() {}, start: async () => {} });
 
@@ -56,6 +59,57 @@ describe("<re-media-row> that opens", () => {
   });
 });
 
+describe("<re-media-row> what it offers", () => {
+  const swipe = (el: MediaRow) => {
+    const r = el.shadowRoot!.querySelector(".row")!;
+    r.dispatchEvent(new PointerEvent("pointerdown", { clientX: 0, clientY: 0, button: 0 }));
+    r.dispatchEvent(new PointerEvent("pointermove", { clientX: 120, clientY: 0 }));
+    return el.shadowRoot!.querySelector<HTMLElement>(".under")!.dataset.dir;
+  };
+
+  it("gives a folder no menu and no swipe", async () => {
+    const { el, button } = await row(music({ kind: "shelf", playable: false, title: "Folder" }));
+    expect(button("More for Folder")).toBeNull();
+    expect(swipe(el)).toBeUndefined();
+  });
+
+  it("keeps the menu for an artist, which can be saved", async () => {
+    const { button } = await row(music({ kind: "artist", playable: false, title: "Who" }));
+    expect(button("More for Who")).not.toBeNull();
+  });
+
+  it("gives a station a menu but no swipe", async () => {
+    const { el, button } = await row(music({ kind: "station", browsable: false, title: "FM" }));
+    expect(button("More for FM")).not.toBeNull();
+    expect(swipe(el)).toBeUndefined();
+  });
+
+  it("offers only Play now in a station's menu", () => {
+    expect(musicChoices(music({ kind: "station" }), ["save", "playlist_edit"])).toEqual(["play_now"]);
+  });
+
+  it("has Play only on a station page", async () => {
+    const el = document.createElement("re-music-detail") as MusicDetailView;
+    const station = music({ kind: "station", browsable: false });
+    el.api = { item: async () => station, children: async () => ({ items: [], next: null }) } as never;
+    el.item = station;
+    document.body.append(el);
+    for (let i = 0; i < 4; i++) { await new Promise((r) => setTimeout(r, 0)); await el.updateComplete; }
+    expect([...el.shadowRoot!.querySelectorAll(".actions button")].map((b) => b.textContent!.trim())).toEqual(["Play"]);
+  });
+
+  it("loads every page of a folder, without a playlist note", async () => {
+    const el = document.createElement("re-music-detail") as MusicDetailView;
+    const children = vi.fn(async (_r: string, c?: string) => ({ items: [], next: c ? null : "50" }));
+    el.api = { children } as never;
+    el.item = music({ ref: "s303:shelf:f", kind: "shelf", playable: false, provider: "s303" });
+    document.body.append(el);
+    for (let i = 0; i < 4; i++) { await new Promise((r) => setTimeout(r, 0)); await el.updateComplete; }
+    expect(children.mock.calls.map((c) => c[1])).toEqual([undefined, "50"]);
+    expect(el.shadowRoot!.textContent).not.toContain("playlist");
+  });
+});
+
 describe("<re-app> opening albums", () => {
   const settle = async (el: AppRoot) => { for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0)); await el.updateComplete; };
   async function mount() {
@@ -77,6 +131,25 @@ describe("<re-app> opening albums", () => {
     await open(el, "main", favourite);
     expect(el.shadowRoot!.querySelector("re-album")).toBeNull();
     expect(api.children).toHaveBeenCalledWith(favourite.album_ref, undefined);
+  });
+
+  it("reloads the library after a service is added or removed", async () => {
+    const { el } = await mount();
+    [...el.shadowRoot!.querySelectorAll<HTMLButtonElement>("nav button")].find((b) => b.textContent!.includes("Library"))!.click();
+    await settle(el);
+    const rev = () => (el.shadowRoot!.querySelector("re-library") as unknown as { rev: number }).rev;
+    for (const [tag, n] of [["re-add-service", 1], ["re-accounts", 2]] as const) {
+      el.shadowRoot!.querySelector(tag)!.dispatchEvent(new CustomEvent("changed"));
+      await settle(el);
+      expect(rev()).toBe(n);
+    }
+  });
+
+  it("opens Add a service from Music accounts", async () => {
+    const { el } = await mount();
+    el.shadowRoot!.querySelector("re-accounts")!.dispatchEvent(new CustomEvent("add-service"));
+    await settle(el);
+    expect(el.shadowRoot!.querySelector("re-add-service")!.hasAttribute("open")).toBe(true);
   });
 
   it("stacks an album opened from an opened page", async () => {

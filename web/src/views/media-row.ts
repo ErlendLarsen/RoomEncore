@@ -17,7 +17,7 @@ export const opens = (it: MediaItem | MusicItem) => !!it.album_ref
 const playable = (it: MediaItem | MusicItem) => "ref" in it ? it.playable : it.queueable;
 
 /** One search result or library item. Tap plays (an album or service playlist opens, and gets its own play button);
- *  swipe right = play next, left = add to queue; ⋯ asks for the menu. Events: play, open, next, end, more. */
+ *  swipe right = play next, left = add to queue; ⋯ asks for the menu (a folder has none, a station no swipe). Events: play, open, next, end, more. */
 @customElement("re-media-row")
 export class MediaRow extends LitElement {
   static styles = [shared, parts, css`
@@ -48,7 +48,9 @@ export class MediaRow extends LitElement {
   private x0 = 0; private y0 = 0; private t0 = 0; private dx = 0;
   private down = false; private swiping = false; private swallow = false;
 
-  private get swipeable() { return this.actionsAllowed && playable(this.item); }
+  private get swipeable() { return this.actionsAllowed && playable(this.item) && this.item.kind !== "station"; }
+  /** A provider folder has nothing to do but open. An artist can't play either, but can be saved. */
+  private get hasMenu() { return !("ref" in this.item) || this.item.playable || this.item.kind === "artist"; }
   private emit(name: string) { this.dispatchEvent(new CustomEvent(name, { detail: this.item, bubbles: true, composed: true })); }
 
   private onDown(e: PointerEvent) {
@@ -106,7 +108,8 @@ export class MediaRow extends LitElement {
         </button>
         ${opens(it) && playable(it)
           ? html`<button class="go" aria-label="Play ${it.title}" @click=${() => this.emit("play")}>${icon("play")}</button>` : nothing}
-        <button class="more" aria-label="More for ${it.title}" @click=${() => this.emit("more")}>${icon("more")}</button>
+        ${this.hasMenu
+          ? html`<button class="more" aria-label="More for ${it.title}" @click=${() => this.emit("more")}>${icon("more")}</button>` : nothing}
       </div>`;
   }
 }

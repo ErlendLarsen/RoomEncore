@@ -21,7 +21,7 @@ _CLASS = {"track": "object.item.audioItem.musicTrack",
           "playlist": "object.container.playlistContainer"}
 _PREFIX = {"album": "1004206c", "playlist": "1006206c"}
 
-_DIDL = (
+DIDL = (
     '<DIDL-Lite xmlns:dc="http://purl.org/dc/elements/1.1/" '
     'xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/" '
     'xmlns:r="urn:schemas-rinconnetworks-com:metadata-1-0/" '
@@ -52,7 +52,7 @@ def spotify_target(spotify_uri: str, title: str, account: ServiceAccount | None)
     else:
         item_id = f"{_PREFIX[kind]}{enc}"
         uri = f"x-rincon-cpcontainer:{item_id}?sid={account.sid}&flags=8300&sn={account.sn}"
-    didl = _DIDL.format(item_id=item_id, title=escape(title), cls=_CLASS[kind],
+    didl = DIDL.format(item_id=item_id, title=escape(title), cls=_CLASS[kind],
                         desc=escape(account.desc))
     return PlayTarget(uri=uri, metadata=didl)
 

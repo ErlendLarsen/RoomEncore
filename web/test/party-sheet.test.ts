@@ -16,6 +16,7 @@ const active = (p: Partial<Extract<HostParty, { active: true }>> = {}): HostPart
 const providers: MusicProvider[] = [
   { id: "spotify", name: "Spotify", status: "connected", capabilities: ["search"], library_kinds: [] },
   { id: "radio", name: "Radio", status: "connected", capabilities: [], library_kinds: [] },
+  { id: "s303", name: "Cloud Tunes", status: "connected", capabilities: ["search"], library_kinds: ["browse"], service_id: 303 },
   { id: "tidal", name: "Tidal", status: "not_connected", capabilities: ["search"], library_kinds: [] },
 ];
 const settings = { location: null, country: null, history_enabled: true, away_mode: false, public_url: null } as AppSettings;
@@ -63,6 +64,11 @@ describe("<re-party-sheet>", () => {
     expect(($(el, "select[name=speaker]") as HTMLSelectElement).value).toBe("G2");
     const opts = $$(el, "select[name=service] option").map((o) => (o as HTMLOptionElement).value);
     expect(opts).toEqual(["spotify"]);
+  });
+
+  it("leaves added services out of the guest search list", async () => {
+    const el = await mount();
+    expect($$(el, "select[name=service] option").map((o) => o.textContent!.trim())).toEqual(["Spotify"]);
   });
 
   it("starts a party with the chosen settings", async () => {

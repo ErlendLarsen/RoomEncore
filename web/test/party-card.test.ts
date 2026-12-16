@@ -16,6 +16,7 @@ const ACTIVE = {
   requests: [req(9, "Queued one", "queued"), req(8, "Second", "pending"), req(7, "First", "pending")],
 };
 const PROVIDERS = [
+  { id: "s303", name: "Cloud Tunes", status: "connected", capabilities: ["search"], library_kinds: ["browse"], service_id: 303 },
   { id: "apple", name: "Apple Music", status: "not_connected", capabilities: ["search"], library_kinds: [] },
   { id: "radio", name: "Radio", status: "connected", capabilities: ["browse"], library_kinds: [] },
   { id: "spotify", name: "Spotify", status: "connected", capabilities: ["search"], library_kinds: [] },

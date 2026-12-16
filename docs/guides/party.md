@@ -9,7 +9,7 @@ Open **Settings › Party mode**. With no party running you see the start form:
 | Field | What it does |
 |---|---|
 | Speaker | The speaker the songs play in. Defaults to the speaker you have selected. |
-| Search in | The music service guests search. Only connected services that can search are listed. With none, connect one first. |
+| Search in | The music service guests search. Only connected services that can search are listed; [added services](music-services.md) are left out. With none, connect one first. |
 | Approve each song | On (default): each request waits for you. Off: songs queue as soon as guests ask. |
 | Songs waiting per guest | 1 to 20, default 3. See [Limits](#limits). |
 | Songs per guest in all | 1 to 200. Leave empty for no limit. |

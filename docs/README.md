@@ -12,6 +12,7 @@
 - [Install](guides/install.md): run the server as a Home Assistant add-on or in Docker.
 - [HTTPS](guides/https.md): the name, the certificate on Home Assistant or Docker, renewal, the phone, troubleshooting.
 - [Music accounts](guides/accounts.md): link Spotify and other services, search, and the library.
+- [Sonos music services](guides/music-services.md): add radio, podcast and streaming services from the Sonos catalogue.
 - [Spotify with your own developer app](guides/spotify-developer-app.md): create the app and sign in, step by step.
 - [Scenes](guides/scenes.md): save and play speaker setups.
 - [Automations](guides/automations.md): run scenes on a schedule, on leaving or arriving, and more.

@@ -56,6 +56,19 @@ def test_add_by_uri(client, fake):
     assert [i["uri"] for i in items] == ["uri:x"]
 
 
+def test_add_station_uri_is_refused(client, fake):
+    fake.playlists["SQ:1"] = ("P", [])
+    r = client.post(f"{L}/playlists/SQ%3A1/items", json={"uri": "x-sonosapi-stream:s1"})
+    assert r.status_code == 400 and r.json()["error"] == "not_supported"
+    assert client.get(f"{L}/playlists/SQ:1/items").json()["items"] == []
+
+
+def test_add_episode_uri_is_not_a_station(client, fake):
+    fake.playlists["SQ:1"] = ("P", [])
+    r = client.post(f"{L}/playlists/SQ%3A1/items", json={"uri": "x-sonosapi-hls-static:e1"})
+    assert r.status_code == 204
+
+
 def test_add_from_queue_position(client, fake):
     fake.playlists["SQ:1"] = ("P", [])
     fake.external_queue_edit("RINCON_A", [Track("a", None, None, None, 1, "q0", None),
