@@ -25,7 +25,7 @@ def statuses(messages: list[dict]) -> list[str]:
 
 async def test_health_and_state(fake_server: FakeServer, session) -> None:
     client = RoomEncoreClient(session, fake_server.url, fake_server.token)
-    assert await client.health() == {"status": "ok", "version": "0.24.0"}
+    assert await client.health() == {"status": "ok", "version": "0.25.0"}
     assert await client.get_state() == fake_server.state
 
 

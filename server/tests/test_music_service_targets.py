@@ -31,7 +31,7 @@ def test_hls_episode_round_trips_to_ref():
 
 
 @pytest.mark.parametrize(("mime", "ext"), [
-    ("audio/mp4", ".mp4"), ("audio/aac", ".mp4"), ("audio/vnd.radiotime", ""), (None, "")])
+    ("audio/mp4", ".mp4"), ("audio/aac", ".mp4"), ("audio/flac", ""), (None, "")])
 def test_track_extension_follows_mime(mime, ext):
     t = target(INFO, "track", "e1", "E", mime, None)
     assert t.uri == f"x-sonos-http:e1{ext}?sid=277&flags=8224&sn=0"

@@ -12,6 +12,12 @@ export interface Track {
   duration_s: number | null;
   uri: string | null;
   service: string | null;
+  /** Absent or null: music. */
+  kind?: "radio" | "podcast" | null;
+  /** The station or show name. */
+  source?: string | null;
+  /** A podcast episode's release date, ISO 8601. */
+  published?: string | null;
 }
 
 export interface Speaker {
@@ -65,6 +71,8 @@ export interface Group {
   position_at: number | null; // epoch seconds when position_s was read
   queue_position: number | null;
   queue_version: number;
+  /** While a station or episode plays outside the queue: the position the queue was on. */
+  resume_position?: number | null;
   shuffle: boolean;
   repeat: Repeat;
   crossfade: boolean;

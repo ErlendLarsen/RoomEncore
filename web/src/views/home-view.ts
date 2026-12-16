@@ -8,7 +8,8 @@ import { progressAt } from "../progress";
 import { type QueueModel, startTimes } from "../queue-model";
 import { parts, shared } from "../shared";
 import { Ticker } from "../ticker";
-import { cover, pct, playButton } from "./bits";
+import { cover, outsideQueue, pct, playButton, shownTrack } from "./bits";
+import { yourQueue } from "./your-queue";
 import "./https-link";
 import "./row-group";
 import "./scenes-shelf";
@@ -115,6 +116,7 @@ export class HomeView extends LitElement {
   /** The next two tracks with when they start; tap for the whole queue. */
   private upNext(g: Group | null, pos: number) {
     const q = this.queue, cur = g?.queue_position;
+    if (g && q?.groupId === g.id && outsideQueue(g)) return yourQueue(g, q, this.actions, () => this.emit("queue"));
     if (!g || !q || cur == null || q.groupId !== g.id) return nothing;
     q.ensure(cur, cur + 3);
     const items = [cur, cur + 1, cur + 2].map((p) => q.item(p)).filter((i) => i !== undefined);
@@ -144,15 +146,16 @@ export class HomeView extends LitElement {
     if (!speakers.length) return html`<p class="empty muted">No speakers found yet. They show up here when the server finds them on the network.</p>${this.editHome()}`;
     const g = this.group;
     const pos = g ? progressAt(g, Date.now()) ?? 0 : 0;
+    const t = shownTrack(g, g?.track);
     const dur = g?.track?.duration_s ?? 0;
     return html`
       <re-https-link .url=${this.httpsUrl}></re-https-link>
       ${g && this.nowCard ? html`<button class="now glass" @click=${() => this.emit("expand")} aria-label="Open now playing">
-        ${cover(g.track)}
+        ${cover(t)}
         <div class="t">
-          <div style="display:flex;gap:var(--s2);align-items:center"><b>${g.track?.title ?? "Nothing playing"}</b>
+          <div style="display:flex;gap:var(--s2);align-items:center"><b>${t?.title ?? "Nothing playing"}</b>
             <span class="chip">${g.name}</span></div>
-          <div class="s muted">${g.track ? g.track.artist ?? "" : "Pick something from Music or Search"}</div>
+          <div class="s muted">${t ? t.artist ?? "" : "Pick something from Music or Search"}</div>
           ${g.track ? html`<div class="bar"><i style="width:${dur ? (100 * pos) / dur : 0}%"></i></div>` : nothing}
         </div>
         ${g.track ? playButton(g, () => this.actions?.togglePlay(g.id), 44) : nothing}

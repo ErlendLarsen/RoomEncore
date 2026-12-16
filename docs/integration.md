@@ -29,7 +29,7 @@ Attributes (Kitchen is in the Living Room's group; example from `test_media_play
 |---|---|---|
 | `volume_level` | `0.25` | speaker volume 0-100 divided by 100 |
 | `is_volume_muted` | `false` | |
-| `media_title` / `media_artist` / `media_album_name` | `Song` / `Band` / `Record` | from the group's current track |
+| `media_title` / `media_artist` / `media_album_name` | `Song` / `Band` / `Record` | from the group's current track. Radio: station name, and "Artist – Song" from the stream. Podcast: episode title and show name. Neither has an album |
 | `media_duration`, `media_position` | `200`, `12` | seconds |
 | `entity_picture` | | track art; speaker art goes through HA's image proxy |
 | `group_members` | `["media_player.roomencore_living_room", "media_player.roomencore_kitchen"]` | speaker entities in the group |
@@ -37,7 +37,7 @@ Attributes (Kitchen is in the Living Room's group; example from `test_media_play
 | `repeat` | `off` | `off`, `all` or `one` |
 | `audio_format` | `["Dolby Atmos"]` | the group's format badges (`Dolby Atmos`, `Dolby Digital`, `Multichannel PCM`, `Stereo PCM`, `Lossless`, `Hi-Res`); `[]` when the format is known but has no badge; `null` when unknown. The full object is `audio_format` in [`GET /state`](api.md#get-apiv1state). |
 
-Supported features: play, pause, stop (same as pause), next, previous, seek, volume set, volume step, mute, shuffle, repeat, grouping (`media_player.join` / `unjoin`), play media, enqueue.
+Supported features: play, pause, stop (same as pause), next, previous, seek, volume set, volume step, mute, shuffle, repeat, grouping (`media_player.join` / `unjoin`), play media, enqueue. While a station or podcast episode plays outside the queue, next and previous are left out.
 
 `media_player.play_media`: `media_content_id` is the item's `uri`; its DIDL goes in `extra: {metadata: ...}`. HA `enqueue` values map to the server's modes: `play` = `play_now`, `next` = `next`, `add` = `end`, `replace` = `replace`. Without metadata only plain URIs and stations are expected to work; use `roomencore.play` for the full path.
 

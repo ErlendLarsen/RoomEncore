@@ -3,10 +3,19 @@
 from __future__ import annotations
 
 import time
-from dataclasses import dataclass, field
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass, field, replace
+
+from soco.exceptions import SoCoUPnPException
 
 from roomencore.audio_format import AudioFormat, for_track
-from roomencore.errors import InvalidRequest, NotFound, PlaylistChanged
+from roomencore.errors import (
+    InvalidRequest,
+    NotFound,
+    PlaylistChanged,
+    RoomEncoreError,
+    SpeakerError,
+)
 from roomencore.model import (
     Group,
     MediaItem,
@@ -17,8 +26,12 @@ from roomencore.model import (
     Track,
     group_name,
 )
+from roomencore.music.model import Item
 from roomencore.music.streams import is_stream
 from roomencore.sonos.backend import EnqueueMode
+from roomencore.sonos.direct import DirectSources
+from roomencore.sonos.episodes import Episodes
+from roomencore.sonos.queue_memory import remember
 from roomencore.sonos.sound import check_eq, check_ht, check_ht_present, check_sleep
 from roomencore.state import StateStore
 
@@ -52,6 +65,7 @@ class _Group:
     sleep_timer_s: int | None = None
     sleep_timer_at: float | None = None
     audio_format: AudioFormat | None = None  # test/demo override; else derived from the track
+    source: Track | None = None  # a station or episode playing outside the queue
 
 
 def _track(uri: str) -> Track:
@@ -70,6 +84,12 @@ class FakeBackend:
         self.recents: list[MediaItem] = []
         self.playlist_calls: list[tuple] = []
         self._update_ids: dict[str, int] = {}
+        self._resume: dict[str, int] = {}
+        self.episode_for_uri: Callable[[str], Awaitable[Item | None]] | None = None
+        self._episodes = Episodes()
+        self.speaker_reports: dict[str, Track] = {}  # source uri -> what the "speaker" shows
+        self.direct = DirectSources()
+        self.rejects: dict[str, str] = {}  # uri -> UPnP error code the "speaker" answers
 
     # --- test hooks ---
     def fail_next(self, exc: Exception) -> None:
@@ -228,8 +248,33 @@ class FakeBackend:
         g = self._cmd(group_id)
         if is_stream(uri) and mode != "play_now":
             raise InvalidRequest("a radio station can only be played now, not queued")
+        if uri in self.rejects:
+            async def play(address: str, _didl: str) -> None:
+                self._direct_source(group_id, address)
+
+            code = self.rejects[uri]
+            error = SpeakerError(f"UPnP Error {code} received")
+            error.__cause__ = SoCoUPnPException(str(error), code, "")
+            await self.direct.instead_of(uri, error, mode, play)
+            return
         track = _track(uri)
+        if is_stream(uri) or (mode == "play_now" and await self._is_episode_if_known(uri)):
+            shown = self.speaker_reports.get(uri, replace(track, duration_s=None))
+            g.source = (replace(shown, kind="radio") if is_stream(uri)
+                        else self._episodes.apply(shown, uri))
+            if g.queue_position is not None:
+                self._resume[group_id] = g.queue_position
+            g.queue_position, g.position_s, g.playback = None, 0, "playing"
+            self._publish()
+            return
+        if g.queue_position is None and g.source and mode != "end":
+            g.queue_position = self._resume.get(group_id)
+            if g.queue_position is not None:
+                g.queue_position = min(g.queue_position, len(g.queue) - 1)
+        if mode in ("play_now", "replace"):
+            g.source = None
         if mode == "replace":
+            self._resume.pop(group_id, None)
             g.queue = [track]
             g.queue_position = 0
             g.playback = "playing"
@@ -261,13 +306,16 @@ class FakeBackend:
 
     async def queue_clear(self, group_id: str) -> None:
         g = self._cmd(group_id)
-        g.queue, g.queue_position, g.playback = [], None, "stopped"
+        g.queue, g.queue_position = [], None
+        g.playback = g.playback if g.source else "stopped"
+        self._resume.pop(group_id, None)
         self._publish()
         self._queue_changed(group_id)
 
     async def queue_play(self, group_id: str, position: int) -> None:
         g = self._cmd(group_id)
         self._check_pos(g, position)
+        g.source = None
         g.queue_position, g.playback = position, "playing"
         self._publish()
 
@@ -280,6 +328,34 @@ class FakeBackend:
         self._cmd(group_id).queue.extend(_track(uri) for uri, _ in items)
         self._publish()
         self._queue_changed(group_id)
+
+    async def _is_episode_if_known(self, uri: str) -> bool:
+        try:
+            return await self.is_episode(uri)
+        except RoomEncoreError:  # queueing keeps what is there
+            return False
+
+    async def resume_queue(self, group_id: str) -> None:
+        g = self._cmd(group_id)
+        if g.source is None:
+            return  # already on the queue
+        if not g.queue:
+            raise InvalidRequest("the queue is empty")
+        await self.queue_play(group_id, min(self._resume.get(group_id, 0), len(g.queue) - 1))
+
+    def _direct_source(self, group_id: str, address: str) -> None:
+        g = self._group(group_id)
+        if g.queue_position is not None:
+            self._resume[group_id] = g.queue_position
+        g.source = self.direct.mask(replace(_track(address), duration_s=None), address)
+        g.queue_position, g.position_s, g.playback = None, 0, "playing"
+        self._publish()
+
+    async def is_episode(self, uri: str) -> bool:
+        episode = await self.episode_for_uri(uri) if self.episode_for_uri else None
+        if episode:
+            self._episodes.remember(uri, episode)
+        return episode is not None
 
     # --- library ---
     async def get_favorites(self) -> list[MediaItem]:
@@ -419,8 +495,8 @@ class FakeBackend:
                 speakers[rid] = Speaker(rid, r.name, "Fake", "127.0.0.1", r.available, r.volume,
                                   r.muted, gid, r.bass, r.treble, r.loudness, r.eq_supported,
                                   r.sub_gain, r.surround_tv, r.surround_music)
-            current = g.queue[g.queue_position] if g.queue_position is not None and \
-                g.queue_position < len(g.queue) else None
+            current = g.source or (g.queue[g.queue_position] if g.queue_position is not None and \
+                g.queue_position < len(g.queue) else None)
             vols = [self._speakers[m].volume for m in g.members]
             prev = old.get(gid)
             groups[gid] = Group(
@@ -434,4 +510,5 @@ class FakeBackend:
                 shuffle=g.shuffle, repeat=g.repeat, crossfade=g.crossfade,
                 sleep_timer_s=g.sleep_timer_s, sleep_timer_at=g.sleep_timer_at,
                 audio_format=g.audio_format or (for_track(current.uri, None) if current else None))
+            groups[gid] = remember(self._resume, groups[gid], g.source is not None)
         self._store.replace(speakers, groups)

@@ -9,7 +9,8 @@ import { type QueueAction, loadSwipeSettings } from "../settings";
 import { parts, shared } from "../shared";
 import { songRef, type ViewLinks } from "../song-ref";
 import { classifySwipe } from "../swipe";
-import { cover } from "./bits";
+import { cover, outsideQueue } from "./bits";
+import { clearQueue } from "./your-queue";
 
 const ROW = 60;
 const OVERSCAN = 6;
@@ -150,7 +151,7 @@ export class QueueView extends LitElement {
     // Open at the current track, so "what's next" is in view.
     // Retried until rows exist: an empty list clamps the scroll to 0.
     if (this.open && !this.scrolledOnOpen && this.list && this.group && (this.model?.total ?? 0) > 0) {
-      this.list.scrollTop = Math.max(0, (this.group.queue_position ?? 0) - 1) * ROW;
+      this.list.scrollTop = Math.max(0, (this.group.queue_position ?? this.group.resume_position ?? 0) - 1) * ROW;
       this.top = this.list.scrollTop;
       this.scrolledOnOpen = true;
     }
@@ -172,9 +173,7 @@ export class QueueView extends LitElement {
   }
 
   private clear() {
-    const g = this.group, m = this.model, a = this.actions;
-    if (!g || !m || !a || !confirm("Clear the queue? This can't be undone.")) return;
-    void a.clearQueue(g.id).then(() => m.reload());
+    if (this.group && this.model) clearQueue(this.actions, this.group.id, this.model);
   }
 
   private addToPlaylist(pos: number) {
@@ -296,20 +295,22 @@ export class QueueView extends LitElement {
     const times = g && cur >= 0 ? startTimes(near, cur, progressAt(g, Date.now()) ?? 0, Date.now()) : new Map<number, Date>();
     const rows = [];
     if (m) for (let p = from; p < to; p++) rows.push(this.row(p, cur, times));
-    const inline = this.inline;
+    const inline = this.inline, outside = outsideQueue(g), heading = outside ? "Your queue" : "Queue";
     return html`<div class="sheet" ?open=${this.open} ?inert=${!inline && !this.open}>
       ${inline ? nothing : html`<div class="scrim" @click=${this.close}></div>`}
-      <div class="panel glass" role="dialog" aria-modal=${inline ? nothing : "true"} aria-label="Queue"
+      <div class="panel glass" role="dialog" aria-modal=${inline ? nothing : "true"} aria-label=${heading}
         @keydown=${(e: KeyboardEvent) => { if (!inline && e.key === "Escape") this.close(); }}>
         <div class="head" @pointerdown=${inline ? nothing : this.headDown} @pointermove=${inline ? nothing : this.headMove}
           @pointerup=${inline ? nothing : this.headUp} @pointercancel=${inline ? nothing : this.headUp}>
-          <h2>Queue <span class="count num muted">${total}</span></h2>
+          <h2>${heading} <span class="count num muted">${total}</span></h2>
+          ${total && outside ? html`<button class="glass" data-resume style="min-height:36px;padding:0 var(--s4);border-radius:999px;font-size:13px"
+            @click=${() => { if (g) this.actions?.resumeQueue(g.id); }}>Resume</button>` : nothing}
           ${total ? html`<button class="glass" data-clear @click=${this.clear}>Clear queue</button>` : nothing}
           ${inline ? nothing : html`<button aria-label="Close queue" @click=${this.close}>${icon("chevronDown")}</button>`}
         </div>
         <div class="list" @scroll=${() => { this.top = this.list.scrollTop; }}>
           ${total ? html`<div class="spacer" style="height:${total * ROW}px">${rows}</div>`
-            : html`<p class="muted" style="padding:var(--s5);text-align:center">${g?.track
+            : html`<p class="muted" style="padding:var(--s5);text-align:center">${g?.track && !outside
               ? "This music plays from the queue of the app that started it, which Sonos doesn't share. Music added to the Sonos queue shows up here."
               : "The queue is empty."}</p>`}
         </div>

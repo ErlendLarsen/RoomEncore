@@ -11,7 +11,10 @@ type Api = Pick<ApiClient, "services" | "addService" | "connect" | "completeConn
 @customElement("re-add-service")
 export class AddServiceSheet extends LitElement {
   static styles = [shared, parts, css`
-    .panel { max-height: 80dvh; display: flex; flex-direction: column; border-radius: var(--r-sheet) var(--r-sheet) 0 0;
+    /* One height whatever the list holds. --kb / --vvh follow the visual viewport, so an on-screen keyboard pushes
+       the sheet up and shrinks it instead of covering it. */
+    .sheet .panel { bottom: var(--kb, 0px); height: min(80dvh, calc(var(--vvh, 100dvh) - var(--sa-t) - 8px)); max-height: none; }
+    .panel { display: flex; flex-direction: column; border-radius: var(--r-sheet) var(--r-sheet) 0 0;
       padding: var(--s2) var(--s4) calc(var(--sa-b) + var(--s4)); }
     .grip { width: 36px; height: 4px; border-radius: 2px; background: var(--track); margin: 0 auto var(--s3); flex: none; }
     .head { display: flex; justify-content: space-between; align-items: center; }
@@ -19,7 +22,7 @@ export class AddServiceSheet extends LitElement {
     .close { padding: 0 var(--s4); border-radius: 999px; background: var(--fg); color: var(--bg); font-weight: 500; }
     input { flex: none; box-sizing: border-box; width: 100%; min-height: 44px; margin-top: var(--s3); padding: 0 var(--s3);
       border-radius: 12px; border: 0; background: var(--track); color: var(--fg); font: inherit; font-size: 16px; }
-    ul { list-style: none; margin: var(--s2) 0 0; padding: 0; overflow-y: auto; overscroll-behavior: contain; }
+    ul { flex: 1; min-height: 0; list-style: none; margin: var(--s2) 0 0; padding: 0; overflow-y: auto; overscroll-behavior: contain; }
     li { padding: var(--s1) var(--s2); }
     .line { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); min-height: 44px; }
     .n { min-width: 0; font-size: 17px; }
@@ -39,6 +42,30 @@ export class AddServiceSheet extends LitElement {
   @state() private error: { id: number; text: string } | null = null;
   /** The service whose sign-in tab is open. */
   @state() private waiting: number | null = null;
+
+  private fit = () => {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    this.style.setProperty("--kb", `${Math.max(0, window.innerHeight - vv.height - vv.offsetTop)}px`);
+    this.style.setProperty("--vvh", `${vv.height}px`);
+  };
+
+  connectedCallback() {
+    super.connectedCallback();
+    window.visualViewport?.addEventListener("resize", this.fit);
+    window.visualViewport?.addEventListener("scroll", this.fit);
+  }
+
+  disconnectedCallback() {
+    super.disconnectedCallback();
+    window.visualViewport?.removeEventListener("resize", this.fit);
+    window.visualViewport?.removeEventListener("scroll", this.fit);
+  }
+
+  protected updated(changed: Map<string, unknown>) {
+    if (changed.has("open") && this.open) this.fit();
+    if (changed.has("query")) this.renderRoot.querySelector("ul")?.scrollTo?.(0, 0);
+  }
 
   willUpdate(changed: Map<string, unknown>) {
     if (changed.has("open") && this.open) { this.error = null; void this.load(); }

@@ -440,7 +440,8 @@ class LibrarySpeaker(StubSpeaker):
             Play=lambda args: self.calls.append(("Play", dict(args))))
         self.queue_service = SimpleNamespace(
             AddURI=self._queue_add,
-            RemoveAllTracks=lambda args: self.calls.append(("RemoveAllTracks", dict(args))))
+            RemoveAllTracks=lambda args: self.calls.append(("RemoveAllTracks", dict(args))),
+            RemoveTrackRange=lambda args: self.calls.append(("RemoveTrackRange", dict(args))))
 
     def _queue_add(self, args, timeout=None):
         self.calls.append(("AddURI", dict(args)))
@@ -535,11 +536,12 @@ async def test_enqueue_writes_into_the_playing_private_queue():
                                         "EnqueuedURIMetaData": "<m/>",
                                         "DesiredFirstTrackNumberEnqueued": 0,
                                         "EnqueueAsNext": 0})
-        assert writes[1] == ("RemoveAllTracks", {"QueueID": 16, "UpdateID": 0})
-        share = writes[2][1]
+        share = writes[1][1]
         assert share["QueueID"] == 16
         assert share["EnqueuedURI"] == "spotify%3atrack%3a6rqhFgbbKwnb9MLmUQDhG6"
         assert "<DIDL-Lite" in share["EnqueuedURIMetaData"]
+        assert writes[2] == ("RemoveTrackRange", {"QueueID": 16, "UpdateID": 0,  # added first
+                                                  "StartingIndex": 1, "NumberOfTracks": 5})
         assert "AddURIToQueue" not in a.calls and "clear_queue" not in a.calls
     finally:
         await backend.stop()
@@ -553,7 +555,7 @@ async def test_soco_enqueue_replace_plays_first():
     try:
         await backend.enqueue("A", "x-sonos-http:t", "<m/>", "replace")
         writes = [c[0] for c in a.calls if isinstance(c, tuple)]
-        assert writes == ["RemoveAllTracks", "AddURI", "Seek", "Play"]
+        assert writes == ["AddURI", "RemoveTrackRange", "Seek", "Play"]
         seek = next(c[1] for c in a.calls if isinstance(c, tuple) and c[0] == "Seek")
         assert seek["Target"] == 1
     finally:

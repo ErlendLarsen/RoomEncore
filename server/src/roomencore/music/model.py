@@ -38,10 +38,15 @@ class Item:
     entry_id: str | None = None
     track_ref: str | None = None  # the Spotify song behind a Sonos favourite or entry
     album_ref: str | None = None  # the Spotify album behind a Sonos favourite
+    description: str | None = None  # a podcast episode's summary
+    published: str | None = None  # a podcast episode's release date, ISO
+    episode: bool = False  # a podcast episode; not sent to clients
+    show: str | None = None  # the episode's show, for the player; not sent to clients
 
     def to_json(self) -> dict[str, Any]:
         data = asdict(self)
-        for key in ("entry_id", "track_ref", "album_ref"):
+        del data["episode"], data["show"]
+        for key in ("entry_id", "track_ref", "album_ref", "description"):
             if data[key] is None:
                 del data[key]
         return data
@@ -66,6 +71,14 @@ class PlayTarget:
     uri: str
     metadata: str
     how: Literal["enqueue", "set_uri"] = "enqueue"
+
+
+@dataclass(frozen=True)
+class DirectPlay:
+    """An item as the service's own stream address: short-lived and personal (never log it)."""
+    uri: str
+    metadata: str
+    item: Item
 
 
 def make_ref(provider: str, kind: Kind, id_: str) -> str:

@@ -3,6 +3,7 @@ import { customElement, property } from "lit/decorators.js";
 import type { MediaItem, MusicItem } from "@roomencore/client";
 import { artSrc } from "../art";
 import { icon } from "../icons";
+import { clock, shortDate } from "../progress";
 import { parts, shared } from "../shared";
 import { classifySwipe } from "../swipe";
 
@@ -36,6 +37,7 @@ export class MediaRow extends LitElement {
     .art { width: 48px; height: 48px; --icon: 20px; }
     .t { flex: 1; min-width: 0; }
     .t b, .t span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .t .desc { font-size: 13px; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
     .t b { font-weight: 500; font-size: 17px; }
     .t span { font-size: 13px; }
     .more, .go { --icon: 20px; color: var(--fg-2); }
@@ -101,12 +103,14 @@ export class MediaRow extends LitElement {
 
   render() {
     const it = this.item;
+    const line = [it.subtitle, "published" in it && it.published ? shortDate(it.published) : null, "duration_s" in it && it.duration_s ? clock(it.duration_s) : null].filter(Boolean).join(" · ");
     return html`<div class="under"><span></span></div>
       <div class="row" @pointerdown=${this.onDown} @pointermove=${this.onMove} @pointerup=${this.onUp} @pointercancel=${this.onUp}>
         <button class="main" aria-label="${opens(it) ? "Open" : "Play"} ${it.title}" @click=${this.tap}>
           <div class="art">${icon(it.kind === "album" ? "album" : "music")}${it.art_url
             ? html`<img src=${artSrc(it.art_url)} alt="" loading="lazy" @error=${(e: Event) => (e.target as HTMLElement).remove()} />` : nothing}</div>
-          <div class="t"><b>${it.title}</b>${it.subtitle ? html`<span class="muted">${it.subtitle}</span>` : nothing}</div>
+          <div class="t"><b>${it.title}</b>${line ? html`<span class="muted">${line}</span>` : nothing}
+            ${"description" in it && it.description ? html`<span class="desc muted">${it.description}</span>` : nothing}</div>
         </button>
         ${opens(it) && playable(it)
           ? html`<button class="go" aria-label="Play ${it.title}" @click=${() => this.emit("play")}>${icon("play")}</button>` : nothing}

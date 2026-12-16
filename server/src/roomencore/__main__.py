@@ -56,6 +56,8 @@ def configure_logging(level: str) -> None:
     logging.basicConfig(level=level.upper())
     # aiohttp logs every speaker NOTIFY at INFO; keep only problems.
     logging.getLogger("aiohttp.access").setLevel(logging.WARNING)
+    # SoCo's debug lines carry what we send the speakers, stream addresses with tokens included.
+    logging.getLogger("soco").setLevel(logging.INFO)
 
 
 def main() -> None:

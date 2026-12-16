@@ -10,15 +10,46 @@ import re
 from typing import Any
 
 from soco.data_structures_entry import from_didl_string
+from soco.exceptions import SoCoException
 from soco.services import Queue
 
 _ATTACHED = re.compile(r"^x-rincon-queue:[^#]+#(\d+)$")
 
 
-def active_queue_id(spk: Any) -> int:
-    uri = spk.avTransport.GetMediaInfo([("InstanceID", 0)]).get("CurrentURI") or ""
+def current_uri(spk: Any) -> str:
+    return spk.avTransport.GetMediaInfo([("InstanceID", 0)]).get("CurrentURI") or ""
+
+
+def note_queue(spk: Any, uri: str) -> None:
+    """Remember the attached queue (possibly an app's private one) while something else plays."""
+    if uri.startswith("x-rincon-queue:"):
+        spk.waiting_queue = uri
+
+
+def _queue_id(uri: str) -> int:
     match = _ATTACHED.match(uri)
     return int(match.group(1)) if match else 0
+
+
+def _queue_uri(spk: Any) -> str:
+    """The attached queue's uri, or the one waiting behind something else; "" for none. A
+    waiting queue its app has deleted (empty, or an error) is forgotten."""
+    uri = current_uri(spk)
+    if uri.startswith("x-rincon-queue:"):
+        return uri
+    waiting = getattr(spk, "waiting_queue", "")
+    if waiting:
+        try:
+            alive = queue_total(spk, _queue_id(waiting)) > 0
+        except SoCoException:
+            alive = False
+        if not alive:
+            waiting = spk.waiting_queue = ""
+    return waiting
+
+
+def active_queue_id(spk: Any) -> int:
+    return _queue_id(_queue_uri(spk))
 
 
 def browse_queue(spk: Any, queue_id: int, start: int, count: int) -> tuple[list[Any], int]:
@@ -76,10 +107,9 @@ def remove_range_from_active_queue(spk: Any, start: int, end: int) -> None:
 def play_from_active_queue(spk: Any, position: int) -> None:
     """Jump to a track. SoCo's play_from_queue always re-attaches Q:0, which drops (and
     deletes) an app's private queue, so only do that when no queue is playing."""
-    uri = spk.avTransport.GetMediaInfo([("InstanceID", 0)]).get("CurrentURI") or ""
-    if not uri.startswith("x-rincon-queue:"):
+    if not current_uri(spk).startswith("x-rincon-queue:"):
         spk.avTransport.SetAVTransportURI([
-            ("InstanceID", 0), ("CurrentURI", f"x-rincon-queue:{spk.uid}#0"),
+            ("InstanceID", 0), ("CurrentURI", _queue_uri(spk) or f"x-rincon-queue:{spk.uid}#0"),
             ("CurrentURIMetaData", "")])
     spk.avTransport.Seek([("InstanceID", 0), ("Unit", "TRACK_NR"), ("Target", position + 1)])
     spk.avTransport.Play([("InstanceID", 0), ("Speed", 1)])

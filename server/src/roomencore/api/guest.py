@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 from roomencore.api.deps import get_backend, get_party, get_registry, get_store
 from roomencore.auth import Unauthorized
 from roomencore.errors import Blocked, InvalidRequest, NotFound, ProviderNotConnected
+from roomencore.model import Track
 from roomencore.music.model import parse_ref
 from roomencore.music.ref_registry import Registry
 from roomencore.music.search import search_all
@@ -54,6 +55,16 @@ def _still_welcome(parties: PartyStore, me: Guest) -> Party:
     return _party(parties)
 
 
+def _now_playing(track: Track) -> dict:
+    """A station or show is named, with the stream's song beside a station."""
+    title, artist = track.title, track.artist
+    if track.kind == "radio" and track.source:
+        title, artist = track.source, " – ".join(p for p in (artist, title) if p) or None
+    elif track.kind == "podcast":
+        artist = track.source or artist
+    return {"title": title, "artist": artist, "art": track.art_url}
+
+
 @router.get("/party")
 async def party_status(me: Me, parties: Parties, store: Store, backend: Backend) -> dict:
     party = _party(parties)
@@ -66,8 +77,7 @@ async def party_status(me: Me, parties: Parties, store: Store, backend: Backend)
         "service": party.service,
         "approval": party.approval,
         "limits": {"max_waiting": party.max_waiting, "max_total": party.max_total},
-        "now_playing": ({"title": track.title, "artist": track.artist, "art": track.art_url}
-                        if track else None),
+        "now_playing": _now_playing(track) if track else None,
         "mine": [r.to_json() for r in mine],
         "waiting": limits.waiting(mine, uris),
         "total": sum(r.status in ("pending", "queued") for r in mine),

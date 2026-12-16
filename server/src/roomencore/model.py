@@ -21,6 +21,9 @@ class Track:
     duration_s: int | None
     uri: str | None
     service: str | None
+    kind: Literal["radio", "podcast"] | None = None  # None: music
+    source: str | None = None  # the station or show name
+    published: str | None = None  # a podcast episode's release date, ISO
 
 
 @dataclass(frozen=True)
@@ -78,6 +81,8 @@ class Group:
     sleep_timer_s: int | None = None
     sleep_timer_at: float | None = None  # epoch seconds, like position_at
     audio_format: AudioFormat | None = None  # format badges; None when nothing is known
+    # Where Resume goes while a station or episode plays outside the queue.
+    resume_position: int | None = None
 
 
 @dataclass(frozen=True)

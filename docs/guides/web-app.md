@@ -128,10 +128,12 @@ Search finds Spotify both ways too; when both are linked, the developer app is u
 Any other service in the Sonos catalogue, such as a radio or podcast service, can be added (Spotify and Apple Music have their own set-up). Only admins see the controls below.
 
 1. Open **Music accounts** (the link button in Library) and tap **Add a service**.
-2. Find it with **Search services**; the ones Sonos has seen you use come first. Tap **Add**.
+2. Find it with **Search services**; the ones Sonos has seen you use come first. The sheet keeps its height while you search and stays above the on-screen keyboard. Tap **Add**.
 3. A service without a sign-in is ready at once. Otherwise its sign-in page opens in a new tab: log in there, come back and tap **Done, I've logged in**.
 
 The service's row in Music accounts has **Remove**, and **Connect** or **Reconnect** when it isn't signed in.
+
+In lists, songs and episodes show their length when the service gives it, and a podcast episode shows the start of its summary (two lines) under the title.
 
 Each added service that is signed in gets a Library tab with its own folders, and is included in Search (folders there appear under Playlists). Tap a folder to open it; it has no **…** and no swipe. A station only plays at once: its **…** holds **Play now** alone, with no swipe, **Play next** or **Add to queue**. Added services are not offered to party guests.
 
@@ -202,6 +204,10 @@ Open Settings from **System › Settings** or the gear in the header. It is a sh
 Texts you may see under Location: "Not set. Sunrise and sunset automations need a location." (no location yet), "This browser can't share its location.", "Location permission was denied.", "Couldn't change the timezone." Under Country: "Couldn't change the country." Under Play history: "Couldn't change play history." or "Couldn't clear play history." People who can't change settings see the pickers and switches disabled.
 
 ## Player
+
+**Radio** shows the station's logo and name, with the song and artist under it when the stream sends them. A **podcast episode** shows the episode title, the show and its picture. Neither has covers beside it, and a swipe on the picture does nothing; with music, the previous and next covers sit beside it and a swipe skips.
+
+Playing a station or an added service's podcast episode leaves your queue alone. While it plays there are no previous and next buttons, an episode has a progress bar you can drag, and "Up next" and the queue are called **Your queue**, with **Resume** (back to the track it was on, or the last one if the queue got shorter) and **Clear** (asks first). Both are hidden when the queue is empty. **Play next** and **Add to queue** still put an episode in the queue. An episode shows its publish date, when the service gives one, in lists (before the length) and in the player.
 
 The player's **Queue** button opens the queue; closing it returns to the player. On the TV input the player, mini player and House stage show a TV icon, the title "TV" and the input format (for example "Dolby Atmos (DD+)") as the artist.
 

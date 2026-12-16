@@ -8,7 +8,7 @@ from weakref import WeakKeyDictionary
 from roomencore.errors import NotFound, NotSupported
 from roomencore.model import Group
 from roomencore.music.model import parse_ref
-from roomencore.music.play import Run, play_ref
+from roomencore.music.play import Run, play_ref, safe_uri
 from roomencore.music.ref_registry import Registry
 from roomencore.sonos.backend import SonosBackend
 from roomencore.state import StateStore
@@ -93,6 +93,7 @@ async def radio_ref(backend: SonosBackend, store: StateStore, registry: Registry
             if not await keep_seed():
                 await replace_queue()
 
+    run.detail = f"ref={ref} mode=radio uri={safe_uri(targets[0].uri)}"
     return run
 
 

@@ -7,6 +7,10 @@ export interface MusicItem {
   subtitle?: string | null;
   art_url?: string | null;
   duration_s?: number | null;
+  /** A podcast episode's summary, from services that send one. */
+  description?: string;
+  /** A podcast episode's release date, ISO 8601; null when unknown. */
+  published?: string | null;
   playable: boolean;
   browsable: boolean;
   editable: boolean;

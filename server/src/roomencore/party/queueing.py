@@ -23,7 +23,10 @@ async def upcoming(backend: SonosBackend, store: StateStore,
     """(position, uri) of the queue items after the current track."""
     items, _ = await backend.get_queue(group_id, 0, QUEUE_LIMIT)
     group = store.snapshot().groups.get(group_id)
-    current = group.queue_position if group else None
+    current = None
+    if group:  # outside the queue, the remembered track is the one that played last
+        current = group.queue_position
+        current = group.resume_position if current is None else current
     first = 0 if current is None else current + 1
     return [(i.position, i.track.uri) for i in items if i.position >= first]
 

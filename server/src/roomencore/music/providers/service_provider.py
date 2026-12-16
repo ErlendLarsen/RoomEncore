@@ -5,6 +5,7 @@ import asyncio
 import logging
 from collections import OrderedDict
 from collections.abc import Callable
+from dataclasses import replace
 from typing import Any
 
 from ...errors import (
@@ -17,9 +18,17 @@ from ...errors import (
     RoomEncoreError,
     ServiceError,
 )
-from ..model import Capability, Item, Page, PlayTarget, ProviderStatus, parse_ref
-from ..service_items import ServiceInfo, https_art, rank, to_item
-from ..service_targets import ref_for_uri, target
+from ..model import Capability, DirectPlay, Item, Page, PlayTarget, ProviderStatus, parse_ref
+from ..service_items import (
+    ServiceInfo,
+    https_art,
+    is_episode,
+    iso_date,
+    rank,
+    seconds,
+    to_item,
+)
+from ..service_targets import direct, ref_for_uri, target
 from ..smapi import SmapiService
 from ..sonos_accounts import ServiceAccount, SonosAccounts
 from .base import ProviderBase
@@ -30,6 +39,8 @@ CACHE_MAX = 2000
 FEW_FOLDERS = 3  # a search category with only this many folders shows what is in them
 FOLDER_WAIT_S = 1.0  # opening them shares the search timeout
 PEEK_WAIT_S = 2.0
+DATES_WAIT_S = 2.0  # for the publish dates a list did not send; the list shows without them
+DATES_AT_ONCE = 6
 _SECTIONS = ("station", "shelf", "track", "album", "playlist")
 _CONTAINERS = ("album", "playlist")
 
@@ -41,6 +52,7 @@ def _ids(found: list) -> tuple:
 class ServiceProvider(ProviderBase):
     capabilities = {Capability.SEARCH, Capability.LIBRARY}
     library_kinds = ["browse"]
+    has_episodes = True
 
     def __init__(self, info: ServiceInfo, service: SmapiService, accounts: SonosAccounts):
         self.info, self.service, self.accounts = info, service, accounts
@@ -48,6 +60,7 @@ class ServiceProvider(ProviderBase):
         self._expired = False
         self._seen: OrderedDict[str, tuple[Item, str | None]] = OrderedDict()  # ref -> item, mime
         self._pages: OrderedDict[str, dict[tuple, int]] = OrderedDict()  # id -> page -> index
+        self._dates: OrderedDict[str, str | None] = OrderedDict()  # ref -> looked-up date
 
     def status(self) -> ProviderStatus:
         if self.info.anonymous:
@@ -109,7 +122,7 @@ class ServiceProvider(ProviderBase):
             more = end < int(total)
         else:
             more = len(found) >= PAGE or await self._has_more(container, end, found)
-        return Page(self._items(found), str(end) if more else None)
+        return Page(await self._dated(self._items(found)), str(end) if more else None)
 
     async def _has_more(self, container: str, index: int, found: list) -> bool:
         """A short page without a total: peek, so "Show more" never loads nothing."""
@@ -162,7 +175,45 @@ class ServiceProvider(ProviderBase):
             for item in found:
                 if item.kind in out:
                     out[item.kind].setdefault(item.ref, item)
-        return {k: Page(rank(list(v.values()), q)[:limit]) for k, v in out.items()}
+        pages = {k: rank(list(v.values()), q)[:limit] for k, v in out.items()}
+        if "track" in pages:
+            pages["track"] = await self._dated(pages["track"])
+        return {k: Page(v) for k, v in pages.items()}
+
+    async def _dated(self, items: list[Item]) -> list[Item]:
+        """Fill in the publish date of episodes whose list entry had none."""
+        wanted = [i for i in items
+                  if i.episode and not i.published and i.ref not in self._dates]
+        if wanted:
+            gate = asyncio.Semaphore(DATES_AT_ONCE)
+
+            async def look(item: Item) -> None:
+                async with gate:
+                    try:
+                        meta = await self._call(
+                            lambda s: s.get_media_metadata(parse_ref(item.ref)[2]))
+                    except RoomEncoreError:
+                        return  # not remembered: asked again next time
+                    self._dates[item.ref] = self._released(meta or {})
+                    while len(self._dates) > CACHE_MAX:
+                        self._dates.popitem(last=False)
+
+            tasks = [asyncio.create_task(look(i)) for i in wanted]
+            _, late = await asyncio.wait(tasks, timeout=DATES_WAIT_S)
+            for task in late:
+                task.cancel()
+        out = []
+        for item in items:
+            if not item.published and self._dates.get(item.ref):
+                item = replace(item, published=self._dates[item.ref])
+                self._remember(item, self._seen.get(item.ref, (None, None))[1])
+            out.append(item)
+        return out
+
+    @staticmethod
+    def _released(meta: Any) -> str | None:
+        nested = meta.get("trackMetadata") or {}
+        return iso_date(meta.get("releaseDate") or nested.get("releaseDate"))
 
     async def _category(self, category: str, q: str, open_folders: bool) -> list[Item]:
         # A whole page, not `limit`: the best title match need not be among the first few.
@@ -190,9 +241,14 @@ class ServiceProvider(ProviderBase):
         if not meta or not meta.get("title"):
             raise NotFound(f"{self.name} has no such item")
         nested = meta.get("trackMetadata") or meta.get("streamMetadata") or {}
-        item = Item(ref=ref, kind=kind, title=meta["title"], subtitle=nested.get("artist"),
+        item = Item(ref=ref, kind=kind, title=meta["title"], 
+                    subtitle=nested.get("artist") or nested.get("album"),
                     art_url=https_art(nested.get("albumArtURI") or nested.get("logo")),
-                    provider=self.id)
+                    duration_s=seconds(nested.get("duration")),
+                    description=meta.get("summary") or None, provider=self.id,
+                    show=nested.get("podcast") or None,
+                    published=self._released(meta),
+                    episode=kind == "track" and is_episode(meta.get("semanticType")))
         self._remember(item, meta.get("mimeType"))
         return item, meta.get("mimeType")
 
@@ -212,6 +268,23 @@ class ServiceProvider(ProviderBase):
             raise NotSupported(f"{self.name} {kind} cannot be looked up")
         return Item(ref=ref, kind=kind, title="", playable=kind != "shelf", browsable=True,
                     provider=self.id)
+
+    async def episode(self, ref: str) -> Item | None:
+        if parse_ref(ref)[1] != "track":
+            return None
+        item = await self.item(ref)
+        return item if item.episode else None
+
+    async def direct_play(self, ref: str) -> DirectPlay | None:
+        """The stream address, asked for each time: it expires and can name the listener."""
+        _, kind, id_ = parse_ref(ref)
+        if kind not in ("track", "station"):
+            return None
+        item = await self.item(ref)
+        url = await self._call(lambda s: s.get_media_uri(id_))
+        if not str(url or "").startswith(("http://", "https://")):
+            return None
+        return direct(item, str(url))
 
     async def _target(self, ref: str, account: ServiceAccount | None) -> PlayTarget:
         _, kind, id_ = parse_ref(ref)

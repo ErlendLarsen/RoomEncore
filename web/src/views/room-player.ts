@@ -4,7 +4,7 @@ import type { Group, Speaker } from "@roomencore/client";
 import type { Actions } from "../actions";
 import { icon } from "../icons";
 import { parts, shared } from "../shared";
-import { cover, isTv, playButton, shownTrack } from "./bits";
+import { cover, isTv, outsideQueue, playButton, shownTrack } from "./bits";
 import "./volume";
 
 /** A room's player: what's on, transport and the room speaker's volume, also in a group. Fires `expand`. */
@@ -64,9 +64,9 @@ export class RoomPlayer extends LitElement {
       </button>
       <div class="main">
         ${tv ? nothing : html`
-          ${t ? html`<button class="round" aria-label="Previous" @click=${() => this.actions?.previous(g.id)}>${icon("prev")}</button>` : nothing}
+          ${t && !outsideQueue(g) ? html`<button class="round" aria-label="Previous" @click=${() => this.actions?.previous(g.id)}>${icon("prev")}</button>` : nothing}
           ${playButton(g, () => this.actions?.togglePlay(g.id))}
-          ${t ? html`<button class="round" aria-label="Next" @click=${() => this.actions?.next(g.id)}>${icon("next")}</button>` : nothing}`}
+          ${t && !outsideQueue(g) ? html`<button class="round" aria-label="Next" @click=${() => this.actions?.next(g.id)}>${icon("next")}</button>` : nothing}`}
         ${room ? this.slider(room, many ? room.name : "") : nothing}
       </div>
     </div>`;

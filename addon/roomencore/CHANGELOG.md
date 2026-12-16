@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.25.0
+
+Update the integration too, then reload the browser.
+
+**Added:**
+
+- Radio and podcasts show their logo, show name and details in the player.
+- Publish date, length and description in episode lists.
+- **Your queue**: while radio or a podcast plays, resume or clear your music queue.
+- Services you have not added in the Sonos app can often still play, though not be queued.
+
+**Changed:**
+
+- Playing a podcast episode no longer adds it to your music queue.
+
+**Fixed:**
+
+- Add a Service keeps its size while you search, so results stay above the keyboard.
+
 ## 0.24.0
 
 Update the integration too, then reload the browser.
