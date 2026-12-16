@@ -22,7 +22,7 @@ Open the app, then **Settings**. Copy the **Client ID**. You don't need the clie
 ## 3. Link it in RoomEncore
 
 1. Open RoomEncore's **Music accounts** sheet (Library, then Music services).
-2. Under Spotify, tap **Use your own developer app**.
+2. Under Spotify, tap **Add playlist editing and saving**.
 3. Paste the Client ID and tap **Continue**.
 4. Log in on the Spotify page that opens and approve. You come back to RoomEncore, which finishes the link.
 

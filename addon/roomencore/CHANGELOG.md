@@ -1,13 +1,25 @@
 # Changelog
 
+## 0.26.0
+
+Update the integration too, then reload the browser.
+
+**Changed:**
+
+- Simpler Spotify setup: **Connect Spotify** is one login, and your own developer app is an optional extra for playlist editing and saving.
+- The Spotify login through Sonos finishes by itself; there is no **Done** button.
+
+**Fixed:**
+
+- Discover Weekly and your mixes can be added back when only the developer app is connected (Music accounts › Spotify › **Add Discover Weekly**).
+
 ## 0.25.2
 
 Update the integration too.
 
 **Changed:**
 
-- When Spotify refuses a request, the app's log now says why. This is to find out why search through your own developer app still fails; 0.25.1 did not fix it for everyone.
-
+- When Spotify refuses a request, the app's log now says why.
 ## 0.25.1
 
 Update the integration too, then reload the browser.
