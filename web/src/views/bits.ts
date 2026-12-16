@@ -6,9 +6,16 @@ import { icon } from "../icons";
 
 export const isTv = (g: Group | null | undefined) => g?.audio_format?.source === "tv";
 
-/** On the TV input: "TV" as the title, the input format as the artist, no art. */
-export const shownTrack = (g: Group | null | undefined, t: Track | null | undefined): Track | null | undefined =>
-  isTv(g) ? { ...(t ?? {}), title: "TV", artist: g!.audio_format!.input_format, album: null, art_url: null } as Track : t;
+/** What the players show. On the TV input: "TV" as the title, the input format as the artist, no art.
+ *  A radio stream: the station, with the stream's song under it. A podcast episode: the show under it. */
+export const shownTrack = (g: Group | null | undefined, t: Track | null | undefined): Track | null | undefined => {
+  if (isTv(g)) return { ...(t ?? {}), title: "TV", artist: g!.audio_format!.input_format, album: null, art_url: null } as Track;
+  if (t?.kind === "radio") {
+    const song = [t.artist, t.title].filter(Boolean).join(" – ") || null;
+    return t.source ? { ...t, title: t.source, artist: song, album: null } : { ...t, title: t.title || "Radio" };
+  }
+  return t?.kind === "podcast" ? { ...t, artist: t.source ?? t.artist, album: null } : t;
+};
 
 export const cover = (track: Track | null | undefined, cls = "", glyph: "music" | "tv" = "music") => html`<div class="art ${cls}">
   ${icon(glyph)}${track?.art_url ? keyed(track.art_url, html`<img src=${artSrc(track.art_url)} alt="" decoding="async" data-fade

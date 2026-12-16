@@ -92,6 +92,10 @@ class SpeakerPlayer(MediaPlayerEntity):
         return self._group.get("track") or {}
 
     @property
+    def _station(self) -> str | None:
+        return self._track.get("source") if self._track.get("kind") == "radio" else None
+
+    @property
     def available(self) -> bool:
         return self._data.connected and bool(self._speaker.get("available")) and bool(self._group)
 
@@ -110,15 +114,20 @@ class SpeakerPlayer(MediaPlayerEntity):
 
     @property
     def media_title(self) -> str | None:
-        return self._track.get("title")
+        return self._station or self._track.get("title")
 
     @property
     def media_artist(self) -> str | None:
-        return self._track.get("artist")
+        artist = self._track.get("artist")
+        if self._station:  # the stream's song goes under the station name
+            return " – ".join(p for p in (artist, self._track.get("title")) if p) or None
+        if self._track.get("kind") == "podcast":
+            return self._track.get("source") or artist
+        return artist
 
     @property
     def media_album_name(self) -> str | None:
-        return self._track.get("album")
+        return None if self._track.get("kind") else self._track.get("album")
 
     @property
     def media_duration(self) -> int | None:

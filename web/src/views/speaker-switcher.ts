@@ -3,7 +3,7 @@ import { customElement, property } from "lit/decorators.js";
 import type { Group } from "@roomencore/client";
 import { icon } from "../icons";
 import { parts, shared } from "../shared";
-import { cover } from "./bits";
+import { cover, shownTrack } from "./bits";
 
 /** Sheet listing every group. One tap selects it. */
 @customElement("re-speaker-switcher")
@@ -47,12 +47,12 @@ export class SpeakerSwitcher extends LitElement {
         <div style="display:flex;justify-content:space-between;align-items:center;min-height:52px">
           <h2 style="margin:0">Speakers</h2>
           ${this.noGroup ? nothing : html`<button class="grp" @click=${() => this.emit("group")}>${icon("link")}Group speakers</button>`}</div>
-        <ul>${this.groups.map((g) => html`<li><button aria-current=${g.id === this.selected ? "true" : "false"}
+        <ul>${this.groups.map((g) => { const t = shownTrack(g, g.track); return html`<li><button aria-current=${g.id === this.selected ? "true" : "false"}
             @click=${() => this.emit("select", g.id)}>
-          ${cover(g.track)}
-          <div class="t"><b>${g.name}</b><span class="muted">${g.track ? `${g.track.title}${g.track.artist ? ` · ${g.track.artist}` : ""}` : "Idle"}</span></div>
+          ${cover(t)}
+          <div class="t"><b>${g.name}</b><span class="muted">${t ? `${t.title}${t.artist ? ` · ${t.artist}` : ""}` : "Idle"}</span></div>
           ${g.playback === "playing" ? html`<span class="on" aria-label="Playing">${icon("volume")}</span>` : ""}
-        </button></li>`)}</ul>
+        </button></li>`; })}</ul>
       </div>
     </div>`;
   }

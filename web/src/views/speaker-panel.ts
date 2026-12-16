@@ -3,6 +3,7 @@ import type { Group, HouseholdState, Speaker } from "@roomencore/client";
 import type { Actions } from "../actions";
 import { type GroupRequest, groupRequest } from "../grouping";
 import { icon } from "../icons";
+import { shownTrack } from "./bits";
 import "./volume";
 
 /** The speaker rows' look. `--spk-bg` is a row's background, for places that aren't the dark House dashboard. */
@@ -47,7 +48,7 @@ export function speakerPanel(s: HouseholdState, g: Group | null, actions: Action
   const row = (r: Speaker) => {
     const own = s.groups[r.group_id];
     const inShown = !!g && g.member_ids.includes(r.id);
-    const status = !r.available ? "Offline" : own && own.id !== g?.id && own.playback === "playing" ? (own.track?.title ?? "Playing") : "";
+    const status = !r.available ? "Offline" : own && own.id !== g?.id && own.playback === "playing" ? (shownTrack(own, own.track)?.title ?? "Playing") : "";
     return html`<div class="spk" ?data-in=${inShown} ?data-off=${!r.available}>
       <re-volume .value=${r.volume} label="Volume for ${r.name}" ?disabled=${!r.available}
         @volume=${(e: CustomEvent<number>) => actions?.setSpeakerVolume(r.id, e.detail)}></re-volume>

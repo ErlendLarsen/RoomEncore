@@ -280,3 +280,17 @@ async def test_audio_format_attribute(hass: HomeAssistant, fake_server: FakeServ
     assert hass.states.get(KITCHEN).attributes["audio_format"] == ["Dolby Atmos"]
     await push(hass, fake_server, household(audio_format={**fmt, "badges": []}))
     assert hass.states.get(LIVING).attributes["audio_format"] == []
+
+
+@pytest.mark.parametrize(("kind", "title", "artist"), [
+    ("radio", "Radio One", "Band – Song"),
+    ("podcast", "Song", "Radio One"),
+])
+async def test_radio_and_podcast_name_the_station_or_show(
+        hass: HomeAssistant, fake_server: FakeServer, loaded, kind: str, title: str,
+        artist: str) -> None:
+    track = {**household()["groups"]["RINCON_A"]["track"], "kind": kind, "source": "Radio One"}
+    await push(hass, fake_server, household(track=track))
+    attributes = hass.states.get(LIVING).attributes
+    assert (attributes["media_title"], attributes["media_artist"]) == (title, artist)
+    assert attributes.get("media_album_name") is None

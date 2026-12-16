@@ -58,3 +58,8 @@ class Registry:
             if ref is not None:
                 return ref
         return None
+
+    async def art_for_uri(self, uri: str) -> str | None:
+        """The picture of the item a speaker uri points at, when a service knows it."""
+        ref = self.ref_for_uri(uri)
+        return (await self.for_ref(ref).item(ref)).art_url if ref else None

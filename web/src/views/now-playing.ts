@@ -119,6 +119,9 @@ export class NowPlaying extends LitElement {
     if (this.pending && this.group?.track?.uri !== this.pending.from) this.pending = null;
   }
 
+  /** A station or a podcast episode stands alone: no covers beside it, no swipe. */
+  private get alone() { return !!this.group?.track?.kind; }
+
   private neighbour(offset: number) {
     const g = this.group, q = this.queue, cur = g?.queue_position;
     if (!g || !q || cur == null || q.groupId !== g.id) return undefined;
@@ -128,6 +131,7 @@ export class NowPlaying extends LitElement {
   /** Carousel: the art follows the finger with the neighbouring covers beside it. Past ~a third
    *  of its width (or a flick) it slides the rest of the way and skips; otherwise it snaps back. */
   private artDown = (e: PointerEvent) => {
+    if (this.alone) return;
     const el = e.currentTarget as HTMLElement;
     this.art = { x: e.clientX, y: e.clientY, t: e.timeStamp, w: el.getBoundingClientRect().width };
     el.setPointerCapture?.(e.pointerId);
@@ -184,9 +188,9 @@ export class NowPlaying extends LitElement {
           <div class="deck"><div class="rail" data-rail ?data-drag=${this.still}
             style=${this.artDx ? `transform:translateX(${this.artDx}px)` : ""}
             @pointerdown=${this.artDown} @pointermove=${this.artMove} @pointerup=${this.artUp} @pointercancel=${this.artEnd}>
-            <div data-slot="prev" aria-hidden="true">${cover(this.pending ? undefined : this.neighbour(-1), "big")}</div>
+            ${this.alone ? nothing : html`<div data-slot="prev" aria-hidden="true">${cover(this.pending ? undefined : this.neighbour(-1), "big")}</div>`}
             <div data-slot="cur">${cover(t, "big", tv ? "tv" : "music")}</div>
-            <div data-slot="next" aria-hidden="true">${cover(this.pending ? undefined : this.neighbour(1), "big")}</div>
+            ${this.alone ? nothing : html`<div data-slot="next" aria-hidden="true">${cover(this.pending ? undefined : this.neighbour(1), "big")}</div>`}
           </div></div>
           <h2>${t?.title ?? "Nothing playing"}</h2>
           <div class="sub muted">${[t?.artist, t?.album].filter(Boolean).join(" · ")}</div>

@@ -18,7 +18,7 @@ from ...errors import (
     ServiceError,
 )
 from ..model import Capability, Item, Page, PlayTarget, ProviderStatus, parse_ref
-from ..service_items import ServiceInfo, https_art, rank, to_item
+from ..service_items import ServiceInfo, https_art, rank, seconds, to_item
 from ..service_targets import ref_for_uri, target
 from ..smapi import SmapiService
 from ..sonos_accounts import ServiceAccount, SonosAccounts
@@ -192,7 +192,8 @@ class ServiceProvider(ProviderBase):
         nested = meta.get("trackMetadata") or meta.get("streamMetadata") or {}
         item = Item(ref=ref, kind=kind, title=meta["title"], subtitle=nested.get("artist"),
                     art_url=https_art(nested.get("albumArtURI") or nested.get("logo")),
-                    provider=self.id)
+                    duration_s=seconds(nested.get("duration")),
+                    description=meta.get("summary") or None, provider=self.id)
         self._remember(item, meta.get("mimeType"))
         return item, meta.get("mimeType")
 

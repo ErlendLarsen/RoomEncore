@@ -62,3 +62,15 @@ def test_service_info():
     linked = ServiceInfo(277, "Radio", "AppLink")
     assert not linked.anonymous
     assert linked.desc == "SA_RINCON70919_X_#Svc70919-0-Token"
+
+
+def test_track_keeps_duration_and_summary():
+    i = to_item(raw("track", id="e", title="E", summary="About this episode.",
+                    track_metadata=nested(artist="Show", duration="1800")), "s1")
+    assert (i.duration_s, i.description) == (1800, "About this episode.")
+    assert i.to_json()["description"] == "About this episode."
+
+
+def test_no_duration_or_summary_is_left_out():
+    i = to_item(raw("track", id="e", title="E", track_metadata=nested(duration="0")), "s1")
+    assert i.duration_s is None and "description" not in i.to_json()

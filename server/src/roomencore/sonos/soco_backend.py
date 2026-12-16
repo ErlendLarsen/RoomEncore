@@ -37,6 +37,7 @@ from roomencore.sonos.mapping import (
     play_mode_for,
     reorder_insert_before,
 )
+from roomencore.sonos.now_playing import describe
 from roomencore.sonos.queues import (
     active_queue_id,
     add_to_active_queue,
@@ -93,6 +94,10 @@ class SocoBackend:
         self._subs: dict[str, list[Any]] = {}
         self._polling: set[str] = set()
         self._queue_sizes: dict[str, int] = {}
+        # The art of a station whose speaker has none, looked up through the music services.
+        self.art_for_uri: Callable[[str], Awaitable[str | None]] | None = None
+        self._station_art: dict[str, str | None] = {}
+        self._wanted_art: set[str] = set()
         self._tasks: list[asyncio.Task] = []
         self._side_tasks: set[asyncio.Task] = set()  # short-lived; removed when done
         self._refresh_pending = False
@@ -249,6 +254,10 @@ class SocoBackend:
         groups = {gid: replace(g, queue_version=previous[gid].queue_version)
                   if gid in previous else g for gid, g in groups.items()}
         self._store.replace(speakers, groups)
+        if self.art_for_uri:
+            for uri in self._wanted_art - self._station_art.keys():
+                self._station_art[uri] = None  # one lookup per station, found or not
+                self._spawn(self._find_station_art(uri))
         coordinators = frozenset(groups)
         if coordinators != self._coordinators:  # regroup: read the new coordinators' sound
             self._coordinators = coordinators
@@ -260,6 +269,16 @@ class SocoBackend:
             if gid in self._queue_sizes and self._queue_sizes[gid] != size:
                 self._store.queue_changed(gid)
             self._queue_sizes[gid] = size
+
+    async def _find_station_art(self, uri: str) -> None:
+        try:
+            art = await self.art_for_uri(uri)
+        except Exception:  # noqa: BLE001 - a station without a picture is fine
+            log.debug("Station art lookup failed", exc_info=True)
+            return
+        if art:
+            self._station_art[uri] = art
+            await self._refresh()
 
     def _read_household(self, check_queues: bool
                         ) -> tuple[dict[str, Speaker], dict[str, Group], dict[str, int]]:
@@ -290,13 +309,19 @@ class SocoBackend:
                                     surround_music=music)
         groups: dict[str, Group] = {}
         sizes: dict[str, int] = {}
+        self._wanted_art: set[str] = set()
         for gid, coord in coordinators.items():
             if gid not in speakers:  # coordinator not discovered or never read
                 continue
             members = tuple([gid, *sorted(m.uid for m in coord.group.members
                                           if m.uid in speakers and m.uid != gid)])
             try:
-                groups[gid] = self._read_group(coord, members, speakers)
+                group, wanted = self._read_group(coord, members, speakers)
+                if wanted and (art := self._station_art.get(wanted)):
+                    group = replace(group, track=replace(group.track, art_url=art))
+                elif wanted and wanted not in self._station_art:
+                    self._wanted_art.add(wanted)
+                groups[gid] = group
                 if gid in self._group_sound:
                     crossfade, sleep_s, read_at = self._group_sound[gid]
                     groups[gid] = replace(
@@ -352,24 +377,27 @@ class SocoBackend:
 
     @staticmethod
     def _read_group(coord: SoCoSpeaker, members: tuple[str, ...],
-                    speakers: dict[str, Speaker]) -> Group:
+                    speakers: dict[str, Speaker]) -> tuple[Group, str | None]:
+        """The group, and the media uri of a station that still needs a logo."""
         transport = coord.get_current_transport_info()
         info = coord.get_current_track_info()
+        track, art_wanted = describe(map_track(info, coord.ip_address), info, coord)
         shuffle, repeat = map_play_mode(coord.play_mode)
         position = info.get("playlist_position", "")
         member_speakers = [speakers[m] for m in members]
-        return Group(
+        group = Group(
             id=coord.uid, coordinator_id=coord.uid, member_ids=members,
             name=group_name(speakers[coord.uid].name, len(members)),
             playback=map_playback(transport.get("current_transport_state", "")),
             volume=round(sum(r.volume for r in member_speakers) / len(member_speakers)),
             muted=all(r.muted for r in member_speakers),
-            track=map_track(info, coord.ip_address),
+            track=track,
             position_s=parse_hms(info.get("position")), position_at=time.time(),
             queue_position=int(position) - 1 if str(position).isdigit() and int(position) > 0
             else None,
             queue_version=0, shuffle=shuffle, repeat=repeat,
             audio_format=read_audio_format(coord, info))
+        return group, art_wanted
 
     # ---------- helpers ----------
 

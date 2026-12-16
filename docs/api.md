@@ -229,6 +229,8 @@ Track (also used in the queue):
 | `duration_s` | integer or null | |
 | `uri` | string or null | The Sonos URI. |
 | `service` | string or null | The music service, when known. |
+| `kind` | string or null | `radio` (a live stream), `podcast` (an episode) or `null` (music). Players show no neighbouring covers for the first two. |
+| `source` | string or null | The station name for `radio`, the show name for `podcast`, else `null`. For `radio`, `title` and `artist` are the song the stream sends (`title` is `""` when it sends none) and `art_url` is the station logo. |
 | `ref` | string | Added when a connected provider recognises the `uri`. |
 | `raw_ref` | string | Added when no provider does: `sonos:raw:` plus the URL-safe base64 of the `uri`. Accepted wherever a playlist item is added. |
 
@@ -828,6 +830,7 @@ Item:
 | `subtitle` | string or null | Usually the artist. |
 | `art_url` | string or null | |
 | `duration_s` | integer or null | Tracks only. |
+| `description` | string | A podcast episode's summary, from added services that send one. Left out otherwise. |
 | `playable` | boolean | Can be sent to the queue. |
 | `browsable` | boolean | Has children, see `GET /music/items/{ref}/children`. Albums are browsable, Spotify albums through the Sonos link included; playlists through the Sonos link are not. |
 | `editable` | boolean | A playlist RoomEncore can edit. |
@@ -836,8 +839,17 @@ Item:
 | `track_ref` | string | Only on Sonos favourites and Sonos playlist entries that are Spotify songs: the song's `spotify:track:...` ref, for [links](#get-apiv1musicitemsreflinks). |
 | `album_ref` | string | Only on Sonos favourites that are Spotify albums, and only while Spotify is connected: the album's `spotify:album:...` ref, for [children](#get-apiv1musicitemsrefchildren). The favourite itself still plays by its own `ref`. Left out otherwise. |
 
+A radio stream in `group.track`:
+
+```json
+{"title": "Song", "artist": "Band", "album": null, "art_url": "https://img.example/logo.png",
+ "duration_s": null, "uri": "aac://https://stream.example/live", "service": null,
+ "kind": "radio", "source": "Radio One"}
+```
+
 For an [added service](#get-apiv1musiccatalog):
 
+- Tracks have `duration_s` when the service sends it, and podcast episodes its `description`.
 - Each section lists exact title matches first, then titles starting with `q`, then titles containing it, then the rest, ignoring case. The order is applied before cutting to `limit`.
 - Folders are in the `shelf` section; open one with [`children`](#get-apiv1musicitemsrefchildren). When one of the service's search categories finds only folders, at most 3, their contents are returned instead (one level down). A folder that is empty, fails or takes more than 1 second to open stays, and folders are not opened when `kinds` asks for none of `station`, `track`, `album` or `playlist`.
 - `subtitle` is `null` when it would repeat the title.
@@ -2739,7 +2751,7 @@ curl -H "Authorization: Bearer $GUEST_TOKEN" $BASE/guest/party
 | `service` | string | The provider id guests search. |
 | `approval` | boolean | Requests wait for the host to approve. |
 | `limits` | object | `max_waiting` and `max_total` (`null` = no cap). |
-| `now_playing` | object or null | `title`, `artist`, `art` of the current track. `null` when nothing plays. |
+| `now_playing` | object or null | `title`, `artist`, `art` of the current track. A radio stream has the station as `title` and the song as `artist` (`"Band – Song"`, or `null`); a podcast episode has the show as `artist`. `null` when nothing plays. |
 | `mine` | array | The guest's own requests, as in [`POST /guest/requests`](#post-apiv1guestrequests). |
 | `waiting` | integer | Pending requests plus queued ones still ahead in the queue. |
 | `total` | integer | Pending plus queued requests; this counts against `max_total`. |

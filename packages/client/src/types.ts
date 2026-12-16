@@ -12,6 +12,10 @@ export interface Track {
   duration_s: number | null;
   uri: string | null;
   service: string | null;
+  /** Absent or null: music. */
+  kind?: "radio" | "podcast" | null;
+  /** The station or show name. */
+  source?: string | null;
 }
 
 export interface Speaker {

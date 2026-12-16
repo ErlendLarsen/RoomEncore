@@ -21,6 +21,8 @@ class Track:
     duration_s: int | None
     uri: str | None
     service: str | None
+    kind: Literal["radio", "podcast"] | None = None  # None: music
+    source: str | None = None  # the station or show name
 
 
 @dataclass(frozen=True)

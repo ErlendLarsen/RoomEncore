@@ -119,6 +119,8 @@ def create_app(settings: Settings, backend: SonosBackend | None = None,
     engine = Engine(store, backend, app.state.scenes, app.state.automations, settings_store)
     app.state.engine = engine if backend is not None else None
     app.state.registry = registry if registry is not None else Registry()
+    if hasattr(backend, "art_for_uri"):  # the real speakers: station logos they lack
+        backend.art_for_uri = app.state.registry.art_for_uri
     app.state.history = history
     recorder = (HistoryRecorder(store, history, settings_store, app.state.registry)
                 if backend is not None else None)
