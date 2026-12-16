@@ -12,6 +12,15 @@ Small things found while using the app. Not scheduled; pick up in a polish pass.
 - Home reads the last 90 days of plays on every load. Fine at today's size (max 20,000 rows); cache or pre-aggregate if Home gets slow.
 - Switching source without a pause (e.g. TV straight to Spotify) is recorded after 30 s on the new track, by design.
 
+## HTTPS page (0.23.x)
+- The wrong-port warning stays silent when the server cannot look up its own name (routers that hide private addresses), because it needs to know the name points at the server.
+- A certificate file without its intermediate chain shows "On", though some phones reject it; only "Test from this device" catches it.
+- Files that were bad at startup need a restart after fixing; only renewals are picked up live.
+
 ## Not checked yet
+- The Docker compose file and certbot commands in the HTTPS guide have never been run.
+- The HTTPS guide's Let's Encrypt and renewal steps, followed from scratch by a new user.
+- The HTTPS page with "Test from this device", and Settings › Country, on a real phone.
+- The country list against Apple Music's current storefronts.
 - Speaker switcher, queue and group sheets on a real iPhone after the 17pt body change (checked at 390×844 in a browser only).
 - Landscape safe-area insets.
