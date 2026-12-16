@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 from collections.abc import Awaitable, Callable
 from typing import Any
 
@@ -11,6 +12,7 @@ from ....errors import NotFound, ProviderAuthExpired, ProviderNotConnected, Serv
 from ...accounts import AccountStore
 from .pkce import TOKEN_URL
 
+log = logging.getLogger(__name__)
 ACCOUNT = "spotify_web"
 MAX_WAIT_S = 5
 
@@ -63,6 +65,8 @@ class SpotifyClient:
         if status == 404:
             raise NotFound(f"Spotify has no {path}")
         if status >= 400:
+            log.warning("Spotify answered %s to %s %s: %s", status, method, path,
+                        data.get("error_text"))
             raise SpotifyHTTPError(status, f"Spotify returned {status} for {method} {path}")
         return data
 
@@ -97,8 +101,11 @@ class SpotifyClient:
                 async with s.request(method, self._base + path, params=params, json=body,
                                      headers=headers) as resp:
                     retry = _seconds(resp.headers.get("Retry-After"))
-                    if resp.status == 204 or resp.status >= 400:
+                    if resp.status == 204:
                         return resp.status, {}, retry
+                    if resp.status >= 400:  # Spotify's reason, on one line, for the log
+                        why = " ".join((await resp.text(errors="replace")).split())[:200]
+                        return resp.status, {"error_text": why}, retry
                     return resp.status, await resp.json(content_type=None) or {}, retry
         except (TimeoutError, aiohttp.ClientError, ValueError) as e:
             raise ServiceError(f"Spotify unreachable: {type(e).__name__}") from None

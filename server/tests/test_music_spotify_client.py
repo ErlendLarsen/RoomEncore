@@ -22,6 +22,7 @@ class Api:
         self.rotate = None
         self.grant_error = None
         self.always_429 = False
+        self.refuse = False
 
     async def token(self, req):
         form = dict(await req.post())
@@ -41,6 +42,9 @@ class Api:
             return web.Response(status=429, headers={"Retry-After": "30"})
         if req.headers.get("Authorization") != f"Bearer {self.access}":
             return web.Response(status=401)
+        if self.refuse:
+            return web.json_response({"error": {"status": 400, "message": "Invalid limit"}},
+                                     status=400)
         return web.json_response({"id": "me"})
 
 
@@ -143,3 +147,12 @@ async def test_429_twice_is_service_error_after_capped_sleep(api, accounts):
     with pytest.raises(ServiceError):
         await _client(api, accounts, sleeps).get("/v1/me")
     assert sleeps == [5] and len(api.calls) == 2
+
+
+async def test_a_refusal_is_logged_with_spotifys_own_words(api, accounts, caplog):
+    api.refuse = True
+    with pytest.raises(ServiceError):
+        await _client(api, accounts).get("/v1/search", params={"q": "secret words"})
+    assert "Spotify answered 400 to GET /v1/search" in caplog.text
+    assert "Invalid limit" in caplog.text
+    assert "secret words" not in caplog.text and "access" not in caplog.text
