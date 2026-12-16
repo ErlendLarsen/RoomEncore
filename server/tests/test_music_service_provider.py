@@ -1,3 +1,4 @@
+import time
 from types import SimpleNamespace
 
 import pytest
@@ -10,6 +11,7 @@ from roomencore.errors import (
     ProviderNotConnected,
     ServiceError,
 )
+from roomencore.music.providers import service_provider
 from roomencore.music.providers.service_provider import CACHE_MAX, ServiceProvider
 from roomencore.music.ref_registry import Registry
 from roomencore.music.search import search_all
@@ -247,6 +249,45 @@ async def test_an_empty_or_failing_folder_is_kept(provider):
     pages = await provider.search("x", ["shelf", "track"], 10)
     assert [i.title for i in pages["shelf"].items] == ["Folder 0", "Folder 1"]
     assert pages["track"].items == []
+
+
+def slow(page):
+    def run(index, count):
+        time.sleep(0.3)
+        return page(index, count)
+    return run
+
+
+async def test_a_slow_folder_is_kept(provider, monkeypatch):
+    monkeypatch.setattr(service_provider, "FOLDER_WAIT_S", 0.05)
+    folders(provider, 2)
+    provider.fake.pages["cat:0"] = slow(provider.fake.pages["cat:0"])
+    pages = await provider.search("x", ["shelf", "track"], 10)
+    assert [i.title for i in pages["shelf"].items] == ["Folder 0"]
+    assert [i.title for i in pages["track"].items] == ["Episode 1"]
+
+
+async def test_folders_stay_closed_when_only_shelves_are_asked_for(provider):
+    folders(provider, 2)
+    pages = await provider.search("x", ["shelf"], 10)
+    assert [i.title for i in pages["shelf"].items] == ["Folder 0", "Folder 1"]
+    assert not [c for c in provider.fake.calls if c[0] == "meta"]
+
+
+async def test_no_cursor_when_the_peek_is_slow(provider, monkeypatch):
+    monkeypatch.setattr(service_provider, "PEEK_WAIT_S", 0.05)
+    page = numbered(7, 3)
+    provider.fake.pages["c"] = lambda i, n: slow(page)(i, n) if i else page(i, n)
+    result = await provider.children("s277:shelf:c")
+    assert len(result.items) == 3 and result.next is None
+
+
+async def test_peek_ignores_items_from_earlier_pages(provider):
+    served = {0: ["a", "b"], 2: ["c"], 3: ["a"]}
+    provider.fake.pages["c"] = lambda i, n: Result([raw(x, x, "track") for x in served[i]])
+    first = await provider.children("s277:shelf:c")
+    second = await provider.children("s277:shelf:c", first.next)
+    assert (first.next, second.next) == ("2", None)
 
 
 def calls_to(provider, container):

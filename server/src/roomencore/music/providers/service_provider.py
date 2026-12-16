@@ -28,6 +28,8 @@ log = logging.getLogger(__name__)
 PAGE = 50
 CACHE_MAX = 2000
 FEW_FOLDERS = 3  # a search category with only this many folders shows what is in them
+FOLDER_WAIT_S = 1.0  # opening them shares the search timeout
+PEEK_WAIT_S = 2.0
 _SECTIONS = ("station", "shelf", "track", "album", "playlist")
 _CONTAINERS = ("album", "playlist")
 
@@ -112,11 +114,13 @@ class ServiceProvider(ProviderBase):
     async def _has_more(self, container: str, index: int, found: list) -> bool:
         """A short page without a total: peek, so "Show more" never loads nothing."""
         try:
-            res = await self._call(
-                lambda s: list(s.get_metadata(item=container, index=index, count=PAGE)))
-        except RoomEncoreError:
+            res = await asyncio.wait_for(self._call(
+                lambda s: list(s.get_metadata(item=container, index=index, count=PAGE))),
+                PEEK_WAIT_S)
+        except (RoomEncoreError, TimeoutError):
             return False
-        return bool(set(_ids(res)) - set(_ids(found)) - {None})
+        served = set(_ids(found)).union(*self._pages.get(container, {}))
+        return bool(set(_ids(res)) - served - {None})
 
     def _repeated(self, container: str, index: int, found: list) -> bool:
         """True when this page was already served at an earlier index (index ignored)."""
@@ -141,7 +145,9 @@ class ServiceProvider(ProviderBase):
 
     async def search(self, q, kinds, limit, cursor=None) -> dict[str, Page]:
         categories = await self._call(lambda s: s.available_search_categories)
-        results = await asyncio.gather(*(self._category(c, q) for c in categories),
+        # What is inside a folder only shows in the other sections.
+        open_folders = any(k != "shelf" and k in _SECTIONS for k in kinds)
+        results = await asyncio.gather(*(self._category(c, q, open_folders) for c in categories),
                                        return_exceptions=True)
         failed = [r for r in results if isinstance(r, BaseException)]
         for exc in failed:
@@ -158,10 +164,10 @@ class ServiceProvider(ProviderBase):
                     out[item.kind].setdefault(item.ref, item)
         return {k: Page(rank(list(v.values()), q)[:limit]) for k, v in out.items()}
 
-    async def _category(self, category: str, q: str) -> list[Item]:
+    async def _category(self, category: str, q: str, open_folders: bool) -> list[Item]:
         # A whole page, not `limit`: the best title match need not be among the first few.
         found = self._items(await self._call(lambda s: list(s.search(category, q, 0, PAGE))))
-        if len(found) > FEW_FOLDERS or any(i.kind != "shelf" for i in found):
+        if not open_folders or len(found) > FEW_FOLDERS or any(i.kind != "shelf" for i in found):
             return found
         inside = await asyncio.gather(*(self._open(folder) for folder in found))
         return [item for items in inside for item in items]
@@ -170,11 +176,11 @@ class ServiceProvider(ProviderBase):
         """A folder's contents, or the folder itself when there are none to show."""
         id_ = parse_ref(folder.ref)[2]
         try:
-            res = await self._call(
-                lambda s: list(s.get_metadata(item=id_, index=0, count=PAGE)))
+            res = await asyncio.wait_for(self._call(
+                lambda s: list(s.get_metadata(item=id_, index=0, count=PAGE))), FOLDER_WAIT_S)
         except ProviderAuthExpired:
             raise
-        except RoomEncoreError:
+        except (RoomEncoreError, TimeoutError):
             return [folder]
         return self._items(res) or [folder]
 

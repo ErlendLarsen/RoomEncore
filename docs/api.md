@@ -839,7 +839,7 @@ Item:
 For an [added service](#get-apiv1musiccatalog):
 
 - Each section lists exact title matches first, then titles starting with `q`, then titles containing it, then the rest, ignoring case. The order is applied before cutting to `limit`.
-- Folders are in the `shelf` section; open one with [`children`](#get-apiv1musicitemsrefchildren). When one of the service's search categories finds only folders, at most 3, their contents are returned instead (one level down). A folder that is empty or fails to open stays.
+- Folders are in the `shelf` section; open one with [`children`](#get-apiv1musicitemsrefchildren). When one of the service's search categories finds only folders, at most 3, their contents are returned instead (one level down). A folder that is empty, fails or takes more than 1 second to open stays, and folders are not opened when `kinds` asks for none of `station`, `track`, `album` or `playlist`.
 - `subtitle` is `null` when it would repeat the title.
 
 ```json
@@ -930,7 +930,7 @@ Errors: `422` (`limit` out of range).
 
 ## Music
 
-The provider-based music routes. A music item is addressed by a **ref**, `provider:kind:id` (for example `spotify:album:abc`); the id part may itself contain colons. Provider ids are `apple`, `spotify` and `sonos`, plus `s<service id>` (for example `s277`) for each [added music service](#get-apiv1musiccatalog); their refs look like `s277:station:<item id>`. After a service is removed its refs give `409 provider_not_connected`. Use refs from [search](#get-apiv1search), the home shelves and the browse routes below. Item objects have the fields listed under [search](#get-apiv1search). A page of items is `{"items": [...], "next": <cursor or null>}`; pass `next` back as `cursor` to get the following page. Added services do not always say how many items there are: after a page of fewer than 50, the server asks for the following one and gives `next` only when it holds something new (`null` if that check fails).
+The provider-based music routes. A music item is addressed by a **ref**, `provider:kind:id` (for example `spotify:album:abc`); the id part may itself contain colons. Provider ids are `apple`, `spotify` and `sonos`, plus `s<service id>` (for example `s277`) for each [added music service](#get-apiv1musiccatalog); their refs look like `s277:station:<item id>`. After a service is removed its refs give `409 provider_not_connected`. Use refs from [search](#get-apiv1search), the home shelves and the browse routes below. Item objects have the fields listed under [search](#get-apiv1search). A page of items is `{"items": [...], "next": <cursor or null>}`; pass `next` back as `cursor` to get the following page. Added services do not always say how many items there are: after a page of fewer than 50, the server asks for the following one and gives `next` only when it holds something new (`null` if that check fails or takes more than 2 seconds).
 
 In the paths below a `{ref}` may contain `:` and `/`, so the examples leave it as is. A ref that is not `provider:kind:id` with a known kind gives `400 invalid_request` (`bad ref: 'x'`). A provider that is unknown or not connected gives `409 provider_not_connected`.
 
