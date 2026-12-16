@@ -477,7 +477,8 @@ describe("<re-app> HTTPS row", () => {
   /** Every api call but httpsStatus stays pending. */
   async function system(embedded = false) {
     const httpsStatus = vi.fn(async () => status);
-    const api = new Proxy({ httpsStatus } as Record<string, unknown>, {
+    const health = vi.fn(async () => ({ https_url: "https://roomencore.example.com" }));
+    const api = new Proxy({ httpsStatus, health } as Record<string, unknown>, {
       get: (t, k: string) => k === "then" || k.startsWith("_") ? undefined : // not a thenable or a lit directive
        (t[k] ??= () => new Promise(() => {})),
     });
@@ -489,8 +490,24 @@ describe("<re-app> HTTPS row", () => {
     await el.updateComplete;
     [...el.shadowRoot!.querySelectorAll<HTMLElement>("nav button")].find((b) => b.textContent!.trim() === "System")!.click();
     await el.updateComplete;
-    return { el, store, httpsStatus };
+    return { el, store, httpsStatus, health };
   }
+
+  it("reads the address and the status again after a settings change and a reconnect", async () => {
+    const { el, store, httpsStatus, health } = await system();
+    const link = () => (el as unknown as { httpsUrl: string | null }).httpsUrl;
+    const renamed = (name: string) => health.mockResolvedValue({ https_url: name });
+    await vi.waitFor(() => expect(httpsStatus).toHaveBeenCalledTimes(1));
+    renamed("https://a.example.com");
+    store.fire({ type: "settings_changed" } as StoreEvent); // the public address is a setting
+    await vi.waitFor(() => expect(link()).toBe("https://a.example.com"));
+    await vi.waitFor(() => expect(httpsStatus).toHaveBeenCalledTimes(2));
+    renamed("https://b.example.com");
+    store.status = "reconnecting"; store.fire({ type: "change" } as StoreEvent);
+    store.status = "open"; store.fire({ type: "change" } as StoreEvent);
+    await vi.waitFor(() => expect(link()).toBe("https://b.example.com"));
+    await vi.waitFor(() => expect(httpsStatus).toHaveBeenCalledTimes(3));
+  });
 
   it("is left out when embedded in Home Assistant", async () => {
     const { el, httpsStatus } = await system(true);
@@ -498,13 +515,11 @@ describe("<re-app> HTTPS row", () => {
     expect(httpsStatus).not.toHaveBeenCalled();
   });
 
-  it("is asked again after the HTTPS sheet closes and after settings change", async () => {
-    const { el, store, httpsStatus } = await system();
+  it("is asked again after the HTTPS sheet closes", async () => {
+    const { el, httpsStatus } = await system();
     await vi.waitFor(() => expect(httpsStatus).toHaveBeenCalledTimes(1));
     el.shadowRoot!.querySelector("re-https")!.dispatchEvent(new CustomEvent("close", { bubbles: true, composed: true }));
     await vi.waitFor(() => expect(httpsStatus).toHaveBeenCalledTimes(2));
-    store.fire({ type: "settings_changed" } as StoreEvent); // the public address is a setting
-    await vi.waitFor(() => expect(httpsStatus).toHaveBeenCalledTimes(3));
   });
 });
 

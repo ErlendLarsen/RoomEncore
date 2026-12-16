@@ -283,7 +283,14 @@ export class AppRoot extends LitElement {
     const store = new HouseholdStore(api, (onMessage, onStatus) => new StateSocket(wsUrl, token, { onMessage, onStatus }));
     this.attach(store, new Actions(store, api), api);
     void store.start();
-    api.health().then((h) => { this.httpsUrl = h.https_url ?? null; }, () => {});
+    this.loadHealth();
+  }
+
+  /** The Home page's HTTPS link. Never asked in the HA card. */
+  private loadHealth() {
+    if (this.embedded) return;
+    const api = this.api;
+    if (api) Promise.resolve().then(() => api.health()).then((h) => { this.httpsUrl = h.https_url ?? null; }, () => {});
   }
 
   /** Attach a store (tests pass a fake). */
@@ -298,7 +305,11 @@ export class AppRoot extends LitElement {
     this.unsubscribe = store.subscribe((e) => {
       if (e.type === "auth_required") return this.unpair();
       if (e.type === "change") {
-        if (store.status === "open" && status !== "open") this.loadProviders(); // a missed or failed answer
+        if (store.status === "open" && status !== "open") {
+          this.loadProviders(); // a missed or failed answer
+          this.loadHealth(); // a restarted server may have another certificate
+          this.httpsRev++;
+        }
         status = store.status;
         this.onStatus();
         this.applySpeaker();
@@ -317,6 +328,7 @@ export class AppRoot extends LitElement {
         void this.child<AutomationsView>("re-automations")?.refresh();
         void this.loadShelves(); // the Home layout is a setting
         this.httpsRev++; // so is the public address
+        this.loadHealth();
       }
       if (e.type === "automation_ran" && !e.ok) this.say(`${e.name}: ${e.error ?? "failed"}`);
       if (e.type === "notice" && e.code === "spotify_fallback") this.say("Spotify isn't reachable directly; playing through Sonos");

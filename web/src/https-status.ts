@@ -7,7 +7,7 @@ const SOON_MS = 21 * 86_400_000;
 const PROBLEMS: Record<string, [what: string, fix: string]> = {
   cert_missing: ["the certificate file is missing", "check the certificate file setting"],
   key_missing: ["the key file is missing", "check the key file setting"],
-  cert_unreadable: ["the certificate or key can't be read", "check that both are valid PEM files that RoomEncore may read"],
+  cert_unreadable: ["the certificate or key can't be read", "check that both are valid PEM files that RoomEncore may read (a damaged chain or a too-weak key also causes this)"],
   key_mismatch: ["the key doesn't belong to the certificate", "use the two files that were issued together"],
   key_encrypted: ["the key is protected by a password", "use a key without one"],
 };
@@ -34,7 +34,7 @@ export function warnings(s: HttpsStatus, now: number): HttpsWarning[] {
     add("not_covered", "The certificate doesn't cover your public address: change the address for QR codes in Settings, or get a certificate for that name.");
   }
   if (s.port_mismatch) {
-    add("wrong_port", "The public address doesn't use the server's port: add the port to the address for QR codes in Settings (for example https://roomencore.example.com:8584), or ignore this if a reverse proxy on the same machine forwards that port.");
+    add("wrong_port", "The public address doesn't use the server's port: add the port to the address for QR codes in Settings (for example https://roomencore.example.com:8584), or ignore this if a port mapping (such as Docker's) or a reverse proxy on the same machine forwards that port.");
   }
   if (!s.address && s.state === "on" && !s.names.length) {
     add("no_address", "The certificate names no host, so there is no address to open: get a certificate for a name such as roomencore.example.com.");
