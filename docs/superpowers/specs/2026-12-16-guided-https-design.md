@@ -34,6 +34,13 @@ Anti-goal: a green status while phones cannot open the address.
 - The sheet shows the status, each warning with one sentence on the fix, the address as a link, and **Test from this device**: the browser requests the address's `/api/v1/health` (`no-cors`), so it also catches an untrusted certificate, router DNS blocking and a phone that cannot resolve the name.
 - When off, it lists the three things needed (a name, a certificate, the two settings) and links to the guide.
 
+### Home Assistant Configuration tab
+- `addon/roomencore/translations/en.yaml` gives every option a readable name and help text in everyday words:
+  - Certificate file and key file: the file name only (`fullchain.pem`, `privkey.pem`), not a path like `/ssl/fullchain.pem`; the file must be in Home Assistant's `ssl` folder, where the Let's Encrypt app puts it; leave both empty for plain http.
+  - Country: the two-letter code with common examples (NO Norway, SE Sweden, GB United Kingdom, US United States); leave empty to use Home Assistant's country. Also what it affects (Apple Music search).
+- A full path typed into a file field still works if it points into `/ssl`.
+- Country stays a text field: turning it into a list would reject codes people have already saved.
+
 ### Docs
 - New `docs/guides/https.md`:
   - DNS: choose a name, point it at the server's LAN address (public record or router DNS), reserve the address in the router, DNS rebinding protection, how to check.
