@@ -53,13 +53,13 @@ def seconds(value: Any) -> int | None:
 
 
 def iso_date(value: Any) -> str | None:
-    """A date or date-time string as ISO 8601, or None."""
+    """A date or date-time string as ISO 8601, or None. Services send year 1 for "no date"."""
     try:
         text = str(value or "").strip()
-        datetime.fromisoformat(text)
+        year = datetime.fromisoformat(text).year
     except ValueError:
         return None
-    return text
+    return text if year >= 1900 else None
 
 
 def is_episode(semantic_type: Any) -> bool:
@@ -95,5 +95,6 @@ def to_item(raw: Any, provider_id: str) -> Item | None:
                 playable=playable, browsable=browsable, provider=provider_id,
                 duration_s=seconds(info.get("duration")), description=summary or None,
                 show=info.get("podcast") or None,
-                published=iso_date(meta.get("release_date") or info.get("release_date")),
+                published=iso_date(meta.get("release_date") or info.get("release_date"))
+                if kind == "track" else None,
                 episode=kind == "track" and is_episode(meta.get("semantic_type")))

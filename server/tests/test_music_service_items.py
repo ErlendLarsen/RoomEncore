@@ -19,6 +19,19 @@ def test_folder_is_browsable_not_playable():
     assert (i.ref, i.title, i.provider) == ("s277:shelf:live", "Channels", "s277")
 
 
+@pytest.mark.parametrize("item_type", ["container", "stream", "album", "program"])
+def test_only_tracks_carry_a_publish_date(item_type):
+    i = to_item(raw(item_type, id="x", title="Library", can_play=True,
+                    release_date="2026-01-02"), "s1")
+    assert i.published is None
+
+
+def test_placeholder_release_date_is_dropped():
+    for value, want in (("0001-01-01T00:00:00", None), ("2026-01-02", "2026-01-02")):
+        i = to_item(raw("track", id="t", title="T", release_date=value), "s1")
+        assert i.published == want
+
+
 def test_stream_is_a_playable_station_with_https_logo():
     i = to_item(raw("stream", id="p3", title="P3",
                     stream_metadata=nested(logo="http://img/p3.png")), "s1")

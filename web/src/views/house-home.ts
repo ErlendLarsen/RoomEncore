@@ -9,7 +9,7 @@ import { parts, shared } from "../shared";
 import { swipeHandlers } from "../swipe";
 import { Ticker } from "../ticker";
 import { cover, formatBadges, isTv, outsideQueue, playButton, shownTrack } from "./bits";
-import { yourQueue } from "./your-queue";
+import { yourQueue, yourQueueStyles } from "./your-queue";
 import "./scenes-shelf";
 import "./shelf";
 import { sortedSpeakers, speakerPanel, speakerPanelStyles } from "./speaker-panel";
@@ -20,7 +20,7 @@ import "./volume";
  *  shelves as suggestions below (decision 120). Stacks on a phone. Fires the same events as `re-home`. */
 @customElement("re-house-home")
 export class HouseHome extends LitElement {
-  static styles = [shared, parts, speakerPanelStyles, css`
+  static styles = [shared, parts, speakerPanelStyles, yourQueueStyles, css`
     :host { display: block; container-type: inline-size; --section-title: 17px; --section-top: 0px; }
     .grid { display: grid; gap: var(--s5); }
     .grid > * { min-width: 0; }

@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.25.1
+
+Update the integration too, then reload the browser.
+
+**Added:**
+
+- Choose how publish dates are written in Settings › Dates. The default is DD/MM/YY.
+
+**Fixed:**
+
+- Spotify search through your own developer app works again.
+- **Your queue** is laid out properly, with square covers and artist names.
+- Folders and stations no longer show a date such as 1/1/01.
+
 ## 0.25.0
 
 Update the integration too, then reload the browser.

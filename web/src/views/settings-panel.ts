@@ -6,7 +6,7 @@ import { parts, shared } from "../shared";
 import { errorText } from "../error-text";
 import { rowControls } from "./row-group";
 import "./row-group";
-import { loadAppearance, saveAppearance, type Appearance, type Background, type Side } from "../appearance";
+import { DATE_FORMATS, loadAppearance, saveAppearance, type Appearance, type Background, type DateFormat, type Side } from "../appearance";
 import "./settings-queue";
 import "./settings-about";
 import { COUNTRIES } from "../countries";
@@ -104,6 +104,21 @@ export class SettingsPanel extends LitElement {
       </re-row>${this.wide ? html`<re-row label="Side column">
         <div class="seg" role="group" aria-label="Side column">${sbtn("favourites", "Favourites")}${sbtn("radio", "Radio")}</div>
       </re-row>` : nothing}</re-row-group>`;
+  }
+
+  /** Outside Appearance, so the HA panel has it too. */
+  private dates() {
+    const saved = loadAppearance().dates;
+    return html`<re-row-group heading="Dates" data-group="dates"><re-row label="Date format">
+        <select name="dates" aria-label="Date format" @change=${(e: Event) => this.pickDates((e.target as HTMLSelectElement).value as DateFormat)}>
+          ${Object.entries(DATE_FORMATS).map(([v, label]) => html`<option value=${v} .selected=${v === saved}>${label}</option>`)}
+        </select>
+      </re-row></re-row-group>`;
+  }
+
+  private pickDates(dates: DateFormat) {
+    saveAppearance({ dates });
+    window.dispatchEvent(new Event("roomencore-dates"));
   }
 
   private close = () => this.emit("close");
@@ -232,6 +247,7 @@ export class SettingsPanel extends LitElement {
         </re-row-group>
         ${this.location()}
         ${this.country()}
+        ${this.dates()}
         ${this.history()}
         <re-settings-queue></re-settings-queue>
         <re-row-group heading="Party" data-group="party">

@@ -101,6 +101,10 @@ export class MediaRow extends LitElement {
     this.emit(opens(this.item) ? "open" : "play");
   }
 
+  private redate = () => this.requestUpdate();
+  connectedCallback() { super.connectedCallback(); window.addEventListener("roomencore-dates", this.redate); }
+  disconnectedCallback() { super.disconnectedCallback(); window.removeEventListener("roomencore-dates", this.redate); }
+
   render() {
     const it = this.item;
     const line = [it.subtitle, "published" in it && it.published ? shortDate(it.published) : null, "duration_s" in it && it.duration_s ? clock(it.duration_s) : null].filter(Boolean).join(" · ");

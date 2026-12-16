@@ -25,6 +25,7 @@ from .client import ACCOUNT, SpotifyClient, SpotifyHTTPError
 from .mapping import spotify_id, to_item
 
 PAGE = 50
+SEARCH_MAX = 10  # Spotify answers 400 above this for developer apps (February 2026)
 _SEARCHABLE = ("track", "album", "artist", "playlist")
 _LIBRARY = {"playlists": ("/v1/me/playlists", None, "playlist"),
             "albums": ("/v1/me/albums", "album", "album"),
@@ -148,6 +149,7 @@ class SpotifyWebProvider(ProviderBase):
         if not wanted:
             return {}
         offset = int(cursor or 0)
+        limit = min(limit, SEARCH_MAX)
         data = await self._do("get", "/v1/search", params={
             "q": q, "type": ",".join(wanted), "limit": limit, "offset": offset})
         out = {}
