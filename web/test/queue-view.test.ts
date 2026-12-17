@@ -173,3 +173,74 @@ describe("re-queue clear played", () => {
     expect(items.join()).not.toContain("Move to top");
   });
 });
+
+describe("re-queue reorder", () => {
+  async function make(total = 6) {
+    const calls: string[] = [];
+    const el = document.createElement("re-queue") as QueueView;
+    el.inline = true;
+    el.group = { id: "g1", queue_position: 1 } as never;
+    el.model = { total, item: (p: number) => ({ position: p, track: { title: `t${p}` } }), ensure() {},
+      move: (a: number, b: number) => calls.push(`model:${a}>${b}`), reload: async () => { calls.push("reload"); } } as never;
+    el.actions = { moveInQueue: async (g: string, a: number, b: number) => { calls.push(`move:${g}:${a}>${b}`); } } as never;
+    document.body.append(el);
+    await el.updateComplete;
+    const grip = (p: number) => el.shadowRoot!.querySelectorAll<HTMLElement>(".grip")[p]!;
+    const ptr = (type: string, y: number) => Object.assign(new MouseEvent(type, { clientY: y, button: 0, bubbles: true, cancelable: true }), { pointerId: 1 });
+    return { el, calls, grip, ptr };
+  }
+  const slot = (el: QueueView, p: number) => el.shadowRoot!.querySelectorAll<HTMLElement>(".slot")[p]!;
+
+  it("drags a row down two places: the others make room, and it moves on drop", async () => {
+    const { el, calls, grip, ptr } = await make();
+    grip(0).dispatchEvent(ptr("pointerdown", 100));
+    grip(0).dispatchEvent(ptr("pointermove", 100 + 125));  // a little over two rows (60px each)
+    await el.updateComplete;
+    expect(slot(el, 0).hasAttribute("data-lift")).toBe(true);
+    expect(slot(el, 0).style.transform).toBe("translateY(125px)");
+    expect(slot(el, 1).style.transform).toBe("translateY(-60px)");
+    expect(slot(el, 2).style.transform).toBe("translateY(-60px)");
+    expect(slot(el, 3).style.transform).toBe("");
+    grip(0).dispatchEvent(ptr("pointerup", 225));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(calls).toEqual(["model:0>2", "move:g1:0>2", "reload"]);
+    expect(slot(el, 0).hasAttribute("data-lift")).toBe(false);
+  });
+
+  it("drags a row up and stops at the first and last place", async () => {
+    const { el, calls, grip, ptr } = await make();
+    grip(3).dispatchEvent(ptr("pointerdown", 500));
+    grip(3).dispatchEvent(ptr("pointermove", 500 - 900));
+    grip(3).dispatchEvent(ptr("pointerup", 0));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(calls[0]).toBe("model:3>0");
+    calls.length = 0;
+    grip(3).dispatchEvent(ptr("pointerdown", 100));
+    grip(3).dispatchEvent(ptr("pointermove", 100 + 900));
+    grip(3).dispatchEvent(ptr("pointerup", 1000));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(calls[0]).toBe("model:3>5");
+    void el;
+  });
+
+  it("changes nothing when dropped where it was or cancelled", async () => {
+    const { calls, grip, ptr } = await make();
+    grip(2).dispatchEvent(ptr("pointerdown", 100));
+    grip(2).dispatchEvent(ptr("pointermove", 110));
+    grip(2).dispatchEvent(ptr("pointerup", 110));
+    grip(2).dispatchEvent(ptr("pointerdown", 100));
+    grip(2).dispatchEvent(ptr("pointermove", 300));
+    grip(2).dispatchEvent(ptr("pointercancel", 300));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(calls).toEqual([]);
+  });
+
+  it("moves one place with the arrow keys on the handle", async () => {
+    const { calls, grip } = await make();
+    grip(2).dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true }));
+    grip(2).dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+    grip(0).dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true }));  // already first
+    await new Promise((r) => setTimeout(r, 0));
+    expect(calls.filter((c) => c.startsWith("move:"))).toEqual(["move:g1:2>1", "move:g1:2>3"]);
+  });
+});
