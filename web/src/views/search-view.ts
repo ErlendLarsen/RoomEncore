@@ -27,6 +27,8 @@ export class SearchView extends LitElement {
     .chips button[aria-pressed=true] { background: var(--fg); color: var(--bg); }
     h2 { margin: var(--s4) 0 var(--s1); font-size: 20px; font-weight: 600; letter-spacing: -.01em; }
     .note { margin: var(--s1) 0 0; font-size: 15px; }
+    .more { width: 100%; height: 44px; margin: var(--s2) 0 0; border-radius: 12px; background: var(--track); color: var(--fg); font-size: 15px; }
+    .more:disabled { opacity: .6; }
     .link { width: 100%; justify-content: flex-start; gap: var(--s3); padding: 0 var(--s2); font-size: 17px; font-weight: 500; }
     [aria-busy=true] section { opacity: .6; }
     section { transition: opacity var(--t-state) var(--ease-out); }
@@ -59,9 +61,19 @@ export class SearchView extends LitElement {
             ${icon("link")}Link ${g.name}</button>`
         : g.status === "timeout" ? html`<p class="note muted">Timed out. ${g.name} didn't answer in time.</p>`
         : g.status === "error" ? html`<p class="note muted">${g.name} didn't answer. Try again.</p>`
-        : list.map((it) => html`<re-media-row .item=${it}
+        : html`${list.map((it) => html`<re-media-row .item=${it}
             @play=${(e: Event) => this.add(e, "play_now")} @next=${(e: Event) => this.add(e, "next")} @end=${(e: Event) => this.add(e, "end")}></re-media-row>`)}
+          ${this.more(g)}`}
     </section>`;
+  }
+
+  /** "Show more" under a service's list, for one chosen kind that has another page. */
+  private more(g: SearchGroup) {
+    const m = this.model;
+    if (!m || m.kind === "all" || !g.next[m.kind]) return nothing;
+    return html`<button class="more" ?disabled=${m.loadingMore} @click=${() => void m.loadMore(g)}>
+        ${m.loadingMore ? "Loading…" : "Show more"}</button>
+      ${m.moreFailed ? html`<p class="note muted">Couldn't load more. Try again.</p>` : nothing}`;
   }
 
   /** Which service to search: shown only when there is a choice, i.e. two or more can search. */

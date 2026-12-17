@@ -2,7 +2,7 @@ import type { ApiClient, MusicProvider, SearchGroup } from "@roomencore/client";
 
 const MIN_CHARS = 2;
 
-type SearchApi = Pick<ApiClient, "searchAll"> & Partial<Pick<ApiClient, "providers">>;
+type SearchApi = Pick<ApiClient, "searchAll"> & Partial<Pick<ApiClient, "providers" | "searchMore">>;
 
 /** Search as you type: debounced, one request in flight, and only the newest answer is kept. `provider` narrows the
  *  search to one service ("all" by default, not remembered: decision 123); `services` are the ones to offer. */
@@ -10,6 +10,9 @@ export class SearchModel {
   groups: SearchGroup[] = [];
   loading = false;
   failed = false;
+  /** The last "Show more" didn't answer. */
+  moreFailed = false;
+  private paging = false;
   query = "";
   kind: string = "all";
   provider: string = "all";
@@ -66,6 +69,27 @@ export class SearchModel {
     this.clear();
     void this.run();
   }
+
+  /** Append the next page of the chosen kind to one service's section (a service pages in small steps). */
+  async loadMore(g: SearchGroup) {
+    const kind = this.kind, cursor = g.next[kind];
+    if (kind === "all" || !cursor || this.paging || !this.api.searchMore) return;
+    this.paging = true;
+    this.moreFailed = false;
+    const seq = this.seq;
+    this.onChange();
+    try {
+      const page = await this.api.searchMore(g.provider, kind, this.query.trim(), cursor);
+      if (seq === this.seq) {  // a new search made this list stale
+        g.sections[kind] = [...(g.sections[kind] ?? []), ...page.items];
+        g.next[kind] = page.next;
+      }
+    } catch { this.moreFailed = true; }
+    this.paging = false;
+    this.onChange();
+  }
+
+  get loadingMore() { return this.paging; }
 
   stop() { this.clear(); }
 

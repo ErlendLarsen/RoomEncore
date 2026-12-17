@@ -335,3 +335,54 @@ describe("folder rows and chips", () => {
     expect(rows()).toBe(8);
   });
 });
+
+describe("Show more", () => {
+  const paged = () => group({ sections: { track: [music({ ref: "fake:track:a" })] }, next: { track: "10" } });
+  const setup = async (more: (...a: unknown[]) => Promise<unknown>) => {
+    const api = { searchAll: async () => [paged()], searchMore: more } as never;
+    const m = new SearchModel(api, () => {}, 0);
+    m.kind = "track"; m.query = "dre";
+    m.groups = [paged()];
+    return m;
+  };
+
+  it("appends the next page and keeps its cursor", async () => {
+    const calls: unknown[][] = [];
+    const m = await setup(async (...a) => {
+      calls.push(a);
+      return { items: [music({ ref: "fake:track:b" })], next: "20" };
+    });
+    await m.loadMore(m.groups[0]!);
+    expect(calls).toEqual([["fake", "track", "dre", "10"]]);
+    expect(m.groups[0]!.sections.track!.map((i) => i.ref)).toEqual(["fake:track:a", "fake:track:b"]);
+    expect(m.groups[0]!.next.track).toBe("20");
+  });
+
+  it("drops the cursor on the last page and ignores a second tap while loading", async () => {
+    let n = 0;
+    const m = await setup(async () => { n++; return { items: [], next: null }; });
+    await Promise.all([m.loadMore(m.groups[0]!), m.loadMore(m.groups[0]!)]);
+    expect(n).toBe(1);
+    expect(m.groups[0]!.next.track).toBeNull();
+  });
+
+  it("leaves the list alone when the request fails", async () => {
+    const m = await setup(async () => { throw new Error("x"); });
+    await m.loadMore(m.groups[0]!);
+    expect(m.groups[0]!.sections.track).toHaveLength(1);
+    expect(m.groups[0]!.next.track).toBe("10");
+    expect(m.moreFailed).toBe(true);
+  });
+
+  it("the view offers it for one kind with a cursor, not under All", async () => {
+    const m = await setup(async () => ({ items: [], next: null }));
+    const view = document.createElement("re-search") as SearchView;
+    view.model = m;
+    document.body.append(view);
+    await view.updateComplete;
+    const btn = () => view.shadowRoot!.querySelector<HTMLButtonElement>("button.more");
+    expect(btn()?.textContent).toContain("Show more");
+    m.kind = "all"; view.requestUpdate(); await view.updateComplete;
+    expect(btn()).toBeNull();
+  });
+});

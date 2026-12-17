@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.26.1
+
+Update the integration too, then reload the browser.
+
+**Added:**
+
+- **Show more** under a service's search results when one kind is chosen (Spotify gives 10 at a time).
+- The Add a service sheet says to add the service in the Sonos app too.
+
+**Fixed:**
+
+- Resume after a station or podcast episode survives a restart and follows its track when earlier queue rows are removed or moved.
+- The app's log says why a Home shelf, service or album art request failed, and no longer reports a client leaving mid-send as an error.
+
 ## 0.26.0
 
 Update the integration too, then reload the browser.
