@@ -8,6 +8,7 @@ WebSocket), and only URLs on a known speaker are fetched.
 from __future__ import annotations
 
 import asyncio
+import logging
 from collections import OrderedDict
 from collections.abc import Callable
 from urllib.parse import urlsplit
@@ -18,6 +19,7 @@ from fastapi import APIRouter, HTTPException, Query, Request, Response
 from roomencore.auth import Unauthorized, _matches
 
 router = APIRouter()
+log = logging.getLogger(__name__)
 TIMEOUT_S = 5
 CACHE_SIZE = 128
 Art = tuple[bytes, str]
@@ -81,5 +83,7 @@ async def speaker_art(request: Request, u: str = Query(...), token: str = Query(
     try:
         body, kind = await cache.get(u, lambda url: fetch(url))
     except requests.RequestException as exc:
+        log.warning("speaker artwork failed for %s: %s: %s", parts.hostname,
+                    type(exc).__name__, exc)
         raise HTTPException(502, "speaker did not return the artwork") from exc
     return Response(body, media_type=kind, headers={"Cache-Control": "private, max-age=86400"})

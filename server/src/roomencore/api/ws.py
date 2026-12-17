@@ -66,6 +66,12 @@ async def _send_events(websocket: WebSocket, store: StateStore) -> None:
                 await websocket.send_json({"type": "automations_changed"})
 
 
+def _client_gone(exc: BaseException) -> bool:
+    """A send racing the client's disconnect is routine, not a server fault."""
+    return isinstance(exc, WebSocketDisconnect) or (
+        isinstance(exc, RuntimeError) and "websocket.close" in str(exc))
+
+
 async def _receive(websocket: WebSocket) -> None:
     while True:
         message = await websocket.receive_json()
@@ -87,7 +93,7 @@ async def stream(websocket: WebSocket) -> None:
         done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
         for task in done:
             exc = task.exception()
-            if exc and not isinstance(exc, WebSocketDisconnect):
+            if exc and not _client_gone(exc):
                 raise exc
     finally:
         for task in tasks:

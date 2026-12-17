@@ -86,7 +86,7 @@ class ServiceProvider(ProviderBase):
         except RoomEncoreError:
             raise
         except Exception as exc:  # a service that is down or answers junk
-            log.warning("%s failed: %s", self.id, type(exc).__name__)
+            log.warning("%s failed: %s: %s", self.id, type(exc).__name__, exc or "no detail")
             raise ServiceError(f"{self.name} is not answering") from exc
 
     def _remember(self, item: Item, mime: str | None) -> None:

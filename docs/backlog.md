@@ -41,9 +41,8 @@ Small things found while using the app. Not scheduled; pick up in a polish pass.
 - Spotify search returns at most 10 of each kind to a developer app, and RoomEncore does not page for more.
 
 ## Seen in the server log, not looked into
-- `RuntimeError: Unexpected ASGI message 'websocket.send', after sending 'websocket.close'`.
-- "home failed" warnings with `NotSupported` for some added services, and one service failing with `FileNotFoundError`.
-- Some album art requests answer 502.
+- "home failed" with `FileNotFoundError` for one added service; the warning now carries the message, so read it next time it shows.
+- Some album art requests answer 502; the warning now names the speaker and the error.
 
 ## Not checked yet
 - The 0.26.0 Spotify sheet in a browser, and a real Sonos login finishing by itself (unit tests only).
