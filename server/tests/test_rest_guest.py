@@ -74,6 +74,19 @@ def test_search_tracks_of_party_service(client, guest):
                               "artist": "Fake Artist", "album": None, "art": None}]
 
 
+def test_search_pages_with_a_cursor(client, guest):
+    seen, cursor = [], None
+    for _ in range(20):
+        params = {"q": "Track", "limit": 1, **({"cursor": cursor} if cursor else {})}
+        body = client.get(f"{G}/search", params=params, headers=guest).json()
+        seen += [i["ref"] for i in body["items"]]
+        cursor = body["next"]
+        if cursor is None:
+            break
+    assert len(seen) > 1 and len(seen) == len(set(seen))
+    assert cursor is None
+
+
 def test_search_limit_capped(client, guest):
     assert client.get(f"{G}/search", params={"q": "Track", "limit": 2},
                       headers=guest).json()["items"].__len__() == 2

@@ -2821,14 +2821,17 @@ Search tracks on the party's service only. Needs a guest token.
 | --- | --- | --- | --- |
 | `q` | string (query) | yes | Search text, 1 to 200 characters. |
 | `limit` | integer (query) | no | 1 to 25. Default 10. |
+| `cursor` | string (query) | no | The `next` of the previous page, for the following one. |
 
 ```bash
 curl -G -H "Authorization: Bearer $GUEST_TOKEN" --data-urlencode "q=africa" $BASE/guest/search
+curl -G -H "Authorization: Bearer $GUEST_TOKEN" --data-urlencode "q=africa" \
+  --data-urlencode "cursor=10" $BASE/guest/search
 ```
 
-Response: `200` `{"items": [{"ref", "title", "artist", "album", "art"}]}`. `album` is `null` for now. A service that times out or fails gives an empty list.
+Response: `200` `{"items": [{"ref", "title", "artist", "album", "art"}], "next": "10"}`. `album` is `null` for now. `next` is a cursor for the next page, or `null` when there is no more. A service that times out or fails gives an empty list.
 
-Errors: `401`, `403 blocked`, `404 not_found` (no party), `422` (`q` missing, `limit` over 25).
+Errors: `400 invalid_request` (a `cursor` that isn't one), `401`, `403 blocked`, `404 not_found` (no party), `422` (`q` missing, `limit` over 25).
 
 ### POST /api/v1/guest/requests
 

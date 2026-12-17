@@ -108,21 +108,30 @@ class AppleProvider(ProviderBase):
         wanted = [k for k in kinds if k in TYPES]
         if not wanted:
             return {}
+        if cursor is not None and not cursor.isdigit():
+            raise InvalidRequest("bad cursor")
+        offset, first = int(cursor or 0), cursor is None  # your own library shows on page one only
         cat_types = ",".join(TYPES[k][0] for k in wanted)
         lib_types = ",".join(TYPES[k][1] for k in wanted if TYPES[k][1])
-        cat = await self._do("get", f"/v1/catalog/{self._sf()}/search",
-                             params={"term": q, "types": cat_types, "limit": str(limit)})
+        params = {"term": q, "types": cat_types, "limit": str(limit)}
+        if offset:
+            params["offset"] = str(offset)
+        cat = await self._do("get", f"/v1/catalog/{self._sf()}/search", params=params)
         lib = {}
-        if lib_types:
+        if lib_types and first:
             lib = await self._do("get", f"{ME}/search",
                                  params={"term": q, "types": lib_types, "limit": str(limit)})
         cres, lres = cat.get("results") or {}, lib.get("results") or {}
         out: dict[str, Page] = {}
         for k in wanted:
             ctype, ltype = TYPES[k]
-            found = to_items(((lres.get(ltype) or {}).get("data") or []) if ltype else [])
-            found += to_items((cres.get(ctype) or {}).get("data") or [])
-            out[k] = Page(found[:limit], None)
+            mine = to_items(((lres.get(ltype) or {}).get("data") or []) if ltype else [])
+            block = cres.get(ctype) or {}
+            theirs = to_items(block.get("data") or [])
+            room = max(0, limit - len(mine))  # what the page has left after your own songs
+            shown = theirs[:room]
+            more = len(theirs) > room or bool(block.get("next"))
+            out[k] = Page((mine + shown)[:limit], str(offset + len(shown)) if more else None)
         return out
 
     async def library(self, kind: str, cursor: str | None = None) -> Page:

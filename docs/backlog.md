@@ -28,7 +28,6 @@ Small things found while using the app. Not scheduled; pick up in a polish pass.
 - A signed-out service's item does not say to sign in again.
 - Opening a show from search lists at most 50 entries.
 - The queue is one Sonos list: it cannot tell songs you added by hand (Spotify's "Next in queue") from the rest of an album or playlist, so it has no such sections.
-- Lists load more as you scroll in Search and Library only. A playlist page stays at one page (editing works on what was loaded), an album page loads up to 20 pages at once, and the party guest search is one page of 20.
 
 ## Radio, podcasts and Your queue (0.25.0)
 - The stream-address mapping is lost on a server restart. (The resume position is kept, and follows its track when earlier rows are removed or moved.)

@@ -52,8 +52,11 @@ class SmapiProvider(ProviderBase):
 
     async def search(self, q, kinds, limit, cursor=None) -> dict[str, Page]:
         wanted = [k for k in kinds if k in _SEARCHABLE]
+        if cursor is not None and not cursor.isdigit():
+            raise InvalidRequest("bad cursor")
+        index = int(cursor or 0)
         try:
-            found = await self.service.search(q, wanted, limit)
+            found = await self.service.search(q, wanted, limit, index)
         except NeedsLink:
             self._expired = True
             raise ProviderAuthExpired(f"relink {self.name} in RoomEncore") from None
@@ -63,7 +66,9 @@ class SmapiProvider(ProviderBase):
             item = self._item(m)
             if item and item.kind in out:
                 out[item.kind].items.append(item)
-        return out
+        # A full page: there may be another.
+        return {k: Page(p.items, str(index + limit) if len(p.items) >= limit else None)
+                for k, p in out.items()}
 
     async def library(self, kind, cursor=None) -> Page:
         if cursor is not None and not cursor.isdigit():

@@ -5,6 +5,7 @@ import pytest
 from soco.exceptions import MusicServiceAuthException, MusicServiceException
 
 from roomencore.errors import (
+    InvalidRequest,
     NotFound,
     NotSupported,
     ProviderAuthExpired,
@@ -324,6 +325,21 @@ async def test_search_returns_only_requested_sections_up_to_limit(provider):
     provider.fake.found["stations"] = [raw(f"s{i}", "S", "stream") for i in range(5)]
     pages = await provider.search("x", ["station"], 2)
     assert list(pages) == ["station"] and len(pages["station"].items) == 2
+
+
+async def test_search_pages_through_the_ranked_results(provider):
+    provider.fake.found["stations"] = [raw(f"s{i}", f"S{i}", "stream") for i in range(5)]
+    first = (await provider.search("x", ["station"], 2))["station"]
+    second = (await provider.search("x", ["station"], 2, first.next))["station"]
+    last = (await provider.search("x", ["station"], 2, second.next))["station"]
+    titles = [i.title for p in (first, second, last) for i in p.items]
+    assert sorted(titles) == [f"S{i}" for i in range(5)]
+    assert (first.next, second.next, last.next) == ("2", "4", None)
+
+
+async def test_search_with_a_bad_cursor_is_refused(provider):
+    with pytest.raises(InvalidRequest):
+        await provider.search("x", ["station"], 2, "abc")
 
 
 async def test_one_failing_category_keeps_the_others(provider):

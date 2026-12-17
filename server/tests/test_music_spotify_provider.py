@@ -138,7 +138,7 @@ class Smapi:
     def linked(self):
         return self._linked
 
-    async def search(self, q, kinds, limit):
+    async def search(self, q, kinds, limit, index=0):
         class M:
             id, uri, title, subtitle, art_url = T1, "", "Song", "Band", None
         return [M()]
