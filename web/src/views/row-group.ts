@@ -1,12 +1,12 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
+import { icon } from "../icons";
 import { shared } from "../shared";
 
 /** Styles for controls in a row's trailing slot; add to the consumer's own shadow styles. */
 export const rowControls = css`
   select { flex: 1; min-width: 0; min-height: 44px; padding: 0 var(--s3); border-radius: 12px; border: 0;
     background: var(--track); color: var(--fg); font: inherit; font-size: 16px; }
-  input.switch { width: 22px; height: 22px; accent-color: var(--fg); margin: 0; }
   button.act { min-height: 44px; padding: 0 var(--s4); border-radius: 999px; font-size: 15px; font-weight: 500;
     background: var(--track); white-space: nowrap; }
   .seg { display: flex; flex: none; padding: 2px; margin: 0; border-radius: 10px; background: var(--track); }
@@ -46,7 +46,7 @@ export class RowView extends LitElement {
     .label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .value, .chev { color: var(--fg-2); }
     .value { max-width: 50%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .chev { font-size: 20px; }
+    .chev { display: flex; --icon: 18px; }
   `];
 
   @property() label = "";
@@ -59,7 +59,7 @@ export class RowView extends LitElement {
     const trail = html`${shown}<slot @slotchange=${() => this.requestUpdate()}></slot>`;
     if (this.chevron) {
       return html`<button class="row" ?disabled=${this.disabled}>
-        <span class="label">${this.label}</span>${trail}<span class="chev" aria-hidden="true">›</span></button>`;
+        <span class="label">${this.label}</span>${trail}<span class="chev" aria-hidden="true">${icon("chevronRight")}</span></button>`;
     }
     return html`<div class="row"><span class="label">${this.label}</span>${trail}</div>`;
   }

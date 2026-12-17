@@ -78,12 +78,18 @@ No raw pixel values for spacing in view CSS; use the tokens or the gutter var.
 ## Layouts
 
 - **Phone home**: a two-column grid of speaker tiles with inline volume, then Up next (2 rows with start times), then Recently played. It should fit on one screen without scrolling.
+- **Sheets**: a bottom sheet on phones. From 700px wide and 560px tall they become a centred dialog (640px max, rounded all round), so Settings and the speaker list never stretch across an iPad or desktop. A closed sheet is `visibility: hidden`, never just parked below the edge. Now playing stays full screen.
+- **Pushed pages** (album, playlist, Search) share the tab's backdrop and hide the tab they cover, so a page never shows a second background colour.
+- **Dock**: its glass is denser than a sheet's so it stays readable over any content, and content scrolling under it (or under the sticky header) softens with a blur that fades out. Held sideways (under 500px tall) the mini player and the tabs share one row.
 - **Mini player**: a glass pill (radius 999) above the tabs, inset 8px, with art, title, play and next, that opens now playing. On split and wide it is a bar (radius 16) with previous/play/next, speakers, queue and the group volume. It is hidden while a sheet is open, and absent when nothing plays.
 - **Split on a hinge**: with `horizontal-viewport-segments: 2` the first column is the left segment minus gutters, the gap is the hinge plus `--s5` each side, the bar starts on the right segment (`hinge-styles.ts`).
+- **Two screens (Duo spanned)**: the layout is `split` however wide the span is (`deviceLayout(w, h, segments)`), never `wide`. Home sits left, the queue is open by default on the right (until the user picks otherwise), Library takes the right screen beside Home, and sheets and Now playing sit on the right screen. Nothing straddles the hinge. A single screen of it uses compact or phone.
+- **Controls**: 44px minimum everywhere, including header gear and pill, inline links and volume bars. A checkbox is a round tick (several choices); `class="switch"` is an on/off switch (51×31). Both are drawn once in `shared.ts`. Grouped settings forms are one rounded block with hairlines between rows and the value at the trailing edge.
 - **Wide third column**: from 1280px a third column (`.pane.spare`, `minmax(280px, 4fr)`) after Home and the tab, sticky with its own scroll, no glass; rows are `re-media-row`.
 - **Status corner**: the speaker name opens the speaker switcher. A dot and "Reconnecting" or "Offline" appear when not connected.
 - **Shell**: destinations Home, Library, Discover, System; bottom tabs on compact, phone and split; on wide, a 200px side menu on the right edge with Search on top; on the other layouts, Search in the header before the gear.
 - **Library**: service tabs across the top (underline, 44px), kind chips under them (pill 32px drawn, 44px hit area, radius 999).
+- **Now playing (wide, sideways)**: on a wide screen the title, seek bar and controls stay a 560px column under the cover. On a phone held sideways the cover sits left and the controls right, with no scroll.
 - **Now playing (phone)**: full art, title, artist · album, seek bar with elapsed and remaining time, controls, speaker volume at the bottom.
 
 ## Icons

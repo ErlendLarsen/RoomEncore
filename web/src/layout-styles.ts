@@ -12,9 +12,16 @@ export const layoutStyles = css`
   :host([layout=compact]:not([house])) .dock { left: calc(var(--sa-l) + var(--s1)); right: calc(var(--sa-r) + var(--s1));
     bottom: calc(var(--sa-b) + var(--s1)); gap: var(--s1); }
   :host([layout=compact]:not([house])) nav { padding: 2px 0; }
-  :host([layout=compact]:not([house])) nav button { font-size: 10px; min-width: 52px; --icon: 20px; }
+  :host([layout=compact]:not([house])) nav button { font-size: 11px; min-width: 52px; --icon: 20px; }
   :host([layout=compact][house]) header h1 { font-size: 24px; }
   :host([layout=compact][house]) nav button i { width: 44px; height: 44px; --icon: 20px; }
+
+  /* A phone held sideways (short and not wide): the mini player and the tabs share one row instead of stacking, so content keeps the height. */
+  @media (max-height: 500px) {
+    :host([layout=phone]:not([house])) .dock, :host([layout=compact]:not([house])) .dock { grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
+    :host([layout=phone]:not([house])) nav, :host([layout=compact]:not([house])) nav { padding: 2px var(--s2); gap: 0; }
+    :host([layout=phone]:not([house])) h1 { font-size: 26px; margin-bottom: var(--s2); }
+  }
 
   /* Split and wide: Home (now playing, speakers) in a pane that stays in view, beside the tab or the live queue. */
   .panes { display: grid; grid-template-columns: minmax(280px, 5fr) minmax(0, 7fr); gap: var(--s5); align-items: start; }
@@ -25,6 +32,8 @@ export const layoutStyles = css`
   .pane.side, .pane.spare { min-width: 0; overflow-x: hidden; --bleed: 0px; position: sticky; top: var(--head-h, 52px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;
     max-height: calc(100dvh - var(--head-h, 52px) - var(--dock-h, 0px) - var(--s4)); }
   .pane.side::-webkit-scrollbar, .pane.spare::-webkit-scrollbar { display: none; }
+  /* These panes scroll inside themselves, so their last line fades out rather than being cut off by a hard edge. */
+  .pane.side, .pane.spare { padding-bottom: var(--s4); -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - var(--s4)), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - var(--s4)), transparent); }
   .pane.main { min-width: 0; }
   .pane.main re-queue { display: block; height: calc(100dvh - var(--head-h, 52px) - var(--dock-h, 0px) - var(--s4)); }
   :host([layout=split]:not([house])) header { padding-left: calc(var(--sa-l) + var(--s5)); padding-right: calc(var(--sa-r) + var(--s5)); }

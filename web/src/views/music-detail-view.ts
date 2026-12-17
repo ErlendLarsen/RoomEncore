@@ -219,7 +219,7 @@ export class MusicDetailView extends LitElement {
     return html`<div class="erow"><re-media-row .item=${it}></re-media-row>
       <button class="up" aria-label="Move up" ?disabled=${i === 0} @click=${() => this.change((e) => e.move(i, i - 1))}>▲</button>
       <button class="down" aria-label="Move down" ?disabled=${i === n - 1} @click=${() => this.change((e) => e.move(i, i + 1))}>▼</button>
-      <button class="remove" aria-label="Remove" @click=${() => this.change((e) => e.remove(i))}>✕</button></div>`;
+      <button class="remove" aria-label="Remove" @click=${() => this.change((e) => e.remove(i))}>${icon("close")}</button></div>`;
   }
 
   render() {

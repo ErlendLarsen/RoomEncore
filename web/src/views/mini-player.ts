@@ -11,7 +11,9 @@ import "./volume";
 @customElement("re-mini-player")
 export class MiniPlayer extends LitElement {
   static styles = [shared, parts, css`
-    :host { display: block; }
+    :host { display: block; container-type: inline-size; }
+    /* A narrow bar (one screen of a dual-screen phone): the volume bar goes, the transport keeps its room. */
+    @container (max-width: 620px) { :host([bar]) .vol, :host([bar]) .n { display: none; } :host([bar]) .t { min-width: 0; } }
     .bar { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s3); padding: var(--s3); border-radius: 18px; width: 100%; box-sizing: border-box; }
     :host([house]) .bar { background: rgb(26 31 43 / .92); -webkit-backdrop-filter: none; backdrop-filter: none; }
     :host(:not([house]):not([bar])) .bar { border-radius: 999px; padding: var(--s2) var(--s3); }
@@ -32,7 +34,7 @@ export class MiniPlayer extends LitElement {
     .ctl { width: 44px; height: 44px; display: grid; place-items: center; flex: none; --icon: 22px; }
     .spk { height: 28px; padding: 0 var(--s2); border-radius: 14px; display: inline-flex; align-items: center; gap: 6px; flex: none;
       background: var(--track); font-size: 13px; --icon: 16px; }
-    .vol { flex: 1; height: 28px; border-radius: 14px; background: var(--track); --fill: var(--fg-2); }
+    .vol { flex: 1; height: 44px; border-radius: 22px; background: var(--track); --fill: var(--fg-2); }
     .n { min-width: 2.5ch; text-align: right; font-size: 13px; font-variant-numeric: tabular-nums; }
   `];
 

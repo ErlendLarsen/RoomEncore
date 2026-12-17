@@ -86,16 +86,20 @@ export class PartySheet extends LitElement {
     const speaker = this.groups.some((g) => g.id === this.selected) ? this.selected : this.groups[0]?.id;
     return html`
       <p class="hint muted">Guests scan a code and add songs to one speaker. They don't need the app or an account.</p>
+      <div class="fgroup">
       <div class="row"><span>Speaker</span><select name="speaker" aria-label="Speaker" ?disabled=${off}>
         ${this.groups.map((g) => html`<option value=${g.id} ?selected=${g.id === speaker}>${g.name}</option>`)}</select></div>
       <div class="row"><span>Search in</span><select name="service" aria-label="Service guests search" ?disabled=${off}>
         ${this.services.map((s) => html`<option value=${s.id}>${s.name}</option>`)}</select></div>
+      </div>
       ${this.services.length ? nothing : html`<p class="hint muted">Connect a music service that can search first.</p>`}
+      <div class="fgroup">
       <label class="row"><span>Approve each song</span><input class="switch" type="checkbox" name="approval" checked ?disabled=${off} /></label>
       <label class="row"><span>Songs waiting per guest</span>
         <input type="number" name="max_waiting" min="1" max="20" value="3" inputmode="numeric" ?disabled=${off} /></label>
       <label class="row"><span>Songs per guest in all</span>
         <input type="number" name="max_total" min="1" max="200" placeholder="No limit" inputmode="numeric" ?disabled=${off} /></label>
+      </div>
       <button class="act primary start" ?disabled=${off || !this.services.length || !speaker} @click=${this.start}>Start party</button>`;
   }
 

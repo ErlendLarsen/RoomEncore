@@ -22,6 +22,9 @@ import playNext from "@tabler/icons/outline/player-track-next.svg?raw";
 import remove from "@tabler/icons/outline/trash.svg?raw";
 import album from "@tabler/icons/outline/disc.svg?raw";
 import plus from "@tabler/icons/outline/plus.svg?raw";
+import chevronRight from "@tabler/icons/outline/chevron-right.svg?raw";
+import arrowUp from "@tabler/icons/outline/arrow-up.svg?raw";
+import arrowDown from "@tabler/icons/outline/arrow-down.svg?raw";
 import grip from "@tabler/icons/outline/grip-vertical.svg?raw";
 import edit from "@tabler/icons/outline/pencil.svg?raw";
 import check from "@tabler/icons/outline/check.svg?raw";
@@ -35,8 +38,8 @@ import close from "@tabler/icons/outline/x.svg?raw";
 import tv from "@tabler/icons/outline/device-tv.svg?raw";
 import radio from "@tabler/icons/outline/radio.svg?raw";
 
-const svgs = { close, home, search, books, speaker, chevronDown, chevronLeft, play, pause, prev, next, shuffle, repeat,
-  repeatOne, volume, volumeOff, link, music, queue, more, playNext, remove, grip, album, plus, edit, check, settings, discover, system, moon, sliders, crossfade, tv, radio };
+const svgs = { close, home, search, books, speaker, chevronDown, chevronLeft, chevronRight, play, pause, prev, next, shuffle, repeat,
+  repeatOne, volume, volumeOff, link, music, queue, more, playNext, remove, grip, album, plus, arrowUp, arrowDown, edit, check, settings, discover, system, moon, sliders, crossfade, tv, radio };
 export type IconName = keyof typeof svgs;
 
 /** Decorative Tabler icon; the control around it carries the accessible name. */

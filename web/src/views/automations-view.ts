@@ -21,9 +21,8 @@ export class AutomationsView extends LitElement {
     .back { justify-self: start; padding: 0 var(--s2); margin-left: calc(-1 * var(--s2)); font-size: 17px; }
     .new { justify-self: end; padding: 0 var(--s4); border-radius: 999px; background: var(--fg); color: var(--bg); font-weight: 500; }
     .body { overflow-y: auto; overscroll-behavior: contain; padding: var(--s3) var(--s4) calc(var(--sa-b) + var(--s4)); }
-    .row { width: 100%; font: inherit; color: inherit; text-align: left; display: grid; grid-template-columns: auto 1fr auto; gap: var(--s3); align-items: center; padding: var(--s3);
+    .row { box-sizing: border-box; width: 100%; font: inherit; color: inherit; text-align: left; display: grid; grid-template-columns: auto 1fr auto; gap: var(--s3); align-items: center; padding: var(--s3);
       border-radius: var(--r-tile); background: rgb(var(--art) / .12); margin-bottom: var(--s2); }
-    .switch { width: 22px; height: 22px; accent-color: var(--fg); margin: 0; }
     .text { min-width: 0; text-align: left; display: grid; gap: 2px; padding: 0; min-height: 44px; align-content: center; }
     .name { font-size: 17px; }
     .sum { font-size: 13px; color: var(--fg-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

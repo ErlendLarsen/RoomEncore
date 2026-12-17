@@ -30,12 +30,12 @@ const SOURCE: Record<Location["source"], string> = {
 @customElement("re-settings")
 export class SettingsPanel extends LitElement {
   static styles = [shared, parts, rowControls, css`
-    .panel { border-radius: var(--r-sheet) var(--r-sheet) 0 0; padding: var(--s2) var(--s4) calc(var(--sa-b) + var(--s4));
-      max-height: calc(100dvh - var(--sa-t) - var(--s5)); overflow-y: auto; overscroll-behavior: contain; }
+    .panel { border-radius: var(--r-sheet) var(--r-sheet) 0 0; padding: var(--s2) 0 0; display: flex; flex-direction: column;
+      max-height: calc(100dvh - var(--sa-t) - var(--s5)); overflow: hidden; }
+    /* The header stays put and only the body scrolls, so the title row never needs a second glass layer of its own. */
+    .body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 var(--s4) calc(var(--sa-b) + var(--s4)); }
     .grip { width: 36px; height: 4px; border-radius: 2px; background: var(--track); margin: 0 auto var(--s3); }
-    .head { display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 1;
-      padding: var(--s2) 0; margin-bottom: var(--s3); background: var(--glass);
-      -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
+    .head { flex: none; display: flex; justify-content: space-between; align-items: center; padding: var(--s2) var(--s4); }
     h2 { margin: 0; font-size: 17px; font-weight: 500; }
     .close { padding: 0 var(--s4); border-radius: 999px; background: var(--fg); color: var(--bg); font-weight: 500; }
     re-row-group { scroll-margin-top: var(--s7); }
@@ -257,6 +257,7 @@ export class SettingsPanel extends LitElement {
         @keydown=${(e: KeyboardEvent) => e.key === "Escape" && this.close()}>
         <div class="grip"></div>
         <div class="head"><h2>Settings</h2><button class="close" @click=${this.close}>Close</button></div>
+        <div class="body">
         ${this.house ? nothing : this.appearance()}
         <re-row-group heading="Home" data-group="home">
           <re-home-editor .api=${this.api} .canEdit=${this.canEdit}></re-home-editor>
@@ -278,6 +279,7 @@ export class SettingsPanel extends LitElement {
           <re-row label="Automations" chevron data-automations @click=${() => this.emit("automations")}></re-row>
         </re-row-group>
         <re-settings-about .api=${this.api}></re-settings-about>
+        </div>
       </div>
     </div>`;
   }
