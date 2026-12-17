@@ -31,7 +31,7 @@ from roomencore.music.streams import is_stream
 from roomencore.sonos.backend import EnqueueMode
 from roomencore.sonos.direct import DirectSources
 from roomencore.sonos.episodes import Episodes
-from roomencore.sonos.queue_memory import remember
+from roomencore.sonos.queue_memory import ResumeMemory, remember
 from roomencore.sonos.sound import check_eq, check_ht, check_ht_present, check_sleep
 from roomencore.state import StateStore
 
@@ -84,7 +84,7 @@ class FakeBackend:
         self.recents: list[MediaItem] = []
         self.playlist_calls: list[tuple] = []
         self._update_ids: dict[str, int] = {}
-        self._resume: dict[str, int] = {}
+        self._resume = ResumeMemory()
         self.episode_for_uri: Callable[[str], Awaitable[Item | None]] | None = None
         self._episodes = Episodes()
         self.speaker_reports: dict[str, Track] = {}  # source uri -> what the "speaker" shows
@@ -293,6 +293,7 @@ class FakeBackend:
         g = self._cmd(group_id)
         self._check_pos(g, position)
         del g.queue[position]
+        self._resume.removed(group_id, position, position + 1)
         self._publish()
         self._queue_changed(group_id)
 
@@ -301,6 +302,7 @@ class FakeBackend:
         self._check_pos(g, from_position)
         self._check_pos(g, to_position)
         g.queue.insert(to_position, g.queue.pop(from_position))
+        self._resume.moved(group_id, from_position, to_position)
         self._publish()
         self._queue_changed(group_id)
 
@@ -321,6 +323,7 @@ class FakeBackend:
 
     async def queue_remove_range(self, group_id: str, start: int, end: int) -> None:
         del self._cmd(group_id).queue[start:end]
+        self._resume.removed(group_id, start, end)
         self._publish()
         self._queue_changed(group_id)
 

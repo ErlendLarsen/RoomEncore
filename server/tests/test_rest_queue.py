@@ -70,6 +70,22 @@ def test_resume_returns_to_the_track_even_after_the_queue_shrank(client, fake):
     assert client.post(f"{base}/resume").status_code == 400
 
 
+def test_resume_follows_its_track_when_earlier_rows_are_removed_or_moved(client, fake):
+    base = "/api/v1/groups/RINCON_A/queue"
+    for i in range(4):
+        client.post(base, json={"uri": f"x-fake:{i}", "mode": "end"})
+    client.post(f"{base}/2/play")
+    client.post(base, json={"uri": "x-sonosapi-stream:s1", "mode": "play_now"})
+
+    def resume():
+        return client.get("/api/v1/state").json()["groups"]["RINCON_A"]["resume_position"]
+
+    client.delete(f"{base}/0")
+    assert resume() == 1
+    client.post(f"{base}/move", json={"from_position": 0, "to_position": 2})
+    assert resume() == 0
+
+
 def test_clear_queue(client, fake):
     fake.external_queue_edit("RINCON_A", tracks(2))
     assert client.delete(Q).status_code == 204

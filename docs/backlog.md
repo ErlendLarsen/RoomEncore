@@ -29,8 +29,7 @@ Small things found while using the app. Not scheduled; pick up in a polish pass.
 - Opening a show from search lists at most 50 entries.
 
 ## Radio, podcasts and Your queue (0.25.0)
-- The resume position and the stream-address mapping are lost on a server restart.
-- The resume position does not shift when earlier queue rows are removed or moved.
+- The stream-address mapping is lost on a server restart. (The resume position is kept, and follows its track when earlier rows are removed or moved.)
 - "Play now" never queues an episode, so lining up several takes "Add to queue".
 - The stream-address fallback plays an https station over plain http (`x-rincon-mp3radio`).
 - One extra speaker call per group on every state refresh.
