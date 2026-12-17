@@ -5,6 +5,7 @@ import type { Actions } from "../actions";
 import { icon } from "../icons";
 import { shared } from "../shared";
 import "./media-row";
+import "./more-sentinel";
 import "./playlist-grid";
 import "./shelf";
 import { kindChips, navStyles, sourceTabs, type NavItem } from "./library-nav";
@@ -64,6 +65,9 @@ export class LibraryView extends LitElement {
   @state() private pages: Record<string, { items: MusicItem[]; next: string | null }> = {};
   @state() private pfailed: Record<string, boolean> = {};
   private pasked = new Set<string>();
+  /** Lists whose next page is loading, and those whose next page didn't load (the list itself stays). */
+  @state() private pbusy: Record<string, boolean> = {};
+  @state() private pmoreFailed: Record<string, boolean> = {};
   private provsAsked = false;
 
   protected willUpdate(changed: Map<string, unknown>) {
@@ -102,14 +106,18 @@ export class LibraryView extends LitElement {
     const key = `${id}:${kind}`;
     const cursor = more ? this.pages[key]?.next ?? undefined : undefined;
     if (!this.api?.library || !kind || (!more && this.pasked.has(key))) return;
+    if (more && (!cursor || this.pbusy[key])) return;
     this.pasked.add(key);
+    if (more) { this.pbusy = { ...this.pbusy, [key]: true }; this.pmoreFailed = { ...this.pmoreFailed, [key]: false }; }
     try {
       const page = await (cursor ? this.api.library(id, kind, cursor) : this.api.library(id, kind));
       const items = more ? [...(this.pages[key]?.items ?? []), ...page.items] : page.items;
       this.pages = { ...this.pages, [key]: { items, next: page.next } }; this.pfailed = { ...this.pfailed, [key]: false };
     } catch {
-      this.pfailed = { ...this.pfailed, [key]: true };
+      if (more) this.pmoreFailed = { ...this.pmoreFailed, [key]: true };
+      else this.pfailed = { ...this.pfailed, [key]: true };
     }
+    if (more) this.pbusy = { ...this.pbusy, [key]: false };
   }
 
   private async load(seg: Seg) {
@@ -186,7 +194,8 @@ export class LibraryView extends LitElement {
         ? html`<div class="fail"><p class="note muted">Couldn't load this list.</p><button class="retry" @click=${() => this.retryPage(key)}>Try again</button></div>`
         : page && !page.items.length ? html`<p class="note muted">Nothing here yet.</p>`
         : page ? html`${page.items.map((it) => this.refRow(it))}
-            ${page.next ? html`<div class="fail"><button class="retry" @click=${() => this.loadPage(id, kind, true)}>Show more</button></div>` : nothing}`
+            ${page.next ? html`<re-more .busy=${!!this.pbusy[key]} .failed=${!!this.pmoreFailed[key]}
+              @more=${() => void this.loadPage(id, kind, true)}></re-more>` : nothing}`
         : nothing}`;
   }
 

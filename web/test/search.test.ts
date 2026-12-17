@@ -371,7 +371,7 @@ describe("Show more", () => {
     await m.loadMore(m.groups[0]!);
     expect(m.groups[0]!.sections.track).toHaveLength(1);
     expect(m.groups[0]!.next.track).toBe("10");
-    expect(m.moreFailed).toBe(true);
+    expect(m.moreFailed.has("fake")).toBe(true);
   });
 
   it("the view offers it for one kind with a cursor, not under All", async () => {
@@ -380,8 +380,8 @@ describe("Show more", () => {
     view.model = m;
     document.body.append(view);
     await view.updateComplete;
-    const btn = () => view.shadowRoot!.querySelector<HTMLButtonElement>("button.more");
-    expect(btn()?.textContent).toContain("Show more");
+    const btn = () => view.shadowRoot!.querySelector("re-more");
+    expect(btn()).not.toBeNull();
     m.kind = "all"; view.requestUpdate(); await view.updateComplete;
     expect(btn()).toBeNull();
   });
