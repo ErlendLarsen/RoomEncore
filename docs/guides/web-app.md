@@ -270,7 +270,7 @@ The player or queue you started it from stays open.
 
 ## Search
 
-The search button opens Search as a full page. The chips **All**, **Radio**, **Shows** (folders), **Songs**, **Albums** and **Playlists** choose what to look for. **All** shows up to 5 of each kind per service; a chip shows all it got back, with **Show more** under a service's list when it has another page (Spotify's developer app gives 10 at a time). Back returns to the page you were on, and the words you typed are still there if you open Search again. Open an album or playlist from a result and it appears over Search; Back from there returns to the results. Choosing a tab or a speaker closes Search.
+The search button opens Search as a full page. The chips **All**, **Radio**, **Shows** (folders), **Songs**, **Albums** and **Playlists** choose what to look for. **All** shows up to 5 of each kind per service; a chip shows all it got back, and a service's list grows by itself as you scroll toward its end when it has another page (Spotify's developer app gives 10 at a time). Library lists, such as Spotify playlists, albums and songs, load the same way. If a page doesn't load, the list stays and **Try again** appears under it. Where the browser can't watch scrolling, a **Show more** button does it. Back returns to the page you were on, and the words you typed are still there if you open Search again. Open an album or playlist from a result and it appears over Search; Back from there returns to the results. Choosing a tab or a speaker closes Search.
 
 ### Artist page
 

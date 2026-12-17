@@ -10,9 +10,9 @@ export class SearchModel {
   groups: SearchGroup[] = [];
   loading = false;
   failed = false;
-  /** The last "Show more" didn't answer. */
-  moreFailed = false;
-  private paging = false;
+  /** Services whose next page is being fetched, and those whose last page didn't load. */
+  readonly paging = new Set<string>();
+  readonly moreFailed = new Set<string>();
   query = "";
   kind: string = "all";
   provider: string = "all";
@@ -72,24 +72,22 @@ export class SearchModel {
 
   /** Append the next page of the chosen kind to one service's section (a service pages in small steps). */
   async loadMore(g: SearchGroup) {
-    const kind = this.kind, cursor = g.next[kind];
-    if (kind === "all" || !cursor || this.paging || !this.api.searchMore) return;
-    this.paging = true;
-    this.moreFailed = false;
+    const kind = this.kind, cursor = g.next[kind], id = g.provider;
+    if (kind === "all" || !cursor || this.paging.has(id) || !this.api.searchMore) return;
+    this.paging.add(id);
+    this.moreFailed.delete(id);
     const seq = this.seq;
     this.onChange();
     try {
-      const page = await this.api.searchMore(g.provider, kind, this.query.trim(), cursor);
+      const page = await this.api.searchMore(id, kind, this.query.trim(), cursor);
       if (seq === this.seq) {  // a new search made this list stale
         g.sections[kind] = [...(g.sections[kind] ?? []), ...page.items];
         g.next[kind] = page.next;
       }
-    } catch { this.moreFailed = true; }
-    this.paging = false;
+    } catch { if (seq === this.seq) this.moreFailed.add(id); }
+    this.paging.delete(id);
     this.onChange();
   }
-
-  get loadingMore() { return this.paging; }
 
   stop() { this.clear(); }
 
@@ -99,6 +97,8 @@ export class SearchModel {
     this.abort?.abort();
     this.abort = null;
     this.seq++; // whatever was in flight is stale now
+    this.paging.clear();
+    this.moreFailed.clear();
   }
 
   private reset() {
