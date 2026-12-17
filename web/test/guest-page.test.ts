@@ -153,6 +153,24 @@ describe("guest page", () => {
     expect(text(el)).toContain("1 of 3 waiting");
   });
 
+  it("loads the next page of results when the end of the list comes into view", async () => {
+    localStorage.setItem(GUEST_KEY, JSON.stringify({ code: "code1", token: "gt" }));
+    const item = (n: number) => ({ ref: `spotify:track:${n}`, title: `Hit ${n}`, artist: null, album: null, art: null });
+    const s = fakeServer({
+      "GET /api/v1/guest/party": { status: 200, body: status() },
+      "GET /api/v1/guest/search": { status: 200, body: { items: [item(1)], next: "20" } },
+    });
+    const el = await mount(s);
+    await find(el, "hit");
+    s.routes["GET /api/v1/guest/search"] = { status: 200, body: { items: [item(2)], next: null } };
+    el.shadowRoot!.querySelector("re-more")!.dispatchEvent(new CustomEvent("more", { bubbles: true, composed: true }));
+    await settle(el);
+    expect(s.calls.some((c) => c.url === "/api/v1/guest/search?q=hit&limit=20&cursor=20")).toBe(true);
+    expect(text(el)).toContain("Hit 1");
+    expect(text(el)).toContain("Hit 2");
+    expect(el.shadowRoot!.querySelector("re-more")).toBeNull();
+  });
+
   it("shows the limit copy when a request is refused", async () => {
     localStorage.setItem(GUEST_KEY, JSON.stringify({ code: "code1", token: "gt" }));
     const el = await mount(fakeServer({

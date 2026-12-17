@@ -11,7 +11,7 @@ from roomencore.api.deps import get_backend, get_party, get_registry, get_store
 from roomencore.auth import Unauthorized
 from roomencore.errors import Blocked, InvalidRequest, NotFound, ProviderNotConnected
 from roomencore.model import Track
-from roomencore.music.model import parse_ref
+from roomencore.music.model import Capability, parse_ref
 from roomencore.music.ref_registry import Registry
 from roomencore.music.search import search_all
 from roomencore.party import limits
@@ -87,14 +87,23 @@ async def party_status(me: Me, parties: Parties, store: Store, backend: Backend)
 @router.get("/search")
 async def search(request: Request, parties: Parties, registry: Reg,
                  q: Annotated[str, Query(min_length=1, max_length=200)],
-                 limit: Annotated[int, Query(ge=1, le=25)] = 10) -> dict:
+                 limit: Annotated[int, Query(ge=1, le=25)] = 10,
+                 cursor: str | None = None) -> dict:
     party = _party(parties)
-    result = await search_all(registry, q, ["track"], [party.service], limit,
-                              cache=request.app.state.search_cache)
+    if cursor is None:
+        result = await search_all(registry, q, ["track"], [party.service], limit,
+                                  cache=request.app.state.search_cache)
+        groups = result["groups"]
+        found = [i for g in groups for i in g.get("sections", {}).get("track", [])]
+        more = next((g["next"]["track"] for g in groups if g["next"].get("track")), None)
+    else:  # the next page of the same search, straight from the party's service
+        page = (await registry.require(party.service, Capability.SEARCH)
+                .search(q, ["track"], limit, cursor)).get("track")
+        found = [i.to_json() for i in page.items] if page else []
+        more = page.next if page else None
     items = [{"ref": i["ref"], "title": i["title"], "artist": i.get("subtitle"),
-              "album": None, "art": i.get("art_url")}
-             for group in result["groups"] for i in group.get("sections", {}).get("track", [])]
-    return {"items": items[:limit]}
+              "album": None, "art": i.get("art_url")} for i in found]
+    return {"items": items[:limit], "next": more}
 
 
 @router.post("/requests", status_code=201)

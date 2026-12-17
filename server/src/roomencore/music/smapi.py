@@ -136,16 +136,18 @@ class SmapiService:
             id=sid, title=title, subtitle=subtitle, art_url=info.get("album_art_uri"),
             kind=kind, service=self.name, uri=uri, metadata=didl or to_didl_string(raw))
 
-    async def search(self, query: str, kinds: list[MediaKind], limit: int) -> list[MediaItem]:
+    async def search(self, query: str, kinds: list[MediaKind], limit: int,
+                     index: int = 0) -> list[MediaItem]:
         # All kinds at once: each is a round trip to the service, and "All" asks for three.
         wanted = [(kind, KIND_CATEGORY[kind]) for kind in kinds if kind in KIND_CATEGORY]
-        found = await asyncio.gather(*(self._category(c, query, limit) for _, c in wanted))
+        found = await asyncio.gather(*(self._category(c, query, limit, index) for _, c in wanted))
         return [self._item(r, kind) for (kind, _), res in zip(wanted, found, strict=True)
                 for r in res]
 
-    async def _category(self, category: str, query: str, limit: int) -> list[Any]:
+    async def _category(self, category: str, query: str, limit: int,
+                        index: int = 0) -> list[Any]:
         try:
-            return await self.call(lambda s: s.search(category, query, 0, limit))
+            return await self.call(lambda s: s.search(category, query, index, limit))
         except MusicServiceException:
             return []  # one broken category must not sink the rest (auth became NeedsLink)
 

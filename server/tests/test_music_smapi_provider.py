@@ -1,7 +1,7 @@
 """Spotify through the Sonos-linked account (SMAPI) as a music provider (spec §7.6)."""
 import pytest
 
-from roomencore.errors import NeedsLink, ProviderAuthExpired
+from roomencore.errors import InvalidRequest, NeedsLink, ProviderAuthExpired
 from roomencore.model import MediaItem
 from roomencore.music.model import Capability, PlayTarget
 from roomencore.music.providers.smapi_provider import SmapiProvider
@@ -28,6 +28,7 @@ class Svc:
         self.results = [media("spotify:track:1"), media("spotify:album:2", "album"),
                         media("spotify:playlist:3", "playlist")]
         self.calls = []
+        self.indexes = []
 
     def linked(self):
         return self.link
@@ -41,11 +42,12 @@ class Svc:
     async def unlink(self):
         self.link = False
 
-    async def search(self, q, kinds, limit):
+    async def search(self, q, kinds, limit, index=0):
         self.calls.append((q, list(kinds), limit))
+        self.indexes.append(index)
         if self.fail:
             raise self.fail
-        return [m for m in self.results if m.kind in kinds]
+        return [m for m in self.results if m.kind in kinds][index:index + limit * len(kinds)]
 
 
 class Accs:
@@ -83,6 +85,22 @@ async def test_search_gives_spotify_refs_grouped_by_kind(svc):
     assert (t.title, t.subtitle, t.art_url, t.provider) == (
         "Hello", "Adele - 25", "http://a/1.jpg", "spotify")
     assert svc.calls == [("hello", ["track", "album", "playlist"], 5)]
+
+
+async def test_search_pages_with_a_cursor_and_stops_on_a_short_page(svc):
+    svc.results = [media(f"spotify:track:{i}") for i in range(5)]
+    p = SmapiProvider(svc, Accs())
+    first = (await p.search("x", ["track"], 2))["track"]
+    assert len(first.items) == 2 and first.next == "2"
+    second = (await p.search("x", ["track"], 2, first.next))["track"]
+    assert svc.indexes == [0, 2] and second.next == "4"
+    last = (await p.search("x", ["track"], 2, second.next))["track"]
+    assert len(last.items) == 1 and last.next is None
+
+
+async def test_search_with_a_bad_cursor_is_refused(svc):
+    with pytest.raises(InvalidRequest):
+        await SmapiProvider(svc, Accs()).search("x", ["track"], 2, "abc")
 
 
 async def test_search_skips_kinds_smapi_cannot_search(svc):

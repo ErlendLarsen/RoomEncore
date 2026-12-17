@@ -3,6 +3,7 @@ import { customElement, state } from "lit/decorators.js";
 import { ApiError, GuestApi, type GuestParty, type GuestTrack } from "@roomencore/client";
 import { shared } from "../shared";
 import { icon } from "../icons";
+import "../views/more-sentinel";
 import { guestStyles } from "./guest-styles";
 import { ENDED, errorCopy, forgetGuest, limitText, loadGuest, readCode, saveGuest, songStatus } from "./guest-model";
 
@@ -21,6 +22,11 @@ export class GuestPage extends LitElement {
   @state() private phase: "join" | "party" | "ended" | "nocode" = "nocode";
   @state() private party: GuestParty | null = null;
   @state() private results: GuestTrack[] = [];
+  /** The cursor for the next page of results, and whether it is loading or failed. */
+  @state() private next: string | null = null;
+  @state() private moreBusy = false;
+  @state() private moreFailed = false;
+  private query = "";
   @state() private error = "";
   @state() private busy = false;
   @state() private added = new Set<string>();
@@ -123,13 +129,30 @@ export class GuestPage extends LitElement {
 
   private async search(q: string) {
     this.searching?.abort();
+    this.query = q; this.next = null; this.moreBusy = false; this.moreFailed = false;
     if (!q || !this.api) { this.results = []; return; }
     const ctl = this.searching = new AbortController();
     try {
-      this.results = await this.api.search(q, 20, ctl.signal);
+      const page = await this.api.searchPage(q, 20, ctl.signal);
+      this.results = page.items; this.next = page.next ?? null;
     } catch (e) {
       if (!ctl.signal.aborted) this.fail(e);
     }
+  }
+
+  /** The next page of the same search, appended below what is shown. */
+  private async more() {
+    const cursor = this.next, q = this.query, api = this.api;
+    if (!cursor || !api || this.moreBusy) return;
+    this.moreBusy = true; this.moreFailed = false;
+    const ctl = this.searching = new AbortController();
+    try {
+      const page = await api.searchPage(q, 20, ctl.signal, cursor);
+      if (q === this.query) { this.results = [...this.results, ...page.items]; this.next = page.next ?? null; }
+    } catch (e) {
+      if (ctl.signal.aborted) return;
+      if (e instanceof ApiError && e.status === 401) this.fail(e); else this.moreFailed = true;
+    } finally { this.moreBusy = false; }
   }
 
   private async add(t: GuestTrack) {
@@ -183,6 +206,7 @@ export class GuestPage extends LitElement {
           <div class="meta"><span class="title">${t.title}</span>${t.artist ? html`<span class="sub">${t.artist}</span>` : nothing}</div>
           <button class="add" aria-label="Add ${t.title}" ?disabled=${this.busy} @click=${() => this.add(t)}>
             ${this.added.has(t.ref) ? html`${icon("check")} Added` : html`${icon("plus")} Add`}</button></li>`)}</ul>` : nothing}
+        ${this.results.length && this.next ? html`<re-more .busy=${this.moreBusy} .failed=${this.moreFailed} @more=${() => void this.more()}></re-more>` : nothing}
         ${p ? html`<p class="limit muted mono">${limitText(p)}</p>` : nothing}
       </section>
       ${p?.mine.length ? html`<section class="glass"><h2>Your songs</h2><ul>${[...p.mine].reverse().map((r) => html`<li>

@@ -157,6 +157,9 @@ class ServiceProvider(ProviderBase):
         return await self._page(id_, cursor)
 
     async def search(self, q, kinds, limit, cursor=None) -> dict[str, Page]:
+        if cursor is not None and not cursor.isdigit():
+            raise InvalidRequest("bad cursor")
+        start = int(cursor or 0)  # how many of the ranked results were shown already
         categories = await self._call(lambda s: s.available_search_categories)
         # What is inside a folder only shows in the other sections.
         open_folders = any(k != "shelf" and k in _SECTIONS for k in kinds)
@@ -175,10 +178,12 @@ class ServiceProvider(ProviderBase):
             for item in found:
                 if item.kind in out:
                     out[item.kind].setdefault(item.ref, item)
-        pages = {k: rank(list(v.values()), q)[:limit] for k, v in out.items()}
+        ranked = {k: rank(list(v.values()), q) for k, v in out.items()}
+        pages = {k: v[start:start + limit] for k, v in ranked.items()}
         if "track" in pages:
             pages["track"] = await self._dated(pages["track"])
-        return {k: Page(v) for k, v in pages.items()}
+        return {k: Page(v, str(start + limit) if len(ranked[k]) > start + limit else None)
+                for k, v in pages.items()}
 
     async def _dated(self, items: list[Item]) -> list[Item]:
         """Fill in the publish date of episodes whose list entry had none."""

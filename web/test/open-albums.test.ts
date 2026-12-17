@@ -98,15 +98,54 @@ describe("<re-media-row> what it offers", () => {
     expect([...el.shadowRoot!.querySelectorAll(".actions button")].map((b) => b.textContent!.trim())).toEqual(["Play"]);
   });
 
-  it("loads every page of a folder, without a playlist note", async () => {
+  it("loads a folder a page at a time as you scroll, without a playlist note", async () => {
     const el = document.createElement("re-music-detail") as MusicDetailView;
-    const children = vi.fn(async (_r: string, c?: string) => ({ items: [], next: c ? null : "50" }));
+    const page = (n: number) => Array.from({ length: 2 }, (_, i) => music({ ref: `s303:track:${n}${i}`, kind: "track", title: `T${n}${i}` }));
+    const children = vi.fn(async (_r: string, c?: string) => c ? { items: page(2), next: null } : { items: page(1), next: "50" });
     el.api = { children } as never;
     el.item = music({ ref: "s303:shelf:f", kind: "shelf", playable: false, provider: "s303" });
     document.body.append(el);
+    const settle = async () => { for (let i = 0; i < 4; i++) { await new Promise((r) => setTimeout(r, 0)); await el.updateComplete; } };
+    await settle();
+    expect(children.mock.calls.map((c) => c[1])).toEqual([undefined]);
+    const rows = () => el.shadowRoot!.querySelectorAll("re-media-row").length;
+    expect(rows()).toBe(2);
+    const sentinel = el.shadowRoot!.querySelector("re-more")!;
+    sentinel.dispatchEvent(new CustomEvent("more", { bubbles: true, composed: true }));
+    await settle();
+    expect(children.mock.calls.map((c) => c[1])).toEqual([undefined, "50"]);
+    expect(rows()).toBe(4);
+    expect(el.shadowRoot!.querySelector("re-more")).toBeNull();
+    expect(el.shadowRoot!.textContent).not.toContain("playlist");
+  });
+
+  it("editing a playlist first loads all of it, so saving works on every row", async () => {
+    const el = document.createElement("re-music-detail") as MusicDetailView;
+    const rowsOf = (n: number) => Array.from({ length: 2 }, (_, i) => music({ ref: `s303:track:${n}${i}`, kind: "track", entry_id: `e${n}${i}` }));
+    const children = vi.fn(async (_r: string, c?: string) => c ? { items: rowsOf(2), next: null } : { items: rowsOf(1), next: "50" });
+    const list = music({ ref: "s303:playlist:p", kind: "playlist", provider: "s303", editable: true });
+    el.api = { children, item: vi.fn(async () => list) } as never;
+    el.item = list;
+    document.body.append(el);
+    const settle = async () => { for (let i = 0; i < 4; i++) { await new Promise((r) => setTimeout(r, 0)); await el.updateComplete; } };
+    await settle();
+    expect(el.shadowRoot!.querySelectorAll("re-media-row")).toHaveLength(2);
+    el.shadowRoot!.querySelector<HTMLButtonElement>("button.edit")!.click();
+    await settle();
+    expect(children.mock.calls.map((c) => c[1])).toEqual([undefined, "50"]);
+    expect(el.shadowRoot!.querySelectorAll(".erow")).toHaveLength(4);
+    expect(el.shadowRoot!.querySelector("re-more")).toBeNull();
+  });
+
+  it("an album shows whole, with no sentinel", async () => {
+    const el = document.createElement("re-music-detail") as MusicDetailView;
+    const children = vi.fn(async (_r: string, c?: string) => ({ items: [music({ ref: `x:track:${c ?? 0}`, kind: "track" })], next: c ? null : "50" }));
+    el.api = { children, item: vi.fn(async () => music({ ref: "s303:album:a", kind: "album" })) } as never;
+    el.item = music({ ref: "s303:album:a", kind: "album", provider: "s303" });
+    document.body.append(el);
     for (let i = 0; i < 4; i++) { await new Promise((r) => setTimeout(r, 0)); await el.updateComplete; }
     expect(children.mock.calls.map((c) => c[1])).toEqual([undefined, "50"]);
-    expect(el.shadowRoot!.textContent).not.toContain("playlist");
+    expect(el.shadowRoot!.querySelector("re-more")).toBeNull();
   });
 });
 

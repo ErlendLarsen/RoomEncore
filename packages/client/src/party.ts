@@ -24,6 +24,7 @@ export type HostParty =
   | { active: false }
   | ({ active: true; join_path: string; join_url: string; guests: PartyGuest[]; requests: PartyRequest[] } & Party);
 
+export interface GuestSearchPage { items: GuestTrack[]; next: string | null }
 export interface GuestTrack { ref: string; title: string; artist: string | null; album: string | null; art: string | null }
 export interface GuestParty {
   speaker: string; service: string; approval: boolean;
@@ -53,7 +54,12 @@ export class GuestApi {
 
   party() { return this.req<GuestParty>("GET", "/party"); }
   async search(q: string, limit = 20, signal?: AbortSignal): Promise<GuestTrack[]> {
-    return (await this.req<{ items: GuestTrack[] }>("GET", `/search?q=${enc(q)}&limit=${limit}`, undefined, signal)).items;
+    return (await this.searchPage(q, limit, signal)).items;
+  }
+  /** One page of results; `next` is the cursor for the following page, or null at the end. */
+  searchPage(q: string, limit = 20, signal?: AbortSignal, cursor?: string | null): Promise<GuestSearchPage> {
+    const more = cursor ? `&cursor=${enc(cursor)}` : "";
+    return this.req<GuestSearchPage>("GET", `/search?q=${enc(q)}&limit=${limit}${more}`, undefined, signal);
   }
   request(ref: string) { return this.req<PartyRequest>("POST", "/requests", { ref }); }
 }

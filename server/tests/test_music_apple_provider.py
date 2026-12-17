@@ -176,6 +176,24 @@ async def test_search_limits_each_kind(prov):
     assert len(res["track"].items) == 2 and set(res) == {"track"}
 
 
+async def test_search_pages_the_catalogue_by_offset_and_shows_your_library_once(api, prov):
+    first = await prov.search("blue", ["track"], 2)
+    # One of your own songs, then catalogue songs to fill the page; the cursor counts those.
+    assert [i.ref for i in first["track"].items] == [
+        "apple:track:i.Lib1", "apple:track:1440857781"]
+    assert first["track"].next == "1"
+    api.calls.clear()
+    await prov.search("blue", ["track"], 2, first["track"].next)
+    paths = [(c[1], c[2].get("offset")) for c in api.calls]
+    assert ("/v1/catalog/no/search", "1") in paths
+    assert all(p != "/v1/me/library/search" for p, _ in paths)
+
+
+async def test_search_with_a_bad_cursor_is_refused(prov):
+    with pytest.raises(InvalidRequest):
+        await prov.search("blue", ["track"], 2, "abc")
+
+
 async def test_search_ignores_shelf(api, prov):
     assert await prov.search("blue", ["shelf"], 10) == {}
     assert api.calls == []

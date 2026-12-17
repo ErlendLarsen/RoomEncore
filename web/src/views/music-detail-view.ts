@@ -8,6 +8,7 @@ import { PlaylistEdit } from "../playlist-edit";
 import { deleteMessage } from "./playlist-manage-sheet";
 import { parts, shared } from "../shared";
 import "./media-row";
+import "./more-sentinel";
 
 type Api = Pick<ApiClient, "item" | "children" | "removeFromPlaylist" | "reorderPlaylist" | "renamePlaylist" | "deletePlaylist">;
 
@@ -52,6 +53,10 @@ export class MusicDetailView extends LitElement {
   @state() private head: MusicItem | null = null;
   @state() private rows: MusicItem[] = [];
   @state() private status: "loading" | "ready" | "failed" = "loading";
+  /** The cursor for the rows after the ones shown, and whether fetching them is under way or failed. */
+  @state() private next: string | null = null;
+  @state() private moreBusy = false;
+  @state() private moreFailed = false;
   @state() private edit: PlaylistEdit | null = null;
   @state() private saving = false;
   /** The name field in Edit mode, and whether the delete question is showing. */
@@ -72,14 +77,15 @@ export class MusicDetailView extends LitElement {
       const [head, page] = await Promise.all([
         this.item.kind === "shelf" ? this.item : this.api.item(ref), this.api.children(ref, undefined)]);
       const rows = [...page.items];
-      // Albums and folders show whole. A playlist stays at one page: editing works on exactly what was loaded.
-      const whole = this.item.kind === "album" || this.item.kind === "shelf";
-      for (let next = page.next, n = 1; whole && next && n < MAX_PAGES && id === this.loadId; n++) {
+      // An album is short enough to show whole; anything else loads its next page as you scroll toward the end.
+      let next = page.next;
+      for (let n = 1; this.item.kind === "album" && next && n < MAX_PAGES && id === this.loadId; n++) {
         const more = await this.api.children(ref, next);
         rows.push(...more.items);
         next = more.next;
       }
       if (id !== this.loadId) return;
+      this.next = next; this.moreBusy = false; this.moreFailed = false;
       // An added service can't name a container it hasn't listed since it started: keep what we opened.
       this.head = { ...head, title: head.title || this.item.title, subtitle: head.subtitle || this.item.subtitle,
         art_url: head.art_url || this.item.art_url };
@@ -87,6 +93,26 @@ export class MusicDetailView extends LitElement {
     } catch {
       if (id === this.loadId) this.status = "failed";
     }
+  }
+
+  /** The next page of children, appended below the rows shown. */
+  private async more() {
+    const api = this.api, cursor = this.next, id = this.loadId, ref = this.item.ref;
+    if (!api || !cursor || this.moreBusy) return;
+    this.moreBusy = true; this.moreFailed = false;
+    try {
+      const page = await api.children(ref, cursor);
+      if (id !== this.loadId) return;
+      this.rows = [...this.rows, ...page.items];
+      this.next = page.next;
+    } catch {
+      if (id === this.loadId) this.moreFailed = true;
+    } finally { if (id === this.loadId) this.moreBusy = false; }
+  }
+
+  /** Every remaining page: editing and saving a playlist work on all of it. */
+  private async loadRest() {
+    for (let n = 0; this.next && !this.moreFailed && n < MAX_PAGES; n++) await this.more();
   }
 
   private fire(name: string, detail?: unknown) {
@@ -127,7 +153,12 @@ export class MusicDetailView extends LitElement {
       let fresh = orig;
       if (removed.length) {
         await api.removeFromPlaylist(ref, removed);
-        fresh = (await api.children(ref, undefined)).items;
+        fresh = [];
+        for (let page = await api.children(ref, undefined), n = 1; ; n++) {
+          fresh.push(...page.items);
+          if (!page.next || n >= MAX_PAGES) break;
+          page = await api.children(ref, page.next);
+        }
         if (fresh.length !== orig.length) throw new Changed();
       }
       const idOf = new Map(orig.map((r, i) => [r.entry_id, fresh[i]!.entry_id ?? ""]));
@@ -165,7 +196,11 @@ export class MusicDetailView extends LitElement {
     this.fire("back");
   }
 
-  private startEdit(it: MusicItem) { this.name = it.title; this.asking = false; this.edit = new PlaylistEdit(this.rows); }
+  private async startEdit(it: MusicItem) {
+    await this.loadRest();
+    if (this.next) { this.fire("toast", "Couldn't load the whole playlist. Try again."); return; }
+    this.name = it.title; this.asking = false; this.edit = new PlaylistEdit(this.rows);
+  }
 
   private editHead(it: MusicItem) {
     return html`<input class="name" type="text" aria-label="Playlist name" autocomplete="off" .value=${this.name}
@@ -212,7 +247,9 @@ export class MusicDetailView extends LitElement {
       ${this.status === "failed" ? html`<div class="fail"><p class="note muted">Couldn't load this.</p>
           <button class="retry" @click=${() => this.load()}>Try again</button></div>`
         : this.status === "ready" && !list.length ? html`<p class="note muted">Nothing here yet.</p>`
-        : list.map((r, i) => this.row(r, i))}`;
+        : html`${list.map((r, i) => this.row(r, i))}
+          ${!this.edit && this.status === "ready" && this.next
+            ? html`<re-more .busy=${this.moreBusy} .failed=${this.moreFailed} @more=${() => void this.more()}></re-more>` : nothing}`}`;
   }
 }
 
