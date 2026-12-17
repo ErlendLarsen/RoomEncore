@@ -36,9 +36,6 @@ Small things found while using the app. Not scheduled; pick up in a polish pass.
 - UPnP 701 has been seen on play and not reproduced; the warning in the log now names the item.
 - With shuffle on, the speaker reports the wrong position for a queued item, so "play now" of a song may start another one.
 
-## Spotify setup and search (0.25.1 to 0.26.0)
-- Spotify search returns at most 10 of each kind to a developer app, and RoomEncore does not page for more.
-
 ## Seen in the server log, not looked into
 - "home failed" with `FileNotFoundError` for one added service; the warning now carries the message, so read it next time it shows.
 - Some album art requests answer 502; the warning now names the speaker and the error.
