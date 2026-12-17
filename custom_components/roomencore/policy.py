@@ -35,6 +35,7 @@ ROUTES: list[tuple[str, re.Pattern[str], bool, frozenset[str]]] = [
         ("POST", rf"/groups/{ID}/queue/move", False, frozenset()),
         ("POST", rf"/groups/{ID}/queue/{POS}/play", False, frozenset()),
         ("POST", rf"/groups/{ID}/queue/resume", False, frozenset()),
+        ("POST", rf"/groups/{ID}/queue/clear-played", False, frozenset()),
         ("POST", rf"/groups/{ID}/radio", False, frozenset()),
         # api/music.py
         ("GET", "/music/search", False, frozenset({"q", "kinds", "limit"})),

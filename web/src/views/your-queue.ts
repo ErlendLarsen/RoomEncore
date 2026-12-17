@@ -41,6 +41,7 @@ export const yourQueue = (g: Group, q: QueueModel, actions: Actions | null, open
     </button>
     <div class="yours-actions">
       <button data-resume @click=${() => actions?.resumeQueue(g.id)}>Resume</button>
+      <button data-open @click=${open}>Show all (${q.total})</button>
       <button data-clear @click=${() => clearQueue(actions, g.id, q)}>Clear</button>
     </div>
   </section>`;

@@ -322,7 +322,10 @@ class FakeBackend:
         self._publish()
 
     async def queue_remove_range(self, group_id: str, start: int, end: int) -> None:
-        del self._cmd(group_id).queue[start:end]
+        g = self._cmd(group_id)
+        del g.queue[start:end]
+        if g.queue_position is not None and g.queue_position >= end:
+            g.queue_position -= end - start  # the speaker keeps playing the same song
         self._resume.removed(group_id, start, end)
         self._publish()
         self._queue_changed(group_id)

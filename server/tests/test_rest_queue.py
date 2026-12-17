@@ -86,6 +86,28 @@ def test_resume_follows_its_track_when_earlier_rows_are_removed_or_moved(client,
     assert resume() == 0
 
 
+def test_clear_played_drops_rows_before_the_current_one(client, fake):
+    fake.external_queue_edit("RINCON_A", tracks(5))
+    client.post(f"{Q}/3/play")
+    assert client.post(f"{Q}/clear-played").status_code == 204
+    assert uris(client) == ["u3", "u4"]
+    state = client.get("/api/v1/state").json()["groups"]["RINCON_A"]
+    assert state["queue_position"] == 0
+
+
+def test_clear_played_with_nothing_played_changes_nothing(client, fake):
+    fake.external_queue_edit("RINCON_A", tracks(3))
+    client.post(f"{Q}/0/play")
+    assert client.post(f"{Q}/clear-played").status_code == 204
+    assert uris(client) == ["u0", "u1", "u2"]
+
+
+def test_clear_played_outside_the_queue_changes_nothing(client, fake):
+    fake.external_queue_edit("RINCON_A", tracks(3))
+    assert client.post(f"{Q}/clear-played").status_code == 204
+    assert uris(client) == ["u0", "u1", "u2"]
+
+
 def test_clear_queue(client, fake):
     fake.external_queue_edit("RINCON_A", tracks(2))
     assert client.delete(Q).status_code == 204

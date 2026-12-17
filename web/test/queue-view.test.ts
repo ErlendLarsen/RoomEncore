@@ -137,3 +137,39 @@ describe("re-queue View album and View artist", () => {
     }
   });
 });
+
+describe("re-queue clear played", () => {
+  async function make(queue_position: number | null, resume_position: number | null = null, playing = true) {
+    const calls: string[] = [];
+    const el = document.createElement("re-queue") as QueueView;
+    el.inline = true;
+    el.group = { id: "g1", queue_position, resume_position, track: playing ? { kind: queue_position === null ? "radio" : null } : null } as never;
+    el.model = { total: 6, item: () => null, ensure() {}, reload: async () => { calls.push("reload"); } } as never;
+    el.actions = { clearPlayed: async (g: string) => { calls.push(`played:${g}`); } } as never;
+    document.body.append(el);
+    await el.updateComplete;
+    return { el, calls, btn: () => el.shadowRoot!.querySelector<HTMLButtonElement>("[data-played]") };
+  }
+
+  it("is offered only when songs before the current one have played", async () => {
+    expect((await make(3)).btn()?.textContent).toContain("Clear played");
+    expect((await make(0)).btn()).toBeNull();
+    expect((await make(null, 3)).btn()).toBeNull();
+  });
+
+  it("removes them without asking, then reloads", async () => {
+    const { calls, btn } = await make(3);
+    btn()!.click();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(calls).toEqual(["played:g1", "reload"]);
+  });
+
+  it("has no Move to top in a row's menu", async () => {
+    const { el } = await make(3);
+    (el as unknown as { menu: number | null }).menu = 4;
+    await el.updateComplete;
+    const items = [...el.shadowRoot!.querySelectorAll("[role=menuitem]")].map((b) => b.textContent!.trim());
+    expect(items).toContain("Play next");
+    expect(items.join()).not.toContain("Move to top");
+  });
+});

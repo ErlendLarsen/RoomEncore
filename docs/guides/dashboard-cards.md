@@ -45,7 +45,7 @@ Anyone can browse and play. Only Home Assistant admins can edit scenes and autom
 | `custom:roomencore-player` | A room's player: cover, title, "Grouped with …", transport and that speaker's volume. Tap the cover or title for the full sheet. Stays when nothing plays. | Yes |
 | `custom:roomencore-volume` | The panel's **Speakers** box: every speaker's volume, link buttons to group and ungroup, and **All** when grouped. | Yes, picks the group |
 | `custom:roomencore-pill` | Only the speaker button, driving every card linked to it. | It is the selector |
-| `custom:roomencore-queue` | The speaker's queue (option `height`), with a **Clear queue** button (asks first; shows only when the queue has items). While a station or podcast episode plays it is headed **Your queue** and has **Resume**. | Yes |
+| `custom:roomencore-queue` | The speaker's queue (option `height`), with a **Clear queue** button (asks first; shows only when the queue has items). While a station or podcast episode plays it is headed **Your queue** and has **Resume**. When songs have played, **Clear played** removes them. | Yes |
 | `custom:roomencore-search` | Search and play. Results scroll inside the card (option `height`, default 420). | Yes |
 | `custom:roomencore-playlist` | One playlist (option `playlist`), or a list of playlists. | Yes |
 | `custom:roomencore-media` | A cover grid; tap to play. | Yes |

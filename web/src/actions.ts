@@ -129,6 +129,10 @@ export class Actions {
   resumeQueue(g: string) {
     void this.store.act((s) => s, () => this.api.resumeQueue(g), `qplay:${g}`);
   }
+  /** Remove what has played; the current song becomes position 0. */
+  clearPlayed(g: string) {
+    return this.queueEdit(g, () => 0, () => this.api.clearPlayed(g));
+  }
   clearQueue(g: string) {
     return this.queueEdit(g, () => 0, () => this.api.clearQueue(g));
   }

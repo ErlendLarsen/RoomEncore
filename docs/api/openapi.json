@@ -1981,6 +1981,39 @@
         "summary": "Enqueue"
       }
     },
+    "/api/v1/groups/{group_id}/queue/clear-played": {
+      "post": {
+        "description": "Drop the songs before the current one. The current song keeps playing.",
+        "operationId": "clear_played_api_v1_groups__group_id__queue_clear_played_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "group_id",
+            "required": true,
+            "schema": {
+              "title": "Group Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Clear Played"
+      }
+    },
     "/api/v1/groups/{group_id}/queue/items": {
       "post": {
         "operationId": "play_item_api_v1_groups__group_id__queue_items_post",

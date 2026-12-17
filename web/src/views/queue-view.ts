@@ -33,7 +33,7 @@ export class QueueView extends LitElement {
     .head { touch-action: none; display: flex; align-items: center; justify-content: space-between; padding: var(--s2) var(--s2) 0 var(--s4); }
     h2 { margin: 0; font-size: 17px; font-weight: 500; }
     .count { font-size: 11px; }
-    [data-clear] { min-height: 36px; padding: 0 var(--s4); border-radius: 999px; font-size: 13px; }
+    [data-clear], [data-played] { min-height: 36px; padding: 0 var(--s4); border-radius: 999px; font-size: 13px; }
     .list { flex: 1; overflow-y: auto; overscroll-behavior: contain; position: relative;
       padding-bottom: var(--sa-b); }
     .spacer { position: relative; }
@@ -159,17 +159,22 @@ export class QueueView extends LitElement {
   }
 
   /** Run a queue action on `pos`: optimistic in the model, then the server, then a reload for the truth. */
-  private run(act: QueueAction | "top" | "play", pos: number) {
+  private run(act: QueueAction | "play", pos: number) {
     const g = this.group, m = this.model, a = this.actions;
     this.menu = null;
     if (!g || !m || !a) return;
     const cur = g.queue_position ?? -1;
     if (act === "play") return a.playFromQueue(g.id, pos);
     if (act === "remove") { m.remove(pos); return void a.removeFromQueue(g.id, pos).then(() => m.reload()); }
-    const to = act === "top" ? 0 : playNextTarget(pos, cur);
+    const to = playNextTarget(pos, cur);
     if (to === pos) return;
     m.move(pos, to);
     void a.moveInQueue(g.id, pos, to).then(() => m.reload());
+  }
+
+  private clearPlayed() {
+    const g = this.group, m = this.model;
+    if (g && m) void this.actions?.clearPlayed(g.id).then(() => m.reload());
   }
 
   private clear() {
@@ -280,7 +285,6 @@ export class QueueView extends LitElement {
         ${ref ? html`<button role="menuitem" @click=${() => this.viewLinks(ref, "album")}>${icon("album")}View album</button>
           <button role="menuitem" @click=${() => this.viewLinks(ref, "artist")}>${icon("music")}View artist</button>
           <button role="menuitem" @click=${() => this.viewLinks(ref, "radio")}>${icon("radio")}Start Radio</button>` : nothing}
-        ${pos !== 0 ? html`<button role="menuitem" @click=${() => this.run("top", pos)}>${icon("toTop")}Move to top</button>` : nothing}
         <button role="menuitem" class="danger" @click=${() => this.run("remove", pos)}>${icon("remove")}Remove</button>
       </div>`;
   }
@@ -305,6 +309,7 @@ export class QueueView extends LitElement {
           <h2>${heading} <span class="count num muted">${total}</span></h2>
           ${total && outside ? html`<button class="glass" data-resume style="min-height:36px;padding:0 var(--s4);border-radius:999px;font-size:13px"
             @click=${() => { if (g) this.actions?.resumeQueue(g.id); }}>Resume</button>` : nothing}
+          ${cur > 0 && !outside ? html`<button class="glass" data-played @click=${this.clearPlayed}>Clear played</button>` : nothing}
           ${total ? html`<button class="glass" data-clear @click=${this.clear}>Clear queue</button>` : nothing}
           ${inline ? nothing : html`<button aria-label="Close queue" @click=${this.close}>${icon("chevronDown")}</button>`}
         </div>

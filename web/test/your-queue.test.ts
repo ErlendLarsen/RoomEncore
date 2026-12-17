@@ -34,6 +34,13 @@ describe("your queue", () => {
     box.querySelector<HTMLElement>("[data-resume]")!.click();
     box.querySelector<HTMLElement>("[data-clear]")!.click();
     expect(calls).toEqual(["resume:g1", "clear:g1"]);
+    const opened = vi.fn();
+    render(yourQueue(group, model(7, calls), actions(calls), opened), box);
+    const all = box.querySelector<HTMLElement>("[data-open]")!;
+    expect(all.textContent).toContain("Show all (7)");
+    all.click();
+    expect(opened).toHaveBeenCalledTimes(1);
+    render(yourQueue(group, model(3, calls), actions(calls), () => {}), box);
     render(yourQueue(group, model(0, calls), actions(calls), () => {}), box);
     expect(box.textContent?.trim()).toBe("");
   });

@@ -756,6 +756,22 @@ Response: `204`, no body.
 
 Errors: `400 invalid_request` (either position out of range), `404 not_found`, `422` (negative or missing position), `502 speaker_error`.
 
+### POST /api/v1/groups/{group_id}/queue/clear-played
+
+Remove the songs before the one that is playing, so the queue starts at the current song. The current song keeps playing. Does nothing when the queue isn't playing (a station or episode is on), or when nothing has been played yet.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `group_id` | string (path) | yes | Group id. |
+
+```bash
+curl -X POST -H "Authorization: Bearer $TOKEN" $BASE/groups/RINCON_DEMO_A/queue/clear-played
+```
+
+Response: `204`, no body. Sends `queue_changed`.
+
+Errors: `404 not_found`, `502 speaker_error`.
+
 ### POST /api/v1/groups/{group_id}/queue/resume
 
 Go back to the queue while a station or podcast episode plays outside it: attaches the queue that was playing before (another app's private queue too) and plays the track it was on (the group's `resume_position`), or the last track if the queue has become shorter. Starts at the first track when nothing is remembered; if that queue is gone, the ordinary Sonos queue is used. While a queue is already playing it does nothing.

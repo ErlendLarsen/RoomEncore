@@ -28,7 +28,7 @@ The app picks its layout from the space it has, its own width and the visible he
 
 On split and wide layouts Home hides the queue column by default. The **Queue** button in the header (between Search and Settings; on wide, left of Settings) shows or hides it, and the choice is remembered on this device. Phone and House mode have no toggle.
 
-The queue (the sheet, the queue column and the House mode sheet) has **Clear queue**. It asks "Clear the queue? This can't be undone." before it empties the queue, and it shows only when the queue has items.
+The queue (the sheet, the queue column and the House mode sheet) has **Clear queue**. It asks "Clear the queue? This can't be undone." before it empties the queue, and it shows only when the queue has items. When songs before the current one have played, **Clear played** appears beside it and removes them at once (no question), so the queue starts at the current song. A row's menu has **Play next**, which puts it right after the current song; there is no "Move to top", because a row moved above the played songs landed among them.
 
 ### Search, Discover and System
 
@@ -209,7 +209,7 @@ Texts you may see under Location: "Not set. Sunrise and sunset automations need 
 
 **Radio** shows the station's logo and name, with the song and artist under it when the stream sends them. A **podcast episode** shows the episode title, the show and its picture. Neither has covers beside it, and a swipe on the picture does nothing; with music, the previous and next covers sit beside it and a swipe skips.
 
-Playing a station or an added service's podcast episode leaves your queue alone. While it plays there are no previous and next buttons, an episode has a progress bar you can drag, and "Up next" and the queue are called **Your queue**, with **Resume** (back to the track it was on, which it follows if you remove or move rows before it, and which survives a server restart; or the last one if the queue got shorter) and **Clear** (asks first). Both are hidden when the queue is empty. **Play next** and **Add to queue** still put an episode in the queue. An episode shows its publish date, when the service gives one, in lists (before the length) and in the player.
+Playing a station or an added service's podcast episode leaves your queue alone. While it plays there are no previous and next buttons, an episode has a progress bar you can drag, and "Up next" and the queue are called **Your queue**, with **Resume** and **Show all (N)**, which opens the whole queue (back to the track it was on, which it follows if you remove or move rows before it, and which survives a server restart; or the last one if the queue got shorter) and **Clear** (asks first). Both are hidden when the queue is empty. **Play next** and **Add to queue** still put an episode in the queue. An episode shows its publish date, when the service gives one, in lists (before the length) and in the player.
 
 The player's **Queue** button opens the queue; closing it returns to the player. On the TV input the player, mini player and House stage show a TV icon, the title "TV" and the input format (for example "Dolby Atmos (DD+)") as the artist.
 
