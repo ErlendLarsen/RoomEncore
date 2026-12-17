@@ -7,6 +7,7 @@ In the web app, use **Music accounts** › **Add a service** ([how](web-app.md#a
 ## Add a service
 
 1. List what can be added: [`GET /music/catalog`](../api.md#get-apiv1musiccatalog). Sonos cannot say which services you use, so those seen in your favourites or recently played come first.
+   Also add the service in the Sonos app: until then "play now" falls back to the stream address (no queueing, and some items won't play). Sonos can't say which services are added.
 2. Add one by its `id`: [`POST /music/catalog/{sid}`](../api.md#post-apiv1musiccatalogsid). A service without a sign-in is ready at once.
 
 ```bash

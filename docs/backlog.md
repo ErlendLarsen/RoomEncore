@@ -19,7 +19,7 @@ Small things found while using the app. Not scheduled; pick up in a polish pass.
 
 ## Added music services (0.24.0, 0.25.0)
 - SoundCloud refuses the sign-in (`NOT_AUTHORIZED`), so no sign-in window opens. Other services may do the same; the app only says it failed.
-- The speaker accepts a service's Sonos address only when the service is added in the Sonos app. Otherwise "play now" falls back to the stream address: no queueing, and some items are refused both ways. Add a Service should say "add it in the Sonos app too"; Sonos does not list which services are added.
+- The speaker accepts a service's Sonos address only when the service is added in the Sonos app. Otherwise "play now" falls back to the stream address: no queueing, and some items are refused both ways. The Add a service sheet now says to add it in the Sonos app too; Sonos does not list which services are added.
 - No way to tell which services are added without playing a real item, so the Add list shows the whole catalogue.
 - Discover shows nothing from added services.
 - A removed service's items stay in your lists, and its Home section can only be hidden.
