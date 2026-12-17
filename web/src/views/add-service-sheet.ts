@@ -137,6 +137,7 @@ export class AddServiceSheet extends LitElement {
         @keydown=${(e: KeyboardEvent) => e.key === "Escape" && this.close()}>
         <div class="grip"></div>
         <div class="head"><h2>Add a service</h2><button class="close" @click=${this.close}>Close</button></div>
+        <p class="note muted">Also add it in the Sonos app. Until then it plays from its stream address: no queueing, and some items won't play.</p>
         <input type="search" placeholder="Search services" aria-label="Search services" autocomplete="off" spellcheck="false"
           .value=${this.query} @input=${(e: Event) => { this.query = (e.target as HTMLInputElement).value; }} />
         ${this.failed ? html`<p class="note muted">Couldn't load the list.</p>

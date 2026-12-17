@@ -129,6 +129,7 @@ Any other service in the Sonos catalogue, such as a radio or podcast service, ca
 
 1. Open **Music accounts** (the link button in Library) and tap **Add a service**.
 2. Find it with **Search services**; the ones Sonos has seen you use come first. The sheet keeps its height while you search and stays above the on-screen keyboard. Tap **Add**.
+   The sheet reminds you to add the service in the Sonos app too; until then it plays from its stream address (no queueing, and some items won't play).
 3. A service without a sign-in is ready at once. Otherwise its sign-in page opens in a new tab: log in there, come back and tap **Done, I've logged in**.
 
 The service's row in Music accounts has **Remove**, and **Connect** or **Reconnect** when it isn't signed in.
