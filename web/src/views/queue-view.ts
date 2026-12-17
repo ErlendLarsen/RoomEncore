@@ -1,5 +1,6 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
+import { repeat } from "lit/directives/repeat.js";
 import type { Group } from "@roomencore/client";
 import type { Actions } from "../actions";
 import { icon } from "../icons";
@@ -18,7 +19,12 @@ const LONG_PRESS_MS = 500;
 const SLOP = 8;
 const LABEL: Record<QueueAction, string> = { play_next: "Play next", remove: "Remove" };
 const ICON = { play_next: "playNext", remove: "remove" } as const;
+const EDGE = 56; // px from the list's top or bottom where a dragged row scrolls the list
+const SCROLL_MAX = 14; // px per frame at the very edge
 const hhmm = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" });
+
+/** A row being dragged by its handle: where it started, how far the pointer has moved, where it would land. */
+interface Reorder { from: number; to: number; y0: number; scroll0: number; dy: number; clientY: number; id: number }
 
 interface Drag { pos: number; el: HTMLElement; x0: number; y0: number; t0: number; dx: number; dy: number; axis: "x" | "y" | null }
 
@@ -33,7 +39,7 @@ export class QueueView extends LitElement {
     .head { touch-action: none; display: flex; align-items: center; justify-content: space-between; padding: var(--s2) var(--s2) 0 var(--s4); }
     h2 { margin: 0; font-size: 17px; font-weight: 500; }
     .count { font-size: 11px; }
-    [data-clear] { min-height: 36px; padding: 0 var(--s4); border-radius: 999px; font-size: 13px; }
+    [data-clear], [data-played] { min-height: 36px; padding: 0 var(--s4); border-radius: 999px; font-size: 13px; }
     .list { flex: 1; overflow-y: auto; overscroll-behavior: contain; position: relative;
       padding-bottom: var(--sa-b); }
     .spacer { position: relative; }
@@ -59,6 +65,13 @@ export class QueueView extends LitElement {
     .t span { font-size: 13px; }
     .at { font-size: 11px; }
     .more { --icon: 18px; color: var(--fg-2); }
+    .grip { --icon: 18px; color: var(--fg-2); width: 44px; height: 44px; flex: none; display: grid; place-items: center;
+      touch-action: none; cursor: grab; border-radius: var(--r-tile); }
+    .grip:focus-visible { outline: 2px solid var(--fg); }
+    .slot[data-lift] { z-index: 3; overflow: visible; }
+    .slot[data-lift] .row { background: var(--bg); box-shadow: var(--shadow-glass); cursor: grabbing; transition: none; }
+    .slot[data-shift] { transition: transform var(--t-state) var(--ease-out); }
+    @media (prefers-reduced-motion: reduce) { .slot[data-shift] { transition: none; } }
     .menu { position: absolute; inset: auto var(--s2) calc(var(--sa-b) + var(--s2)); z-index: 2;
       padding: var(--s2); display: grid; gap: 2px; animation: rise var(--t-state) var(--ease-out);
       background: color-mix(in srgb, var(--bg) 94%, transparent); }
@@ -95,6 +108,8 @@ export class QueueView extends LitElement {
   @state() private menu: number | null = null;
   @query(".list") private list!: HTMLElement;
   private drag: Drag | null = null;
+  @state() private reorder: Reorder | null = null;
+  private scrollTimer = 0;
   private pressTimer: ReturnType<typeof setTimeout> | null = null;
   private swallowClick = false;
   private settings = loadSwipeSettings();
@@ -159,17 +174,95 @@ export class QueueView extends LitElement {
   }
 
   /** Run a queue action on `pos`: optimistic in the model, then the server, then a reload for the truth. */
-  private run(act: QueueAction | "top" | "play", pos: number) {
+  private run(act: QueueAction | "play", pos: number) {
     const g = this.group, m = this.model, a = this.actions;
     this.menu = null;
     if (!g || !m || !a) return;
     const cur = g.queue_position ?? -1;
     if (act === "play") return a.playFromQueue(g.id, pos);
     if (act === "remove") { m.remove(pos); return void a.removeFromQueue(g.id, pos).then(() => m.reload()); }
-    const to = act === "top" ? 0 : playNextTarget(pos, cur);
+    const to = playNextTarget(pos, cur);
     if (to === pos) return;
     m.move(pos, to);
     void a.moveInQueue(g.id, pos, to).then(() => m.reload());
+  }
+
+  /** Where the dragged row would land, from how far the pointer has moved (including scrolling meanwhile). */
+  private target(r: Reorder, total: number) {
+    return Math.max(0, Math.min(total - 1, Math.round((r.from * ROW + r.dy) / ROW)));
+  }
+
+  private gripDown(e: PointerEvent, pos: number) {
+    if (e.button !== 0 || this.reorder) return;
+    e.preventDefault();
+    e.stopPropagation();
+    this.clearPress();
+    this.drag = null;
+    (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+    this.reorder = { from: pos, to: pos, y0: e.clientY, scroll0: this.list.scrollTop, dy: 0, clientY: e.clientY, id: e.pointerId };
+  }
+
+  private gripMove(e: PointerEvent) {
+    const r = this.reorder;
+    if (!r || e.pointerId !== r.id) return;
+    this.reorder = this.moved({ ...r, clientY: e.clientY });
+    this.autoScroll();
+  }
+
+  private moved(r: Reorder): Reorder {
+    const dy = r.clientY - r.y0 + (this.list.scrollTop - r.scroll0);
+    const next = { ...r, dy };
+    return { ...next, to: this.target(next, this.model?.total ?? 0) };
+  }
+
+  /** Near the list's top or bottom edge a dragged row scrolls the list, faster the closer it gets. */
+  private autoScroll() {
+    if (this.scrollTimer) return;
+    const step = () => {
+      this.scrollTimer = 0;
+      const r = this.reorder;
+      if (!r) return;
+      const box = this.list.getBoundingClientRect();
+      const inTop = box.top + EDGE - r.clientY, inBottom = r.clientY - (box.bottom - EDGE);
+      const v = inTop > 0 ? -Math.min(1, inTop / EDGE) * SCROLL_MAX : inBottom > 0 ? Math.min(1, inBottom / EDGE) * SCROLL_MAX : 0;
+      if (!v) return;
+      const before = this.list.scrollTop;
+      this.list.scrollTop = before + v;
+      if (this.list.scrollTop === before) return;  // at the end of the list
+      this.top = this.list.scrollTop;
+      this.reorder = this.moved(r);
+      this.scrollTimer = requestAnimationFrame(step);
+    };
+    this.scrollTimer = requestAnimationFrame(step);
+  }
+
+  private gripUp(e: PointerEvent) {
+    const r = this.reorder;
+    if (!r || e.pointerId !== r.id) return;
+    this.reorder = null;
+    if (this.scrollTimer) cancelAnimationFrame(this.scrollTimer);
+    this.scrollTimer = 0;
+    if (e.type === "pointerup" && r.to !== r.from) this.moveRow(r.from, r.to);
+  }
+
+  private moveRow(from: number, to: number) {
+    const g = this.group, m = this.model, a = this.actions;
+    if (!g || !m || !a || from === to || to < 0 || to >= m.total) return;
+    m.move(from, to);
+    void a.moveInQueue(g.id, from, to).then(() => m.reload());
+  }
+
+  /** Keyboard: arrow keys on the handle move the row one place. */
+  private gripKey(e: KeyboardEvent, pos: number) {
+    const to = e.key === "ArrowUp" ? pos - 1 : e.key === "ArrowDown" ? pos + 1 : null;
+    if (to === null) return;
+    e.preventDefault();
+    this.moveRow(pos, to);
+  }
+
+  private clearPlayed() {
+    const g = this.group, m = this.model;
+    if (g && m) void this.actions?.clearPlayed(g.id).then(() => m.reload());
   }
 
   private clear() {
@@ -188,7 +281,7 @@ export class QueueView extends LitElement {
   }
 
   private down(e: PointerEvent, pos: number) {
-    if (e.button !== 0 || (e.target as HTMLElement).closest(".more")) return;
+    if (e.button !== 0 || (e.target as HTMLElement).closest(".more, .grip")) return;
     const el = e.currentTarget as HTMLElement;
     this.drag = { pos, el, x0: e.clientX, y0: e.clientY, t0: e.timeStamp, dx: 0, dy: 0, axis: null };
     this.swallowClick = false;
@@ -249,7 +342,11 @@ export class QueueView extends LitElement {
     const item = this.model!.item(pos);
     const t = item?.track;
     const at = times.get(pos);
-    return html`<div class="slot" style="top:${pos * ROW}px" data-row>
+    const r = this.reorder;
+    const lift = r?.from === pos;
+    const shift = r && !lift ? (pos > r.from && pos <= r.to ? -ROW : pos < r.from && pos >= r.to ? ROW : 0) : 0;
+    const style = `top:${pos * ROW}px${lift ? `;transform:translateY(${r!.dy}px)` : shift ? `;transform:translateY(${shift}px)` : ""}`;
+    return html`<div class="slot" style=${style} data-row ?data-lift=${lift} ?data-shift=${!!r && !lift}>
       <div class="under"><span></span></div>
       <div class="row" ?data-now=${pos === cur} ?data-past=${pos < cur}
         @pointerdown=${(e: PointerEvent) => this.down(e, pos)} @pointermove=${this.move} @pointerup=${this.up}
@@ -262,6 +359,10 @@ export class QueueView extends LitElement {
             : at ? html`<span class="at mono muted">${hhmm.format(at)}</span>` : nothing}
         </button>
         <button class="more" aria-label="More for ${t?.title ?? `track ${pos + 1}`}" @click=${() => { this.menu = pos; }}>${icon("more")}</button>
+        <button class="grip" aria-label="Reorder ${t?.title ?? `track ${pos + 1}`}" title="Drag to reorder"
+          @pointerdown=${(e: PointerEvent) => this.gripDown(e, pos)} @pointermove=${this.gripMove}
+          @pointerup=${this.gripUp} @pointercancel=${this.gripUp}
+          @keydown=${(e: KeyboardEvent) => this.gripKey(e, pos)}>${icon("grip")}</button>
       </div>
     </div>`;
   }
@@ -280,7 +381,6 @@ export class QueueView extends LitElement {
         ${ref ? html`<button role="menuitem" @click=${() => this.viewLinks(ref, "album")}>${icon("album")}View album</button>
           <button role="menuitem" @click=${() => this.viewLinks(ref, "artist")}>${icon("music")}View artist</button>
           <button role="menuitem" @click=${() => this.viewLinks(ref, "radio")}>${icon("radio")}Start Radio</button>` : nothing}
-        ${pos !== 0 ? html`<button role="menuitem" @click=${() => this.run("top", pos)}>${icon("toTop")}Move to top</button>` : nothing}
         <button role="menuitem" class="danger" @click=${() => this.run("remove", pos)}>${icon("remove")}Remove</button>
       </div>`;
   }
@@ -293,8 +393,12 @@ export class QueueView extends LitElement {
     const near: NonNullable<ReturnType<QueueModel["item"]>>[] = [];
     if (m && g && cur >= 0) for (let p = cur; p < to; p++) { const i = m.item(p); if (!i) break; near.push(i); }
     const times = g && cur >= 0 ? startTimes(near, cur, progressAt(g, Date.now()) ?? 0, Date.now()) : new Map<number, Date>();
-    const rows = [];
-    if (m) for (let p = from; p < to; p++) rows.push(this.row(p, cur, times));
+    // The dragged row stays rendered when it scrolls out of range, so its element (and the pointer capture) survives.
+    const shown: number[] = [];
+    if (m) for (let p = from; p < to; p++) shown.push(p);
+    const lifted = this.reorder?.from;
+    if (lifted !== undefined && !shown.includes(lifted)) shown.push(lifted);
+    const rows = repeat(shown, (p) => p, (p) => this.row(p, cur, times));
     const inline = this.inline, outside = outsideQueue(g), heading = outside ? "Your queue" : "Queue";
     return html`<div class="sheet" ?open=${this.open} ?inert=${!inline && !this.open}>
       ${inline ? nothing : html`<div class="scrim" @click=${this.close}></div>`}
@@ -305,6 +409,7 @@ export class QueueView extends LitElement {
           <h2>${heading} <span class="count num muted">${total}</span></h2>
           ${total && outside ? html`<button class="glass" data-resume style="min-height:36px;padding:0 var(--s4);border-radius:999px;font-size:13px"
             @click=${() => { if (g) this.actions?.resumeQueue(g.id); }}>Resume</button>` : nothing}
+          ${cur > 0 && !outside ? html`<button class="glass" data-played @click=${this.clearPlayed}>Clear played</button>` : nothing}
           ${total ? html`<button class="glass" data-clear @click=${this.clear}>Clear queue</button>` : nothing}
           ${inline ? nothing : html`<button aria-label="Close queue" @click=${this.close}>${icon("chevronDown")}</button>`}
         </div>

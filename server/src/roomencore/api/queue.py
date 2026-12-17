@@ -111,6 +111,16 @@ async def move(group_id: str, body: Move, backend: Backend) -> Response:
     return Response(status_code=204)
 
 
+@router.post("/clear-played", status_code=204)
+async def clear_played(group_id: str, backend: Backend, store: Store) -> Response:
+    """Drop the songs before the current one. The current song keeps playing."""
+    group = store.snapshot().groups.get(group_id)
+    played = group.queue_position if group else None
+    if played:
+        await backend.queue_remove_range(group_id, 0, played)
+    return Response(status_code=204)
+
+
 @router.post("/resume", status_code=204)
 async def resume(group_id: str, backend: Backend) -> Response:
     """Back to the queue, at the track it was on before a station or episode took over."""

@@ -100,6 +100,8 @@ export class ApiClient {
   }
   /** Back to the queue, at the track it was on before a station or episode took over. */
   resumeQueue(g: string) { return this.req<void>("POST", `/groups/${enc(g)}/queue/resume`); }
+  /** Drop the songs before the current one; the current song keeps playing. */
+  clearPlayed(g: string) { return this.req<void>("POST", `/groups/${enc(g)}/queue/clear-played`); }
   clearQueue(g: string) { return this.req<void>("DELETE", `/groups/${enc(g)}/queue`); }
   removeFromQueue(g: string, position: number) {
     return this.req<void>("DELETE", `/groups/${enc(g)}/queue/${position}`);
@@ -159,6 +161,7 @@ export class ApiClient {
   setCountry(country: string | null) { return this.req<AppSettings>("PUT", "/settings/country", { country }); }
   setAwayMode(enabled: boolean) { return this.req<AppSettings>("PUT", "/settings/away", { enabled }); }
   setHistoryEnabled(enabled: boolean) { return this.req<AppSettings>("PUT", "/settings/history", { enabled }); }
+  setTidyQueue(enabled: boolean) { return this.req<AppSettings>("PUT", "/settings/tidy-queue", { enabled }); }
   homeLayout() { return this.req<HomeLayout>("GET", "/settings/home"); }
   setHomeLayout(sections: HomeSection[]) { return this.req<HomeLayout>("PUT", "/settings/home", { sections }); }
   resetHomeLayout() { return this.req<HomeLayout>("DELETE", "/settings/home"); }

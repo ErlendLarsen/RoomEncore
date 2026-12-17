@@ -32,6 +32,7 @@ Each milestone goes brainstorm → spec → plan → TDD → review → release.
 | 19 | The log says why Spotify refused a request | 0.25.2 | PR #11 |
 | 20 | Simpler Spotify setup: one login that finishes by itself, developer app as an extra, Discover Weekly can be added back | 0.26.0 | PR #12 |
 | 21 | Show more under search results, resume position kept across restarts, clearer error logging | 0.26.1 | PRs #14 to #17 |
+| 22 | Lists load the next page as you scroll; played songs leave the queue by themselves (Clear played, Show all in Your queue); drag a queue row to reorder | 0.27.0 | PRs #18, #19 |
 
 ## Next
 

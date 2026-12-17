@@ -46,6 +46,7 @@ def api(tmp_path, fake, music, provider):
     r.add(provider)
     r.add(Other())
     app = create_app(Settings(data_dir=tmp_path, token=TOKEN), fake, music, registry=r)
+    app.state.settings_store.set_tidy_queue(False)
     with TestClient(app, headers=AUTH) as c:
         yield c
 
@@ -319,6 +320,7 @@ def spotify_api(tmp_path, fake, music, web_state, ids):
     r.add(SpotifySlot(Web(accounts, web_state), SmapiProvider(RadioSvc(*ids), accounts),
                       lambda m: None))
     app = create_app(Settings(data_dir=tmp_path, token=TOKEN), fake, music, registry=r)
+    app.state.settings_store.set_tidy_queue(False)
     return TestClient(app, headers=AUTH)
 
 

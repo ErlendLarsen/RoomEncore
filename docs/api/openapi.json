@@ -1070,7 +1070,7 @@
   },
   "info": {
     "title": "RoomEncore",
-    "version": "0.26.1"
+    "version": "0.27.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -1979,6 +1979,39 @@
           }
         },
         "summary": "Enqueue"
+      }
+    },
+    "/api/v1/groups/{group_id}/queue/clear-played": {
+      "post": {
+        "description": "Drop the songs before the current one. The current song keeps playing.",
+        "operationId": "clear_played_api_v1_groups__group_id__queue_clear_played_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "group_id",
+            "required": true,
+            "schema": {
+              "title": "Group Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Clear Played"
       }
     },
     "/api/v1/groups/{group_id}/queue/items": {
@@ -5085,6 +5118,46 @@
           }
         },
         "summary": "Put Public Url"
+      }
+    },
+    "/api/v1/settings/tidy-queue": {
+      "put": {
+        "operationId": "put_tidy_queue_api_v1_settings_tidy_queue_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnabledIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Put Tidy Queue Api V1 Settings Tidy Queue Put",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Tidy Queue"
       }
     },
     "/api/v1/settings/timezones": {

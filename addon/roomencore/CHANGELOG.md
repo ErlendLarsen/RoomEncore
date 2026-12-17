@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.27.0
+
+Update the integration too, then reload the browser.
+
+**Added:**
+
+- Search and Library lists load the next page by themselves as you scroll toward the end, without the page jumping.
+- Drag a queue row by its handle to reorder it; the arrow keys work on the handle too.
+- Played songs leave the queue by themselves, so it starts at the current song (not with shuffle or repeat on). Settings › Played songs turns it off; **Clear played** removes them by hand.
+- **Show all** in Your queue on Home opens the whole queue.
+
+**Changed:**
+
+- **Move to top** is gone from a queue row's menu; **Play next** puts a song right after the current one.
+
 ## 0.26.1
 
 Update the integration too, then reload the browser.

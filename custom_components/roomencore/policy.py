@@ -35,6 +35,7 @@ ROUTES: list[tuple[str, re.Pattern[str], bool, frozenset[str]]] = [
         ("POST", rf"/groups/{ID}/queue/move", False, frozenset()),
         ("POST", rf"/groups/{ID}/queue/{POS}/play", False, frozenset()),
         ("POST", rf"/groups/{ID}/queue/resume", False, frozenset()),
+        ("POST", rf"/groups/{ID}/queue/clear-played", False, frozenset()),
         ("POST", rf"/groups/{ID}/radio", False, frozenset()),
         # api/music.py
         ("GET", "/music/search", False, frozenset({"q", "kinds", "limit"})),
@@ -78,6 +79,7 @@ ROUTES: list[tuple[str, re.Pattern[str], bool, frozenset[str]]] = [
         ("GET", "/media", False, frozenset({"sections", "limit", "speaker_id"})),
         ("DELETE", "/history", True, frozenset()),
         ("PUT", "/settings/history", True, frozenset()),
+        ("PUT", "/settings/tidy-queue", True, frozenset()),
         ("PUT", "/settings/public-url", True, frozenset()),
         # api/home_settings.py: pinned lists; changing them is admin, like the Home layout
         ("GET", "/settings/home/pins", False, frozenset()),
