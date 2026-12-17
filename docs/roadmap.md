@@ -31,6 +31,7 @@ Each milestone goes brainstorm → spec → plan → TDD → review → release.
 | 18 | Date format setting; fixes for Spotify developer-app search, the Your queue layout and dates on folders | 0.25.1 | PR #10 |
 | 19 | The log says why Spotify refused a request | 0.25.2 | PR #11 |
 | 20 | Simpler Spotify setup: one login that finishes by itself, developer app as an extra, Discover Weekly can be added back | 0.26.0 | PR #12 |
+| 21 | Show more under search results, resume position kept across restarts, clearer error logging | 0.26.1 | PRs #14 to #17 |
 
 ## Next
 
