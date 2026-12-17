@@ -1,6 +1,7 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import type { ApiClient, ConnectStep, MusicProvider } from "@roomencore/client";
+import { icon } from "../icons";
 import { startSignIn } from "../service-signin";
 import { parts, shared } from "../shared";
 import { PASTE_URI, RELAY_ENABLED, RELAY_URI } from "../spotify-setup";
@@ -41,6 +42,7 @@ export class AccountsView extends LitElement {
     input { flex: 1; min-width: 0; min-height: 44px; padding: 0 var(--s3); border-radius: 12px; border: 0;
       background: var(--track); color: var(--fg); font: inherit; font-size: 16px; }
     a { color: var(--fg); }
+    a.guide { display: flex; align-items: center; min-height: 44px; }
     .act { padding: 0 var(--s4); border-radius: 999px; font-size: 15px; font-weight: 500; background: var(--track); white-space: nowrap; }
     .act.primary { background: var(--fg); color: var(--bg); }
     .err { margin: 0; font-size: 13px; color: var(--danger); }
@@ -50,7 +52,10 @@ export class AccountsView extends LitElement {
     .addr { display: flex; align-items: center; gap: var(--s2); }
     .addr code { flex: 1; min-width: 0; }
     .link { min-height: 44px; font-size: 15px; color: var(--fg-2); text-decoration: underline; text-align: left; }
-    .more { margin-top: var(--s3); width: 100%; min-height: 44px; font-size: 15px; color: var(--fg-2); }
+    .links { margin-top: var(--s4); border-radius: var(--r-panel); background: color-mix(in srgb, var(--fg) 7%, transparent); overflow: hidden; }
+    .more { width: 100%; min-height: 52px; padding: 0 var(--s3); justify-content: space-between; font-size: 15px; color: var(--fg); }
+    .more:not(:first-child) { border-top: .5px solid var(--track); }
+    .more span { display: flex; color: var(--fg-2); --icon: 18px; }
   `];
 
   @property({ type: Boolean, reflect: true }) open = false;
@@ -167,7 +172,7 @@ export class AccountsView extends LitElement {
   private devApp() {
     return html`<div class="form"><button class="act" aria-expanded=${this.devOpen}
         @click=${() => { this.devOpen = !this.devOpen; }}>Add playlist editing and saving</button></div>
-      <p class="muted hint">${OWN_LINE} <a href=${GUIDE} target="_blank" rel="noopener noreferrer">Step-by-step guide</a></p>
+      <p class="muted hint">${OWN_LINE} <a class="guide" href=${GUIDE} target="_blank" rel="noopener noreferrer">Step-by-step guide</a></p>
       ${this.devOpen ? html`<ol><li>Create an app at <a href=${DASHBOARD} target="_blank" rel="noopener noreferrer"><code>developer.spotify.com/dashboard</code></a>.</li>
           <li>Add ${RELAY_ENABLED ? "these redirect addresses" : "this redirect address"} in its settings:
             ${RELAY_ENABLED ? this.address(RELAY_URI) : nothing}${this.address(PASTE_URI)}</li>
@@ -298,8 +303,10 @@ export class AccountsView extends LitElement {
         <div class="head"><h2>Music accounts</h2><button class="close" @click=${this.close}>Close</button></div>
         ${stale.length ? html`<p class="banner" role="alert">${stale.map((p) => p.name).join(" and ")} needs reconnecting</p>` : nothing}
         <ul>${this.list.map((p) => this.row(p))}</ul>
-        ${this.canEdit ? html`<button class="more" @click=${() => this.emit("add-service")}>Add a service</button>` : nothing}
-        <button class="more" @click=${() => this.emit("services")}>Other services on Sonos</button>
+        <div class="links">
+          ${this.canEdit ? html`<button class="more" @click=${() => this.emit("add-service")}>Add a service<span aria-hidden="true">${icon("chevronRight")}</span></button>` : nothing}
+          <button class="more" @click=${() => this.emit("services")}>Other services on Sonos<span aria-hidden="true">${icon("chevronRight")}</span></button>
+        </div>
       </div>
     </div>`;
   }

@@ -37,9 +37,13 @@ export class QueueView extends LitElement {
     .panel { top: calc(var(--sa-t) + 24px); max-height: none; display: flex; flex-direction: column;
       border-radius: var(--r-sheet) var(--r-sheet) 0 0; }
     .head { touch-action: none; display: flex; align-items: center; justify-content: space-between; padding: var(--s2) var(--s2) 0 var(--s4); }
-    h2 { margin: 0; font-size: 17px; font-weight: 500; }
+    h2 { margin: 0; font-size: 17px; font-weight: 600; }
+    .acts { display: flex; align-items: center; gap: var(--s2); }
     .count { font-size: 11px; }
-    [data-clear], [data-played] { min-height: 36px; padding: 0 var(--s4); border-radius: 999px; font-size: 13px; }
+    /* Text actions, not pills: a destructive one in the danger colour, so the title stays the loudest thing in the header. */
+    .head button.glass[data-clear], .head button.glass[data-played] { min-height: 44px; padding: 0 var(--s3); border-radius: 999px; font-size: 15px;
+      background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; color: var(--fg-2); }
+    .head button.glass[data-clear] { color: var(--danger); }
     .list { flex: 1; overflow-y: auto; overscroll-behavior: contain; position: relative;
       padding-bottom: var(--sa-b); }
     .spacer { position: relative; }
@@ -81,7 +85,7 @@ export class QueueView extends LitElement {
     .menuScrim { position: absolute; inset: 0; z-index: 1; background: var(--scrim); border-radius: inherit; animation: fade var(--t-state) var(--ease-out); }
     :host([inline]) { display: block; }
     :host([inline]) .sheet { position: relative; inset: auto; height: 100%; z-index: auto; pointer-events: auto; }
-    :host([inline]) .sheet .panel { position: relative; inset: auto; height: 100%; max-height: none; transform: none; opacity: 1;
+    :host([inline]) .sheet .panel { visibility: visible; position: relative; inset: auto; width: auto; margin: 0; height: 100%; max-height: none; transform: none; opacity: 1;
       transition: none; border-radius: var(--r-panel); }
     :host([inline]) .head { touch-action: auto; padding-bottom: var(--s2); }
     @keyframes fade { from { opacity: 0; } }
@@ -407,11 +411,13 @@ export class QueueView extends LitElement {
         <div class="head" @pointerdown=${inline ? nothing : this.headDown} @pointermove=${inline ? nothing : this.headMove}
           @pointerup=${inline ? nothing : this.headUp} @pointercancel=${inline ? nothing : this.headUp}>
           <h2>${heading} <span class="count num muted">${total}</span></h2>
+          <div class="acts">
           ${total && outside ? html`<button class="glass" data-resume style="min-height:36px;padding:0 var(--s4);border-radius:999px;font-size:13px"
             @click=${() => { if (g) this.actions?.resumeQueue(g.id); }}>Resume</button>` : nothing}
           ${cur > 0 && !outside ? html`<button class="glass" data-played @click=${this.clearPlayed}>Clear played</button>` : nothing}
           ${total ? html`<button class="glass" data-clear @click=${this.clear}>Clear queue</button>` : nothing}
           ${inline ? nothing : html`<button aria-label="Close queue" @click=${this.close}>${icon("chevronDown")}</button>`}
+          </div>
         </div>
         <div class="list" @scroll=${() => { this.top = this.list.scrollTop; }}>
           ${total ? html`<div class="spacer" style="height:${total * ROW}px">${rows}</div>`

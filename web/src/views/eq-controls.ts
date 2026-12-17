@@ -49,7 +49,7 @@ export class EqControls extends LitElement {
   render() {
     return html`${this.slider("bass", "Bass")}${this.slider("treble", "Treble")}
       <label class="loud"><span class="muted">Loudness</span>
-        <input type="checkbox" role="switch" data-eq="loudness" .checked=${this.loudness}
+        <input type="checkbox" class="switch" role="switch" data-eq="loudness" .checked=${this.loudness}
           aria-label="Loudness${this.label ? ` for ${this.label}` : ""}"
           @change=${(e: Event) => this.fire({ loudness: (e.target as HTMLInputElement).checked })} /></label>
       ${this.slider("sub_gain", "Sub", 15)}${this.slider("surround_tv", "Surround TV", 15)}

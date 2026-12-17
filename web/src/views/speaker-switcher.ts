@@ -15,7 +15,7 @@ export class SpeakerSwitcher extends LitElement {
       max-height: 80dvh; overflow: auto; }
     .grip { width: 36px; height: 4px; border-radius: 2px; background: var(--track); margin: 0 auto var(--s3); }
     h2 { margin: 0 0 var(--s2); font-size: 17px; font-weight: 500; }
-    ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s1); }
+    ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s1); }
     li button { width: 100%; justify-content: flex-start; gap: var(--s3); padding: var(--s2); border-radius: var(--r-tile); text-align: left; }
     li button[aria-current=true] { background: rgb(var(--art) / .35); }
     .art { width: 44px; height: 44px; --icon: 18px; }

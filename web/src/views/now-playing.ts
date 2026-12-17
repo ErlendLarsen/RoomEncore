@@ -25,7 +25,9 @@ export class NowPlaying extends LitElement {
   static styles = [shared, parts, css`
     :host([house]) * { scrollbar-width: none; }
     :host([house]) *::-webkit-scrollbar { display: none; }
-    .sheet .panel { left: 0; right: 0; }
+    .sheet .panel { left: 0; right: 0; width: auto; margin-inline: 0; bottom: 0; border-radius: 0; max-height: none; }
+    /* Two screens side by side: the player fills the right one and the app stays visible on the left. */
+    @media (horizontal-viewport-segments: 2) { .sheet .panel { left: env(viewport-segment-left 1 0, 50vw); right: 0; } }
     .panel { top: 0; max-height: none; display: flex; flex-direction: column; overflow: hidden auto; overscroll-behavior: contain;
       background: var(--bg); isolation: isolate;
       padding: calc(var(--sa-t) + var(--s2)) calc(var(--sa-r) + var(--s5)) calc(var(--sa-b) + var(--s4)) calc(var(--sa-l) + var(--s5)); }
@@ -69,6 +71,18 @@ export class NowPlaying extends LitElement {
     [data-slot=prev] { right: calc(100% + var(--gap)); }
     [data-slot=next] { left: calc(100% + var(--gap)); }
     .fold re-volume-panel { margin-top: auto; }
+    /* On a wide screen the title, seek bar and controls stay one readable column under the cover instead of spanning the whole width. */
+    .fold > :not(.deck):not(.top) { box-sizing: border-box; width: 100%; max-width: 560px; margin-inline: auto; }
+    /* A phone held sideways has the width but not the height: the cover takes the left, the title and controls the right, and nothing scrolls. */
+    @media (max-height: 500px) and (min-width: 600px) {
+      .fold { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); column-gap: var(--s6); align-content: center; }
+      .fold > .top { grid-column: 1 / -1; }
+      .fold > .deck { grid-column: 1; grid-row: 2 / span 6; align-self: stretch; min-height: 0; margin: 0; padding: var(--s2) 0;
+        -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--s4), #000 calc(100% - var(--s4)), transparent); mask-image: linear-gradient(to right, transparent, #000 var(--s4), #000 calc(100% - var(--s4)), transparent); }
+      .fold > :not(.deck):not(.top) { grid-column: 2; max-width: none; margin-top: 0; margin-bottom: 0; }
+      .fold > .ctl { margin: var(--s2) 0; }
+      .fold re-volume-panel { margin-top: 0; }
+    }
   `];
 
   /** House mode (the HA card): no scrollbars. */

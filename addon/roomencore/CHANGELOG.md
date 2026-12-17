@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.28.0
+
+Reload the browser. No integration update needed.
+
+**Added:**
+
+- On an iPhone Duo (or any dual-screen device) spread across both screens, Home sits on the left, the queue opens on the right, and sheets and the player use the right screen. Nothing crosses the hinge.
+- Every list that shows a limited number of items loads the next page as you scroll: all services, every chip, folders and guest search.
+
+**Changed:**
+
+- Sheets open as a centred dialog on iPad and desktop, and a closed sheet no longer leaves a sliver along the bottom edge.
+- The tab bar and header have a soft blurred edge, the background is one colour on every page, and Search and album pages share it.
+- Checkboxes are round ticks, settings toggles are on/off switches, and Party, Accounts and Home editor use grouped rows.
+- Buttons, links and volume bars are at least 44px to tap, and sideways on a phone the player and tabs fit without cutting.
+
 ## 0.27.0
 
 Update the integration too, then reload the browser.

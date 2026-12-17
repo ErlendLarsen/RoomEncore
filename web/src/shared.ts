@@ -21,6 +21,23 @@ export const shared = css`
   .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
   .num { font-family: var(--font); font-variant-numeric: tabular-nums; }
   .muted { color: var(--fg-2); }
+  /* Browser surfaces, themed once for every view: slim scrollbars in the app's own colours. */
+  * { scrollbar-width: thin; scrollbar-color: var(--track) transparent; }
+  /* A checkbox is a round tick (a choice among several); a checkbox with class "switch" is an on/off switch. */
+  input[type=checkbox] { -webkit-appearance: none; appearance: none; flex: none; display: inline-grid; place-content: center;
+    width: 24px; height: 24px; margin: 0; padding: 0; border-radius: 50%; border: 1.5px solid var(--fg-2); background: transparent; cursor: pointer;
+    transition: background var(--t-state) var(--ease-out), border-color var(--t-state) var(--ease-out); }
+  input[type=checkbox]::after { content: ""; width: 11px; height: 6px; border: 2px solid var(--bg); border-top: 0; border-right: 0;
+    transform: translateY(-1px) rotate(-45deg) scale(0); transition: transform var(--t-state) var(--ease-out); }
+  input[type=checkbox]:checked { background: var(--fg); border-color: var(--fg); }
+  input[type=checkbox]:checked::after { transform: translateY(-1px) rotate(-45deg) scale(1); }
+  input[type=checkbox].switch { position: relative; display: block; width: 51px; height: 31px; border: 0; border-radius: 999px; background: var(--track); }
+  input[type=checkbox].switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border: 0; border-radius: 50%;
+    background: #fff; box-shadow: 0 2px 5px rgb(0 0 0 / .3); transform: none; transition: transform var(--t-state) var(--ease-out), background var(--t-state) var(--ease-out); }
+  input[type=checkbox].switch:checked { background: var(--fg); }
+  input[type=checkbox].switch:checked::after { transform: translateX(20px); background: var(--bg); }
+  input[type=checkbox]:disabled { opacity: .45; cursor: default; }
+  input[type=checkbox]:focus-visible { outline: 2px solid var(--fg); outline-offset: 3px; }
 `;
 
 /** Cover art, the play button and sliders, used by several views. */
@@ -51,16 +68,32 @@ export const parts = css`
   .sheet { position: fixed; inset: 0; z-index: 40; pointer-events: none; }
   .sheet .scrim { position: absolute; inset: 0; background: var(--scrim); opacity: 0;
     transition: opacity var(--t-sheet-out) var(--ease-in); }
-  .sheet .panel { position: absolute; left: var(--sa-l); right: var(--sa-r); bottom: 0; transform: translateY(100%);
-    transition: transform var(--t-sheet-out) var(--ease-in); }
+  /* A closed panel is hidden, not just parked below the edge: its glass edge and shadow would otherwise show along the bottom of
+     every screen, and every closed sheet would keep its backdrop blur alive. Visibility flips after the exit has played. */
+  .sheet .panel { position: absolute; left: var(--sa-l); right: var(--sa-r); bottom: 0; transform: translateY(100%); visibility: hidden;
+    transition: transform var(--t-sheet-out) var(--ease-in), visibility 0s linear var(--t-sheet-out); }
+  /* One voice for sheet titles. */
+  :where(.sheet) .head h2, :where(.sheet) > .panel > h2 { font-size: 17px; font-weight: 600; letter-spacing: -.01em; }
   /* Fallback for sheets without their own scroller; :where keeps it at (0,1,0) so a view's own .panel rule wins. */
   :where(.sheet) .panel { max-height: calc(100dvh - var(--sa-t) - 24px); overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; }
   .sheet[open] { pointer-events: auto; }
   .sheet[open] .scrim { opacity: 1; transition: opacity var(--t-sheet) var(--ease-out); }
-  .sheet[open] .panel { transform: none; transition: transform var(--t-sheet) var(--ease-out); }
+  .sheet[open] .panel { transform: none; visibility: visible; transition: transform var(--t-sheet) var(--ease-out), visibility 0s; }
+  /* Room for a floating dialog (iPad, desktop, a Duo open): a centred card with a readable width instead of a strip across the screen. */
+  @media (min-width: 700px) and (min-height: 560px) {
+    .sheet .panel { left: var(--sa-l); right: var(--sa-r); margin-inline: auto; bottom: calc(var(--sa-b) + var(--s5));
+      width: min(640px, calc(100% - var(--sa-l) - var(--sa-r) - 2 * var(--s5))); border-radius: var(--r-sheet);
+      transform: translateY(calc(100% + var(--s7))); }
+    :where(.sheet) .panel { max-height: calc(100dvh - var(--sa-t) - var(--sa-b) - 2 * var(--s5)); }
+    .sheet[open] .panel { transform: none; }
+  }
+  /* Two screens side by side: a sheet sits on the right screen, never across the hinge. */
+  @media (horizontal-viewport-segments: 2) {
+    .sheet .panel { left: calc(env(viewport-segment-left 1 0, 50vw) + var(--s4)); right: calc(var(--sa-r) + var(--s4)); width: auto; margin-inline: 0; }
+  }
   @media (prefers-reduced-motion: reduce) {
-    .sheet .panel, .sheet[open] .panel { transform: none; opacity: 0; transition: opacity var(--t-sheet) linear; }
-    .sheet[open] .panel { opacity: 1; }
+    .sheet .panel, .sheet[open] .panel { transform: none; opacity: 0; transition: opacity var(--t-sheet) linear, visibility 0s linear var(--t-sheet); }
+    .sheet[open] .panel { opacity: 1; transition: opacity var(--t-sheet) linear, visibility 0s; }
     .play > span { transition: opacity var(--t-press) linear; transform: none !important; }
   }
 `;

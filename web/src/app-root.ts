@@ -56,10 +56,10 @@ import { QueueModel } from "./queue-model";
 import { dockClearance, watchHeight } from "./measure";
 import { ListFull, pinChoices, RADIO, setPinned, type PinChoice, type Pins } from "./pins";
 import { SearchModel } from "./search-model";
-import { loadAppearance, saveAppearance, type Appearance, type Background, type Side } from "./appearance";
+import { hasQueuePref, loadAppearance, saveAppearance, type Appearance, type Background, type Side } from "./appearance";
 import { spareItems } from "./spare-items";
 import "./views/spare-column";
-import { watchLayout, type Layout } from "./device-layout";
+import { screenSegments, watchLayout, type Layout } from "./device-layout";
 import { layoutStyles } from "./layout-styles";
 import { hingeStyles } from "./hinge-styles";
 import { destinations, titleOf, type SheetName, type Tab } from "./destinations";
@@ -82,19 +82,32 @@ export class AppRoot extends LitElement {
   static styles = [shared, css`
     :host { display: block; min-height: 100dvh; position: relative; isolation: isolate; }
     :host([view-only]) { --folder-more: none; }
-    .ambient { position: fixed; inset: -80px; z-index: -1; filter: blur(50px) saturate(1.3);
+    /* The blur fades a layer's own edge into transparency (about 3 sigma), so the layer overshoots the viewport by more than that. */
+    .ambient { position: fixed; inset: -160px; z-index: -1; filter: blur(50px) saturate(1.3);
       background: radial-gradient(70% 45% at 30% 15%, rgb(var(--art)) 0%, rgb(var(--art) / .35) 55%, transparent 100%);
       transition: background var(--t-art) var(--ease-out); }
     header { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; justify-content: space-between;
       padding: calc(var(--sa-t) + var(--s2)) calc(var(--sa-r) + var(--s4)) var(--s2) calc(var(--sa-l) + var(--s4)); }
-    .gear { width: 36px; min-height: 36px; border-radius: 999px; --icon: 18px; }
-    .pill { min-height: 36px; padding: 0 var(--s3); border-radius: 999px; font-size: 13px; --icon: 16px; }
+    /* 44px, the minimum for a thumb (and what the other buttons already are); the glass pill inside stays slim through its padding. */
+    .gear { width: 44px; min-height: 44px; border-radius: 999px; --icon: 20px; }
+    .pill { min-height: 44px; padding: 0 var(--s4); border-radius: 999px; font-size: 15px; --icon: 16px; }
     .stage { transform-origin: 50% 0; transition: transform var(--t-sheet-out) var(--ease-in), opacity var(--t-sheet-out) var(--ease-in); }
     .stage[data-back] { transform: scale(.94); opacity: .55; transition-duration: var(--t-sheet); transition-timing-function: var(--ease-out); }
     .dock { transition: opacity var(--t-sheet-out) var(--ease-in); }
+    /* The floating dock reads over any content: its glass is denser than a sheet's, so a busy cover or text scrolling beneath never competes with the tabs. */
+    .dock .glass { background: color-mix(in srgb, var(--glass) 62%, var(--bg)); }
+    /* Content scrolling under the floating dock or the sticky header softens instead of colliding with it: a blur that fades out away from the edge, no tint, so the page keeps one colour. */
+    .dock::before, :host(:not([house])) header::before { content: ""; position: absolute; z-index: -1; pointer-events: none;
+      -webkit-backdrop-filter: var(--scrim-blur, blur(12px)); backdrop-filter: var(--scrim-blur, blur(12px)); }
+    .dock::before { inset: calc(-1 * var(--s6)) -100vw calc(-1 * (var(--sa-b) + var(--s2))) -100vw;
+      -webkit-mask-image: linear-gradient(to top, #000 55%, transparent); mask-image: linear-gradient(to top, #000 55%, transparent); }
+    :host(:not([house])) header::before { inset: 0 0 calc(-1 * var(--s5)) 0;
+      -webkit-mask-image: linear-gradient(to bottom, #000 55%, transparent); mask-image: linear-gradient(to bottom, #000 55%, transparent); }
     .dock[data-back] { opacity: 0; transition: opacity var(--t-sheet) var(--ease-out); }
     @media (prefers-reduced-motion: reduce) { .stage[data-back] { transform: none; } }
-    .push { position: fixed; inset: 0; z-index: 12; overflow-y: auto; overscroll-behavior: contain; background: var(--bg);
+    /* A pushed page shares the tab's backdrop (the same ambient shows through) instead of painting its own flat colour; the tab it covers is hidden so nothing bleeds through. */
+    .stage[data-covered] { visibility: hidden; }
+    .push { position: fixed; inset: 0; z-index: 12; overflow-y: auto; overscroll-behavior: contain; background: transparent;
       padding: calc(var(--sa-t) + var(--s2)) calc(var(--sa-r) + var(--s4)) calc(var(--dock-h, 0px) + 16px) calc(var(--sa-l) + var(--s4));
       animation: push-in var(--t-sheet) var(--ease-out); }
     @keyframes push-in { from { opacity: 0; transform: translateX(32px); } }
@@ -117,7 +130,7 @@ export class AppRoot extends LitElement {
     /* House mode (the Home Assistant card in the House dashboard's style): an unblurred glow instead of the blurred art,
        round rail buttons, and only opacity/transform transitions (iPad 6). */
     /* No live blur anywhere in House mode: sheets and panels get a near-opaque fill (inherits into every view). */
-    :host([house]) { --blur: none; --glass: rgb(22 28 38 / .97); }
+    :host([house]) { --scrim-blur: none; --blur: none; --glass: rgb(22 28 38 / .97); }
     :host([house]) .ambient, :host([backdrop="plain"]) .ambient { inset: 0; filter: none; transition: none;
       background: radial-gradient(60% 55% at 22% 18%, rgb(var(--art) / .5) 0%, rgb(var(--art) / .14) 55%, transparent 100%); }
     :host([house]) .ambient img, :host([backdrop="plain"]) .ambient img { display: none; }
@@ -244,7 +257,8 @@ export class AppRoot extends LitElement {
     this.stopLayout ??= watchLayout(this, (l, sp) => { this.layout = l; this.spare = sp; });
     this.backdrop = this.house ? null : loadAppearance().background;
     this.side = loadAppearance().side;
-    this.queueOpen = loadAppearance().queue;
+    // A dual-screen phone opened flat has a second screen to fill: show the queue there until the user chooses otherwise.
+    this.queueOpen = loadAppearance().queue || (!hasQueuePref() && screenSegments() === 2);
     if (this.embedded) return;
     if (location.pathname.endsWith("/spotify-callback")) { this.spotifyCallback = true; return; }
     if (location.pathname.endsWith("/party")) { this.guest = true; return; }
@@ -839,13 +853,14 @@ export class AppRoot extends LitElement {
     const spare = this.spareList;
     const showSpare = this.panes && this.spare && spare.items.length > 0;
     const home = this.tab === "home";
-    const solo = this.panes && (home ? !this.queueOpen : this.tab === "books");
+    // The Library takes the whole width on its own, except across two screens, where it fills the second beside Home.
+    const solo = this.panes && (home ? !this.queueOpen : this.tab === "books" && screenSegments() < 2);
     const hasSearch = !this.house && this.layout !== "wide";
     const hasToggle = this.panes && home;
     const toggleQueue = () => { this.queueOpen = !this.queueOpen; saveAppearance({ queue: this.queueOpen }); };
     return html`
       <div class="ambient">${art ? html`<img src=${artSrc(art)} alt="" />` : nothing}</div>
-      <div class="stage" ?data-back=${over} ?inert=${over || this.pages.length > 0 || this.searching}>
+      <div class="stage" ?data-back=${over} ?data-covered=${this.pages.length > 0 || this.searching} ?inert=${over || this.pages.length > 0 || this.searching}>
         <header>
           ${statusCorner(group?.name, connState(this.offline), () => { this.sheet = "speakers"; })}
           ${this.house && this.tab !== "home" ? html`<h1>${label}</h1>` : nothing}
@@ -857,7 +872,7 @@ export class AppRoot extends LitElement {
           @open-sheet=${(e: CustomEvent<SheetName>) => { this.sheet = e.detail; }}
           @link-service=${() => { this.sheet = "accounts"; }} @services=${() => { this.sheet = "accounts"; }}>
           ${this.panes ? html`<div class="panes" ?data-spare=${showSpare} ?data-solo=${solo}>
-              ${this.tab === "books" ? nothing : html`<section class="pane side">${this.homeView(s, group, queue, openQueue)}</section>`}
+              ${this.tab === "books" && screenSegments() < 2 ? nothing : html`<section class="pane side">${this.homeView(s, group, queue, openQueue)}</section>`}
               ${home && solo ? nothing : html`<section class="pane main">${home
                 ? html`<re-queue inline open .links=${this.links} .group=${group} .model=${queue} .rev=${this.queueRev} .actions=${this.actions}></re-queue>`
                 : html`<h1>${label}</h1>${this.tabView(group)}`}</section>`}

@@ -42,7 +42,7 @@ describe("<re-row>", () => {
     expect(buttons.length).toBe(1);
     buttons[0]!.click();
     expect(on).toHaveBeenCalledTimes(1);
-    expect(el.shadowRoot!.textContent).toContain("›");
+    expect(el.shadowRoot!.querySelector(".chev svg")).not.toBeNull();
   });
 
   it("a plain row is not a button", async () => {

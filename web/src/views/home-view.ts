@@ -46,7 +46,7 @@ export class HomeView extends LitElement {
     .vol:has(.gb) { grid-template-columns: 1fr 26px auto; }
     .vol .n { font-size: 13px; text-align: right; }
     .empty { padding: var(--s5); text-align: center; }
-    .next { display: grid; gap: 0; padding: var(--s1) var(--s3); width: 100%; box-sizing: border-box; text-align: left; }
+    .next { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; padding: var(--s1) var(--s3); width: 100%; box-sizing: border-box; text-align: left; }
     .next > div { display: flex; align-items: center; gap: var(--s3); min-height: 48px; }
     .next .art { width: 36px; height: 36px; --icon: 16px; }
     .next .at { font-size: 11px; }
@@ -97,7 +97,8 @@ export class HomeView extends LitElement {
     const s = this.state!;
     const g = s.groups[r.group_id];
     const grouped = (g?.member_ids.length ?? 0) > 1;
-    const status = !r.available ? "offline" : g?.playback === "playing" ? "" : "idle";
+    // Only what needs attention gets a word; a speaker that is not playing is simply quiet.
+    const status = !r.available ? "offline" : "";
     return html`<div class="tile glass" ?data-here=${r.group_id === this.group?.id} ?data-off=${!r.available}>
       <button class="name" @click=${() => this.emit("select", r.group_id)} aria-label="Show ${r.name}">
         <span>${r.name}</span>

@@ -74,7 +74,7 @@ export class HttpsSheet extends LitElement {
           <li>The two settings that name its files: <code>certfile</code> and <code>keyfile</code> in the Home Assistant app,
             or <code>ROOMENCORE_CERTFILE</code> and <code>ROOMENCORE_KEYFILE</code> in Docker.</li>
         </ul>
-        <p><a href=${GUIDE} target="_blank" rel="noopener">How to set up HTTPS</a></p>` : nothing}
+        <p><a class="guide" href=${GUIDE} target="_blank" rel="noopener">How to set up HTTPS</a></p>` : nothing}
       ${s.address ? html`<p>Address: <a href=${s.address} target="_blank" rel="noopener">${s.address}</a></p>` : nothing}
       ${s.expires ? html`<p class="muted">Certificate valid until ${s.expires.slice(0, 10)}.</p>` : nothing}
       <p role="status">${this.result === "ok" ? "This device can open the address."

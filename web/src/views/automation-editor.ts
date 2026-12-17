@@ -46,7 +46,6 @@ export class AutomationEditor extends LitElement {
     .chip input { position: absolute; opacity: 0; pointer-events: none; }
     .day { min-height: 36px; padding: 0 var(--s3); border-radius: 999px; background: var(--track); font-size: 15px; }
     .day[aria-pressed=true] { background: var(--fg); color: var(--bg); }
-    .switch { width: 22px; height: 22px; accent-color: var(--fg); margin: 0; }
     .add { color: var(--fg-2); }
     .warn { margin: 0; font-size: 13px; color: var(--fg-2); }
     .danger { margin-top: var(--s5); display: flex; gap: var(--s2); }

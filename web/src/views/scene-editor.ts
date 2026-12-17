@@ -35,7 +35,6 @@ export class SceneEditor extends LitElement {
     .speaker { border-radius: var(--r-tile); transition: background var(--t-state) var(--ease-out); }
     .speaker:has(:checked) { background: rgb(var(--art) / .3); }
     .speaker label { display: flex; align-items: center; gap: var(--s3); min-height: 48px; padding: 0 var(--s2); cursor: pointer; }
-    .speaker input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--fg); margin: 0; flex: none; }
     .speaker .vol { padding: 0 var(--s2) var(--s2); }
     .n { flex: 1; min-width: 0; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .s { font-size: 13px; }

@@ -10,10 +10,17 @@ export const partyStyles = css`
   .close { padding: 0 var(--s4); border-radius: 999px; background: var(--fg); color: var(--bg); font-weight: 500; }
   .row { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); min-height: 44px; min-width: 0; }
   .row > span { min-width: 0; }
+  /* Settings-style groups: one rounded block, a hairline between rows, the value at the trailing edge. */
+  .fgroup { margin-top: var(--s3); border-radius: var(--r-panel); background: color-mix(in srgb, var(--fg) 7%, transparent); overflow: hidden; }
+  .fgroup .row { min-height: 52px; padding: 0 var(--s3); box-sizing: border-box; }
+  .fgroup .row:not(:first-child) { border-top: .5px solid var(--track); }
+  .fgroup select, .fgroup input:not([type=checkbox]) { flex: 0 1 56%; background: transparent; padding: 0; text-align: right; text-align-last: right;
+    color: var(--fg-2); -webkit-appearance: none; appearance: none; }
+  .fgroup input[type=number] { flex: 0 0 96px; }
+  .start { min-height: 50px; font-size: 17px; font-weight: 600; }
   select, input:not([type=checkbox]) { flex: 1; min-width: 0; min-height: 44px; padding: 0 var(--s3); border-radius: 12px; border: 0;
     background: var(--track); color: var(--fg); font: inherit; font-size: 16px; box-sizing: border-box; }
   input[type=number] { flex: 0 0 88px; }
-  .switch { width: 22px; height: 22px; accent-color: var(--fg); margin: 0; }
   .act { padding: 0 var(--s4); border-radius: 999px; font-size: 15px; font-weight: 500; background: var(--track); white-space: nowrap; }
   .act.primary { background: var(--fg); color: var(--bg); }
   .act.danger { color: var(--danger); }
@@ -31,4 +38,5 @@ export const partyStyles = css`
   .hint { margin: var(--s1) 0 0; font-size: 13px; }
   .err { margin: var(--s2) 0 0; font-size: 13px; color: var(--danger); }
   .empty { font-size: 15px; }
+  a.guide { display: inline-flex; align-items: center; min-height: 44px; color: var(--fg); }
 `;

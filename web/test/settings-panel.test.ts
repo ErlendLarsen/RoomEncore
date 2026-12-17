@@ -245,12 +245,13 @@ describe("settings panel", () => {
     expect(($(el, "select[name=tz]") as HTMLSelectElement).disabled).toBe(true);
   });
 
-  it("the panel scrolls and its header stays put", async () => {
+  it("the body scrolls inside the panel and its header stays put", async () => {
     const css = (customElements.get("re-settings") as unknown as { styles: { cssText: string }[] }).styles
       .map((s) => s.cssText).join("");
-    expect(css).toMatch(/\.panel \{[^}]*overflow-y: auto/);
+    expect(css).toMatch(/\.panel \{[^}]*overflow: hidden/);
     expect(css).toMatch(/\.panel \{[^}]*max-height/);
-    expect(css).toMatch(/\.head \{[^}]*position: sticky/);
+    expect(css).toMatch(/\.body \{[^}]*overflow-y: auto/);
+    expect(css).toMatch(/\.head \{[^}]*flex: none/);
   });
 
   it("device location row only for editors", async () => {

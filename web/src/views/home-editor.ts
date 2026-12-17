@@ -2,6 +2,7 @@ import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import type { ApiClient, HomeLayout, HomeOption, HomeSection, HomeSectionKind, MusicItem } from "@roomencore/client";
 import { pinList, type Pins } from "../pins";
+import { icon } from "../icons";
 import { parts, shared } from "../shared";
 
 type Api = Pick<ApiClient, "homeLayout" | "setHomeLayout" | "resetHomeLayout" | "pins" | "setPins">;
@@ -16,12 +17,18 @@ const label = (o: HomeOption) => o.status === "connected" ? o.provider_name : `$
 @customElement("re-home-editor")
 export class HomeEditor extends LitElement {
   static styles = [shared, parts, css`
-    .row { display: flex; align-items: center; gap: var(--s2); min-height: 44px; }
-    .kind { flex: 0 0 8.5em; }
+    /* One row per section: what it is, with its source picker under it, and its controls at the end. */
+    .row { display: flex; align-items: center; gap: var(--s1); min-height: 52px; padding: var(--s2) 0; }
+    .row:not(:first-child) { border-top: .5px solid var(--track); }
+    .src { flex: 1; min-width: 0; display: grid; gap: var(--s1); margin-right: var(--s1); }
+    .src select { width: 100%; text-overflow: ellipsis; padding-right: var(--s5); }
+    .kind { font-size: 13px; color: var(--fg-2); }
     .name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     select { flex: 1; min-width: 0; min-height: 44px; padding: 0 var(--s3); border-radius: 12px; border: 0;
       background: var(--track); color: var(--fg); font: inherit; font-size: 16px; }
-    .icon { width: 44px; min-height: 44px; border-radius: 12px; background: var(--track); }
+    .mv { width: 44px; min-height: 44px; border-radius: 12px; background: none; color: var(--fg-2); --icon: 18px; }
+    .mv:not(:disabled):active { background: var(--track); }
+    .mv:disabled { opacity: .3; }
     .act { padding: 0 var(--s4); border-radius: 999px; font-size: 15px; font-weight: 500; background: var(--track); white-space: nowrap; }
     .pin { padding-left: var(--s4); }
     .pin span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 15px; }
@@ -71,11 +78,11 @@ export class HomeEditor extends LitElement {
     };
     return items.map((it, i) => html`<div class="row pin" data-pin=${it.ref}>
       <span>${it.title}</span>
-      <button class="icon" data-pin-up aria-label="Move ${it.title} up" ?disabled=${off || i === 0} @click=${() => move(i, -1)}>↑</button>
-      <button class="icon" data-pin-down aria-label="Move ${it.title} down" ?disabled=${off || i === items.length - 1}
-        @click=${() => move(i, 1)}>↓</button>
-      <button class="icon" data-pin-remove aria-label="Remove ${it.title}" ?disabled=${off}
-        @click=${() => void this.savePins(list, items.filter((_, j) => j !== i))}>✕</button>
+      <button class="mv" data-pin-up aria-label="Move ${it.title} up" ?disabled=${off || i === 0} @click=${() => move(i, -1)}>${icon("arrowUp")}</button>
+      <button class="mv" data-pin-down aria-label="Move ${it.title} down" ?disabled=${off || i === items.length - 1}
+        @click=${() => move(i, 1)}>${icon("arrowDown")}</button>
+      <button class="mv" data-pin-remove aria-label="Remove ${it.title}" ?disabled=${off}
+        @click=${() => void this.savePins(list, items.filter((_, j) => j !== i))}>${icon("close")}</button>
     </div>`);
   }
 
@@ -107,19 +114,19 @@ export class HomeEditor extends LitElement {
     // A pinned list is its own source, so its row is named after it and has no picker.
     const source = s.kind === "pins"
       ? html`<span class="name">${label(choices.find((o) => o.provider === s.provider)!)}</span>`
-      : html`<span class="kind">${KIND[s.kind] ?? s.kind}</span>
+      : html`<div class="src"><span class="kind">${KIND[s.kind] ?? s.kind}</span>
         <select aria-label="${KIND[s.kind] ?? s.kind} from" ?disabled=${off}
           @change=${(e: Event) => this.swap(i, (e.target as HTMLSelectElement).value)}>
           ${choices.map((o) => html`<option value=${o.provider} ?selected=${o.provider === s.provider}
             ?disabled=${o.provider !== s.provider && used.has(key(o))}>${label(o)}</option>`)}
-        </select>`;
+        </select></div>`;
     return html`<div class="row" data-section=${key(s)}>
       ${source}
-      <button class="icon" data-up aria-label="Move up" ?disabled=${off || i === 0} @click=${() => this.move(i, -1)}>↑</button>
-      <button class="icon" data-down aria-label="Move down" ?disabled=${off || i === sections.length - 1}
-        @click=${() => this.move(i, 1)}>↓</button>
-      <button class="icon" data-hide aria-label="Hide" ?disabled=${off}
-        @click=${() => this.save(sections.filter((_, j) => j !== i))}>✕</button>
+      <button class="mv" data-up aria-label="Move up" ?disabled=${off || i === 0} @click=${() => this.move(i, -1)}>${icon("arrowUp")}</button>
+      <button class="mv" data-down aria-label="Move down" ?disabled=${off || i === sections.length - 1}
+        @click=${() => this.move(i, 1)}>${icon("arrowDown")}</button>
+      <button class="mv" data-hide aria-label="Hide" ?disabled=${off}
+        @click=${() => this.save(sections.filter((_, j) => j !== i))}>${icon("close")}</button>
     </div>`;
   }
 

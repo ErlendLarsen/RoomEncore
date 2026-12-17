@@ -82,4 +82,10 @@ describe("watchLayout", () => {
     watchLayout(el, (l) => seen.push(l))();
     expect(seen).toEqual(["compact"]);
   });
+
+  it("two screens side by side are one split layout, however wide they are together", () => {
+    expect(deviceLayout(1114, 720, 2)).toBe("split");
+    expect(deviceLayout(1114, 720)).toBe("wide");
+    expect(deviceLayout(540, 720, 2)).toBe("compact"); // one screen of it: nothing to split
+  });
 });
