@@ -210,6 +210,28 @@ describe("<re-library>", () => {
     expect(rows(el)).toHaveLength(1);
   });
 
+  it("loads the next page by itself near the end, keeps the list when one fails, and only asks once at a time", async () => {
+    const mk = (n: string) => ({ ref: "spotify:playlist:" + n, kind: "playlist", title: n, playable: true, browsable: true, editable: true, provider: "spotify" });
+    const library_ = vi.fn()
+      .mockResolvedValueOnce({ items: [mk("a")], next: "1" })
+      .mockRejectedValueOnce(new Error("down"))
+      .mockResolvedValueOnce({ items: [mk("b")], next: null });
+    const api = { favorites: vi.fn(async () => []), playlists: vi.fn(async () => []), providers: vi.fn(async () => [spotify]), library: library_ };
+    const { el } = await library(api);
+    el.shadowRoot!.querySelectorAll<HTMLButtonElement>("[role=tab]")[1]!.click(); await flush(el);
+    expect(rows(el)).toHaveLength(1);
+    const sentinel = () => el.shadowRoot!.querySelector("re-more");
+    expect(sentinel()).not.toBeNull();
+    sentinel()!.dispatchEvent(new CustomEvent("more", { bubbles: true, composed: true })); await flush(el);
+    expect(rows(el)).toHaveLength(1);                      // the list stays when the page fails
+    expect(el.shadowRoot!.textContent).not.toContain("Couldn't load this list.");
+    expect(library_).toHaveBeenLastCalledWith("spotify", "playlists", "1");
+    (sentinel() as HTMLElement & { failed: boolean }).failed = true;
+    sentinel()!.dispatchEvent(new CustomEvent("more", { bubbles: true, composed: true })); await flush(el); await flush(el);
+    expect(rows(el)).toHaveLength(2);
+    expect(sentinel()).toBeNull();                         // no more pages: nothing left to load
+  });
+
   it("no services linked: no tabs, but the Sonos chips and the services button stay", async () => {
     const { el, events } = await library({ favorites: async () => [], playlists: async () => [] });
     expect(el.shadowRoot!.querySelector("[role=tablist]")).toBeNull();
