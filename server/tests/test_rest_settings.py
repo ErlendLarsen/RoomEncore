@@ -5,8 +5,15 @@ OSLO = {"lat": 59.9, "lon": 10.7, "tz": "Europe/Oslo", "source": "device"}
 
 
 def test_empty_settings(client):
+    # The test client turns tidy_queue off; the store's default (on) is in test_queue_tidy.
     assert client.get(URL).json() == {"location": None, "country": None, "history_enabled": True,
-                                  "away_mode": False, "public_url": None}
+                                      "tidy_queue": False, "away_mode": False, "public_url": None}
+
+
+def test_tidy_queue_round_trip(client):
+    assert client.put(f"{URL}/tidy-queue", json={"enabled": True}).json()["tidy_queue"] is True
+    assert client.put(f"{URL}/tidy-queue", json={"enabled": "yes"}).status_code == 422
+    assert client.get(URL).json()["tidy_queue"] is True
 
 
 def test_set_location_round_trip(client):

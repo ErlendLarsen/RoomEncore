@@ -17,6 +17,7 @@ function fakeApi() {
     setCountry: vi.fn(async (country: string | null) => ({ location: null, country, history_enabled: true })),
     setHistoryEnabled: vi.fn(async (enabled: boolean) => ({ location: null, country: "NO", history_enabled: enabled })),
     clearHistory: vi.fn(async () => undefined),
+    setTidyQueue: vi.fn(async (enabled: boolean) => ({ location: null, country: "NO", history_enabled: true, tidy_queue: enabled })),
     setPublicUrl: vi.fn(async (url: string | null) => ({ location: null, country: "NO", history_enabled: true, public_url: url })),
     homeLayout: vi.fn(async () => ({ sections: [{ kind: "recent", provider: "roomencore" }], custom: false,
       options: [{ kind: "recent", provider: "roomencore", provider_name: "Play history", status: "connected" }] })),
@@ -166,6 +167,18 @@ describe("settings panel", () => {
     expect(api.setHistoryEnabled).toHaveBeenCalledWith(false);
   });
 
+  it("turns removing played songs off and on", async () => {
+    const { el, api } = await panel();
+    const sw = $(el, "input[name=tidy]") as HTMLInputElement;
+    expect(sw.checked).toBe(true);
+    sw.checked = false;
+    sw.dispatchEvent(new Event("change"));
+    await tick();
+    expect(api.setTidyQueue).toHaveBeenCalledWith(false);
+    el.canEdit = false; await el.updateComplete;
+    expect(($(el, "input[name=tidy]") as HTMLInputElement).disabled).toBe(true);
+  });
+
   it("clears history only after confirming", async () => {
     const { el, api } = await panel();
     const confirm = vi.fn(() => false);
@@ -202,7 +215,7 @@ describe("settings panel", () => {
 
   it("groups appear in order", async () => {
     const { el } = await panel();
-    expect(groups(el).map((g) => g.heading)).toEqual(["Appearance", "Home", "Location", "Country", "Dates", "Play history", "Queue", "Party", "Address for QR codes", "Phones", "Automations", "About"]);
+    expect(groups(el).map((g) => g.heading)).toEqual(["Appearance", "Home", "Location", "Country", "Dates", "Play history", "Queue", "Played songs", "Party", "Address for QR codes", "Phones", "Automations", "About"]);
   });
 
   it("contains the queue group after Play history", async () => {

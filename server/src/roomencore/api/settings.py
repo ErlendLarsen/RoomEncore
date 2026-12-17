@@ -53,6 +53,7 @@ def _settings_json(settings: SettingsStore) -> dict:
     loc = settings.location()
     return {"location": None if loc is None else loc.__dict__.copy(),
             "country": settings.country(), "history_enabled": settings.history_enabled(),
+            "tidy_queue": settings.tidy_queue(),
             "away_mode": settings.away_mode(), "public_url": settings.public_url()}
 
 
@@ -81,6 +82,13 @@ async def put_country(body: CountryIn, settings: Settings, store: Store) -> dict
 @router.put("/history")
 async def put_history(body: EnabledIn, settings: Settings, store: Store) -> dict:
     settings.set_history_enabled(body.enabled)
+    store.settings_changed()
+    return _settings_json(settings)
+
+
+@router.put("/tidy-queue")
+async def put_tidy_queue(body: EnabledIn, settings: Settings, store: Store) -> dict:
+    settings.set_tidy_queue(body.enabled)
     store.settings_changed()
     return _settings_json(settings)
 

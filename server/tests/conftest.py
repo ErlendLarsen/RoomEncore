@@ -38,5 +38,6 @@ def music():
 @pytest.fixture
 def client(tmp_path, fake, music):
     app = create_app(Settings(data_dir=tmp_path, token=TOKEN), backend=fake, music=music)
+    app.state.settings_store.set_tidy_queue(False)  # tests keep played rows
     with TestClient(app, headers=AUTH) as c:
         yield c

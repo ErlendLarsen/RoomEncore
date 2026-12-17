@@ -22,7 +22,7 @@ export interface Automation extends AutomationDraft {
 }
 
 export interface Location { lat: number; lon: number; tz: string; source: "manual" | "device" | "ha" }
-export interface AppSettings { location: Location | null; country: string | null; history_enabled: boolean; away_mode: boolean;
+export interface AppSettings { location: Location | null; country: string | null; history_enabled: boolean; tidy_queue?: boolean; away_mode: boolean;
   /** Base address for the party join link (e.g. https://music.example.com); null uses the address the app was opened on. */
   public_url: string | null }
 

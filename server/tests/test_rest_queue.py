@@ -1,3 +1,5 @@
+import time
+
 from roomencore.errors import SpeakerError
 from roomencore.model import Track
 
@@ -106,6 +108,17 @@ def test_clear_played_outside_the_queue_changes_nothing(client, fake):
     fake.external_queue_edit("RINCON_A", tracks(3))
     assert client.post(f"{Q}/clear-played").status_code == 204
     assert uris(client) == ["u0", "u1", "u2"]
+
+
+def test_played_songs_leave_the_queue_by_themselves_when_turned_on(client, fake):
+    client.app.state.settings_store.set_tidy_queue(True)
+    fake.external_queue_edit("RINCON_A", tracks(5))
+    client.post(f"{Q}/3/play")
+    for _ in range(50):  # the listener works in the background
+        if uris(client) == ["u3", "u4"]:
+            break
+        time.sleep(0.05)
+    assert uris(client) == ["u3", "u4"]
 
 
 def test_clear_queue(client, fake):

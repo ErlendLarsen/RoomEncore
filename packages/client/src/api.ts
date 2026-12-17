@@ -161,6 +161,7 @@ export class ApiClient {
   setCountry(country: string | null) { return this.req<AppSettings>("PUT", "/settings/country", { country }); }
   setAwayMode(enabled: boolean) { return this.req<AppSettings>("PUT", "/settings/away", { enabled }); }
   setHistoryEnabled(enabled: boolean) { return this.req<AppSettings>("PUT", "/settings/history", { enabled }); }
+  setTidyQueue(enabled: boolean) { return this.req<AppSettings>("PUT", "/settings/tidy-queue", { enabled }); }
   homeLayout() { return this.req<HomeLayout>("GET", "/settings/home"); }
   setHomeLayout(sections: HomeSection[]) { return this.req<HomeLayout>("PUT", "/settings/home", { sections }); }
   resetHomeLayout() { return this.req<HomeLayout>("DELETE", "/settings/home"); }

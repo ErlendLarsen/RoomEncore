@@ -5120,6 +5120,46 @@
         "summary": "Put Public Url"
       }
     },
+    "/api/v1/settings/tidy-queue": {
+      "put": {
+        "operationId": "put_tidy_queue_api_v1_settings_tidy_queue_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnabledIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Put Tidy Queue Api V1 Settings Tidy Queue Put",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Tidy Queue"
+      }
+    },
     "/api/v1/settings/timezones": {
       "get": {
         "operationId": "get_timezones_api_v1_settings_timezones_get",

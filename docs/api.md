@@ -2330,6 +2330,7 @@ The settings object:
 | `location` | object or null | `lat` (number), `lon` (number), `tz` (an IANA time zone) and `source` (`manual`, `device` or `ha`). `null` until set. Used for sun triggers and the server's local time, including [suggestions](#get-apiv1suggestions) and time triggers. |
 | `country` | string or null | A lowercase two-letter country code, or `null`. |
 | `history_enabled` | boolean | Whether plays are recorded. Default `true`. |
+| `tidy_queue` | boolean | Whether played songs leave the queue by themselves. Default `true`. |
 | `away_mode` | boolean | When `true`, no automation starts from a trigger. Default `false`. |
 | `public_url` | string or null | Base URL for party join links, set by `PUT /settings/public-url`. Default `null`. |
 
@@ -2347,7 +2348,7 @@ curl -H "Authorization: Bearer $TOKEN" $BASE/settings
 
 ```json
 {"location": {"lat": 59.9, "lon": 10.7, "tz": "Europe/Oslo", "source": "manual"},
- "country": null, "history_enabled": true, "away_mode": false, "public_url": null}
+ "country": null, "history_enabled": true, "tidy_queue": true, "away_mode": false, "public_url": null}
 ```
 
 Errors: none besides `401`.
@@ -2404,6 +2405,21 @@ Turn play history on or off. Turning it off keeps what was recorded; use [`DELET
 ```bash
 curl -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
   -d '{"enabled": false}' $BASE/settings/history
+```
+
+Response: `200` with the settings object. Errors: `422`.
+
+### PUT /api/v1/settings/tidy-queue
+
+Turn on or off the automatic removal of played songs from the queue. On by default. While it is on and a group plays its queue in order (shuffle off, repeat off), the songs before the current one are removed as the queue moves on, so the queue starts at the current song. With shuffle or repeat on, or while paused, nothing is removed. Turning it off keeps played songs in the queue; [`POST /groups/{group_id}/queue/clear-played`](#post-apiv1groupsgroup_idqueueclear-played) removes them by hand.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `enabled` | boolean (body) | yes | Strictly `true` or `false`. |
+
+```bash
+curl -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"enabled": false}' $BASE/settings/tidy-queue
 ```
 
 Response: `200` with the settings object. Errors: `422`.

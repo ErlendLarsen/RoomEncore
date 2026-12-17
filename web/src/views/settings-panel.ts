@@ -13,7 +13,7 @@ import { COUNTRIES } from "../countries";
 import "./home-editor";
 import type { HomeEditor } from "./home-editor";
 
-type Api = Pick<ApiClient, "settings" | "timezones" | "setLocation" | "setCountry" | "setHistoryEnabled" | "clearHistory"
+type Api = Pick<ApiClient, "settings" | "timezones" | "setLocation" | "setCountry" | "setHistoryEnabled" | "clearHistory" | "setTidyQueue"
   | "setPublicUrl" | "health" | "homeLayout" | "setHomeLayout" | "resetHomeLayout">;
 
 const regions = new Intl.DisplayNames(["en"], { type: "region" });
@@ -190,6 +190,22 @@ export class SettingsPanel extends LitElement {
     catch { this.error = "Couldn't change play history."; await this.refresh(); } finally { this.busy = false; }
   }
 
+  private async toggleTidy(enabled: boolean) {
+    this.busy = true; this.error = "";
+    try { this.data = await this.api!.setTidyQueue(enabled); }
+    catch { this.error = "Couldn't change the queue setting."; await this.refresh(); } finally { this.busy = false; }
+  }
+
+  private played() {
+    const off = !this.canEdit || this.busy || !this.data;
+    return html`<re-row-group heading="Played songs" data-group="played">
+      <label><re-row label="Remove played songs">
+        <input type="checkbox" class="switch" name="tidy" .checked=${live(this.data?.tidy_queue ?? true)}
+          ?disabled=${off} @change=${(e: Event) => void this.toggleTidy((e.target as HTMLInputElement).checked)}></re-row></label>
+    </re-row-group>
+    <p class="muted hint">Songs leave the queue after they have played, so it starts at the current song. Not with shuffle or repeat on.</p>`;
+  }
+
   private async clearHistory() {
     if (!confirm("Clear all play history? This can't be undone.")) return;
     this.busy = true; this.error = "";
@@ -250,6 +266,7 @@ export class SettingsPanel extends LitElement {
         ${this.dates()}
         ${this.history()}
         <re-settings-queue></re-settings-queue>
+        ${this.played()}
         <re-row-group heading="Party" data-group="party">
           <re-row label="Party mode" chevron data-party @click=${() => this.emit("party")}></re-row>
         </re-row-group>

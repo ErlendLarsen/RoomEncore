@@ -48,6 +48,13 @@ class SettingsStore:
     def set_history_enabled(self, enabled: bool) -> None:
         self._put("history_enabled", enabled)
 
+    def tidy_queue(self) -> bool:
+        """Played songs leave the queue by themselves (on unless turned off)."""
+        return self._get("tidy_queue") is not False
+
+    def set_tidy_queue(self, enabled: bool) -> None:
+        self._put("tidy_queue", enabled)
+
     def away_mode(self) -> bool:
         return self._get("away_mode") is True
 

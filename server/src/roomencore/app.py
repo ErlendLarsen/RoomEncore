@@ -57,6 +57,7 @@ from roomencore.music.sonos_accounts import SonosAccounts
 from roomencore.pairing import PairingCodes
 from roomencore.party.ratelimit import SlidingLimiter
 from roomencore.party.store import PartyStore
+from roomencore.queue_tidy import QueueTidy
 from roomencore.scenes.store import SceneStore
 from roomencore.settings.store import SettingsStore
 from roomencore.sonos.backend import SonosBackend
@@ -86,6 +87,8 @@ def create_app(settings: Settings, backend: SonosBackend | None = None,
             await engine.start()
         if recorder is not None:
             await recorder.start()
+        if tidy is not None:
+            await tidy.start()
         # Fire and forget: a slow or absent Supervisor must never delay startup.
         announcing = asyncio.create_task(announce(settings, app.state.token))
         locating = asyncio.create_task(_ha_location(settings, settings_store, store))
@@ -97,6 +100,8 @@ def create_app(settings: Settings, backend: SonosBackend | None = None,
             if backend is not None:
                 if recorder is not None:
                     await recorder.stop()
+                if tidy is not None:
+                    await tidy.stop()
                 await engine.stop()
                 await backend.stop()
             db.close()
@@ -129,6 +134,7 @@ def create_app(settings: Settings, backend: SonosBackend | None = None,
     recorder = (HistoryRecorder(store, history, settings_store, app.state.registry)
                 if backend is not None else None)
     app.state.history_recorder = recorder
+    tidy = QueueTidy(store, backend, settings_store) if backend is not None else None
     # One AccountStore per file: it caches, so a second one would overwrite the first.
     app.state.accounts = (shelf.store if shelf is not None
                           else AccountStore(settings.data_dir / "music-accounts.json"))
