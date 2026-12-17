@@ -41,7 +41,7 @@ from roomencore.sonos.mapping import (
     reorder_insert_before,
 )
 from roomencore.sonos.now_playing import describe
-from roomencore.sonos.queue_memory import remember
+from roomencore.sonos.queue_memory import ResumeMemory, remember
 from roomencore.sonos.queues import (
     active_queue_id,
     add_to_active_queue,
@@ -109,7 +109,8 @@ class SocoBackend:
         self._episodes = Episodes()
         self._episode_tried: dict[str, float] = {}  # sources asked about, when
         self._wanted_episodes: set[str] = set()
-        self._resume: dict[str, int] = {}  # group -> last queue position
+        # group -> last queue position, kept across restarts
+        self._resume = ResumeMemory(settings.data_dir / "resume-positions.json")
         self.direct = DirectSources()  # for uris the speakers refuse
         self._wanted_art: set[str] = set()
         self._tasks: list[asyncio.Task] = []
@@ -765,11 +766,13 @@ class SocoBackend:
     async def queue_remove(self, group_id: str, position: int) -> None:
         await self._checked_queue_cmd(group_id, [position],
                                       lambda c: remove_from_active_queue(c, position))
+        self._resume.removed(group_id, position, position + 1)
 
     async def queue_move(self, group_id: str, from_position: int, to_position: int) -> None:
         before = reorder_insert_before(from_position, to_position)
         await self._checked_queue_cmd(group_id, [from_position, to_position],
                                       lambda c: reorder_active_queue(c, from_position, before))
+        self._resume.moved(group_id, from_position, to_position)
 
     async def queue_clear(self, group_id: str) -> None:
         self._resume.pop(group_id, None)
@@ -782,6 +785,7 @@ class SocoBackend:
     async def queue_remove_range(self, group_id: str, start: int, end: int) -> None:
         await self._checked_queue_cmd(group_id, [],
                                       lambda c: remove_range_from_active_queue(c, start, end))
+        self._resume.removed(group_id, start, end)
 
     async def queue_extend(self, group_id: str, items: list[tuple[str, str | None]]) -> None:
         coord = self._coordinator(group_id)
