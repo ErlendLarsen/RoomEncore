@@ -5,6 +5,7 @@ import asyncio
 import logging
 from collections.abc import Awaitable, Callable
 
+from ..errors import NotSupported, ProviderNotConnected
 from .home_layout import (
     HOME_KINDS,
     LOCAL,
@@ -27,7 +28,11 @@ async def _guard(p: Provider, call: Callable[[], Awaitable[list[Shelf]]],
     try:
         return await asyncio.wait_for(call(), timeout_s)
     except Exception as exc:  # noqa: BLE001 - one service failing must not sink Home
-        log.warning("home failed for %s: %s", p.id, type(exc).__name__)
+        if isinstance(exc, (NotSupported, ProviderNotConnected)):
+            log.debug("home skipped for %s: %s", p.id, exc)  # expected, not a fault
+        else:
+            log.warning("home failed for %s: %s: %s", p.id, type(exc).__name__, exc or "no detail",
+                        exc_info=log.isEnabledFor(logging.DEBUG))
         return []
 
 
