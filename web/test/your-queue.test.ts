@@ -56,6 +56,9 @@ describe("your queue", () => {
     expect(el.shadowRoot!.querySelector("h2")!.textContent).toContain("Your queue");
     el.shadowRoot!.querySelector<HTMLElement>("[data-resume]")!.click();
     expect(calls).toEqual(["resume:g1"]);
+    Object.assign(el, { model: model(0, calls) });
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector("h2 .count")).toBeNull();
     expect(mini.shadowRoot!.querySelector('[aria-label="Next"], [aria-label="Previous"]')).toBeNull();
   });
 });

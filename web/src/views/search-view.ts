@@ -97,6 +97,7 @@ export class SearchView extends LitElement {
       </div>
       ${this.services()}
       <div aria-busy=${m?.loading ? "true" : "false"}>
+        ${m && !m.failed && !groups.length && m.query.trim().length < 2 ? html`<p class="note muted">Type at least two letters.</p>` : nothing}
         ${m?.failed ? html`<p class="note muted">Search didn't answer. Try again.</p>` : nothing}
         ${m?.loading && !groups.length && m.query.trim().length >= 2 ? html`<p class="note muted">Searching…</p>` : nothing}
         ${empty ? html`<p class="note muted">No results for “${m!.query.trim()}”.</p>` : nothing}

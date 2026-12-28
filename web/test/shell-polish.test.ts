@@ -73,5 +73,7 @@ describe("shell polish (CSS contracts)", () => {
 });
 
 it("any sheet, not only the shell's own, puts the tabs and mini player behind it", () => {
+  expect(view("app-root.ts")).toMatch(/get over\(\) \{[^}]*this\.manageOpen/);
+  expect(view("views/queue-view.ts")).toMatch(/\[data-act=remove\] \{[^}]*color: var\(--bg\)/);
   expect(view("app-root.ts")).toContain('<div class="dock" ?data-back=${over} ?inert=${over}>');
 });

@@ -40,7 +40,7 @@ The queue (the sheet, the queue column and the House mode sheet) has **Clear que
 
 ### Search, Discover and System
 
-Search is a button (the magnifier in the header, or the first item of the wide side menu). Discover and System are destinations in the tab bar or side menu; the sections below describe each.
+Search is a button (the magnifier in the header, or the first item of the wide side menu). Results appear once you have typed two letters. Discover and System are destinations in the tab bar or side menu; the sections below describe each.
 
 ### In Home Assistant
 

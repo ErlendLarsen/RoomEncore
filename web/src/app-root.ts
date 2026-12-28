@@ -748,7 +748,7 @@ export class AppRoot extends LitElement {
     this.offline = false;
   }
 
-  private get over() { return this.sheet !== "none" || this.menuOpen || this.addOpen || this.editorOpen || this.automationOpen; }
+  private get over() { return this.sheet !== "none" || this.menuOpen || this.addOpen || this.editorOpen || this.automationOpen || this.manageOpen; }
   private wasOver = false;
   private wasLocked = false;
   private dockEl: Element | null = null;
