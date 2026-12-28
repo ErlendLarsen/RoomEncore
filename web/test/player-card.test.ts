@@ -87,6 +87,15 @@ describe("roomencore-player", () => {
     expect(q(".main re-volume")).not.toBeNull();
   });
 
+  it("a station: says Live, with no skip buttons", async () => {
+    const s = multiHousehold();
+    s.groups.g2 = { ...s.groups.g2!, queue_position: null, track: { ...s.groups.g2!.track!, kind: "radio", artist: "Radio Fjord", duration_s: null } };
+    const { q, text } = await mount({ speaker: "Kitchen" }, s);
+    expect(text(".tx small")).toContain("· Live");
+    expect(q("[aria-label=Previous]")).toBeNull();
+    expect(q("[aria-label=Next]")).toBeNull();
+  });
+
   it("tapping the title opens the now playing sheet", async () => {
     const { el, q } = await mount();
     q(".open")!.click();

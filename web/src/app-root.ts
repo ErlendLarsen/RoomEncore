@@ -85,7 +85,7 @@ export class AppRoot extends LitElement {
     :host([view-only]) { --folder-more: none; }
     /* The blur fades a layer's own edge into transparency (about 3 sigma), so the layer overshoots the viewport by more than that. */
     .ambient { position: fixed; inset: -160px; z-index: -1; filter: blur(50px) saturate(1.3);
-      background: radial-gradient(70% 45% at 30% 15%, rgb(var(--art)) 0%, rgb(var(--art) / .35) 55%, transparent 100%);
+      background: radial-gradient(70% 45% at 30% 15%, rgb(var(--art) / var(--amb-glow, .7)) 0%, rgb(var(--art) / .35) 55%, transparent 100%);
       transition: background var(--t-art) var(--ease-out); }
     header { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; justify-content: space-between;
       padding: calc(var(--sa-t) + var(--s2)) calc(var(--sa-r) + var(--s4)) var(--s2) calc(var(--sa-l) + var(--s4)); }
@@ -113,7 +113,7 @@ export class AppRoot extends LitElement {
       animation: push-in var(--t-sheet) var(--ease-out); }
     @keyframes push-in { from { opacity: 0; transform: translateX(32px); } }
     @media (prefers-reduced-motion: reduce) { @keyframes push-in { from { opacity: 0; } } }
-    .ambient img { width: 100%; height: 100%; object-fit: cover; opacity: .5; }
+    .ambient img { width: 100%; height: 100%; object-fit: cover; opacity: .5; filter: var(--amb-img); }
     main { padding: 0 calc(var(--sa-r) + var(--s4)) calc(var(--dock-h, 0px) + 16px) calc(var(--sa-l) + var(--s4)); }
     h1 { font-size: 34px; font-weight: 700; letter-spacing: -.02em; line-height: 1.15; margin: var(--s1) 0 var(--s4); }
     .dock { position: fixed; left: calc(var(--sa-l) + var(--s2)); right: calc(var(--sa-r) + var(--s2)); bottom: calc(var(--sa-b) + var(--s2));
@@ -140,6 +140,8 @@ export class AppRoot extends LitElement {
     :host([house]) .push::-webkit-scrollbar { display: none; }
     :host([house]) header { position: static; padding-top: calc(var(--sa-t) + 12px);
       flex-wrap: wrap; justify-content: flex-start; column-gap: 16px; row-gap: 8px; }
+    /* No blur to soften what scrolls under the tabs here, so it fades into the page colour instead. */
+    :host([house]) .dock::before { -webkit-mask-image: none; mask-image: none; background: linear-gradient(to top, var(--bg) 65%, transparent); }
     /* The tab heading sits in the header row after the group pill, and wraps under it when the row runs out (decision 117). */
     :host([house]) .gear { margin-left: auto; }
     :host([house]) header h1 { min-width: 0; margin: 0; font-size: clamp(28px, 1.6cqi + 18px, 40px); }
@@ -167,6 +169,7 @@ export class AppRoot extends LitElement {
       :host([house]) nav { position: fixed; right: calc(var(--sa-r) + 30px); top: 50%; transform: translateY(-50%); flex-direction: column; gap: 16px; padding: 0; }
       :host([house]) nav button { font-size: 13px; }
       :host([house]) nav button i { width: 62px; height: 62px; --icon: 26px; }
+      :host([house]) .dock::before { display: none; }
     }
   `, layoutStyles, hingeStyles];
 
@@ -898,7 +901,7 @@ export class AppRoot extends LitElement {
       ${repeat(this.pages, (p) => p, (p) =>
         html`<div class="push" ?inert=${over || p !== this.pages[this.pages.length - 1]}
           @link-service=${() => this.relink()} @open=${(e: CustomEvent<MediaItem | MusicItem>) => this.onOpen(e, this.pages)}>${this.pushedView(p, group)}</div>`)}
-      <div class="dock" ?data-back=${this.sheet !== "none"} ?inert=${this.sheet !== "none"}>
+      <div class="dock" ?data-back=${over} ?inert=${over}>
         ${!this.house || this.tab !== "home" ? html`<re-mini-player .group=${group} .actions=${this.actions} ?house=${this.house} ?bar=${this.panes}
           @queue=${openQueue} @group=${() => { this.sheet = "group"; }} @expand=${() => { this.sheet = "player"; }}></re-mini-player>` : nothing}
         <nav class="glass" aria-label="Main">

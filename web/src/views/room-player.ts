@@ -20,11 +20,12 @@ export class RoomPlayer extends LitElement {
     .tx b { font-size: 18px; font-weight: 600; }
     .tx small { font-size: 14px; color: var(--fg-2); }
     .tx .grp { font-size: 13px; font-weight: 600; color: var(--fg); }
-    .main { display: flex; align-items: center; gap: 10px; }
+    /* A narrow column: the volume takes its own row before its name and number are squeezed out. */
+    .main { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
     .round { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; flex: none; background: var(--track); --icon: 18px; }
     .play { flex: none; --icon: 20px; }
     /* The slider fills the row; its icon, name and number sit on top and let the drag through. */
-    .vol { position: relative; flex: 1; min-width: 0; height: 44px; border-radius: 14px; overflow: hidden; background: var(--track); }
+    .vol { position: relative; flex: 1 1 160px; min-width: 0; height: 44px; border-radius: 14px; overflow: hidden; background: var(--track); }
     .vol re-volume { position: absolute; inset: 0; --fill: var(--track); --thumb: transparent; }
     .vol .on { position: relative; display: flex; align-items: center; gap: var(--s2); height: 100%; padding: 0 var(--s3);
       pointer-events: none; font-size: 14px; --icon: 18px; }
@@ -55,7 +56,7 @@ export class RoomPlayer extends LitElement {
     const tv = isTv(g);
     const t = shownTrack(g, g.track);
     const title = tv ? "TV sound" : t?.title ?? "Nothing playing";
-    const sub = tv ? t!.artist : t ? [t.artist ?? t.album, g.playback === "paused" ? "paused" : null].filter(Boolean).join(" · ") : room?.name;
+    const sub = tv ? t!.artist : t ? [t.artist ?? t.album, g.playback === "paused" ? "paused" : t.kind === "radio" ? "Live" : null].filter(Boolean).join(" · ") : room?.name;
     return html`<div class="box">
       <button class="open" aria-label="Open now playing: ${title}"
         @click=${() => this.dispatchEvent(new CustomEvent("expand", { bubbles: true, composed: true }))}>

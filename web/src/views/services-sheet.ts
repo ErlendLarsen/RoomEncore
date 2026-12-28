@@ -1,7 +1,7 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { ApiError, type ApiClient, type MusicService } from "@roomencore/client";
-import { parts, shared } from "../shared";
+import { parts, shared, retryFocus } from "../shared";
 
 const PENDING = "roomencore.linking";
 /** A started link is remembered as "name|time" for 15 minutes; older ones are dropped, so a service linked another way never shows a stale Done. */
@@ -114,7 +114,7 @@ export class ServicesSheet extends LitElement {
         <div class="grip"></div>
         <div class="head"><h2>Music services</h2><button class="close" @click=${this.close}>Close</button></div>
         <div class="scroll">${this.failed ? html`<p class="muted" role="alert">Couldn't load the services.</p>
-            <button class="act" data-retry @click=${() => void this.refresh()}>Try again</button>`
+            <button class="act" data-retry @click=${(e: Event) => { retryFocus(e); void this.refresh(); }}>Try again</button>`
           : !this.services ? html`<p class="muted">Loading…</p>`
           : !this.services.length ? html`<p class="muted">No music services found on your speakers.</p>`
           : html`<ul>${this.services.map((s) => this.row(s))}</ul>`}</div>

@@ -1,7 +1,7 @@
 import { LitElement, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import type { ApiClient, Group, HostParty, MusicProvider } from "@roomencore/client";
-import { parts, shared } from "../shared";
+import { parts, shared, retryFocus } from "../shared";
 import { errorText } from "../error-text";
 import { partyStyles } from "./party-styles";
 import { hostView, isLocal } from "./party-host";
@@ -140,7 +140,7 @@ export class PartySheet extends LitElement {
         <div class="head"><h2>${speaker ? `Party in ${speaker}` : "Party"}</h2><button class="close" @click=${this.close}>Close</button></div>
         <div class="scroll">
         ${this.failed ? html`<p class="hint muted" role="alert">Couldn't load the party.</p>
-            <div class="btns"><button class="act" data-retry @click=${() => void this.load()}>Try again</button></div>`
+            <div class="btns"><button class="act" data-retry @click=${(e: Event) => { retryFocus(e); void this.load(); }}>Try again</button></div>`
           : p === null ? html`<p class="hint muted">Loading…</p>` : live ?? this.startForm()}
         <p class="err" role="alert">${this.error}</p>
         ${p ? this.publicForm(p.active ? p.join_url : null) : nothing}

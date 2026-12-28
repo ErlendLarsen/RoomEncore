@@ -20,8 +20,8 @@ const STYLE = html`<style>
   .pending .what { flex: 1; min-width: 0; }
   .pending .t, .pending .a { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pending .a { color: var(--secondary-text-color, var(--fg-2)); font-size: 13px; }
-  button { font: inherit; font-size: 14px; border: 0; border-radius: 999px; padding: 6px 12px; cursor: pointer;
-    background: var(--primary-color, #03a9f4); color: var(--text-primary-color, #fff); }
+  button { font: inherit; font-size: 14px; border: 0; border-radius: 999px; min-height: 44px; min-width: 44px; padding: 0 var(--s4); cursor: pointer;
+    background: var(--primary-color, var(--fg)); color: var(--text-primary-color, var(--bg)); }
   button.reject { background: transparent; color: var(--primary-text-color, var(--fg)); border: 1px solid var(--divider-color, var(--track)); }
   button:disabled { opacity: .5; cursor: default; }
   .error { color: var(--error-color, var(--danger)); font-size: 14px; margin-top: 8px; }

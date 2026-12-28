@@ -24,7 +24,7 @@ const HIDDEN = new Set(["playlist_title"]);
 @customElement("re-automation-editor")
 export class AutomationEditor extends LitElement {
   static styles = [shared, parts, css`
-    .panel { max-height: 88dvh; display: flex; flex-direction: column; border-radius: var(--r-sheet) var(--r-sheet) 0 0; padding: var(--s2) 0 0; }
+    .panel { max-height: calc(var(--card-h, 100dvh) * .88); display: flex; flex-direction: column; border-radius: var(--r-sheet) var(--r-sheet) 0 0; padding: var(--s2) 0 0; }
     .grip { width: 36px; height: 4px; border-radius: 2px; background: var(--track); margin: 0 auto var(--s2); flex: none; }
     .head { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 0 var(--s4); flex: none; }
     h2 { margin: 0; font-size: 17px; font-weight: 500; }

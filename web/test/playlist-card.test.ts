@@ -68,7 +68,7 @@ describe("roomencore-playlist", () => {
     expect(el.shadowRoot!.textContent).toContain("Playlist not found: Nope");
   });
 
-  it("a failed load shows an error row and Retry reloads", async () => {
+  it("a failed load shows an error row and Try again reloads", async () => {
     const { f, el } = await mount({});
     f.routes["GET /api/v1/library/playlists"] = { status: 500, body: { error: "boom" } };
     el.remove();
@@ -78,6 +78,7 @@ describe("roomencore-playlist", () => {
     expect(el.shadowRoot!.textContent).toContain("Couldn't load playlists");
     expect(el.shadowRoot!.textContent).not.toContain("No playlists");
     f.routes["GET /api/v1/library/playlists"] = { status: 200, body: { items: lists } };
+    expect(q(el, "button.retry")!.textContent).toBe("Try again");
     q(el, "button.retry")!.click();
     await settle();
     expect(el.shadowRoot!.querySelectorAll("button.pick").length).toBe(2);

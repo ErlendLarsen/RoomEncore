@@ -13,7 +13,7 @@ export class AddServiceSheet extends LitElement {
   static styles = [shared, parts, css`
     /* One height whatever the list holds. --kb / --vvh follow the visual viewport, so an on-screen keyboard pushes
        the sheet up and shrinks it instead of covering it. */
-    .sheet .panel { bottom: var(--kb, 0px); height: min(80dvh, calc(var(--vvh, 100dvh) - var(--sa-t) - 8px)); max-height: none; }
+    .sheet .panel { bottom: var(--kb, 0px); height: min(calc(var(--card-h, 100dvh) * .8), calc(var(--vvh, 100dvh) - var(--sa-t) - 8px)); max-height: none; }
     .panel { display: flex; flex-direction: column; border-radius: var(--r-sheet) var(--r-sheet) 0 0;
       padding: var(--s2) var(--s4) calc(var(--sa-b) + var(--s4)); }
     .grip { width: 36px; height: 4px; border-radius: 2px; background: var(--track); margin: 0 auto var(--s3); flex: none; }

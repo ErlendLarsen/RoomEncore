@@ -31,10 +31,10 @@ const SOURCE: Record<Location["source"], string> = {
 export class SettingsPanel extends LitElement {
   static styles = [shared, parts, rowControls, css`
     .panel { border-radius: var(--r-sheet) var(--r-sheet) 0 0; padding: var(--s2) 0 0; display: flex; flex-direction: column;
-      max-height: calc(100dvh - var(--sa-t) - var(--s5)); overflow: hidden; }
+      max-height: calc(var(--card-h, 100dvh) - var(--sa-t) - var(--s5)); overflow: hidden; }
     /* The header stays put and only the body scrolls, so the title row never needs a second glass layer of its own. */
     /* As a centred dialog it floats above the bottom edge, so it gives up that room too (else the title leaves the screen). */
-    @media (min-width: 700px) and (min-height: 560px) { .panel { max-height: calc(100dvh - var(--sa-t) - var(--sa-b) - 2 * var(--s5)); } }
+    @media (min-width: 700px) and (min-height: 560px) { .panel { max-height: calc(var(--card-h, 100dvh) - var(--sa-t) - var(--sa-b) - 2 * var(--s5)); } }
     .body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 var(--s4) calc(var(--sa-b) + var(--s4)); }
     .grip { width: 36px; height: 4px; border-radius: 2px; background: var(--track); margin: 0 auto var(--s3); }
     .head { flex: none; display: flex; justify-content: space-between; align-items: center; padding: var(--s2) var(--s4); }

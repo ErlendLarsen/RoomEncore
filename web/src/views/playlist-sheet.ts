@@ -2,7 +2,7 @@ import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import type { ApiClient, MediaItem, MusicItem } from "@roomencore/client";
 import { icon } from "../icons";
-import { parts, shared } from "../shared";
+import { parts, shared, retryFocus } from "../shared";
 import { recentPlaylists, rememberPlaylist } from "../recent-playlists";
 
 /** What to add: a music ref (any provider's playlists), a service item, or a track already in the group's queue. */
@@ -21,7 +21,7 @@ export class PlaylistSheet extends LitElement {
   static styles = [shared, parts, css`
     :host([house]) * { scrollbar-width: none; }
     :host([house]) *::-webkit-scrollbar { display: none; }
-    .panel { max-height: 70dvh; display: flex; flex-direction: column; border-radius: var(--r-sheet) var(--r-sheet) 0 0;
+    .panel { max-height: calc(var(--card-h, 100dvh) * .7); display: flex; flex-direction: column; border-radius: var(--r-sheet) var(--r-sheet) 0 0;
       padding: var(--s2) var(--s4) calc(var(--sa-b) + var(--s4)); }
     .grip { width: 36px; height: 4px; border-radius: 2px; background: var(--track); margin: 0 auto var(--s3); flex: none; }
     .head { display: flex; justify-content: space-between; align-items: center; flex: none; }
@@ -181,7 +181,7 @@ export class PlaylistSheet extends LitElement {
       <button class="go" data-new @click=${() => { this.creating = true; }}>${icon("plus")}<span>New playlist</span></button>
       ${this.loading ? html`<p class="note muted">Loading…</p>` : nothing}
       ${this.failed ? html`<p class="note muted" role="alert">Couldn't load your playlists.</p>
-        <button class="go" data-retry @click=${() => void this.load()}>${icon("repeat")}<span>Try again</span></button>` : nothing}
+        <button class="go" data-retry @click=${(e: Event) => { retryFocus(e); void this.load(); }}>${icon("repeat")}<span>Try again</span></button>` : nothing}
       ${recent.length ? html`<p class="sec muted">Recent</p>${recent.map((r) => this.renderRow(r))}
         <p class="sec muted">All playlists</p>` : nothing}
       ${rest.map((r) => this.renderRow(r))}

@@ -16,9 +16,10 @@ When a sheet opens, the layer behind shrinks to ~0.94 and dims. The backdrop is 
 
 ## Colour
 
-- `--art` is an RGB triple taken from the cover (average colour, clamped to medium lightness). Fallback `62 92 118` (slate blue).
+- `--art` is an RGB triple for the glow behind the blurred cover, `62 92 118` (slate blue). The cover itself supplies the colour; nothing sets `--art` from it.
 - Theme follows the system (`prefers-color-scheme`). Dark is the default look; light is a pale tint of the same art colour.
 - Text on glass must reach 4.5:1 against the *composed* result. The glass fill is opaque enough to guarantee that without blur.
+- Text also sits straight on the backdrop (Home headings, Now playing), so the blurred cover is toned per theme: `--amb-img` darkens it in dark and lifts it in light, `--amb-glow` sets the strength of the `--art` glow. Measure with a near-white and a near-black cover after changing either.
 - Secondary text is the foreground at reduced opacity (tinted by what's behind), never a neutral grey.
 - Colour never carries meaning alone: grouped speakers show a link icon and the tint, and playing shows a bars icon.
 
@@ -26,11 +27,13 @@ When a sheet opens, the layer behind shrinks to ~0.94 and dims. The backdrop is 
 |---|---|---|
 | `--bg` | `#0A1117` | `#EEF1F4` |
 | `--fg` | `#EEF3F7` | `#0F1A22` |
-| `--fg-2` | fg @ 68% | fg @ 66% |
+| `--fg-2` | fg @ 68% | fg @ 74% |
 | `--glass` | `rgb(18 28 37 / .72)` | `rgb(255 255 255 / .72)` |
 | `--glass-edge` | `rgb(255 255 255 / .2)` | `rgb(255 255 255 / .9)` |
 | `--track` | fg @ 16% | fg @ 14% |
-| `--danger` | `#D2604F` | `#B4483C` |
+| `--danger` | `#EA8476` | `#9E382D` |
+| `--amb-img` | `brightness(.32)` | `contrast(.35) brightness(1.55)` |
+| `--amb-glow` | .7 | .5 |
 | `--warn` | `#D9A441` | `#A87412` |
 
 ## Type
@@ -100,6 +103,12 @@ No raw pixel values for spacing in view CSS; use the tokens or the gutter var.
 - **Now playing (wide, sideways)**: on a wide screen the title, seek bar and controls stay a 560px column under the cover. On a short landscape screen (under 700px tall, 540 to 1100px wide: a phone held sideways, either screen of a foldable) the cover sits left and the controls right, with no scroll.
 - **Now playing (phone)**: full art, title, artist · album, seek bar with elapsed and remaining time, controls, speaker volume at the bottom.
 - **No dead controls** (every player): the seek or progress bar and times show only for a track with a duration, never for TV. A station shows a small quiet "Live" label (dot and text, `--fg-2`, no animation) in the same space, so the controls don't move. Previous, next, shuffle and repeat are hidden when nothing is queued behind the track (station, episode, TV); play stays centred.
+
+## Dashboard cards
+
+- A card is as wide as its column (250px and up), so it adapts with container queries, never the viewport. In a narrow column things give way in this order: the status text beside a speaker's name, the queue's start times, then small covers. The room player's volume takes its own row. Names, titles and the transport stay.
+- A failed load says so with **Try again**.
+- House mode has no blur, so under the phone tab bar the content fades into `--bg`.
 
 ## Icons
 

@@ -11,9 +11,12 @@
   --track: rgb(238 243 247 / .16);
   --glass: rgb(18 28 37 / .72);
   --glass-edge: rgb(255 255 255 / .2);
-  --danger: #D2604F;
+  --danger: #EA8476;
   --warn: #D9A441;
   --scrim: rgb(0 0 0 / .45);
+  /* The blurred cover behind everything is toned so text on it keeps 4.5:1: a white cover is darkened in dark, a black one lifted in light. */
+  --amb-img: brightness(.32);
+  --amb-glow: .7;
 
   --blur: blur(20px) saturate(1.4);
   --shadow-art: 0 30px 60px -14px rgb(0 0 0 / .6);
@@ -32,13 +35,15 @@
   :root {
     --bg: #EEF1F4;
     --fg: #0F1A22;
-    --fg-2: rgb(15 26 34 / .66);
+    --fg-2: rgb(15 26 34 / .74);
     --track: rgb(15 26 34 / .14);
     --glass: rgb(255 255 255 / .72);
     --glass-edge: rgb(255 255 255 / .9);
-    --danger: #B4483C;
+    --danger: #9E382D;
     --warn: #A87412;
     --scrim: rgb(15 26 34 / .25);
+    --amb-img: contrast(.35) brightness(1.55);
+    --amb-glow: .5;
     --shadow-art: 0 24px 48px -16px rgb(15 26 34 / .35);
     --shadow-glass: inset 0 .5px 0 var(--glass-edge), 0 1px 2px rgb(15 26 34 / .06), 0 10px 24px -12px rgb(15 26 34 / .18);
   }

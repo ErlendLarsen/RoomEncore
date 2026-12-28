@@ -34,8 +34,8 @@ export class NowPlaying extends LitElement {
     /* The blur needs speaker past the edges; clip it so it never makes the panel scrollable. */
     .ambwrap { position: fixed; inset: 0; overflow: hidden; z-index: -1; pointer-events: none; }
     .amb { position: absolute; inset: -80px; filter: blur(50px) saturate(1.3); opacity: .9;
-      background: radial-gradient(60% 45% at 50% 30%, rgb(var(--art)) 0%, rgb(var(--art) / .3) 60%, transparent 100%); }
-    .amb img { width: 100%; height: 100%; object-fit: cover; opacity: .55; }
+      background: radial-gradient(60% 45% at 50% 30%, rgb(var(--art) / var(--amb-glow, .7)) 0%, rgb(var(--art) / .3) 60%, transparent 100%); }
+    .amb img { width: 100%; height: 100%; object-fit: cover; opacity: .55; filter: var(--amb-img); }
     /* House (iPad 6): the same glow without blurring a full-size image every frame. */
     :host([house]) .amb { inset: 0; filter: none; background: radial-gradient(60% 45% at 50% 30%, rgb(var(--art) / .55) 0%, rgb(var(--art) / .15) 60%, transparent 100%); }
     :host([house]) .amb img { display: none; }
@@ -66,6 +66,7 @@ export class NowPlaying extends LitElement {
     .rail { position: relative; width: min(100%, 100cqh); margin: 0 auto; touch-action: pan-y; --gap: ${GAP}px;
       transition: transform var(--t-sheet-out) var(--ease-out); }
     .rail[data-drag] { transition: none; }
+    @media (prefers-reduced-motion: reduce) { .rail { transition: none; } }
     /* iOS: a touch on the image itself starts a callout or image drag and cancels the swipe */
     .rail { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
     .rail img { pointer-events: none; -webkit-user-drag: none; }

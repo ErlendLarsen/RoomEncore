@@ -2,7 +2,7 @@ import { css } from "lit";
 
 export const partyStyles = css`
   .panel { border-radius: var(--r-sheet) var(--r-sheet) 0 0; padding: var(--s2) var(--s4) calc(var(--sa-b) + var(--s4));
-    max-height: 88dvh; overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; }
+    max-height: calc(var(--card-h, 100dvh) * .88); overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; }
   .grip { width: 36px; height: 4px; border-radius: 2px; background: var(--track); margin: 0 auto var(--s3); }
   .head { display: flex; justify-content: space-between; align-items: center; }
   h2 { margin: 0; font-size: 17px; font-weight: 500; }

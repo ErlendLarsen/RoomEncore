@@ -42,6 +42,21 @@ describe("shell polish (CSS contracts)", () => {
     expect(css).toMatch(/:host\(\[rail\]:not\(\[house\]\)\) nav button \{[^}]*min-height: 5\dpx/);
   });
 
+  it("House mode has no blur, so content fades into the page colour under its bottom tabs", () => {
+    expect(view("app-root.ts")).toMatch(/:host\(\[house\]\) \.dock::before \{[^}]*linear-gradient\(to top, var\(--bg\)/);
+  });
+
+  it("reduced motion: nothing slides, neither the switch and tick nor the cover carousel", () => {
+    expect(shared.cssText).toMatch(/prefers-reduced-motion: reduce[\s\S]*input\[type=checkbox\]::after, input\[type=checkbox\]\.switch::after \{ transition: none/);
+    expect(view("views/now-playing.ts")).toMatch(/prefers-reduced-motion: reduce\) \{ \.rail \{ transition: none/);
+  });
+
+  it("a white cover in dark and a black one in light are toned before text sits on them, in the app and in cards", () => {
+    expect(view("theme.css").match(/--amb-img:/g)).toHaveLength(2);
+    expect(view("card/base-card.ts").match(/--amb-img:/g)).toHaveLength(2);
+    for (const f of ["app-root.ts", "views/now-playing.ts"]) expect(view(f)).toMatch(/(ambient|amb) img \{[^}]*filter: var\(--amb-img\)/);
+  });
+
   it("a checkbox is a round tick and .switch is an on/off switch, drawn once for every view", () => {
     expect(shared.cssText).toMatch(/input\[type=checkbox\] \{[^}]*border-radius: 50%/);
     expect(shared.cssText).toMatch(/input\[type=checkbox\]\.switch \{[^}]*width: 51px/);
@@ -55,4 +70,8 @@ describe("shell polish (CSS contracts)", () => {
     expect(view("app-root.ts")).toMatch(/\.gear \{[^}]*min-height: 44px/);
     expect(layoutStyles.cssText).toMatch(/layout=compact\][^}]*nav button \{ font-size: 11px/);
   });
+});
+
+it("any sheet, not only the shell's own, puts the tabs and mini player behind it", () => {
+  expect(view("app-root.ts")).toContain('<div class="dock" ?data-back=${over} ?inert=${over}>');
 });

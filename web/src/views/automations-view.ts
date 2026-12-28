@@ -5,7 +5,7 @@ import type { ApiClient, Automation, Speaker, Scene } from "@roomencore/client";
 import { summary } from "../automation-form";
 import { icon } from "../icons";
 import { TEMPLATES } from "../automation-templates";
-import { parts, shared } from "../shared";
+import { parts, shared, retryFocus } from "../shared";
 
 type Api = Pick<ApiClient, "automations" | "setAutomationEnabled" | "runAutomation" | "settings" | "setAwayMode">;
 
@@ -14,7 +14,7 @@ type Api = Pick<ApiClient, "automations" | "setAutomationEnabled" | "runAutomati
 @customElement("re-automations")
 export class AutomationsView extends LitElement {
   static styles = [shared, parts, css`
-    .panel { max-height: 88dvh; display: flex; flex-direction: column; border-radius: var(--r-sheet) var(--r-sheet) 0 0; padding: var(--s2) 0 0; }
+    .panel { max-height: calc(var(--card-h, 100dvh) * .88); display: flex; flex-direction: column; border-radius: var(--r-sheet) var(--r-sheet) 0 0; padding: var(--s2) 0 0; }
     .grip { width: 36px; height: 4px; border-radius: 2px; background: var(--track); margin: 0 auto var(--s2); flex: none; }
     .head { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 0 var(--s4); flex: none; }
     h2 { margin: 0; font-size: 17px; font-weight: 500; }
@@ -139,7 +139,7 @@ export class AutomationsView extends LitElement {
               <span class="sum">Pauses all automations. Run now still works.</span></span><span></span></label>
           ${this.error ? html`<p class="err" role="alert">${this.error}</p>` : nothing}
           ${this.failed ? html`<p class="muted empty" role="alert">Couldn't load your automations.</p>
-              <button class="retry" data-retry @click=${() => void this.refresh()}>Try again</button>`
+              <button class="retry" data-retry @click=${(e: Event) => { retryFocus(e); void this.refresh(); }}>Try again</button>`
             : !this.list ? html`<p class="muted empty">Loading…</p>`
             : this.list.length ? this.list.map((a) => this.row(a))
             : html`<p class="muted empty">No automations yet.</p>`}

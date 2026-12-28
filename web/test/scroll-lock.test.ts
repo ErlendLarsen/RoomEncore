@@ -28,7 +28,7 @@ describe("scroll lock", () => {
   });
 
   it("the fallback is low-specificity so per-view .panel rules win, and full-height panels opt out", () => {
-    expect(parts.cssText).toMatch(/:where\(\.sheet\)\s+\.panel\s*\{[^}]*max-height:\s*calc\(100dvh/);
+    expect(parts.cssText).toMatch(/:where\(\.sheet\)\s+\.panel\s*\{[^}]*max-height:\s*calc\(var\(--card-h, 100dvh\)/);
     expect(parts.cssText).not.toMatch(/\.sheet \.panel \{[^}]*max-height/);
     const src = (f: string) => readFileSync(resolve(__dirname, "../src/views", f), "utf8");
     expect(src("now-playing.ts")).toMatch(/\.panel \{ top: 0; max-height: none;/);
@@ -38,7 +38,7 @@ describe("scroll lock", () => {
 
   it("a sheet panel taller than the viewport scrolls inside itself, never sideways", () => {
     const block = parts.cssText.match(/:where\(\.sheet\)\s+\.panel\s*\{([^}]*)\}/)?.[1] ?? "";
-    expect(block).toMatch(/max-height:\s*calc\(100dvh/);
+    expect(block).toMatch(/max-height:\s*calc\(var\(--card-h, 100dvh\)/);
     expect(block).toMatch(/overflow-y:\s*auto/);
     expect(block).toMatch(/overflow-x:\s*hidden/);
     expect(block).toMatch(/overscroll-behavior:\s*contain/);

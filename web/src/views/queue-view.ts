@@ -83,7 +83,10 @@ export class QueueView extends LitElement {
     .menu button { justify-content: flex-start; gap: var(--s3); padding: 0 var(--s3); border-radius: var(--r-tile); font-size: 15px; }
     .menu .danger { color: var(--danger); }
     .menuScrim { position: absolute; inset: 0; z-index: 1; background: var(--scrim); border-radius: inherit; animation: fade var(--t-state) var(--ease-out); }
-    :host([inline]) { display: block; }
+    :host([inline]) { display: block; container-type: inline-size; }
+    /* A narrow dashboard column: the title keeps its room; the start times and then the covers give way. */
+    @container (max-width: 340px) { .at.mono { display: none; } }
+    @container (max-width: 270px) { .row .art { display: none; } }
     :host([inline]) .sheet { position: relative; inset: auto; height: 100%; z-index: auto; pointer-events: auto; }
     :host([inline]) .sheet .panel { visibility: inherit; position: relative; inset: auto; width: auto; margin: 0; height: 100%; max-height: none; transform: none; opacity: 1;
       transition: none; border-radius: var(--r-panel); }

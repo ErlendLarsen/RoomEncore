@@ -3,7 +3,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import type { ApiClient, ConnectStep, MusicProvider } from "@roomencore/client";
 import { icon } from "../icons";
 import { startSignIn } from "../service-signin";
-import { parts, shared } from "../shared";
+import { parts, shared, retryFocus } from "../shared";
 import { PASTE_URI, RELAY_ENABLED, RELAY_URI } from "../spotify-setup";
 
 type Api = Pick<ApiClient, "providers" | "connect" | "completeConnect" | "disconnect" | "removeService">;
@@ -306,7 +306,7 @@ export class AccountsView extends LitElement {
         ${stale.length ? html`<p class="banner" role="alert">${stale.map((p) => p.name).join(" and ")} needs reconnecting</p>` : nothing}
         <div class="scroll">
         ${this.failed ? html`<p class="muted" role="alert">Couldn't load your accounts.</p>
-            <button class="act" data-retry @click=${() => void this.refresh()}>Try again</button>`
+            <button class="act" data-retry @click=${(e: Event) => { retryFocus(e); void this.refresh(); }}>Try again</button>`
           : !this.list ? html`<p class="muted">Loading…</p>`
           : !this.list.length ? html`<p class="muted">No music services yet.</p>`
           : html`<ul>${this.list.map((p) => this.row(p))}</ul>`}

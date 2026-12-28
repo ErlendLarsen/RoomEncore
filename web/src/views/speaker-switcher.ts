@@ -12,7 +12,7 @@ export class SpeakerSwitcher extends LitElement {
     :host([house]) * { scrollbar-width: none; }
     :host([house]) *::-webkit-scrollbar { display: none; }
     .panel { border-radius: var(--r-sheet) var(--r-sheet) 0 0; padding: var(--s2) var(--s4) calc(var(--sa-b) + var(--s4));
-      max-height: 80dvh; overflow: auto; }
+      max-height: calc(var(--card-h, 100dvh) * .8); overflow: auto; }
     .grip { width: 36px; height: 4px; border-radius: 2px; background: var(--track); margin: 0 auto var(--s3); }
     h2 { margin: 0; flex: 1; font-size: 17px; font-weight: 500; }
     .head { min-height: 52px; }

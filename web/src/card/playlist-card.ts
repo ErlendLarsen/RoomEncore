@@ -44,7 +44,7 @@ export class RoomEncorePlaylistCard extends RoomEncoreCardBase {
     if (!session) return html``;
     this.load(session);
     if (this.listsError) {
-      return html`<div class="note">Couldn't load playlists <button class="retry" @click=${() => { this.listsFor = null; this.listsError = false; this.paint(); }}>Retry</button></div>`;
+      return html`<div class="note">Couldn't load playlists <button class="retry" @click=${() => { this.listsFor = null; this.listsError = false; this.paint(); }}>Try again</button></div>`;
     }
     if (!this.lists) return html`<div class="note">Loading playlists…</div>`;
     const wanted = (this.config as { playlist?: string }).playlist;

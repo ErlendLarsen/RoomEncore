@@ -27,6 +27,8 @@ export class MiniPlayer extends LitElement {
     /* Sharing its row with the tabs: title, play, next and queue are what fits. */
     @container (max-width: 420px) { :host([bar]) [data-prev], :host([bar]) .row2 { display: none; } }
     @media (max-width: 1023px) { :host([bar]) .n { display: none; } }
+    /* A narrow dashboard column: the title needs the room more than the cover does. */
+    @container (max-width: 270px) { :host(:not([house]):not([bar])) .art { display: none; } }
     .row { display: flex; align-items: center; gap: var(--s3); }
     .open { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--s3); text-align: left; justify-content: flex-start; }
     .art { width: 44px; height: 44px; flex: none; --icon: 18px; }
