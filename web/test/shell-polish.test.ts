@@ -30,6 +30,18 @@ describe("shell polish (CSS contracts)", () => {
     expect(layoutStyles.cssText).toMatch(/@media \(max-height: 500px\)[\s\S]*grid-template-columns: minmax\(0, 1fr\) auto/);
   });
 
+  it("a landscape screen under 700px tall and 600px or wider also puts them in one row", () => {
+    expect(layoutStyles.cssText).toContain("(orientation: landscape) and (max-height: 699px) and (min-width: 600px)");
+  });
+
+  it("the side rail lifts the tabs out of the dock into the system's column, 44px or more", () => {
+    const css = layoutStyles.cssText.replace(/\s+/g, " ");
+    expect(css).toMatch(/:host\(\[rail\]:not\(\[house\]\)\) nav \{[^}]*position: fixed/);
+    expect(css).toMatch(/:host\(\[rail=right\]:not\(\[house\]\)\) nav \{[^}]*right:/);
+    expect(css).toMatch(/:host\(\[rail=left\]:not\(\[house\]\)\) nav \{[^}]*left:/);
+    expect(css).toMatch(/:host\(\[rail\]:not\(\[house\]\)\) nav button \{[^}]*min-height: 5\dpx/);
+  });
+
   it("a checkbox is a round tick and .switch is an on/off switch, drawn once for every view", () => {
     expect(shared.cssText).toMatch(/input\[type=checkbox\] \{[^}]*border-radius: 50%/);
     expect(shared.cssText).toMatch(/input\[type=checkbox\]\.switch \{[^}]*width: 51px/);

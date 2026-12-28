@@ -24,6 +24,8 @@ export class MiniPlayer extends LitElement {
     :host([bar]) .open { flex: 1 1 0; }
     :host([bar]) .vol { flex: 0 1 96px; min-width: 48px; }
     :host([bar]) .t { min-width: 6em; }
+    /* Sharing its row with the tabs: title, play, next and queue are what fits. */
+    @container (max-width: 420px) { :host([bar]) [data-prev], :host([bar]) .row2 { display: none; } }
     @media (max-width: 1023px) { :host([bar]) .n { display: none; } }
     .row { display: flex; align-items: center; gap: var(--s3); }
     .open { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--s3); text-align: left; justify-content: flex-start; }
@@ -35,6 +37,7 @@ export class MiniPlayer extends LitElement {
     .spk { height: 28px; padding: 0 var(--s2); border-radius: 14px; display: inline-flex; align-items: center; gap: 6px; flex: none;
       background: var(--track); font-size: 13px; --icon: 16px; }
     .vol { flex: 1; height: 44px; border-radius: 22px; background: var(--track); --fill: var(--fg-2); }
+    .vol[line] { background: none; }
     .n { min-width: 2.5ch; text-align: right; font-size: 13px; font-variant-numeric: tabular-nums; }
   `];
 
@@ -64,7 +67,7 @@ export class MiniPlayer extends LitElement {
       </div>
       <div class="row row2">
         <button class="spk" aria-label="Speakers" @click=${send("group")}>${icon("speaker")}${g.member_ids.length > 1 ? g.member_ids.length : nothing}</button>
-        <re-volume class="vol" .value=${g.volume} label="Volume for ${g.name}"
+        <re-volume class="vol" ?line=${this.bar} .value=${g.volume} label="Volume for ${g.name}"
           @volume=${(e: CustomEvent<number>) => this.actions?.setGroupVolume(g.id, e.detail)}></re-volume>
         <span class="n muted">${g.volume}</span>
       </div>

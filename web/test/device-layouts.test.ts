@@ -4,7 +4,7 @@ import type { AppRoot } from "../src/app-root";
 import type { MediaItem } from "@roomencore/client";
 import { layoutStyles } from "../src/layout-styles";
 import { loadAppearance, APPEARANCE_KEY } from "../src/appearance";
-import { household, storeWith } from "./fixtures";
+import { group, household, storeWith } from "./fixtures";
 
 class Fake {
   static all: Fake[] = [];
@@ -86,13 +86,46 @@ describe("re-app device layouts", () => {
     expect($(el, ".dock re-mini-player[bar]")).not.toBeNull();
   });
 
-  it("wide: the bar shows; the Home pane keeps its card", async () => {
+  it("wide: the bar shows, so the Home pane drops its card (no track twice)", async () => {
     localStorage.setItem(APPEARANCE_KEY, '{"queue":true}');
     const el = await mount(1440, 900);
     expect($(el, ".pane.side re-home")).not.toBeNull();
     expect($(el, ".pane.main re-queue[inline]")).not.toBeNull();
     expect($(el, "re-mini-player[bar]")).not.toBeNull();
-    expect($(el, ".pane.side re-home")!.shadowRoot!.querySelector(".now")).not.toBeNull();
+    await ($(el, "re-home") as HTMLElement & { updateComplete: Promise<boolean> }).updateComplete;
+    expect($(el, ".pane.side re-home")!.shadowRoot!.querySelector(".now")).toBeNull();
+  });
+
+  it("split with nothing playing: no bar, so the Home pane keeps its quiet card", async () => {
+    size = { width: 669, height: 951 };
+    const el = document.createElement("re-app") as AppRoot;
+    document.body.append(el);
+    el.attach(await storeWith(household(group({ track: null, playback: "stopped" }))) as never, null, null as never);
+    await el.updateComplete; await el.updateComplete;
+    await ($(el, "re-home") as HTMLElement & { updateComplete: Promise<boolean> }).updateComplete;
+    expect($(el, "re-home")!.shadowRoot!.querySelector(".now")).not.toBeNull();
+  });
+
+  const inset = (left: number, right: number) => {
+    const real = window.getComputedStyle.bind(window);
+    vi.spyOn(window, "getComputedStyle").mockImplementation((e: Element, p?: string | null) =>
+      (e as HTMLElement).dataset?.reInsets !== undefined
+        ? ({ paddingLeft: `${left}px`, paddingTop: `${right}px` } as CSSStyleDeclaration) : real(e, p));
+  };
+
+  it.each([[466, 678, 0, 84, "right"], [678, 466, 84, 0, "left"], [951, 669, 0, 84, "right"]] as const)(
+    "%ix%i with insets %i/%i puts the tabs in the %s column", async (w, h, l, r, side) => {
+      inset(l, r);
+      expect((await mount(w, h)).getAttribute("rail")).toBe(side);
+    });
+
+  it.each([
+    ["a notched phone held sideways", 874, 402, 47, 47, false],
+    ["House mode", 466, 678, 0, 84, true],
+    ["the wide layout", 1440, 900, 0, 84, false],
+  ] as const)("no rail for %s", async (_, w, h, l, r, house) => {
+    inset(l, r);
+    expect((await mount(w, h, house)).hasAttribute("rail")).toBe(false);
   });
 
   it("House mode keeps its own design at every width", async () => {

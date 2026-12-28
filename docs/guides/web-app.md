@@ -17,11 +17,19 @@ The app picks its layout from the space it has, its own width and the visible he
 | **Compact** | width under 360px, or under 600px with a short screen (height less than 1.6 × width), such as the dual-screen phone's closed outer screen | The phone layout with tighter margins, a smaller heading and a smaller tab bar (Home, Library, Discover, System); Search is the magnifier in the header. |
 | **Phone** | everything else, including phones turned sideways (height under 500px) | One column, the tab bar (Home, Library, Discover, System) and the mini player at the bottom, on every tab including Home; Search is the magnifier in the header. A "Reconnecting" or "Offline" note with a dot appears next to the speaker name when the connection drops; the dot is amber. |
 
+A landscape screen under 700px tall and at least 600px wide (a dual-screen phone opened sideways) puts the mini player and the tabs in one row, as a phone held sideways does.
+
+### Side tab bar (iPhone Duo)
+
+Added to the Home Screen, the app fills the whole screen, and the Duo keeps a column on one side for the clock, Wi-Fi and camera. In closed portrait, closed landscape and open landscape, the four destinations then stand at the bottom of that column, and the mini player stays under the content. Open portrait (no side column), Safari (which keeps the column to itself), notched phones held sideways, wide windows and House mode keep the usual tab bar.
+
+In Safari on an iPhone, a one-time tip above the tab bar says how to add the app to the Home Screen.
+
 ### Two columns (split and wide)
 
 - **Home tab:** the house (now playing, scenes, speakers, picks) on the left. The queue on the right shows only when you turn it on (see below).
 - **Discover, System and Search:** the house stays on the left, the page fills the right. **Library** uses the full width, with no house beside it.
-- The mini player is a bar under the columns with previous, play, next, speakers, queue and volume. Tap the title to open the full player. The bar is absent while nothing is playing. On wide, the Home pane keeps its now-playing card while the bar shows.
+- The mini player is a bar under the columns with previous, play, next, speakers, queue and volume. Tap the title to open the full player. The bar is absent while nothing is playing; only then does the Home pane show its own now-playing card. When space is short, the bar drops volume, speakers and previous.
 - Each column scrolls on its own.
 - On a dual-screen phone opened flat (such as the Surface Duo), each column fills one screen and the player bar sits on the right screen, when the browser reports the two screens. Held sideways (screens stacked), and in pages or sheets that open over the app, the layout still spans the hinge.
 - On a wide window (1280px or more) a third column shows your Sonos favourites. Choose Radio (favourite stations, which play straight away and can't be queued) in Settings › Appearance › Side column; if you have no stations it shows Favourites. With no favourites the column is not shown. Saved on this device only.

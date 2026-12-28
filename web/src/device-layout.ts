@@ -21,22 +21,50 @@ export function screenSegments(): number {
 export const SPARE_MIN = 1280;
 export function hasSpare(l: Layout, w: number): boolean { return l === "wide" && w >= SPARE_MIN; }
 
-/** Calls `set` with `el`'s layout (and whether the spare column fits) now and whenever either changes. Returns stop. */
-export function watchLayout(el: Element, set: (l: Layout, spare: boolean) => void): () => void {
+export type Rail = "left" | "right" | null;
+
+/** The side column the system keeps to itself (iPhone Duo: clock, Wi-Fi, camera), where the HIG puts the tab bar.
+ *  One side only: a notched phone held sideways insets both. */
+export function sideRail(left: number, right: number): Rail {
+  if (right >= 70 && left < 40) return "right";
+  if (left >= 70 && right < 40) return "left";
+  return null;
+}
+
+/** An invisible element padded by the side safe areas: env() works in no media query, so they are measured.
+ *  The right inset pads its top, so that left and right swapping changes its size. */
+function insetProbe(): HTMLElement {
+  const p = document.createElement("div");
+  p.dataset.reInsets = "";
+  p.style.cssText = "position:fixed;top:0;left:0;width:0;height:0;visibility:hidden;pointer-events:none;" +
+    "padding-left:var(--safe-area-inset-left, env(safe-area-inset-left, 0px));" +
+    "padding-top:var(--safe-area-inset-right, env(safe-area-inset-right, 0px))";
+  document.documentElement.append(p);
+  return p;
+}
+
+/** Calls `set` with `el`'s layout, whether the spare column fits and the side rail, now and whenever one changes. Returns stop. */
+export function watchLayout(el: Element, set: (l: Layout, spare: boolean, rail: Rail) => void): () => void {
   let last = "";
+  const probe = insetProbe();
   const check = () => {
     const r = el.getBoundingClientRect();
     const l = deviceLayout(r.width, Math.min(r.height, window.innerHeight), screenSegments());
     const spare = hasSpare(l, r.width);
-    const key = `${l}:${spare}`;
-    if (key !== last) { last = key; set(l, spare); }
+    const pad = getComputedStyle(probe);
+    const rail = sideRail(parseFloat(pad.paddingLeft) || 0, parseFloat(pad.paddingTop) || 0);
+    const key = `${l}:${spare}:${rail}`;
+    if (key !== last) { last = key; set(l, spare, rail); }
   };
   check();
   const ro = new ResizeObserver(check);
   ro.observe(el);
+  // Its border box is the insets, so this also sees them change on a turn that keeps the size.
+  ro.observe(probe, { box: "border-box" });
   window.addEventListener("resize", check);
   return () => {
     ro.disconnect();
     window.removeEventListener("resize", check);
+    probe.remove();
   };
 }

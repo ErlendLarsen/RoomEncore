@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { deviceLayout, hasSpare, watchLayout } from "../src/device-layout";
+import { deviceLayout, hasSpare, sideRail, watchLayout } from "../src/device-layout";
 
 class Fake {
   static all: Fake[] = [];
@@ -33,12 +33,32 @@ describe("deviceLayout", () => {
   ])("%i×%i is %s", (w, h, want) => { expect(deviceLayout(w, h)).toBe(want); });
 });
 
+describe("sideRail: a side column the system keeps (iPhone Duo)", () => {
+  it.each([
+    [0, 84, "right"], [84, 0, "left"], [0, 70, "right"],
+    [0, 0, null], [0, 69, null],
+    [47, 47, null], [59, 59, null], // notched phone held sideways: both sides
+    [84, 40, null],
+  ])("left %i, right %i is %s", (l, r, want) => { expect(sideRail(l, r)).toBe(want); });
+});
+
 describe("hasSpare", () => {
   it.each([["wide", 1279, false], ["wide", 1280, true], ["split", 1300, false]] as const)(
     "%s at %i is %s", (l, w, want) => { expect(hasSpare(l, w)).toBe(want); });
 });
 
 describe("watchLayout", () => {
+  it("sees the side column change sides (the Duo turned around)", () => {
+    const el = document.createElement("div");
+    vi.spyOn(el, "getBoundingClientRect").mockReturnValue({ width: 669, height: 900 } as DOMRect);
+    watchLayout(el, () => {});
+    const probe = document.querySelector<HTMLElement>("[data-re-insets]")!;
+    // Left and right pad different axes, so a swap changes the box and the observer fires.
+    expect(probe.style.cssText).toMatch(/padding-left:.*inset-left/);
+    expect(probe.style.cssText).toMatch(/padding-top:.*inset-right/);
+    probe.remove();
+  });
+
   it("spare flips at 1280 only on wide", () => {
     const el = document.createElement("div");
     let w = 1100;

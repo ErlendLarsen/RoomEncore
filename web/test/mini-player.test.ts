@@ -113,6 +113,22 @@ describe("<re-mini-player>", () => {
   });
 });
 
+describe("<re-mini-player> bar volume", () => {
+  it("is a line with a thumb in the bar, and the pill elsewhere", async () => {
+    const { el } = await mount();
+    const vol = () => el.shadowRoot!.querySelector("re-volume")!;
+    expect(vol().hasAttribute("line")).toBe(false);
+    el.bar = true; await el.updateComplete;
+    expect(vol().hasAttribute("line")).toBe(true);
+  });
+
+  it("drops skip-back, speakers and volume when the bar is very narrow", () => {
+    const css = (customElements.get("re-mini-player") as unknown as { styles: { cssText: string }[] }).styles
+      .map((s) => s.cssText).join(" ").replace(/\s+/g, " ");
+    expect(css).toMatch(/@container \(max-width: 420px\) \{ :host\(\[bar\]\) \[data-prev\], :host\(\[bar\]\) \.row2 \{ display: none/);
+  });
+});
+
 describe("<re-mini-player> bar CSS", () => {
   it("keeps a non-zero min-width on the bar title so it stays readable", async () => {
     const { el } = await mount();

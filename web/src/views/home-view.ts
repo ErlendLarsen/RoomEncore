@@ -52,14 +52,16 @@ export class HomeView extends LitElement {
     .next .art { width: 36px; height: 36px; --icon: 16px; }
     .next .at { font-size: 11px; }
     .edit { margin: calc(var(--s5) - var(--s3)) 0 0; }
-    :host([nowcard]) .edit { margin-top: calc(var(--s6) - var(--s3)); }
+    :host([panes]) .edit { margin-top: calc(var(--s6) - var(--s3)); }
   `];
 
   @property({ attribute: false }) state: HouseholdState | null = null;
   @property({ attribute: false }) group: Group | null = null;
   @property({ attribute: false }) actions: Actions | null = null;
-  /** The now-playing card; the mini player carries it except in the split/wide Home pane. */
+  /** The now-playing card; off whenever a mini player already shows the track. */
   @property({ type: Boolean, reflect: true }) nowCard = true;
+  /** Split/wide Home pane: wider gaps between sections. */
+  @property({ type: Boolean, reflect: true }) panes = false;
   @property({ attribute: false }) queue: QueueModel | null = null;
   @property({ type: Number }) rev = 0;
   @property({ attribute: false }) scenes: Scene[] = [];

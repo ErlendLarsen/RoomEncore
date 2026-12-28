@@ -31,6 +31,11 @@ const key = (el: Volume, k: string) => el.dispatchEvent(new KeyboardEvent("keydo
 describe("<re-volume>", () => {
   beforeEach(() => { document.body.innerHTML = ""; });
 
+  it("exposes the value as a plain number, so a line variant can place its thumb inside the track", async () => {
+    const { el } = await mount(30);
+    expect(el.style.getPropertyValue("--val")).toBe("30");
+  });
+
   it("tap does nothing", async () => {
     const { el, seen } = await mount(30);
     el.dispatchEvent(ptr("pointerdown", 150));

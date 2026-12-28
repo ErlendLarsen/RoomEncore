@@ -60,7 +60,7 @@ import { SearchModel } from "./search-model";
 import { hasQueuePref, loadAppearance, saveAppearance, type Appearance, type Background, type Side } from "./appearance";
 import { spareItems } from "./spare-items";
 import "./views/spare-column";
-import { screenSegments, watchLayout, type Layout } from "./device-layout";
+import { screenSegments, watchLayout, type Layout, type Rail } from "./device-layout";
 import { layoutStyles } from "./layout-styles";
 import { hingeStyles } from "./hinge-styles";
 import { destinations, titleOf, type SheetName, type Tab } from "./destinations";
@@ -180,6 +180,8 @@ export class AppRoot extends LitElement {
   @property({ reflect: true }) backdrop: Background | null = null;
   /** The device class, measured from the app's own size (decision 128). Split and wide show two panes outside House mode. */
   @property({ reflect: true }) layout: Layout = "phone";
+  /** The tabs live in the system's side column (iPhone Duo); null in House mode and on wide, which has its own side menu. */
+  @property({ reflect: true }) rail: Rail = null;
   private stopLayout: (() => void) | null = null;
   /** The wide layout has speaker for the third column (1280px or more). */
   @state() private spare = false;
@@ -255,7 +257,9 @@ export class AppRoot extends LitElement {
     this.addEventListener("playlist-add", this.onPlaylistAdd);
     this.requestUpdate(); // a reconnect with a layer open must re-lock
     this.addEventListener("side-change", this.onSide);
-    this.stopLayout ??= watchLayout(this, (l, sp) => { this.layout = l; this.spare = sp; });
+    this.stopLayout ??= watchLayout(this, (l, sp, rail) => {
+      this.layout = l; this.spare = sp; this.rail = this.house || l === "wide" ? null : rail;
+    });
     this.backdrop = this.house ? null : loadAppearance().background;
     this.side = loadAppearance().side;
     // A dual-screen phone opened flat has a second screen to fill: show the queue there until the user chooses otherwise.
@@ -808,7 +812,7 @@ export class AppRoot extends LitElement {
   private homeView(s: StoreLike["state"], group: Group | null, queue: QueueModel | null, openQueue: () => void) {
     return html`<re-home .state=${s} .group=${group} .actions=${this.actions}
       .queue=${queue} .rev=${this.queueRev} @queue=${openQueue}
-      .scenes=${this.scenes} .canEdit=${this.canEdit} .shelves=${this.shelves} .nowCard=${this.panes}
+      .scenes=${this.scenes} .canEdit=${this.canEdit} .shelves=${this.shelves} .panes=${this.panes} .nowCard=${this.panes && !group?.track}
       .editable=${!this.embedded} .httpsUrl=${this.httpsUrl} @edit-home=${() => void this.editHome()}
       @toast=${(e: CustomEvent<string>) => this.say(e.detail)}
       @play-scene=${(e: CustomEvent<string>) => this.playScene(e.detail)}
