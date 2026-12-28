@@ -1,4 +1,4 @@
-import type { ApiClient, HomeLayout, MusicItem, MusicProvider } from "@roomencore/client";
+import { ApiError, type ApiClient, HomeLayout, MusicItem, MusicProvider } from "@roomencore/client";
 
 export type Pins = Record<string, MusicItem[]>;
 export type PinChoice = "pin_radio" | "unpin_radio" | "pin" | "unpin";
@@ -37,21 +37,14 @@ export class ListFull extends Error {
   constructor() { super(`That list is full (${MAX}). Remove something first.`); }
 }
 
-type Api = Pick<ApiClient, "pins" | "setPins">;
+type Api = Pick<ApiClient, "pinItem" | "unpinItem">;
 
-/** A save replaces the whole list, so they run one at a time or a quick second one would drop the first. */
-let last: Promise<unknown> = Promise.resolve();
-
-/** Add or remove on the list as the server has it now, so another device's change isn't undone. */
-export function setPinned(api: Api, list: string, item: MusicItem, on: boolean): Promise<Pins> {
-  const run = last.then(() => save(api, list, item, on));
-  last = run.catch(() => {});
-  return run;
-}
-
-async function save(api: Api, list: string, item: MusicItem, on: boolean): Promise<Pins> {
-  const current = (await api.pins()).lists[list] ?? [];
-  const rest = current.filter((p) => p.ref !== item.ref);
-  if (on && rest.length >= MAX) throw new ListFull();
-  return (await api.setPins(list, on ? [...rest, item] : rest)).lists;
+/** The server adds or removes just this item on the list as it is now, so another device's change isn't undone. */
+export async function setPinned(api: Api, list: string, item: MusicItem, on: boolean): Promise<Pins> {
+  try {
+    return (await (on ? api.pinItem(list, item) : api.unpinItem(list, item.ref))).lists;
+  } catch (e) {
+    if (on && e instanceof ApiError && e.status === 400 && /full/.test(e.message)) throw new ListFull();
+    throw e;
+  }
 }

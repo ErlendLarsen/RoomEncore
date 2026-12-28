@@ -2603,6 +2603,33 @@ Errors:
 
 Nothing is saved when the request fails.
 
+### POST /api/v1/settings/home/pins/{list_id}/items
+
+Add one item to the end of a list, as the list is now on the server, so two devices adding at the same time both keep their item. An item already in the list changes nothing. Sends `settings_changed`. Like [PUT](#put-apiv1settingshomepinslist_id), the first item of an empty list adds its `pins` section to a saved Home layout that lacks it.
+
+The path and the body fields are those of `items[]` in the PUT above (the body is one item, not a list).
+
+```bash
+curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"ref": "s333:station:s123", "kind": "station", "title": "Example FM", "provider": "s333"}' \
+  $BASE/settings/home/pins/radio/items
+```
+
+Response: `200` with the same shape as [`GET /settings/home/pins`](#get-apiv1settingshomepins).
+
+Errors: as for PUT, plus `400 invalid_request` when the list already has 50 items. Nothing is saved when the request fails.
+
+### DELETE /api/v1/settings/home/pins/{list_id}/items
+
+Remove one item from a list by its `ref` (query parameter, required). An item that is not in the list changes nothing. Sends `settings_changed`.
+
+```bash
+curl -X DELETE -H "Authorization: Bearer $TOKEN" \
+  "$BASE/settings/home/pins/radio/items?ref=s333:station:s123"
+```
+
+Response: `200` with the same shape as [`GET /settings/home/pins`](#get-apiv1settingshomepins). Errors: `401`, `404 not_found` (no such list), `422` (no `ref`).
+
 ### GET /api/v1/settings/timezones
 
 All the IANA time zone names the server accepts, sorted.
