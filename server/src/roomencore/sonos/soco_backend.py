@@ -48,9 +48,11 @@ from roomencore.sonos.queues import (
     browse_queue,
     clear_active_queue,
     current_uri,
+    first_added,
     note_queue,
     play_from_active_queue,
     queue_total,
+    queue_uris,
     remove_from_active_queue,
     remove_range_from_active_queue,
     reorder_active_queue,
@@ -673,6 +675,7 @@ class SocoBackend:
             return
         group = self._store.snapshot().groups[group_id] if self._store else None
         current = group.queue_position if group else None
+        shuffled = bool(group and group.shuffle)
         resume = group.resume_position if group and current is None else None
         # SoCo/UPnP positions are 1-based; 0 means "append at the end".
         position = 0 if mode in ("end", "replace") else (current + 2 if current is not None
@@ -688,7 +691,14 @@ class SocoBackend:
             elif resume is not None and mode != "end":  # after the remembered track
                 total = queue_total(coord, active_queue_id(coord))
                 position = min(resume + 2, total + 1)
+            # With shuffle on the reply's track number is not the queue row, so read the queue.
+            before = (queue_uris(coord, active_queue_id(coord))
+                      if shuffled and mode == "play_now" else None)
             first = _add_to_queue(coord, uri, metadata, position)
+            if before is not None:
+                added = first_added(before, queue_uris(coord, active_queue_id(coord)))
+                if added is not None:
+                    first = added + 1
             if mode == "replace":
                 if old:
                     remove_range_from_active_queue(coord, 0, old)
