@@ -8,7 +8,7 @@ import { type QueueModel, startTimes } from "../queue-model";
 import { parts, shared } from "../shared";
 import { swipeHandlers } from "../swipe";
 import { Ticker } from "../ticker";
-import { cover, formatBadges, isTv, outsideQueue, playButton, shownTrack } from "./bits";
+import { barSeconds, cover, formatBadges, isTv, liveLabel, noQueue, outsideQueue, playButton, shownTrack } from "./bits";
 import { yourQueue, yourQueueStyles } from "./your-queue";
 import "./scenes-shelf";
 import "./shelf";
@@ -43,9 +43,12 @@ export class HouseHome extends LitElement {
     .title:focus-visible { outline: 2px solid var(--fg); outline-offset: 4px; border-radius: 6px; }
     .artist { font: 300 21px/1.25 var(--font-display); color: var(--fg-2); }
     .artist[data-one] { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    /* One height with or without a bar, so the controls never jump. */
+    .timeline { height: 50px; }
+    .timeline .live { height: 100%; justify-content: center; }
     .bar { height: 4px; border-radius: 2px; background: var(--track); margin-top: 22px; }
     .bar i { display: block; height: 100%; border-radius: inherit; background: var(--fg); }
-    .times { display: flex; justify-content: space-between; margin-top: 8px; font-size: 13px; }
+    .times { display: flex; justify-content: space-between; margin-top: 8px; font-size: 13px; line-height: 16px; }
     .coverwrap { touch-action: pan-y; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
     .coverwrap img { pointer-events: none; -webkit-user-drag: none; }
     .ctl { display: flex; justify-content: space-between; align-items: center; margin-top: var(--s4); }
@@ -103,7 +106,7 @@ export class HouseHome extends LitElement {
 
   private coverSwipe = swipeHandlers((dir) => {
     const g = this.group;
-    if (!g || g.track?.kind) return; // a station or episode stands alone
+    if (!g || g.track?.kind || isTv(g)) return; // a station, an episode or TV stands alone
     if (dir === "left") this.actions?.next(g.id); else this.actions?.previous(g.id);
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const out = dir === "left" ? -40 : 40;
@@ -142,7 +145,8 @@ export class HouseHome extends LitElement {
     const g = this.group;
     const t = shownTrack(g, g?.track);
     const pos = g ? progressAt(g, Date.now()) ?? 0 : 0;
-    const dur = g?.track?.duration_s ?? 0;
+    const dur = barSeconds(g, g?.track);
+    const hide = noQueue(g) ? "visibility:hidden" : "";
     return html`<div class="grid">
       <section class="stage" aria-label="Now playing">
         <div class="coverwrap" data-cover @pointerdown=${this.coverSwipe.down} @pointermove=${this.coverSwipe.move}
@@ -151,15 +155,17 @@ export class HouseHome extends LitElement {
         <div class="artist" ?data-one=${!!t}>${t ? [t.artist, t.album, t.published && shortDate(t.published)].filter(Boolean).join(" · ") : g ? `${g.name} is quiet. Pick something in Search or Library.` : ""}</div>
         ${formatBadges(g)}
         ${g?.track ? html`
-          <div class="bar"><i style="width:${dur ? Math.min(100, (100 * pos) / dur) : 0}%"></i></div>
-          <div class="times mono muted"><span>${clock(pos)}</span><span>${dur ? `−${clock(Math.max(0, dur - pos))}` : ""}</span></div>
+          <div class="timeline">${dur ? html`
+            <div class="bar"><i style="width:${Math.min(100, (100 * pos) / dur)}%"></i></div>
+            <div class="times mono muted"><span>${clock(pos)}</span><span>−${clock(Math.max(0, dur - pos))}</span></div>` : liveLabel(t)}
+          </div>
           <div class="ctl">
-            <button class="mode" aria-label="Shuffle" aria-pressed=${g.shuffle ? "true" : "false"}
+            <button class="mode" aria-label="Shuffle" style=${hide} aria-pressed=${g.shuffle ? "true" : "false"}
               @click=${() => this.actions?.toggleShuffle(g.id)}>${icon("shuffle")}</button>
-            <button class="round" aria-label="Previous" style=${outsideQueue(g) ? "visibility:hidden" : ""} @click=${() => this.actions?.previous(g.id)}>${icon("prev")}</button>
+            <button class="round" aria-label="Previous" style=${hide} @click=${() => this.actions?.previous(g.id)}>${icon("prev")}</button>
             ${playButton(g, () => this.actions?.togglePlay(g.id), 72)}
-            <button class="round" aria-label="Next" style=${outsideQueue(g) ? "visibility:hidden" : ""} @click=${() => this.actions?.next(g.id)}>${icon("next")}</button>
-            <button class="mode" aria-label="Repeat: ${g.repeat}" aria-pressed=${g.repeat !== "off" ? "true" : "false"}
+            <button class="round" aria-label="Next" style=${hide} @click=${() => this.actions?.next(g.id)}>${icon("next")}</button>
+            <button class="mode" aria-label="Repeat: ${g.repeat}" style=${hide} aria-pressed=${g.repeat !== "off" ? "true" : "false"}
               @click=${() => this.actions?.cycleRepeat(g.id)}>${icon(g.repeat === "one" ? "repeatOne" : "repeat")}</button>
           </div>` : nothing}
       </section>

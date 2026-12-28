@@ -8,7 +8,7 @@ import { progressAt } from "../progress";
 import { type QueueModel, startTimes } from "../queue-model";
 import { parts, shared } from "../shared";
 import { Ticker } from "../ticker";
-import { cover, outsideQueue, pct, playButton, shownTrack } from "./bits";
+import { barSeconds, cover, liveLabel, outsideQueue, pct, playButton, shownTrack } from "./bits";
 import { yourQueue, yourQueueStyles } from "./your-queue";
 import "./https-link";
 import "./row-group";
@@ -28,6 +28,7 @@ export class HomeView extends LitElement {
     .t .s { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .chip { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: var(--track); white-space: nowrap; }
     .bar { height: 3px; border-radius: 2px; background: var(--track); margin-top: var(--s2); }
+    .live { margin-top: var(--s1); }
     .bar i { display: block; height: 100%; border-radius: inherit; background: var(--fg); }
     h2 { margin: var(--s4) 0 0; font-size: 20px; font-weight: 600; letter-spacing: -.01em; }
     .speakers { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr)); gap: var(--s2); }
@@ -148,7 +149,7 @@ export class HomeView extends LitElement {
     const g = this.group;
     const pos = g ? progressAt(g, Date.now()) ?? 0 : 0;
     const t = shownTrack(g, g?.track);
-    const dur = g?.track?.duration_s ?? 0;
+    const dur = barSeconds(g, g?.track);
     return html`
       <re-https-link .url=${this.httpsUrl}></re-https-link>
       ${g && this.nowCard ? html`<button class="now glass" @click=${() => this.emit("expand")} aria-label="Open now playing">
@@ -157,7 +158,7 @@ export class HomeView extends LitElement {
           <div style="display:flex;gap:var(--s2);align-items:center"><b>${t?.title ?? "Nothing playing"}</b>
             <span class="chip">${g.name}</span></div>
           <div class="s muted">${t ? t.artist ?? "" : "Pick something from Music or Search"}</div>
-          ${g.track ? html`<div class="bar"><i style="width:${dur ? (100 * pos) / dur : 0}%"></i></div>` : nothing}
+          ${dur ? html`<div class="bar"><i style="width:${(100 * pos) / dur}%"></i></div>` : liveLabel(t)}
         </div>
         ${g.track ? playButton(g, () => this.actions?.togglePlay(g.id), 44) : nothing}
       </button>` : nothing}

@@ -11,7 +11,7 @@ import { parts, shared } from "../shared";
 import { songRef, type ViewLinks } from "../song-ref";
 import { Ticker } from "../ticker";
 import { classifySwipe } from "../swipe";
-import { cover, formatBadges, isTv, outsideQueue, pct, playButton, shownTrack } from "./bits";
+import { barSeconds, cover, formatBadges, isTv, liveLabel, noQueue, pct, playButton, shownTrack } from "./bits";
 import "./eq-sheet";
 import "./player-menu";
 import "./sleep-sheet";
@@ -49,8 +49,11 @@ export class NowPlaying extends LitElement {
     h2 { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -.01em; line-height: 1.2; }
     .sub { font-size: 17px; margin: 2px 0 var(--s2); }
     .badges { margin: var(--s2) 0 var(--s1); }
-    input[type=range] { margin: var(--s3) 0 var(--s2); }
-    .times { display: flex; justify-content: space-between; font-size: 11px; }
+    /* One height with or without a bar, so the controls never jump. */
+    .timeline { height: 68px; }
+    .timeline input[type=range] { margin: var(--s3) 0 var(--s2); }
+    .timeline .live { height: 100%; justify-content: center; }
+    .times { display: flex; justify-content: space-between; font-size: 11px; line-height: 16px; }
     .ctl { display: flex; justify-content: space-between; align-items: center; margin: var(--s3) 0 var(--s4); --icon: 26px; }
     .ctl .mode { width: 44px; height: 44px; border-radius: 50%; --icon: 20px; color: var(--fg-2); }
     .ctl .mode[aria-pressed=true] { color: var(--fg); }
@@ -73,11 +76,18 @@ export class NowPlaying extends LitElement {
     .fold re-volume-panel { margin-top: auto; }
     /* On a wide screen the title, seek bar and controls stay one readable column under the cover instead of spanning the whole width. */
     .fold > :not(.deck):not(.top) { box-sizing: border-box; width: 100%; max-width: 560px; margin-inline: auto; }
-    /* A phone held sideways has the width but not the height: the cover takes the left, the title and controls the right, and nothing scrolls. */
-    @media (max-height: 500px) and (min-width: 600px) {
-      .fold { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); column-gap: var(--s6); align-content: center; }
+    /* A short landscape screen (a phone held sideways, either screen of a foldable) has the width but not the height: the cover takes the left, the title and controls the right, and nothing scrolls. */
+    @media (orientation: landscape) and (max-height: 700px) and (min-width: 540px) and (max-width: 1100px) {
+      .fold { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); column-gap: var(--s6);
+        grid-template-rows: auto 1fr repeat(6, auto) 1fr; } /* the two 1fr rows centre the right column while the cover uses the full height */
+      .fold > h2 { grid-row: 3; }
+      .fold > .sub { grid-row: 4; }
+      .fold > .badges { grid-row: 5; }
+      .fold > .timeline { grid-row: 6; }
+      .fold > .ctl { grid-row: 7; }
+      .fold > re-volume-panel { grid-row: 8; }
       .fold > .top { grid-column: 1 / -1; }
-      .fold > .deck { grid-column: 1; grid-row: 2 / span 6; align-self: stretch; min-height: 0; margin: 0; padding: var(--s2) 0;
+      .fold > .deck { grid-column: 1; grid-row: 2 / -1; align-self: stretch; min-height: 0; margin: 0; padding: var(--s2) 0;
         -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--s4), #000 calc(100% - var(--s4)), transparent); mask-image: linear-gradient(to right, transparent, #000 var(--s4), #000 calc(100% - var(--s4)), transparent); }
       .fold > :not(.deck):not(.top) { grid-column: 2; max-width: none; margin-top: 0; margin-bottom: 0; }
       .fold > .ctl { margin: var(--s2) 0; }
@@ -131,11 +141,13 @@ export class NowPlaying extends LitElement {
   disconnectedCallback() { super.disconnectedCallback(); this.timers.forEach(clearTimeout); }
 
   protected willUpdate() {
+    // A drag cut short (the bar went away) must not show up on the next track.
+    if (this.dragging !== null && !barSeconds(this.group, this.group?.track)) this.dragging = null;
     if (this.pending && this.group?.track?.uri !== this.pending.from) this.pending = null;
   }
 
   /** A station or a podcast episode stands alone: no covers beside it, no swipe. */
-  private get alone() { return !!this.group?.track?.kind; }
+  private get alone() { return !!this.group?.track?.kind || isTv(this.group); }
 
   private neighbour(offset: number) {
     const g = this.group, q = this.queue, cur = g?.queue_position;
@@ -185,7 +197,8 @@ export class NowPlaying extends LitElement {
     const t = shownTrack(g, this.pending?.track ?? g?.track);
     const cur = g?.queue_position;
     if (g && cur != null && this.queue?.groupId === g.id) this.queue.ensure(Math.max(0, cur - 1), cur + 2);
-    const dur = t?.duration_s ?? 0;
+    const dur = barSeconds(g, t);
+    const fixed = noQueue(g);
     const pos = this.dragging ?? (g ? progressAt(g, Date.now()) ?? 0 : 0);
     return html`<div class="sheet" ?open=${this.open} ?inert=${!this.open}>
       <div class="panel" role="dialog" aria-modal="true" aria-label="Now playing"
@@ -210,18 +223,19 @@ export class NowPlaying extends LitElement {
           <h2>${t?.title ?? "Nothing playing"}</h2>
           <div class="sub muted">${[t?.artist, t?.album, t?.published && shortDate(t.published)].filter(Boolean).join(" · ")}</div>
           ${formatBadges(g)}
-          <input type="range" min="0" max=${dur} step="1" .value=${String(Math.floor(pos))} style=${pct(pos, dur)}
-            aria-label="Seek" ?disabled=${!dur}
-            @input=${(e: Event) => { this.dragging = Number((e.target as HTMLInputElement).value); }}
-            @change=${(e: Event) => { this.actions?.seek(g.id, Number((e.target as HTMLInputElement).value)); this.dragging = null; }} />
-          <div class="times mono muted"><span>${clock(pos)}</span><span>−${clock(dur - pos)}</span></div>
+          <div class="timeline">${dur ? html`
+            <input type="range" min="0" max=${dur} step="1" .value=${String(Math.floor(pos))} style=${pct(pos, dur)} aria-label="Seek"
+              @input=${(e: Event) => { this.dragging = Number((e.target as HTMLInputElement).value); }}
+              @change=${(e: Event) => { this.actions?.seek(g.id, Number((e.target as HTMLInputElement).value)); this.dragging = null; }} />
+            <div class="times mono muted"><span>${clock(pos)}</span><span>−${clock(dur - pos)}</span></div>` : liveLabel(t)}
+          </div>
           <div class="ctl">
-            <button class="mode" aria-label="Shuffle" aria-pressed=${g.shuffle ? "true" : "false"}
+            <button class="mode" aria-label="Shuffle" ?data-none=${fixed} aria-pressed=${g.shuffle ? "true" : "false"}
               @click=${() => this.actions?.toggleShuffle(g.id)}>${icon("shuffle")}</button>
-            <button aria-label="Previous" ?data-none=${outsideQueue(g)} @click=${() => this.actions?.previous(g.id)}>${icon("prev")}</button>
+            <button aria-label="Previous" ?data-none=${fixed} @click=${() => this.actions?.previous(g.id)}>${icon("prev")}</button>
             ${playButton(g, () => this.actions?.togglePlay(g.id), 64)}
-            <button aria-label="Next" ?data-none=${outsideQueue(g)} @click=${() => this.actions?.next(g.id)}>${icon("next")}</button>
-            <button class="mode" aria-label="Repeat: ${g.repeat}" aria-pressed=${g.repeat !== "off" ? "true" : "false"}
+            <button aria-label="Next" ?data-none=${fixed} @click=${() => this.actions?.next(g.id)}>${icon("next")}</button>
+            <button class="mode" aria-label="Repeat: ${g.repeat}" ?data-none=${fixed} aria-pressed=${g.repeat !== "off" ? "true" : "false"}
               @click=${() => this.actions?.cycleRepeat(g.id)}>${icon(g.repeat === "one" ? "repeatOne" : "repeat")}</button>
           </div>
           <re-volume-panel show=${this.speakers.length > 1 ? "group" : nothing} .group=${g} .speakers=${this.speakers} .actions=${this.actions}></re-volume-panel>

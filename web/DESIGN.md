@@ -89,8 +89,9 @@ No raw pixel values for spacing in view CSS; use the tokens or the gutter var.
 - **Status corner**: the speaker name opens the speaker switcher. A dot and "Reconnecting" or "Offline" appear when not connected.
 - **Shell**: destinations Home, Library, Discover, System; bottom tabs on compact, phone and split; on wide, a 200px side menu on the right edge with Search on top; on the other layouts, Search in the header before the gear.
 - **Library**: service tabs across the top (underline, 44px), kind chips under them (pill 32px drawn, 44px hit area, radius 999).
-- **Now playing (wide, sideways)**: on a wide screen the title, seek bar and controls stay a 560px column under the cover. On a phone held sideways the cover sits left and the controls right, with no scroll.
+- **Now playing (wide, sideways)**: on a wide screen the title, seek bar and controls stay a 560px column under the cover. On a short landscape screen (under 700px tall, 540 to 1100px wide: a phone held sideways, either screen of a foldable) the cover sits left and the controls right, with no scroll.
 - **Now playing (phone)**: full art, title, artist · album, seek bar with elapsed and remaining time, controls, speaker volume at the bottom.
+- **No dead controls** (every player): the seek or progress bar and times show only for a track with a duration, never for TV. A station shows a small quiet "Live" label (dot and text, `--fg-2`, no animation) in the same space, so the controls don't move. Previous, next, shuffle and repeat are hidden when nothing is queued behind the track (station, episode, TV); play stays centred.
 
 ## Icons
 

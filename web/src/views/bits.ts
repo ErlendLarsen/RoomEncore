@@ -21,6 +21,15 @@ export const shownTrack = (g: Group | null | undefined, t: Track | null | undefi
 export const outsideQueue = (g: Group | null | undefined) =>
   !!g?.track && g.queue_position == null && (!!g.track.kind || g.resume_position != null);
 
+/** No queue behind it (station, episode, TV): skip, shuffle and repeat would do nothing. */
+export const noQueue = (g: Group | null | undefined) => isTv(g) || outsideQueue(g);
+
+/** Seconds a progress bar covers; 0 means no bar (a station, the TV input). */
+export const barSeconds = (g: Group | null | undefined, t: Track | null | undefined) => (isTv(g) ? 0 : t?.duration_s ?? 0);
+
+/** Stands where the bar was on a station. */
+export const liveLabel = (t: Track | null | undefined) => (t?.kind === "radio" ? html`<div class="live" data-live>Live</div>` : nothing);
+
 export const cover = (track: Track | null | undefined, cls = "", glyph: "music" | "tv" = "music") => html`<div class="art ${cls}">
   ${icon(glyph)}${track?.art_url ? keyed(track.art_url, html`<img src=${artSrc(track.art_url)} alt="" decoding="async" data-fade
     @load=${(e: Event) => (e.target as HTMLElement).setAttribute("data-ready", "")} @error=${(e: Event) => (e.target as HTMLElement).remove()} />`) : ""}

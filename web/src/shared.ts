@@ -53,6 +53,8 @@ export const parts = css`
   .badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
   .badge { font: 600 11px/1 var(--font-body, inherit); letter-spacing: .04em; padding: 4px 7px; border-radius: 5px;
     color: var(--fg-2); box-shadow: inset 0 0 0 1px var(--track); white-space: nowrap; }
+  .live { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--fg-2); }
+  .live::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
   .play { position: relative; border-radius: 50%; background: var(--fg); color: var(--bg); }
   .play > span { position: absolute; display: grid; transition: opacity var(--t-press) var(--ease-out), transform var(--t-state) var(--ease-out); }
   .play > span[data-off] { opacity: 0; transform: scale(.8); }
