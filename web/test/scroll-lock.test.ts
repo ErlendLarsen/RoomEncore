@@ -1,30 +1,27 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { LOCK_ATTR, setScrollLock } from "../src/scroll-lock";
 import { parts } from "../src/shared";
 const theme = readFileSync(resolve(__dirname, "../src/theme.css"), "utf8");
 
-afterEach(() => document.documentElement.removeAttribute(LOCK_ATTR));
-
 describe("scroll lock", () => {
-  it("marks and unmarks <html>", () => {
-    setScrollLock(true);
-    expect(document.documentElement.hasAttribute(LOCK_ATTR)).toBe(true);
-    setScrollLock(true);
-    setScrollLock(false);
+  it("marks and unmarks its scroller", () => {
+    const el = document.createElement("div");
+    setScrollLock(true, el);
+    expect(el.hasAttribute(LOCK_ATTR)).toBe(true);
+    setScrollLock(true, el);
+    setScrollLock(false, el);
+    expect(el.hasAttribute(LOCK_ATTR)).toBe(false);
     expect(document.documentElement.hasAttribute(LOCK_ATTR)).toBe(false);
   });
 
-  it("theme.css stops the document scrolling and bouncing while locked", () => {
-    const block = theme.match(/html\[data-re-lock\][^{]*\{([^}]*)\}/)?.[1] ?? "";
+  it("theme.css never lets the document scroll while the app is its own scroller", () => {
+    const block = theme.match(/html:has\([^{]*re-app\[app-scroll\]\)[^{]*\{([^}]*)\}/)?.[1] ?? "";
     expect(block).toMatch(/overflow:\s*hidden/);
     expect(block).toMatch(/overscroll-behavior:\s*none/);
-    expect(theme).toMatch(/html\[data-re-lock\] body/);
-  });
-
-  it("theme.css reserves the scrollbar gutter so the page doesn't shift when the lock removes it", () => {
-    expect(theme.match(/(?:^|\n)html\s*\{([^}]*)\}/)?.[1] ?? "").toMatch(/scrollbar-gutter:\s*stable/);
+    expect(block).toMatch(/scrollbar-gutter:\s*auto/);
+    expect(theme).not.toMatch(/data-re-lock/);
   });
 
   it("the fallback is low-specificity so per-view .panel rules win, and full-height panels opt out", () => {

@@ -36,6 +36,22 @@ describe("re-more", () => {
     expect(fired).toHaveBeenCalledTimes(1);
   });
 
+  it("watches the scroll container it sits in, so it still loads ahead there", async () => {
+    let root: Element | Document | null | undefined;
+    vi.stubGlobal("IntersectionObserver", class {
+      observe = vi.fn(); unobserve = vi.fn(); disconnect = vi.fn();
+      constructor(_: Callback, o?: IntersectionObserverInit) { root = o?.root; }
+    });
+    await import("../src/views/more-sentinel");
+    const box = document.createElement("div");
+    box.style.overflowY = "auto";
+    const inner = document.createElement("div");
+    inner.attachShadow({ mode: "open" }).append(document.createElement("re-more"));
+    box.append(inner);
+    document.body.append(box);
+    expect(root).toBe(box);
+  });
+
   it("ignores being out of view", async () => {
     const { fired } = await make();
     observers[0]!.cb([{ isIntersecting: false }]);
