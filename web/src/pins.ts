@@ -1,4 +1,4 @@
-import type { ApiClient, MusicItem, MusicProvider } from "@roomencore/client";
+import type { ApiClient, HomeLayout, MusicItem, MusicProvider } from "@roomencore/client";
 
 export type Pins = Record<string, MusicItem[]>;
 export type PinChoice = "pin_radio" | "unpin_radio" | "pin" | "unpin";
@@ -11,6 +11,10 @@ const NO_LIST = "sonos";
 
 /** The list behind a Home `pins` section. */
 export const pinList = (sectionProvider: string) => sectionProvider === "roomencore" ? RADIO : sectionProvider;
+
+/** True when a custom Home layout leaves out the section that shows this list (the default layout shows every list that has items). */
+export const hiddenOnHome = (layout: Pick<HomeLayout, "custom" | "sections">, list: string) =>
+  layout.custom && !layout.sections.some((s) => s.kind === "pins" && pinList(s.provider) === list);
 
 /** Stations and folders from any service; episodes and shows only from added services (not a music service's songs). */
 function fitsSection(item: MusicItem, p: MusicProvider | undefined): boolean {

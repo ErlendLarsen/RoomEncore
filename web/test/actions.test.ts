@@ -86,6 +86,16 @@ describe("Actions.playItem", () => {
     expect(onError).toHaveBeenCalledOnce();
   });
 
+  it("says to sign in again, instead of the caller's message, when the service's link is gone", async () => {
+    const store = await storeWith(household());
+    const api = { playRef: () => Promise.reject(Object.assign(new Error("409"), { code: "provider_auth_expired" })) };
+    const say = vi.fn(); const onError = vi.fn();
+    new Actions(store, api as never, say).playRef("LR", { ref: "s1:track:1" } as never, "end", onError);
+    await Promise.resolve(); await Promise.resolve();
+    expect(say).toHaveBeenCalledWith("Sign in to that service again in Music accounts");
+    expect(onError).not.toHaveBeenCalled();
+  });
+
   it("keeps both EQ fields optimistic when two change quickly", async () => {
     const store = await storeWith(household());
     const { api } = hangingApi();
