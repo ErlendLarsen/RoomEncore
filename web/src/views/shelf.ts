@@ -1,5 +1,7 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
+import { keyed } from "lit/directives/keyed.js";
+import { artSrc } from "../art";
 import type { MusicItem, Shelf } from "@roomencore/client";
 import type { Actions } from "../actions";
 import { icon, type IconName } from "../icons";
@@ -21,7 +23,7 @@ export const shelfTiles = css`
 
 /** A tile's cover: a glyph, with the art over it when there is some and it loads. */
 export const tileArt = (url: string | null | undefined, glyph: IconName) => html`<i>${icon(glyph)}${url
-  ? html`<img src=${url} alt="" loading="lazy" @error=${(e: Event) => (e.target as HTMLElement).remove()}>` : nothing}</i>`;
+  ? keyed(url, html`<img src=${artSrc(url)} alt="" loading="lazy" @error=${(e: Event) => (e.target as HTMLElement).remove()}>`) : nothing}</i>`;
 
 /** One home shelf: a row of tiles. An album or listable playlist opens on tap and has a play button on its cover;
  *  a song or anything else playable plays now in the current speaker; the rest opens. Fires `toast` (detail: text) and `open` (detail: the item). */
