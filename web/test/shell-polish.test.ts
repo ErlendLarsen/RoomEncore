@@ -72,6 +72,14 @@ describe("shell polish (CSS contracts)", () => {
   });
 });
 
+it("shelves bleed no further than the page's own padding, so nothing scrolls sideways", () => {
+  expect(view("layout-styles.ts")).toMatch(/\[layout=compact\][^{]*\.push \{[^}]*--bleed: var\(--s3\)/);
+});
+
+it("the landscape cover's edge fade sits beside the cover, not over it", () => {
+  expect(view("views/now-playing.ts")).toMatch(/\.fold > \.deck \{[^}]*padding: var\(--s2\) var\(--s4\);[^}]*mask-image/);
+});
+
 it("any sheet, not only the shell's own, puts the tabs and mini player behind it", () => {
   expect(view("app-root.ts")).toMatch(/get over\(\) \{[^}]*this\.manageOpen/);
   expect(view("views/queue-view.ts")).toMatch(/\[data-act=remove\] \{[^}]*color: var\(--bg\)/);

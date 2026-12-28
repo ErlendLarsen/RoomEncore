@@ -7,7 +7,7 @@ export const layoutStyles = css`
   :host([layout=compact]:not([house])) header {
     padding: calc(var(--sa-t) + var(--s1)) calc(var(--sa-r) + var(--s3)) var(--s1) calc(var(--sa-l) + var(--s3)); }
   :host([layout=compact]:not([house])) main,
-  :host([layout=compact]:not([house])) .push { padding-left: calc(var(--sa-l) + var(--s3)); padding-right: calc(var(--sa-r) + var(--s3)); }
+  :host([layout=compact]:not([house])) .push { padding-left: calc(var(--sa-l) + var(--s3)); padding-right: calc(var(--sa-r) + var(--s3)); --bleed: var(--s3); }
   :host([layout=compact]:not([house])) h1 { font-size: 26px; margin: var(--s3) 0; }
   :host([layout=compact]:not([house])) .dock { left: calc(var(--sa-l) + var(--s1)); right: calc(var(--sa-r) + var(--s1));
     bottom: calc(var(--sa-b) + var(--s1)); gap: var(--s1); }

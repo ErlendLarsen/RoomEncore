@@ -88,7 +88,7 @@ export class NowPlaying extends LitElement {
       .fold > .ctl { grid-row: 7; }
       .fold > re-volume-panel { grid-row: 8; }
       .fold > .top { grid-column: 1 / -1; }
-      .fold > .deck { grid-column: 1; grid-row: 2 / -1; align-self: stretch; min-height: 0; margin: 0; padding: var(--s2) 0;
+      .fold > .deck { grid-column: 1; grid-row: 2 / -1; align-self: stretch; min-height: 0; margin: 0; padding: var(--s2) var(--s4);
         -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--s4), #000 calc(100% - var(--s4)), transparent); mask-image: linear-gradient(to right, transparent, #000 var(--s4), #000 calc(100% - var(--s4)), transparent); }
       .fold > :not(.deck):not(.top) { grid-column: 2; max-width: none; margin-top: 0; margin-bottom: 0; }
       .fold > .ctl { margin: var(--s2) 0; }
