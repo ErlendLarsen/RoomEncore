@@ -291,3 +291,15 @@ describe("now playing without neighbour covers", () => {
     expect(rail.hasAttribute("data-drag")).toBe(false);
   });
 });
+
+describe("now playing without a neighbour", () => {
+  it("leaves the side empty rather than showing a blank box", async () => {
+    const { el } = await mount();
+    el.queue = null;
+    el.group = group({ queue_position: 0, track: { ...group().track!, title: "solo", uri: "solo" } });
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector("[data-slot=prev] .art")).toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-slot=next] .art")).toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-slot=cur] .art")).not.toBeNull();
+  });
+});

@@ -269,7 +269,7 @@ export class NowPlaying extends LitElement {
             style=${this.artDx ? `transform:translateX(${this.artDx}px)` : ""}
             @pointerdown=${this.artDown} @pointermove=${this.artMove} @pointerup=${this.artUp} @pointercancel=${this.artEnd}>
             ${repeat(slots, (s) => s.key, (s) => html`<div data-slot=${s.name} aria-hidden=${s.name === "cur" ? nothing : "true"}>
-              ${cover(s.track, "big", s.name === "cur" && tv ? "tv" : "music", s.name === "cur" ? under : undefined)}</div>`)}
+              ${s.name === "cur" || s.track ? cover(s.track, "big", s.name === "cur" && tv ? "tv" : "music", s.name === "cur" ? under : undefined) : nothing}</div>`)}
           </div></div>
           <h2>${t?.title ?? "Nothing playing"}</h2>
           <div class="sub muted">${[t?.artist, t?.album, t?.published && shortDate(t.published)].filter(Boolean).join(" · ")}</div>
