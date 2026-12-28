@@ -1,5 +1,6 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
+import { repeat } from "lit/directives/repeat.js";
 import type { Group, Speaker, Track } from "@roomencore/client";
 import type { Actions } from "../actions";
 import { artSrc } from "../art";
@@ -18,6 +19,9 @@ import "./sleep-sheet";
 import "./volume-panel";
 
 const GAP = 24;
+
+/** The covers on the rail, plus the one beyond each neighbour so a skip has its new neighbour ready. */
+type Covers = { group?: string; before?: Track; prev?: Track; cur?: Track | null; next?: Track; after?: Track };
 
 /** Full player, slid up over the app. */
 @customElement("re-now-playing")
@@ -114,10 +118,13 @@ export class NowPlaying extends LitElement {
   @state() private menuOpen = false;
   @state() private eqOpen = false;
   @state() private still = false; // no transition: while the finger drives, or when re-centring
-  /** The cover we slid to, shown until the speaker reports the new track. */
-  @state() private pending: { track: Track; from: string | null | undefined } | null = null;
+  /** The cover we slid to, shown until the speaker leaves the tracks (`passed`) it was skipped from. */
+  @state() private pending: { track: Track; passed: Array<string | null | undefined> } | null = null;
   private art: { x: number; y: number; t: number; w: number } | null = null;
-  private timers: number[] = [];
+  private covers: Covers = {};
+  /** Set while the rail slides to a neighbour: the covers hold still until it lands. */
+  private slide: number | undefined;
+  private pendingTimer: number | undefined;
   constructor() { super(); new Ticker(this, () => this.open && this.group?.playback === "playing"); }
 
   private close = () => this.dispatchEvent(new CustomEvent("close", { bubbles: true, composed: true }));
@@ -139,27 +146,46 @@ export class NowPlaying extends LitElement {
       this.dispatchEvent(new CustomEvent("playlist-add", { detail: { group_id: g.id, queue_position: g.queue_position }, bubbles: true, composed: true }));
   }
 
-  disconnectedCallback() { super.disconnectedCallback(); this.timers.forEach(clearTimeout); }
+  disconnectedCallback() {
+    super.disconnectedCallback();
+    clearTimeout(this.slide);
+    clearTimeout(this.pendingTimer);
+    this.slide = undefined;
+    this.artDx = 0;
+  }
 
   protected willUpdate() {
     // A drag cut short (the bar went away) must not show up on the next track.
     if (this.dragging !== null && !barSeconds(this.group, this.group?.track)) this.dragging = null;
-    if (this.pending && this.group?.track?.uri !== this.pending.from) this.pending = null;
+    if (this.pending && !this.pending.passed.includes(this.group?.track?.uri)) this.pending = null;
+    if (this.slide === undefined || this.covers.group !== this.group?.id) this.covers = this.nextCovers();
+  }
+
+  private get shown() { return shownTrack(this.group, this.pending?.track ?? this.group?.track); }
+
+  /** The queue's neighbours once it agrees on the current song. Until then (a skip the speaker or a queue
+   *  reload hasn't caught up with) the covers already loaded move over, so none goes blank. */
+  private nextCovers(): Covers {
+    const g = this.group, q = this.queue, pos = g?.queue_position, t = this.shown;
+    const at = (o: number) => (g && q && pos != null && q.groupId === g.id ? q.item(pos + o)?.track : undefined);
+    let h: Covers = this.covers.group === g?.id ? this.covers : {};
+    if (h.cur && h.cur.uri !== t?.uri)
+      h = h.next && h.next.uri === t?.uri ? { prev: h.cur, cur: h.next, next: h.after }
+        : h.prev && h.prev.uri === t?.uri ? { prev: h.before, cur: h.prev, next: h.cur } : {};
+    // Same song: keep its art URL, so the loaded <img> stays even if the queue and the speaker name it differently.
+    const cur = t && !t.kind && h.cur?.art_url && h.cur.uri === t.uri ? { ...t, art_url: h.cur.art_url } : t;
+    const near = at(0)?.uri !== t?.uri && h.cur ? h : { before: at(-2), prev: at(-1), next: at(1), after: at(2) };
+    return { group: g?.id, before: near.before, prev: near.prev, cur, next: near.next, after: near.after };
   }
 
   /** A station or a podcast episode stands alone: no covers beside it, no swipe. */
   private get alone() { return !!this.group?.track?.kind || isTv(this.group); }
 
-  private neighbour(offset: number) {
-    const g = this.group, q = this.queue, cur = g?.queue_position;
-    if (!g || !q || cur == null || q.groupId !== g.id) return undefined;
-    return q.item(cur + offset)?.track;
-  }
-
   /** Carousel: the art follows the finger with the neighbouring covers beside it. Past ~a third
    *  of its width (or a flick) it slides the rest of the way and skips; otherwise it snaps back. */
   private artDown = (e: PointerEvent) => {
     if (this.alone) return;
+    if (this.slide !== undefined) this.settle();
     const el = e.currentTarget as HTMLElement;
     this.art = { x: e.clientX, y: e.clientY, t: e.timeStamp, w: el.getBoundingClientRect().width };
     el.setPointerCapture?.(e.pointerId);
@@ -180,22 +206,44 @@ export class NowPlaying extends LitElement {
     this.art = null;
     this.still = false;
     this.artDx = (dir === "left" ? -1 : 1) * (a.w + GAP);
-    const to = this.neighbour(dir === "left" ? 1 : -1);
-    if (to) this.pending = { track: to, from: g.track?.uri };
+    const to = dir === "left" ? this.covers.next : this.covers.prev;
+    if (to) {
+      const p = this.pending;
+      this.pending = { track: to, passed: p ? [...p.passed, p.track.uri] : [g.track?.uri] };
+      clearTimeout(this.pendingTimer);
+      this.pendingTimer = window.setTimeout(() => { this.pending = null; }, 3000);
+    }
     if (dir === "left") this.actions?.next(g.id);
     else this.actions?.previous(g.id);
-    this.timers.push(window.setTimeout(() => {
-      this.still = true; // re-centre on the new cover without sliding back
-      this.artDx = 0;
-      requestAnimationFrame(() => { this.still = false; });
-    }, 260));
-    this.timers.push(window.setTimeout(() => { this.pending = null; }, 3000));
+    this.slide = window.setTimeout(() => this.settle(), 260);
   };
+
+  /** Lands a slide: the incoming cover becomes the current one and the rail re-centres without sliding back. */
+  private settle() {
+    clearTimeout(this.slide);
+    this.slide = undefined;
+    this.still = true;
+    this.artDx = 0;
+    this.requestUpdate();
+    this.performUpdate();
+    this.shadowRoot?.querySelector("[data-rail]")?.getBoundingClientRect(); // apply it before transitions come back
+    this.still = false;
+  }
 
   render() {
     const g = this.group;
     const tv = isTv(g);
-    const t = shownTrack(g, this.pending?.track ?? g?.track);
+    const t = this.shown;
+    const c = this.covers;
+    // Keyed by song, so the <img> that slid in is the one that stays.
+    const used = new Set<string>();
+    const slots = (this.alone ? (["cur"] as const) : (["prev", "cur", "next"] as const)).map((name) => {
+      const track = c[name];
+      let key = track?.uri ?? track?.art_url ?? name;
+      while (used.has(key)) key += "+";
+      used.add(key);
+      return { name, track, key };
+    });
     const cur = g?.queue_position;
     if (g && cur != null && this.queue?.groupId === g.id) this.queue.ensure(Math.max(0, cur - 1), cur + 2);
     const dur = barSeconds(g, t);
@@ -217,9 +265,8 @@ export class NowPlaying extends LitElement {
           <div class="deck"><div class="rail" data-rail ?data-drag=${this.still}
             style=${this.artDx ? `transform:translateX(${this.artDx}px)` : ""}
             @pointerdown=${this.artDown} @pointermove=${this.artMove} @pointerup=${this.artUp} @pointercancel=${this.artEnd}>
-            ${this.alone ? nothing : html`<div data-slot="prev" aria-hidden="true">${cover(this.pending ? undefined : this.neighbour(-1), "big")}</div>`}
-            <div data-slot="cur">${cover(t, "big", tv ? "tv" : "music")}</div>
-            ${this.alone ? nothing : html`<div data-slot="next" aria-hidden="true">${cover(this.pending ? undefined : this.neighbour(1), "big")}</div>`}
+            ${repeat(slots, (s) => s.key, (s) => html`<div data-slot=${s.name} aria-hidden=${s.name === "cur" ? nothing : "true"}>
+              ${cover(s.track, "big", s.name === "cur" && tv ? "tv" : "music")}</div>`)}
           </div></div>
           <h2>${t?.title ?? "Nothing playing"}</h2>
           <div class="sub muted">${[t?.artist, t?.album, t?.published && shortDate(t.published)].filter(Boolean).join(" · ")}</div>

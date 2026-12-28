@@ -30,9 +30,13 @@ export const barSeconds = (g: Group | null | undefined, t: Track | null | undefi
 /** Stands where the bar was on a station. */
 export const liveLabel = (t: Track | null | undefined) => (t?.kind === "radio" ? html`<div class="live" data-live>Live</div>` : nothing);
 
+/** Covers that have loaded once: a new element for one shows it at once instead of fading in again. */
+const loaded = new Set<string>();
+
 export const cover = (track: Track | null | undefined, cls = "", glyph: "music" | "tv" = "music") => html`<div class="art ${cls}">
   ${icon(glyph)}${track?.art_url ? keyed(track.art_url, html`<img src=${artSrc(track.art_url)} alt="" decoding="async" data-fade
-    @load=${(e: Event) => (e.target as HTMLElement).setAttribute("data-ready", "")} @error=${(e: Event) => (e.target as HTMLElement).remove()} />`) : ""}
+    ?data-ready=${loaded.has(track.art_url)}
+    @load=${(e: Event) => { loaded.add(track.art_url!); (e.target as HTMLElement).setAttribute("data-ready", ""); }} @error=${(e: Event) => (e.target as HTMLElement).remove()} />`) : ""}
 </div>`;
 
 /** Play/pause with both icons stacked, so the swap is a crossfade rather than a jump. */
