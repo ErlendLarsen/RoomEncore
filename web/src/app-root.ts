@@ -935,7 +935,7 @@ export class AppRoot extends LitElement {
         @close=${close} @queue=${queueFromPlayer}></re-now-playing>
       <re-queue ?house=${this.house} .links=${this.links} ?open=${this.sheet === "queue"} .group=${group} .model=${queue} .rev=${this.queueRev} .actions=${this.actions}
         @close=${closeQueue}></re-queue>
-      <re-speaker-switcher ?house=${this.house} ?open=${this.sheet === "speakers"} .groups=${s ? Object.values(s.groups).sort((a, b) => a.name.localeCompare(b.name)) : []}
+      <re-speaker-switcher ?house=${this.house} ?open=${this.sheet === "speakers"} .groups=${s ? Object.values(s.groups).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })) : []}
         .selected=${id} @close=${close} @group=${() => { this.sheet = "group"; }}
         @select=${(e: CustomEvent<string>) => { this.store?.select(e.detail); close(); }}></re-speaker-switcher>
       <re-services ?open=${this.sheet === "services"} .api=${this.api} .canEdit=${this.canEdit} @close=${close}
@@ -953,7 +953,7 @@ export class AppRoot extends LitElement {
       <re-pair-phone ?open=${this.sheet === "pair-phone"} .api=${this.api} @close=${close}></re-pair-phone>
       <re-https ?open=${this.sheet === "https"} .api=${this.api} @close=${() => { close(); this.httpsRev++; }}></re-https>
       <re-party-sheet ?open=${this.sheet === "party"} .api=${this.api} .canEdit=${this.canEdit} .selected=${id}
-        .groups=${s ? Object.values(s.groups).sort((a, b) => a.name.localeCompare(b.name)) : []} @close=${close}></re-party-sheet>
+        .groups=${s ? Object.values(s.groups).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })) : []} @close=${close}></re-party-sheet>
       <re-automations ?open=${this.sheet === "automations"} .api=${this.api} .canEdit=${this.canEdit}
         .speakers=${s ? Object.values(s.speakers) : []} .scenes=${this.scenes} @close=${close}
         @edit=${(e: CustomEvent<Automation | null>) => { e.stopPropagation(); this.automation = e.detail; this.template = null; this.automationOpen = true; }}

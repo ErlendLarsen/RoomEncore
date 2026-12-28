@@ -212,7 +212,7 @@ export class SceneEditor extends LitElement {
 
   render() {
     const editing = !!this.scene;
-    const speakers = [...this.speakers].sort((a, b) => a.name.localeCompare(b.name));
+    const speakers = [...this.speakers].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
     const repeatLabel = this.repeat === "off" ? "Repeat off" : this.repeat === "all" ? "Repeat all" : "Repeat one";
     const sleepChoices = this.sleepMin !== null && !SLEEP_PRESETS.includes(this.sleepMin)
       ? [...SLEEP_PRESETS, this.sleepMin].sort((a, b) => a - b) : SLEEP_PRESETS;

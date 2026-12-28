@@ -37,6 +37,6 @@ export function pickGroup(state: HouseholdState, hass: HassLike | null, cfg: Car
   }
   if (cfg.speaker) return { group: groupOf(state, byName(state, cfg.speaker)?.id), label: cfg.speaker };
   const groups = Object.values(state.groups).sort((a, b) =>
-    Number(b.playback === "playing") - Number(a.playback === "playing") || a.name.localeCompare(b.name));
+    Number(b.playback === "playing") - Number(a.playback === "playing") || a.name.localeCompare(b.name, undefined, { numeric: true }));
   return { group: groups[0] ?? null, label: null };
 }

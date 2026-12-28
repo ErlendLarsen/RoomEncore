@@ -46,7 +46,7 @@ export class GroupSheet extends LitElement {
     const s = this.state;
     const g = this.group;
     const req = s && g ? groupRequest(g, this.ticked, s) : null;
-    const speakers = s ? Object.values(s.speakers).sort((a, b) => a.name.localeCompare(b.name)) : [];
+    const speakers = s ? Object.values(s.speakers).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })) : [];
     return html`<div class="sheet" ?open=${this.open} ?inert=${!this.open}>
       <div class="scrim" @click=${this.close}></div>
       <div class="panel glass" role="dialog" aria-modal="true" aria-label="Group speakers"

@@ -42,7 +42,7 @@ export type HeldOrder = { ids?: string[] };
  *  being dragged) the rows keep their places. */
 export function sortedSpeakers(s: HouseholdState, g: Group | null, held: HeldOrder = {}) {
   const rank = (r: Speaker) => g?.member_ids.includes(r.id) ? 0 : s.groups[r.group_id]?.playback === "playing" ? 1 : 2;
-  const list = Object.values(s.speakers).sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
+  const list = Object.values(s.speakers).sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name, undefined, { numeric: true }));
   const was = pointerDown ? held.ids : undefined;
   if (was) {
     const at = (r: Speaker) => { const i = was.indexOf(r.id); return i < 0 ? was.length : i; };

@@ -169,7 +169,7 @@ export class AutomationEditor extends LitElement {
   }
 
   private choices(): Choices {
-    const speakers = [...this.speakers].sort((a, b) => a.name.localeCompare(b.name));
+    const speakers = [...this.speakers].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
     return { speakers, scenes: this.scenes, media: [...this.favs, ...this.lists], playlists: this.lists,
       automations: this.automations.filter((a) => a.id !== this.automation?.id) };
   }

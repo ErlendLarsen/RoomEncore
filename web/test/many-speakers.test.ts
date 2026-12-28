@@ -116,3 +116,13 @@ describe("many speakers", () => {
     expect(run(["A", "O", "K"])).toBe("run by hand → pause 3 speakers");
   });
 });
+
+describe("numbered rooms", () => {
+  it("sorts Room 2 before Room 10", async () => {
+    const s = four();
+    s.speakers.A!.name = "Room 10"; s.speakers.O!.name = "Room 2";
+    s.groups.O!.playback = "stopped";
+    const el = await mount("re-house-home", { state: s, group: s.groups.LR });
+    expect(texts(el, ".spk .who b")).toEqual(["Kitchen", "Living Room", "Room 2", "Room 10"]);
+  });
+});
