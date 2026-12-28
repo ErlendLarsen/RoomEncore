@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { MusicItem, MusicProvider } from "@roomencore/client";
 import "../src/app-root";
 import type { AppRoot } from "../src/app-root";
-import { hiddenOnHome, pinChoices, setPinned } from "../src/pins";
+import { ApiError } from "@roomencore/client";
+import { hiddenOnHome, ListFull, pinChoices, setPinned } from "../src/pins";
 import { group, household, storeWith } from "./fixtures";
 
 afterEach(() => { document.body.innerHTML = ""; localStorage.clear(); });
@@ -50,7 +51,8 @@ async function app(lists: Record<string, MusicItem[]> = { radio: [] }, over: Rec
   const api = {
     providers: vi.fn(async () => PROVIDERS),
     pins: vi.fn(async () => ({ lists })),
-    setPins: vi.fn(async (list: string, items: MusicItem[]) => ({ lists: { ...lists, [list]: items } })),
+    pinItem: vi.fn(async (list: string, it: MusicItem) => ({ lists: { ...lists, [list]: [...(lists[list] ?? []), it] } })),
+    unpinItem: vi.fn(async (list: string, ref: string) => ({ lists: { ...lists, [list]: (lists[list] ?? []).filter((p) => p.ref !== ref) } })),
     homeLayout: vi.fn(async () => ({ custom: false, sections: [], options: [] })),
     ...over,
   };
@@ -74,25 +76,28 @@ async function app(lists: Record<string, MusicItem[]> = { radio: [] }, over: Rec
 }
 
 describe("setPinned", () => {
-  it("serialises saves, so two quick adds both stay", async () => {
-    let stored: MusicItem[] = [];
-    const api = {
-      pins: async () => { const lists = { radio: [...stored] }; await tick(); return { lists }; },
-      setPins: async (_: string, items: MusicItem[]) => { await tick(); stored = items; return { lists: { radio: items } }; },
-    };
-    const a = item("s1:station:a"), b = item("s1:station:b");
-    await Promise.all([setPinned(api, "radio", a, true), setPinned(api, "radio", b, true)]);
-    expect(stored).toEqual([a, b]);
+  const a = item("s1:station:a");
+
+  it("adds and removes just that item", async () => {
+    const api = { pinItem: vi.fn(async () => ({ lists: { radio: [a] } })), unpinItem: vi.fn(async () => ({ lists: { radio: [] } })) };
+    expect(await setPinned(api, "radio", a, true)).toEqual({ radio: [a] });
+    expect(api.pinItem).toHaveBeenCalledWith("radio", a);
+    expect(await setPinned(api, "radio", a, false)).toEqual({ radio: [] });
+    expect(api.unpinItem).toHaveBeenCalledWith("radio", a.ref);
+  });
+
+  it("says a full list is full", async () => {
+    const api = { pinItem: async () => { throw new ApiError(400, "invalid_request", "the radio list is full (50)"); }, unpinItem: vi.fn() };
+    await expect(setPinned(api, "radio", a, true)).rejects.toBeInstanceOf(ListFull);
   });
 });
 
 describe("<re-app> pins", () => {
   it("says the list is full", async () => {
-    const full = Array.from({ length: 50 }, (_, i) => item(`s1:station:${i}`));
-    const { api, more, pick, said } = await app({ radio: full });
+    const pinItem = vi.fn(async () => { throw new ApiError(400, "invalid_request", "the radio list is full (50)"); });
+    const { more, pick, said } = await app({ radio: [] }, { pinItem });
     await more(item("s1:station:new"));
     await pick("Add to Radio");
-    expect(api.setPins).not.toHaveBeenCalled();
     expect(said()).toBe("That list is full (50). Remove something first.");
   });
 
@@ -115,12 +120,12 @@ describe("<re-app> pins", () => {
 
   const a = item("s1:station:a"), b = item("s1:station:b");
 
-  it("Add to Radio appends to the list read fresh from the server", async () => {
+  it("Add to Radio adds that one item on the server", async () => {
     const { api, more, labels, pick, said } = await app({ radio: [b] });
     await more(a);
     expect(labels()).toEqual(["Play now", "Add to Radio", "Add to Radio One section"]);
     await pick("Add to Radio");
-    expect(api.setPins).toHaveBeenCalledWith("radio", [b, a]);
+    expect(api.pinItem).toHaveBeenCalledWith("radio", a);
     expect(said()).toBe("Added");
     await more(a);
     expect(labels()).toContain("Remove from Radio");
@@ -134,15 +139,15 @@ describe("<re-app> pins", () => {
     expect(said()).toBe("Added, but this list is hidden on Home. Show it in Settings › Home");
   });
 
-  it("Remove from a section saves the list without it", async () => {
+  it("Remove from a section removes just that item", async () => {
     const { api, more, pick } = await app({ radio: [], s1: [a, b] });
     await more(a);
     await pick("Remove from Radio One section");
-    expect(api.setPins).toHaveBeenCalledWith("s1", [b]);
+    expect(api.unpinItem).toHaveBeenCalledWith("s1", a.ref);
   });
 
   it("a failed save says so and keeps the list", async () => {
-    const { more, pick, labels, said } = await app({ radio: [] }, { setPins: vi.fn(async () => { throw new Error("no"); }) });
+    const { more, pick, labels, said } = await app({ radio: [] }, { pinItem: vi.fn(async () => { throw new Error("no"); }) });
     await more(a);
     await pick("Add to Radio");
     expect(said()).toBe("Couldn't save that. Try again.");
@@ -166,7 +171,7 @@ describe("<re-app> pins", () => {
     const button = () => $($(el, "re-music-detail"), "button.pin");
     expect(button().textContent!.trim()).toBe("Add to Home");
     button().click(); await settle();
-    expect(api.setPins).toHaveBeenCalledWith("s1", [folder]);
+    expect(api.pinItem).toHaveBeenCalledWith("s1", folder);
     expect(button().textContent!.trim()).toBe("Remove from Home");
   });
 });

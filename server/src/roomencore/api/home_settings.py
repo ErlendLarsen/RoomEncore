@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 
 from roomencore.api.music_v2 import Reg
 from roomencore.api.settings import Settings, Store
+from roomencore.errors import InvalidRequest
 from roomencore.music import pins
 from roomencore.music.home_layout import (
     LOCAL,
@@ -87,6 +88,17 @@ async def reset_home_layout(settings: Settings, registry: Reg, store: Store) -> 
     return _layout_json(settings, registry)
 
 
+def _save_pins(list_id: str, items: list[dict], settings: Settings, registry: Reg,
+               store: Store) -> dict:
+    pins.check(list_id, items, registry)
+    first = bool(items) and not settings.pins().get(list_id)
+    settings.set_pins(list_id, items)
+    if first:
+        _show_section(settings, Section("pins", LOCAL if list_id == pins.RADIO else list_id))
+    store.settings_changed()
+    return _pins_json(settings)
+
+
 @router.get("/pins")
 async def get_pins(settings: Settings) -> dict:
     return _pins_json(settings)
@@ -96,10 +108,28 @@ async def get_pins(settings: Settings) -> dict:
 async def put_pins(list_id: str, body: PinsIn, settings: Settings, registry: Reg,
                    store: Store) -> dict:
     items = [pins.snapshot(i.model_dump()) for i in body.items]
-    pins.check(list_id, items, registry)
-    first = bool(items) and not settings.pins().get(list_id)
-    settings.set_pins(list_id, items)
-    if first:
-        _show_section(settings, Section("pins", LOCAL if list_id == pins.RADIO else list_id))
-    store.settings_changed()
-    return _pins_json(settings)
+    return _save_pins(list_id, items, settings, registry, store)
+
+
+@router.post("/pins/{list_id}/items")
+async def add_pin(list_id: str, body: PinIn, settings: Settings, registry: Reg,
+                  store: Store) -> dict:
+    """Add one item to the list as it is now, so two devices adding at once both stay."""
+    item = pins.snapshot(body.model_dump())
+    items = settings.pins().get(list_id, [])
+    if any(i["ref"] == item["ref"] for i in items):
+        pins.check(list_id, items, registry)
+        return _pins_json(settings)
+    if len(items) >= pins.MAX_PINS:
+        raise InvalidRequest(f"the {list_id} list is full ({pins.MAX_PINS})")
+    return _save_pins(list_id, [*items, item], settings, registry, store)
+
+
+@router.delete("/pins/{list_id}/items")
+async def remove_pin(list_id: str, ref: str, settings: Settings, registry: Reg,
+                     store: Store) -> dict:
+    items = settings.pins().get(list_id, [])
+    if all(i["ref"] != ref for i in items):
+        pins.check(list_id, items, registry)
+        return _pins_json(settings)
+    return _save_pins(list_id, [i for i in items if i["ref"] != ref], settings, registry, store)

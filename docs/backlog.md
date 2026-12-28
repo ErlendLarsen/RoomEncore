@@ -23,7 +23,6 @@ Small things found while using the app. Not scheduled; pick up in a polish pass.
 - No way to tell which services are added without playing a real item, so the Add list shows the whole catalogue.
 - Discover shows nothing from added services.
 - A removed service's items stay in your lists, and its Home section can only be hidden.
-- Two devices adding to the same Home list at once can lose one item.
 - The queue is one Sonos list: it cannot tell songs you added by hand (Spotify's "Next in queue") from the rest of an album or playlist, so it has no such sections.
 
 ## Radio, podcasts and Your queue (0.25.0)

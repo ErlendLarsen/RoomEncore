@@ -167,6 +167,8 @@ export class ApiClient {
   resetHomeLayout() { return this.req<HomeLayout>("DELETE", "/settings/home"); }
   pins() { return this.req<HomePins>("GET", "/settings/home/pins"); }
   setPins(list: string, items: MusicItem[]) { return this.req<HomePins>("PUT", `/settings/home/pins/${enc(list)}`, { items }); }
+  pinItem(list: string, item: MusicItem) { return this.req<HomePins>("POST", `/settings/home/pins/${enc(list)}/items`, item); }
+  unpinItem(list: string, ref: string) { return this.req<HomePins>("DELETE", `/settings/home/pins/${enc(list)}/items?ref=${enc(ref)}`); }
   clearHistory() { return this.req<void>("DELETE", "/history"); }
   recent(opts: { limit?: number; speakerId?: string } = {}) {
     return this.req<{ items: HistoryItem[] }>("GET", `/history/recent${listQuery(opts)}`);

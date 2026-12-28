@@ -81,6 +81,36 @@ def test_put_rejects(client, list_id, items, status):
     assert client.changed == []
 
 
+def add(client, list_id, item):
+    return client.post(f"{PINS}/{list_id}/items", json=item)
+
+
+def test_add_and_remove_one_keep_the_rest(client):
+    a, b = station("s1", "a"), station("s2", "b")
+    put(client, "radio", a)
+    assert add(client, "radio", b).json() == {"lists": {"radio": [a, b]}}
+    assert add(client, "radio", a).json() == {"lists": {"radio": [a, b]}}  # already there
+    r = client.delete(f"{PINS}/radio/items", params={"ref": a["ref"]})
+    assert r.json() == {"lists": {"radio": [b]}}
+    assert client.delete(f"{PINS}/radio/items", params={"ref": a["ref"]}).json() == r.json()
+    assert client.changed.count(1) == 3  # put, add, remove; the repeats change nothing
+
+
+def test_first_add_shows_the_section_in_a_custom_layout(client):
+    custom = [{"kind": "recent", "provider": "roomencore"}]
+    client.put(HOME, json={"sections": custom})
+    add(client, "s1", show())
+    assert client.get(HOME).json()["sections"] == custom + [{"kind": "pins", "provider": "s1"}]
+
+
+def test_add_rejects(client):
+    assert add(client, "radio", show()).status_code == 400
+    assert add(client, "gone", show()).status_code == 404
+    put(client, "radio", *[station(id_=str(i)) for i in range(50)])
+    assert add(client, "radio", station(id_="new")).status_code == 400
+    assert client.delete(f"{PINS}/gone/items", params={"ref": "x:y:z"}).status_code == 404
+
+
 def test_fifty_fit(client):
     assert put(client, "radio", *[station(id_=str(i)) for i in range(50)]).status_code == 200
 
