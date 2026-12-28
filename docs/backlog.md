@@ -42,13 +42,6 @@ Small things found while using the app. Not scheduled; pick up in a polish pass.
 - Some album art requests answer 502; the warning now names the speaker and the error.
 
 ## Not checked yet
-- The 0.26.0 Spotify sheet in a browser, and a real Sonos login finishing by itself (unit tests only).
-- Discover Weekly showing on Discover and Home after "Add Discover Weekly".
-- Radio and podcast players, Your queue, Add a Service and publish dates in a browser, on a phone with the keyboard open, and in the Home Assistant card.
-- A private app queue (such as Apple Music radio) across a podcast episode, then Resume.
 - The Docker compose file and certbot commands in the HTTPS guide have never been run.
 - The HTTPS guide's Let's Encrypt and renewal steps, followed from scratch by a new user.
 - The HTTPS page with "Test from this device", and Settings › Country, on a real phone.
-- The country list against Apple Music's current storefronts.
-- Speaker switcher, queue and group sheets on a real iPhone after the 17pt body change (checked at 390×844 in a browser only).
-- Landscape safe-area insets.
