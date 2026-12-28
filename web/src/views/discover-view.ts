@@ -3,6 +3,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import type { Group, MediaItem, MusicProvider, Shelf } from "@roomencore/client";
 import type { ApiClient } from "@roomencore/client";
 import type { Actions } from "../actions";
+import { icon } from "../icons";
 import { shared } from "../shared";
 import { splitFavourites } from "../radio";
 import "./row-group";
@@ -18,7 +19,9 @@ export class DiscoverView extends LitElement {
     :host { display: block; container-type: inline-size; --section-top: 0; --bleed: 0px; }
     .sections { display: grid; gap: var(--s5); }
     @container (min-width: 700px) { .sections { gap: var(--s6); } }
-    .empty { display: grid; gap: var(--s3); justify-items: start; color: var(--fg-2); font-size: 15px; margin: 0 0 var(--s5); }
+    .empty { display: grid; gap: var(--s3); justify-items: center; text-align: center; color: var(--fg-2); font-size: 15px; margin: var(--s7) 0 var(--s5); }
+    .empty > svg { --icon: 40px; }
+    .note { margin: var(--s4) 0; text-align: center; font-size: 15px; color: var(--fg-2); }
     .empty p { margin: 0; }
     .btn { padding: 0 var(--s4); border-radius: 999px; background: var(--glass); }
   `];
@@ -75,14 +78,15 @@ export class DiscoverView extends LitElement {
   }
 
   render() {
-    if (!this.api || this.loading) return nothing;
+    if (!this.api) return nothing;
+    if (this.loading) return html`<p class="note">Loading…</p>`;
     if (this.failed) {
       return html`<div class="empty"><p>Couldn't load Discover.</p>
         <button class="btn" @click=${() => void this.load()}>Retry</button></div>`;
     }
     const g = this.group?.id ?? null;
     if (!this.radio.length && !this.shelves.length) {
-      return html`<div class="empty"><p>Nothing to discover yet. Link a music service to see what's on it here.</p>
+      return html`<div class="empty">${icon("radio")}<p>Nothing to discover yet. Link a music service to see what's on it here.</p>
         <button class="btn" @click=${() => this.browse()}>Music services</button></div>`;
     }
     return html`<div class="sections">

@@ -12,9 +12,10 @@ export class SpeakerSwitcher extends LitElement {
     :host([house]) * { scrollbar-width: none; }
     :host([house]) *::-webkit-scrollbar { display: none; }
     .panel { border-radius: var(--r-sheet) var(--r-sheet) 0 0; padding: var(--s2) var(--s4) calc(var(--sa-b) + var(--s4));
-      max-height: 80dvh; overflow: auto; }
+      max-height: calc(var(--card-h, 100dvh) * .8); overflow: auto; }
     .grip { width: 36px; height: 4px; border-radius: 2px; background: var(--track); margin: 0 auto var(--s3); }
-    h2 { margin: 0 0 var(--s2); font-size: 17px; font-weight: 500; }
+    h2 { margin: 0; flex: 1; font-size: 17px; font-weight: 500; }
+    .head { min-height: 52px; }
     ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s1); }
     li button { width: 100%; justify-content: flex-start; gap: var(--s3); padding: var(--s2); border-radius: var(--r-tile); text-align: left; }
     li button[aria-current=true] { background: rgb(var(--art) / .35); }
@@ -23,7 +24,7 @@ export class SpeakerSwitcher extends LitElement {
     .t b { display: block; font-weight: 500; }
     .t span { font-size: 13px; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .on { --icon: 18px; color: var(--fg); }
-    .grp { padding: 0 var(--s3); border-radius: 999px; background: var(--track); font-size: 13px; --icon: 16px; margin-bottom: var(--s2); }
+    .grp { padding: 0 var(--s3); border-radius: 999px; background: var(--track); font-size: 13px; --icon: 16px; }
   `];
 
   /** House mode (the HA card): no scrollbars. */
@@ -44,15 +45,15 @@ export class SpeakerSwitcher extends LitElement {
       <div class="panel glass" role="dialog" aria-modal="true" aria-label="Choose speaker"
         @keydown=${(e: KeyboardEvent) => e.key === "Escape" && this.emit("close")}>
         <div class="grip"></div>
-        <div style="display:flex;justify-content:space-between;align-items:center;min-height:52px">
-          <h2 style="margin:0">Speakers</h2>
-          ${this.noGroup ? nothing : html`<button class="grp" @click=${() => this.emit("group")}>${icon("link")}Group speakers</button>`}</div>
-        <ul>${this.groups.map((g) => { const t = shownTrack(g, g.track); return html`<li><button aria-current=${g.id === this.selected ? "true" : "false"}
+        <div class="head"><h2>Speakers</h2>
+          ${this.noGroup ? nothing : html`<button class="grp" @click=${() => this.emit("group")}>${icon("link")}Group speakers</button>`}
+          <button class="close" data-close @click=${() => this.emit("close")}>Close</button></div>
+        <div class="scroll"><ul>${this.groups.map((g) => { const t = shownTrack(g, g.track); return html`<li><button aria-current=${g.id === this.selected ? "true" : "false"}
             @click=${() => this.emit("select", g.id)}>
           ${cover(t)}
           <div class="t"><b>${g.name}</b><span class="muted">${t ? `${t.title}${t.artist ? ` · ${t.artist}` : ""}` : "Idle"}</span></div>
           ${g.playback === "playing" ? html`<span class="on" aria-label="Playing">${icon("volume")}</span>` : ""}
-        </button></li>`; })}</ul>
+        </button></li>`; })}</ul></div>
       </div>
     </div>`;
   }

@@ -4,7 +4,7 @@ A scene saves a set of speakers with their volumes, and optionally what to play 
 
 ## Create a scene
 
-1. On the home screen, tap **New scene** in the **Scenes** shelf.
+1. On the home screen, tap **New scene**: a row at the bottom of Home for your first scene, then the last tile of the **Scenes** shelf.
 2. Type a **Scene name**.
 3. Under **Speakers**, tick the speakers to include and set a starting volume for each. The first speaker ticked leads the group.
 4. Under **Plays**, pick **Nothing** to keep what is playing, or choose a Sonos favourite or playlist.

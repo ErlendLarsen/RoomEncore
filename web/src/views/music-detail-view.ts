@@ -24,16 +24,17 @@ export class MusicDetailView extends LitElement {
   static styles = [shared, parts, css`
     :host { display: block; }
     .back { justify-content: flex-start; gap: var(--s1); padding: 0 var(--s2) 0 0; font-size: 17px; color: var(--fg); --icon: 24px; }
-    .cover { width: 240px; height: 240px; margin: var(--s2) auto var(--s4); border-radius: var(--r-art);
+    .cover { width: min(240px, 32dvh); aspect-ratio: 1; margin: var(--s2) auto var(--s4); border-radius: var(--r-art);
       box-shadow: var(--shadow-art); --icon: 64px; }
     .head { text-align: center; }
     h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.02em; }
     .head p { margin: var(--s1) 0 0; font-size: 15px; }
     .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s2); margin: var(--s4) 0; }
     .actions button, .retry { padding: 0 var(--s4); border-radius: 999px; font-size: 15px; font-weight: 500; background: var(--track); --icon: 18px; }
+    .actions button { padding: 0 var(--s3); }
     .actions button.primary { background: var(--fg); color: var(--bg); }
     .fail { text-align: center; }
-    .note { margin: var(--s4) 0 var(--s2); font-size: 15px; }
+    .note { margin: var(--s4) 0 var(--s2); font-size: 15px; text-align: center; }
     .erow { display: flex; align-items: center; gap: var(--s1); }
     .erow re-media-row { flex: 1; min-width: 0; }
     .name { width: 100%; box-sizing: border-box; height: 44px; margin-bottom: var(--s3); padding: 0 var(--s4); border: 0;
@@ -246,6 +247,7 @@ export class MusicDetailView extends LitElement {
         ? html`<p class="note muted" style="text-align:center">You can't edit this playlist.</p>` : nothing}
       ${this.status === "failed" ? html`<div class="fail"><p class="note muted">Couldn't load this.</p>
           <button class="retry" @click=${() => this.load()}>Try again</button></div>`
+        : this.status === "loading" && !list.length ? html`<p class="note muted">Loading…</p>`
         : this.status === "ready" && !list.length ? html`<p class="note muted">Nothing here yet.</p>`
         : html`${list.map((r, i) => this.row(r, i))}
           ${!this.edit && this.status === "ready" && this.next

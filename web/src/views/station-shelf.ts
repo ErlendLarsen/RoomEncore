@@ -3,7 +3,7 @@ import { customElement, property } from "lit/decorators.js";
 import type { MediaItem } from "@roomencore/client";
 import type { Actions } from "../actions";
 import { shared } from "../shared";
-import { shelfTiles } from "./shelf";
+import { shelfTiles, tileArt } from "./shelf";
 
 /** A titled row of stations. A tap plays now; a station is never queued. Fires `toast` (detail: text). */
 @customElement("re-station-shelf")
@@ -31,7 +31,7 @@ export class StationShelf extends LitElement {
     if (!this.items.length) return nothing;
     return html`<h2>${this.heading}</h2>
       <div class="row">${this.items.map((it) => html`<button class="tile" @click=${() => this.tap(it)}>
-        ${it.art_url ? html`<img src=${it.art_url} alt="" loading="lazy">` : html`<i></i>`}
+        ${tileArt(it.art_url, "radio")}
         <span>${it.title}</span></button>`)}</div>`;
   }
 }

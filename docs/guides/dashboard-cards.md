@@ -42,7 +42,7 @@ Anyone can browse and play. Only Home Assistant admins can edit scenes and autom
 | --- | --- | --- |
 | `custom:roomencore-panel` | The whole app. | Its own speaker list. |
 | `custom:roomencore-now-playing` | Art, title, transport and volume. Tap for the full sheet, which shows format badges such as "Dolby Atmos" or "Hi-Res" when the speaker reports them. | Yes |
-| `custom:roomencore-player` | A room's player: cover, title, "Grouped with …", transport and that speaker's volume. Tap the cover or title for the full sheet. Stays when nothing plays. | Yes |
+| `custom:roomencore-player` | A room's player: cover, title, "Grouped with …", transport and that speaker's volume. Tap the cover or title for the full sheet. Stays when nothing plays. A station says **Live** and has no skip buttons; in a narrow column the volume takes its own row. | Yes |
 | `custom:roomencore-volume` | The panel's **Speakers** box: every speaker's volume, link buttons to group and ungroup, and **All** when grouped. | Yes, picks the group |
 | `custom:roomencore-pill` | Only the speaker button, driving every card linked to it. | It is the selector |
 | `custom:roomencore-queue` | The speaker's queue (option `height`), with a **Clear queue** button (asks first; shows only when the queue has items). While a station or podcast episode plays it is headed **Your queue** and has **Resume**. Rows can be dragged by their handle to reorder. When songs have played, **Clear played** removes them. | Yes |
@@ -50,6 +50,8 @@ Anyone can browse and play. Only Home Assistant admins can edit scenes and autom
 | `custom:roomencore-playlist` | One playlist (option `playlist`), or a list of playlists. | Yes |
 | `custom:roomencore-media` | A cover grid; tap to play. | Yes |
 | `custom:roomencore-party` | The party's QR code, with songs to approve. | Yes, for where a new party starts |
+
+Cards fit columns from about 250px. In a narrow one the queue hides its start times and then the covers. A playlist or media card that can't load says so and offers **Try again**.
 
 ## Small cards
 

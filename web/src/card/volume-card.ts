@@ -4,7 +4,9 @@ import { registerCard, RoomEncoreCardBase } from "./base-card";
 
 const STYLE = html`<style>
   ${speakerPanelStyles.cssText}
-  .box { margin: var(--s2); padding: var(--s4); border-radius: 22px; background: var(--glass); box-shadow: var(--shadow-glass);
+  /* Too narrow for a status beside the name: the name alone, not one clipped letter of a song. */
+  @container (max-width: 260px) { .spk .who small { display: none; } }
+  .box { container-type: inline-size; margin: var(--s2); padding: var(--s4); border-radius: 22px; background: var(--glass); box-shadow: var(--shadow-glass);
     --font-display: var(--font); --spk-bg: var(--track); --spk-fill: var(--track); }
   .box button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; display: grid; place-items: center; flex: none; }
   .box button:disabled { cursor: default; opacity: .5; }

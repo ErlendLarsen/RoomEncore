@@ -119,6 +119,14 @@ describe("roomencore-media", () => {
     expect(root(old.el).querySelectorAll("button.tile").length).toBe(0);
   });
 
+  it("a failed load offers Try again, which asks again", async () => {
+    const { f, el } = await mount({}, { status: 500, body: { error: "boom" } });
+    f.routes[MEDIA] = { status: 200, body: { sections } };
+    root(el).querySelector<HTMLButtonElement>("button.retry")!.click();
+    await settle();
+    expect(tiles(el).length).toBe(2);
+  });
+
   it("a missing cover shows the kind icon, a present one goes through the art builder", async () => {
     const { el } = await mount({});
     const [a, b] = tiles(el);

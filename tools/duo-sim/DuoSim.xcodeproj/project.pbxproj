@@ -1,0 +1,24 @@
+// !$*UTF8*$!
+{ archiveVersion = 1; objectVersion = 56; rootObject = D00000000000000000000001; objects = {
+  D00000000000000000000001 = {isa = PBXProject; buildConfigurationList = D00000000000000000000020; mainGroup = D00000000000000000000002; productRefGroup = D00000000000000000000003; targets = (D00000000000000000000010, D00000000000000000000011); compatibilityVersion = "Xcode 14.0";};
+  D00000000000000000000002 = {isa = PBXGroup; children = (D00000000000000000000004, D00000000000000000000005, D00000000000000000000003); sourceTree = "<group>";};
+  D00000000000000000000003 = {isa = PBXGroup; children = (D00000000000000000000006, D00000000000000000000007); name = Products; sourceTree = "<group>";};
+  D00000000000000000000004 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/App.swift; sourceTree = "<group>";};
+  D00000000000000000000005 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UITests/Shoot.swift; sourceTree = "<group>";};
+  D00000000000000000000006 = {isa = PBXFileReference; explicitFileType = wrapper.application; path = DuoHost.app; sourceTree = BUILT_PRODUCTS_DIR;};
+  D00000000000000000000007 = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; path = DuoUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR;};
+  D00000000000000000000008 = {isa = PBXBuildFile; fileRef = D00000000000000000000004;};
+  D00000000000000000000009 = {isa = PBXBuildFile; fileRef = D00000000000000000000005;};
+  D00000000000000000000010 = {isa = PBXNativeTarget; name = DuoHost; productName = DuoHost; productReference = D00000000000000000000006; productType = "com.apple.product-type.application"; buildConfigurationList = D00000000000000000000021; buildPhases = (D00000000000000000000012); buildRules = (); dependencies = ();};
+  D00000000000000000000011 = {isa = PBXNativeTarget; name = DuoUITests; productName = DuoUITests; productReference = D00000000000000000000007; productType = "com.apple.product-type.bundle.ui-testing"; buildConfigurationList = D00000000000000000000022; buildPhases = (D00000000000000000000013); buildRules = (); dependencies = (D00000000000000000000014);};
+  D00000000000000000000012 = {isa = PBXSourcesBuildPhase; files = (D00000000000000000000008);};
+  D00000000000000000000013 = {isa = PBXSourcesBuildPhase; files = (D00000000000000000000009);};
+  D00000000000000000000014 = {isa = PBXTargetDependency; target = D00000000000000000000010; targetProxy = D00000000000000000000015;};
+  D00000000000000000000015 = {isa = PBXContainerItemProxy; containerPortal = D00000000000000000000001; proxyType = 1; remoteGlobalIDString = D00000000000000000000010; remoteInfo = DuoHost;};
+  D00000000000000000000020 = {isa = XCConfigurationList; buildConfigurations = (D00000000000000000000030); defaultConfigurationName = Debug;};
+  D00000000000000000000030 = {isa = XCBuildConfiguration; name = Debug; buildSettings = {SDKROOT = iphoneos; IPHONEOS_DEPLOYMENT_TARGET = 27.0; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = 1; PRODUCT_NAME = "$(TARGET_NAME)"; CODE_SIGN_IDENTITY = "-"; ONLY_ACTIVE_ARCH = YES;};};
+  D00000000000000000000021 = {isa = XCConfigurationList; buildConfigurations = (D00000000000000000000031); defaultConfigurationName = Debug;};
+  D00000000000000000000031 = {isa = XCBuildConfiguration; name = Debug; buildSettings = {INFOPLIST_FILE = App/Info.plist; PRODUCT_BUNDLE_IDENTIFIER = local.duosim.host;};};
+  D00000000000000000000022 = {isa = XCConfigurationList; buildConfigurations = (D00000000000000000000032); defaultConfigurationName = Debug;};
+  D00000000000000000000032 = {isa = XCBuildConfiguration; name = Debug; buildSettings = {GENERATE_INFOPLIST_FILE = YES; PRODUCT_BUNDLE_IDENTIFIER = local.duosim.uitests; TEST_TARGET_NAME = DuoHost;};};
+}; }

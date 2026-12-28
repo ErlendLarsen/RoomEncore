@@ -24,7 +24,7 @@ const HIDDEN = new Set(["playlist_title"]);
 @customElement("re-automation-editor")
 export class AutomationEditor extends LitElement {
   static styles = [shared, parts, css`
-    .panel { max-height: 88dvh; display: flex; flex-direction: column; border-radius: var(--r-sheet) var(--r-sheet) 0 0; padding: var(--s2) 0 0; }
+    .panel { max-height: calc(var(--card-h, 100dvh) * .88); display: flex; flex-direction: column; border-radius: var(--r-sheet) var(--r-sheet) 0 0; padding: var(--s2) 0 0; }
     .grip { width: 36px; height: 4px; border-radius: 2px; background: var(--track); margin: 0 auto var(--s2); flex: none; }
     .head { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 0 var(--s4); flex: none; }
     h2 { margin: 0; font-size: 17px; font-weight: 500; }
@@ -40,11 +40,11 @@ export class AutomationEditor extends LitElement {
     .rm { flex: none; width: 44px; border-radius: 999px; --icon: 18px; color: var(--fg-2); }
     .f { display: grid; gap: var(--s1); font-size: 13px; color: var(--fg-2); }
     .chips { display: flex; flex-wrap: wrap; gap: var(--s1); }
-    .chip { display: inline-flex; align-items: center; gap: var(--s1); min-height: 36px; padding: 0 var(--s3); border-radius: 999px;
+    .chip { display: inline-flex; align-items: center; gap: var(--s1); min-height: 44px; padding: 0 var(--s3); border-radius: 999px;
       background: var(--track); color: var(--fg); font-size: 15px; cursor: pointer; }
     .chip:has(:checked) { background: var(--fg); color: var(--bg); }
     .chip input { position: absolute; opacity: 0; pointer-events: none; }
-    .day { min-height: 36px; padding: 0 var(--s3); border-radius: 999px; background: var(--track); font-size: 15px; }
+    .day { min-height: 44px; padding: 0 var(--s3); border-radius: 999px; background: var(--track); font-size: 15px; }
     .day[aria-pressed=true] { background: var(--fg); color: var(--bg); }
     .add { color: var(--fg-2); }
     .warn { margin: 0; font-size: 13px; color: var(--fg-2); }

@@ -17,11 +17,19 @@ The app picks its layout from the space it has, its own width and the visible he
 | **Compact** | width under 360px, or under 600px with a short screen (height less than 1.6 × width), such as the dual-screen phone's closed outer screen | The phone layout with tighter margins, a smaller heading and a smaller tab bar (Home, Library, Discover, System); Search is the magnifier in the header. |
 | **Phone** | everything else, including phones turned sideways (height under 500px) | One column, the tab bar (Home, Library, Discover, System) and the mini player at the bottom, on every tab including Home; Search is the magnifier in the header. A "Reconnecting" or "Offline" note with a dot appears next to the speaker name when the connection drops; the dot is amber. |
 
+A landscape screen under 700px tall and at least 600px wide (a dual-screen phone opened sideways) puts the mini player and the tabs in one row, as a phone held sideways does.
+
+### Side tab bar (iPhone Duo)
+
+Added to the Home Screen, the app fills the whole screen, and the Duo keeps a column on one side for the clock, Wi-Fi and camera. In closed portrait, closed landscape and open landscape, the four destinations then stand at the bottom of that column, and the mini player stays under the content. Open portrait (no side column), Safari (which keeps the column to itself), notched phones held sideways, wide windows and House mode keep the usual tab bar.
+
+In Safari on an iPhone, a one-time tip above the tab bar says how to add the app to the Home Screen.
+
 ### Two columns (split and wide)
 
 - **Home tab:** the house (now playing, scenes, speakers, picks) on the left. The queue on the right shows only when you turn it on (see below).
 - **Discover, System and Search:** the house stays on the left, the page fills the right. **Library** uses the full width, with no house beside it.
-- The mini player is a bar under the columns with previous, play, next, speakers, queue and volume. Tap the title to open the full player. The bar is absent while nothing is playing. On wide, the Home pane keeps its now-playing card while the bar shows.
+- The mini player is a bar under the columns with previous, play, next, speakers, queue and volume. Tap the title to open the full player. The bar is absent while nothing is playing; only then does the Home pane show its own now-playing card. When space is short, the bar drops volume, speakers and previous.
 - Each column scrolls on its own.
 - On a dual-screen phone opened flat (such as the Surface Duo), each column fills one screen and the player bar sits on the right screen, when the browser reports the two screens. Held sideways (screens stacked), and in pages or sheets that open over the app, the layout still spans the hinge.
 - On a wide window (1280px or more) a third column shows your Sonos favourites. Choose Radio (favourite stations, which play straight away and can't be queued) in Settings › Appearance › Side column; if you have no stations it shows Favourites. With no favourites the column is not shown. Saved on this device only.
@@ -32,7 +40,7 @@ The queue (the sheet, the queue column and the House mode sheet) has **Clear que
 
 ### Search, Discover and System
 
-Search is a button (the magnifier in the header, or the first item of the wide side menu). Discover and System are destinations in the tab bar or side menu; the sections below describe each.
+Search is a button (the magnifier in the header, or the first item of the wide side menu). Results appear once you have typed two letters. Discover and System are destinations in the tab bar or side menu; the sections below describe each.
 
 ### In Home Assistant
 
@@ -49,6 +57,8 @@ The panel card keeps its own House design: one column below 700px of card width,
 ## Home
 
 The group button: each online speaker tile on Home has a **+** (add it to the selected group) or **x** (remove it from the group) at the right of its volume slider. It is hidden on a group of one and while a speaker is offline, and is disabled until the change has gone through (all tiles wait together). After a remove, the app follows the speakers that stay in the group.
+
+While you have no scenes, **New scene** is a row at the bottom of Home, above **Edit Home**. Once you have one, scenes show at the top with **New scene** at the end of the row. See [Scenes](scenes.md).
 
 Home shows a list of sections. Each section is one kind of shelf from one source:
 
@@ -80,11 +90,11 @@ An item already in a list offers **Remove from …** instead. Sonos items have n
 
 Open **Settings › Home**, or tap **Edit Home** at the end of Home, which opens Settings scrolled to the Home group (not shown in the Home Assistant card, or to people who can't change settings). Every change saves at once and applies to everyone in the house: other open apps and the HA panel reload Home on their own.
 
-- **Change the source:** pick another service in the section's dropdown. A service you have not connected is marked "(not connected)". You can still pick it, but the section stays empty until you connect it.
+- **Change the source:** each section shows its source under its name; tap it to pick another service (a section with only one possible source has no picker). A service you have not connected is marked "(not connected)". You can still pick it, but the section stays empty until you connect it.
 - **Reorder:** use ↑ and ↓.
 - **Hide:** ✕ takes the section off Home.
-- **Pinned items:** a Radio or service section is named after its list, has no source dropdown, and lists its items underneath, each with ↑, ↓ and ✕ to remove it. In **Add a section…** these appear as **Pinned · \<name\>**.
-- **Add:** pick a hidden section from **Add a section…**.
+- **Pinned items:** a Radio or service section is named after its list, has no source picker, and lists its items underneath, each with ↑, ↓ and ✕ to remove it. In **Add a section** these appear as **Pinned · \<name\>**.
+- **Add:** tap **Add a section** and pick a hidden one.
 - **Reset to default:** shown once you have changed anything. It brings back the built-in layout: Play history suggestions and recently played, then each connected service's recently played and suggestions.
 
 Only users who can change settings can edit Home. Everyone else sees the list read-only. If you hide every section, Home shows no shelves at all.
@@ -119,7 +129,7 @@ Spotify through the Sonos link:
 
 - Albums open to show their songs. Playlists play whole: opening one to see its songs needs the developer-app sign-in for now.
 - The lists come from the folders Sonos shows for your Spotify library, found by name. If a list says "Nothing here yet." while you know it isn't empty, the folder likely has a name RoomEncore doesn't recognise.
-- The same Spotify playlists can also be a Home section (Settings › Home › **Add a section…** › Playlists, source Spotify).
+- The same Spotify playlists can also be a Home section (Settings › Home › **Add a section** › Playlists, source Spotify).
 
 Search finds Spotify both ways too; when both are linked, the developer app is used.
 
@@ -185,6 +195,12 @@ The page says whether HTTPS works and what to do if not.
 
 **Test from this device** opens the address's health check from your browser. If that fails, the likely causes are a certificate the device does not trust, a router that blocks names pointing to local addresses (DNS rebinding protection), or a name the device does not know. **Check again** reads the status anew. The fields behind the page are in the [API reference](../api.md#get-apiv1settingshttps).
 
+## Sheets
+
+Speakers, Settings, the player's menus and the other panels that slide up keep their title row in place: only what is under it scrolls, even on a short screen. The way out is always there: **Close** (or **Done**), or **Cancel** where the sheet asks for something (menus, a playlist name, adding to a playlist). Tapping outside and Escape also close. While a list is being fetched the sheet says so, and if it can't be loaded it says that and offers **Try again**.
+
+A short message about something you did appears above the tab bar and goes away by itself; longer messages stay longer.
+
 ## Settings
 
 Open Settings from **System › Settings** or the gear in the header. It is a sheet that scrolls; the title and **Close** stay at the top. Each group is a rounded panel of rows, in this order:
@@ -209,7 +225,9 @@ Texts you may see under Location: "Not set. Sunrise and sunset automations need 
 
 **Radio** shows the station's logo and name, with the song and artist under it when the stream sends them. A **podcast episode** shows the episode title, the show and its picture. Neither has covers beside it, and a swipe on the picture does nothing; with music, the previous and next covers sit beside it and a swipe skips.
 
-Playing a station or an added service's podcast episode leaves your queue alone. While it plays there are no previous and next buttons, an episode has a progress bar you can drag, and "Up next" and the queue are called **Your queue**, with **Resume** and **Show all (N)**, which opens the whole queue (back to the track it was on, which it follows if you remove or move rows before it, and which survives a server restart; or the last one if the queue got shorter) and **Clear** (asks first). Both are hidden when the queue is empty. **Play next** and **Add to queue** still put an episode in the queue. An episode shows its publish date, when the service gives one, in lists (before the length) and in the player.
+The seek or progress bar and the elapsed and remaining times show only for a track with a length. A station shows a small **Live** label in their place; the TV input shows neither. Previous, next, shuffle and repeat are hidden for a station, an added service's podcast episode and TV, because nothing is queued behind them. On a short landscape screen (under 700px tall and 540 to 1100px wide, such as a phone held sideways or a foldable) the full player puts the cover on the left and the title and controls on the right.
+
+Playing a station or an added service's podcast episode leaves your queue alone. While it plays there are no previous, next, shuffle or repeat buttons, an episode has a progress bar you can drag, and "Up next" and the queue are called **Your queue**, with **Resume** and **Show all (N)**, which opens the whole queue (back to the track it was on, which it follows if you remove or move rows before it, and which survives a server restart; or the last one if the queue got shorter) and **Clear** (asks first). Both are hidden when the queue is empty. **Play next** and **Add to queue** still put an episode in the queue. An episode shows its publish date, when the service gives one, in lists (before the length) and in the player.
 
 The player's **Queue** button opens the queue; closing it returns to the player. On the TV input the player, mini player and House stage show a TV icon, the title "TV" and the input format (for example "Dolby Atmos (DD+)") as the artist.
 

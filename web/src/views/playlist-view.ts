@@ -30,6 +30,8 @@ export class PlaylistView extends LitElement {
   @state() private tracks: MediaItem[] = [];
   @state() private total = 0;
   @state() private failed = false;
+  /** False until the first page arrived, so "loading" and "empty" are told apart. */
+  @state() private loaded = false;
   private loading = false;
   private loadId = 0;
   private io: IntersectionObserver | null = null;
@@ -42,7 +44,7 @@ export class PlaylistView extends LitElement {
   disconnectedCallback() { super.disconnectedCallback(); this.io?.disconnect(); this.io = null; }
 
   protected willUpdate(changed: Map<string, unknown>) {
-    if (changed.has("item")) { this.loadId++; this.tracks = []; this.total = 0; this.loading = false; void this.more(); }
+    if (changed.has("item")) { this.loadId++; this.tracks = []; this.total = 0; this.loaded = false; this.loading = false; void this.more(); }
   }
 
   protected updated() {
@@ -58,7 +60,7 @@ export class PlaylistView extends LitElement {
     try {
       const r = await this.api.playlistItems(this.item.id, this.tracks.length, PAGE);
       if (id !== this.loadId) return;
-      this.tracks = [...this.tracks, ...r.items]; this.total = r.total;
+      this.tracks = [...this.tracks, ...r.items]; this.total = r.total; this.loaded = true;
       if (!r.items.length) this.total = this.tracks.length; // a short answer must not loop
     } catch {
       if (id === this.loadId) this.failed = true;
@@ -82,6 +84,7 @@ export class PlaylistView extends LitElement {
       ${this.tracks.map((t) => html`<re-media-row .item=${t}
         @play=${(e: Event) => this.add(e, "play_now")} @next=${(e: Event) => this.add(e, "next")} @end=${(e: Event) => this.add(e, "end")}></re-media-row>`)}
       ${this.failed ? html`<div class="fail"><p class="note muted">Couldn't load tracks.</p><button class="retry" @click=${() => void this.more()}>Try again</button></div>` : nothing}
-      ${more ? html`<div class="end"></div>` : nothing}`;
+      ${more ? html`<div class="end"></div>` : nothing}
+      ${this.failed || this.tracks.length ? nothing : html`<p class="note muted">${this.loaded ? "Nothing here yet." : "Loading…"}</p>`}`;
   }
 }

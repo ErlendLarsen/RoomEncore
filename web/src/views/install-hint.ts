@@ -13,8 +13,9 @@ function dismissed(): boolean {
 @customElement("re-install-hint")
 export class InstallHint extends LitElement {
   static styles = [shared, css`
-    :host { position: fixed; left: 0; right: 0; top: 0; z-index: 20; pointer-events: none;
-      padding: calc(var(--s2) + env(safe-area-inset-top)) calc(var(--s4) + env(safe-area-inset-right)) 0 calc(var(--s4) + env(safe-area-inset-left)); }
+    /* Above the dock (--dock-h comes from re-app; the pairing screen has none), never over a header control. */
+    :host { position: fixed; left: 0; right: 0; bottom: calc(max(var(--dock-h, 0px), var(--sa-b)) + var(--s2)); z-index: 20; pointer-events: none;
+      padding: 0 calc(var(--s4) + var(--sa-r)) 0 calc(var(--s4) + var(--sa-l)); }
     .note { pointer-events: auto; display: flex; align-items: center; gap: var(--s3); max-width: 480px; margin: 0 auto;
       padding: var(--s3) var(--s4); border-radius: 14px; color: var(--fg); box-shadow: var(--shadow-glass); font-size: 14px; }
     .note p { margin: 0; flex: 1; }

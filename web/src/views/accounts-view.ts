@@ -3,7 +3,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import type { ApiClient, ConnectStep, MusicProvider } from "@roomencore/client";
 import { icon } from "../icons";
 import { startSignIn } from "../service-signin";
-import { parts, shared } from "../shared";
+import { parts, shared, retryFocus } from "../shared";
 import { PASTE_URI, RELAY_ENABLED, RELAY_URI } from "../spotify-setup";
 
 type Api = Pick<ApiClient, "providers" | "connect" | "completeConnect" | "disconnect" | "removeService">;
@@ -33,7 +33,7 @@ export class AccountsView extends LitElement {
     h2 { margin: 0; font-size: 17px; font-weight: 500; }
     .close { padding: 0 var(--s4); border-radius: 999px; background: var(--fg); color: var(--bg); font-weight: 500; }
     .banner { margin: var(--s3) 0 0; padding: var(--s2) var(--s3); border-radius: var(--r-tile); background: var(--track); font-size: 15px; }
-    ul { list-style: none; margin: var(--s2) 0 0; padding: 0; max-height: 50dvh; overflow-y: auto; overscroll-behavior: contain; }
+    ul { list-style: none; margin: var(--s2) 0 0; padding: 0; }
     li { padding: var(--s2); display: grid; gap: var(--s2); }
     .line { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); min-height: 44px; }
     .n { font-size: 17px; }
@@ -62,7 +62,8 @@ export class AccountsView extends LitElement {
   /** False (non-admin Home Assistant users): status only. */
   @property({ type: Boolean }) canEdit = true;
   @property({ attribute: false }) api: Api | null = null;
-  @state() private list: MusicProvider[] = [];
+  @state() private list: MusicProvider[] | null = null;
+  @state() private failed = false;
   @state() private busy = false;
   @state() private error: { id: string; text: string } | null = null;
   @state() private wait: Wait = null;
@@ -107,7 +108,8 @@ export class AccountsView extends LitElement {
   }
 
   private async refresh() {
-    try { this.list = (await this.api?.providers()) ?? this.list; } catch { /* keep what we have */ }
+    this.failed = false;
+    try { this.list = (await this.api?.providers()) ?? this.list; } catch { this.failed = !this.list; }
   }
 
   private emit(type: string) { this.dispatchEvent(new CustomEvent(type, { bubbles: true, composed: true })); }
@@ -294,7 +296,7 @@ export class AccountsView extends LitElement {
   }
 
   render() {
-    const stale = this.list.filter((p) => p.status === "needs_reconnect");
+    const stale = (this.list ?? []).filter((p) => p.status === "needs_reconnect");
     return html`<div class="sheet" ?open=${this.open} ?inert=${!this.open}>
       <div class="scrim" @click=${this.close}></div>
       <div class="panel glass" role="dialog" aria-modal="true" aria-label="Music accounts"
@@ -302,11 +304,16 @@ export class AccountsView extends LitElement {
         <div class="grip"></div>
         <div class="head"><h2>Music accounts</h2><button class="close" @click=${this.close}>Close</button></div>
         ${stale.length ? html`<p class="banner" role="alert">${stale.map((p) => p.name).join(" and ")} needs reconnecting</p>` : nothing}
-        <ul>${this.list.map((p) => this.row(p))}</ul>
+        <div class="scroll">
+        ${this.failed ? html`<p class="muted" role="alert">Couldn't load your accounts.</p>
+            <button class="act" data-retry @click=${(e: Event) => { retryFocus(e); void this.refresh(); }}>Try again</button>`
+          : !this.list ? html`<p class="muted">Loading…</p>`
+          : !this.list.length ? html`<p class="muted">No music services yet.</p>`
+          : html`<ul>${this.list.map((p) => this.row(p))}</ul>`}
         <div class="links">
           ${this.canEdit ? html`<button class="more" @click=${() => this.emit("add-service")}>Add a service<span aria-hidden="true">${icon("chevronRight")}</span></button>` : nothing}
           <button class="more" @click=${() => this.emit("services")}>Other services on Sonos<span aria-hidden="true">${icon("chevronRight")}</span></button>
-        </div>
+        </div></div>
       </div>
     </div>`;
   }

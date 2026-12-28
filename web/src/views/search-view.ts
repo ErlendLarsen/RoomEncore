@@ -27,7 +27,7 @@ export class SearchView extends LitElement {
       transition: background var(--t-state) var(--ease-out), color var(--t-state) var(--ease-out), transform var(--t-press) var(--ease-out); }
     .chips button[aria-pressed=true] { background: var(--fg); color: var(--bg); }
     h2 { margin: var(--s4) 0 var(--s1); font-size: 20px; font-weight: 600; letter-spacing: -.01em; }
-    .note { margin: var(--s1) 0 0; font-size: 15px; }
+    .note { margin: var(--s3) 0 0; font-size: 15px; }
     .link { width: 100%; justify-content: flex-start; gap: var(--s3); padding: 0 var(--s2); font-size: 17px; font-weight: 500; }
     [aria-busy=true] section { opacity: .6; }
     section { transition: opacity var(--t-state) var(--ease-out); }
@@ -97,7 +97,9 @@ export class SearchView extends LitElement {
       </div>
       ${this.services()}
       <div aria-busy=${m?.loading ? "true" : "false"}>
+        ${m && !m.failed && !groups.length && m.query.trim().length < 2 ? html`<p class="note muted">Type at least two letters.</p>` : nothing}
         ${m?.failed ? html`<p class="note muted">Search didn't answer. Try again.</p>` : nothing}
+        ${m?.loading && !groups.length && m.query.trim().length >= 2 ? html`<p class="note muted">Searching…</p>` : nothing}
         ${empty ? html`<p class="note muted">No results for “${m!.query.trim()}”.</p>` : nothing}
         ${groups.map((g) => this.section(g))}
       </div>`;

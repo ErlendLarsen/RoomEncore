@@ -1,7 +1,7 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { ApiError, type ApiClient, type MusicService } from "@roomencore/client";
-import { parts, shared } from "../shared";
+import { parts, shared, retryFocus } from "../shared";
 
 const PENDING = "roomencore.linking";
 /** A started link is remembered as "name|time" for 15 minutes; older ones are dropped, so a service linked another way never shows a stale Done. */
@@ -39,7 +39,8 @@ export class ServicesSheet extends LitElement {
   /** False (non-admin Home Assistant users): shows link state only, no Link or Done. */
   @property({ type: Boolean }) canEdit = true;
   @property({ attribute: false }) api: Pick<ApiClient, "musicServices" | "beginLink" | "completeLink"> | null = null;
-  @state() private services: MusicService[] = [];
+  @state() private services: MusicService[] | null = null;
+  @state() private failed = false;
   @state() private waiting: string | null = null;
   @state() private busy = false;
   @state() private error: { name: string; text: string } | null = null;
@@ -49,8 +50,9 @@ export class ServicesSheet extends LitElement {
   }
 
   private async refresh() {
-    try { this.services = (await this.api?.musicServices()) ?? this.services; } catch { /* keep what we have */ }
-    if (this.services.some((s) => s.name === this.waiting && s.linked)) this.setWaiting(null);
+    this.failed = false;
+    try { this.services = (await this.api?.musicServices()) ?? this.services; } catch { this.failed = !this.services; }
+    if (this.services?.some((s) => s.name === this.waiting && s.linked)) this.setWaiting(null);
   }
 
   /** Remembered across reloads: the login can replace this page, or iOS can reload the app, before Done. */
@@ -111,7 +113,11 @@ export class ServicesSheet extends LitElement {
         @keydown=${(e: KeyboardEvent) => e.key === "Escape" && this.close()}>
         <div class="grip"></div>
         <div class="head"><h2>Music services</h2><button class="close" @click=${this.close}>Close</button></div>
-        <ul>${this.services.map((s) => this.row(s))}</ul>
+        <div class="scroll">${this.failed ? html`<p class="muted" role="alert">Couldn't load the services.</p>
+            <button class="act" data-retry @click=${(e: Event) => { retryFocus(e); void this.refresh(); }}>Try again</button>`
+          : !this.services ? html`<p class="muted">Loading…</p>`
+          : !this.services.length ? html`<p class="muted">No music services found on your speakers.</p>`
+          : html`<ul>${this.services.map((s) => this.row(s))}</ul>`}</div>
       </div>
     </div>`;
   }

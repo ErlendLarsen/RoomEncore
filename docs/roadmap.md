@@ -34,6 +34,7 @@ Each milestone goes brainstorm → spec → plan → TDD → review → release.
 | 21 | Show more under search results, resume position kept across restarts, clearer error logging | 0.26.1 | PRs #14 to #17 |
 | 22 | Lists load the next page as you scroll; played songs leave the queue by themselves (Clear played, Show all in Your queue); drag a queue row to reorder | 0.27.0 | PRs #18, #19 |
 | 23 | Every limited list loads more as you scroll; UI polish across phone, iPad, desktop and a dual-screen Duo (sheets, tab bar, switches, 44px targets) | 0.28.0 | PR #20 and this release |
+| 24 | No dead player controls, iPhone Duo side column, loading and error states, narrow dashboard cards, contrast; Home list and shuffle fixes | 0.29.0 | PRs #24 to #30 |
 
 ## Next
 

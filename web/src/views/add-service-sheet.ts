@@ -13,7 +13,7 @@ export class AddServiceSheet extends LitElement {
   static styles = [shared, parts, css`
     /* One height whatever the list holds. --kb / --vvh follow the visual viewport, so an on-screen keyboard pushes
        the sheet up and shrinks it instead of covering it. */
-    .sheet .panel { bottom: var(--kb, 0px); height: min(80dvh, calc(var(--vvh, 100dvh) - var(--sa-t) - 8px)); max-height: none; }
+    .sheet .panel { bottom: var(--kb, 0px); height: min(calc(var(--card-h, 100dvh) * .8), calc(var(--vvh, 100dvh) - var(--sa-t) - 8px)); max-height: none; }
     .panel { display: flex; flex-direction: column; border-radius: var(--r-sheet) var(--r-sheet) 0 0;
       padding: var(--s2) var(--s4) calc(var(--sa-b) + var(--s4)); }
     .grip { width: 36px; height: 4px; border-radius: 2px; background: var(--track); margin: 0 auto var(--s3); flex: none; }
@@ -29,7 +29,8 @@ export class AddServiceSheet extends LitElement {
     .act { padding: 0 var(--s4); border-radius: 999px; font-size: 15px; font-weight: 500; background: var(--track); white-space: nowrap; }
     .act.primary { background: var(--fg); color: var(--bg); }
     .err { margin: 0; font-size: 13px; color: var(--danger); }
-    .note { margin: var(--s4) 0; font-size: 15px; text-align: center; }
+    .note { margin: var(--s4) 0; font-size: 15px; }
+    @media (min-width: 700px) and (min-height: 560px) { .sheet .panel { bottom: max(var(--kb, 0px), calc(var(--sa-b) + var(--s5))); } }
   `];
 
   @property({ type: Boolean, reflect: true }) open = false;

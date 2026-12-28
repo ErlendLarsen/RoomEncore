@@ -20,7 +20,7 @@ export class GroupSheet extends LitElement {
     label:has(:disabled) { opacity: .45; cursor: default; }
     input { width: 22px; height: 22px; accent-color: var(--fg); margin: 0; }
     .n { flex: 1; font-size: 15px; }
-    .s { font-size: 11px; }
+    .s { font-size: 13px; }
   `];
 
   @property({ type: Boolean, reflect: true }) open = false;
@@ -52,15 +52,15 @@ export class GroupSheet extends LitElement {
         <div class="grip"></div>
         <div class="head"><h2>Play together</h2>
           <button class="done" ?disabled=${!req} @click=${() => { if (req) this.actions?.regroup(req); this.close(); }}>Done</button></div>
-        <ul>${speakers.map((r) => {
+        <div class="scroll"><ul>${speakers.map((r) => {
           const other = s!.groups[r.group_id];
           const note = !r.available ? "offline" : r.group_id !== g?.id && other?.playback === "playing" ? `playing in ${other.name}` : "";
           return html`<li><label>
             <input type="checkbox" .checked=${this.ticked.includes(r.id)} ?disabled=${!r.available}
               @change=${(e: Event) => this.toggle(r.id, (e.target as HTMLInputElement).checked)} />
-            <span class="n">${r.name}</span><span class="s mono muted">${note}</span>
+            <span class="n">${r.name}</span><span class="s muted">${note}</span>
           </label></li>`;
-        })}</ul>
+        })}</ul></div>
       </div>
     </div>`;
   }

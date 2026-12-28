@@ -38,7 +38,12 @@ export const shared = css`
   input[type=checkbox].switch:checked::after { transform: translateX(20px); background: var(--bg); }
   input[type=checkbox]:disabled { opacity: .45; cursor: default; }
   input[type=checkbox]:focus-visible { outline: 2px solid var(--fg); outline-offset: 3px; }
+  @media (prefers-reduced-motion: reduce) { input[type=checkbox]::after, input[type=checkbox].switch::after { transition: none; } }
 `;
+
+/** A "Try again" button removes itself, so focus moves to the sheet's first control: the body would lose Escape. */
+export const retryFocus = (e: Event) =>
+  (e.currentTarget as Element).closest(".panel")?.querySelector<HTMLElement>("button:not([data-retry]):not(:disabled)")?.focus();
 
 /** Cover art, the play button and sliders, used by several views. */
 export const parts = css`
@@ -53,6 +58,8 @@ export const parts = css`
   .badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
   .badge { font: 600 11px/1 var(--font-body, inherit); letter-spacing: .04em; padding: 4px 7px; border-radius: 5px;
     color: var(--fg-2); box-shadow: inset 0 0 0 1px var(--track); white-space: nowrap; }
+  .live { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--fg-2); }
+  .live::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
   .play { position: relative; border-radius: 50%; background: var(--fg); color: var(--bg); }
   .play > span { position: absolute; display: grid; transition: opacity var(--t-press) var(--ease-out), transform var(--t-state) var(--ease-out); }
   .play > span[data-off] { opacity: 0; transform: scale(.8); }
@@ -72,10 +79,19 @@ export const parts = css`
      every screen, and every closed sheet would keep its backdrop blur alive. Visibility flips after the exit has played. */
   .sheet .panel { position: absolute; left: var(--sa-l); right: var(--sa-r); bottom: 0; transform: translateY(100%); visibility: hidden;
     transition: transform var(--t-sheet-out) var(--ease-in), visibility 0s linear var(--t-sheet-out); }
+  /* A sheet's title row: a filled Close (or the sheet's own action), and a plain Cancel where something else is the action. */
+  :where(.sheet) .head { display: flex; justify-content: space-between; align-items: center; gap: var(--s2); flex: none; }
+  :where(.sheet) .head .close { padding: 0 var(--s4); border-radius: 999px; background: var(--fg); color: var(--bg); font-weight: 500; }
+  :where(.sheet) .head .cancel { padding: 0 var(--s3); border-radius: 999px; font-size: 17px; }
+  /* With a .scroll body the title row stays put and only the body scrolls, so the way out is never scrolled off a short screen. */
+  .sheet .panel:has(> .scroll) { display: flex; flex-direction: column; overflow: hidden; }
+  .sheet .panel:has(> .scroll) > :not(.scroll) { flex-shrink: 0; }
+  .sheet .panel > .scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  .sheet .scroll :focus-visible { outline-offset: -2px; }
   /* One voice for sheet titles. */
   :where(.sheet) .head h2, :where(.sheet) > .panel > h2 { font-size: 17px; font-weight: 600; letter-spacing: -.01em; }
   /* Fallback for sheets without their own scroller; :where keeps it at (0,1,0) so a view's own .panel rule wins. */
-  :where(.sheet) .panel { max-height: calc(100dvh - var(--sa-t) - 24px); overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; }
+  :where(.sheet) .panel { max-height: calc(var(--card-h, 100dvh) - var(--sa-t) - 24px); overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; }
   .sheet[open] { pointer-events: auto; }
   .sheet[open] .scrim { opacity: 1; transition: opacity var(--t-sheet) var(--ease-out); }
   .sheet[open] .panel { transform: none; visibility: visible; transition: transform var(--t-sheet) var(--ease-out), visibility 0s; }
@@ -84,7 +100,7 @@ export const parts = css`
     .sheet .panel { left: var(--sa-l); right: var(--sa-r); margin-inline: auto; bottom: calc(var(--sa-b) + var(--s5));
       width: min(640px, calc(100% - var(--sa-l) - var(--sa-r) - 2 * var(--s5))); border-radius: var(--r-sheet);
       transform: translateY(calc(100% + var(--s7))); }
-    :where(.sheet) .panel { max-height: calc(100dvh - var(--sa-t) - var(--sa-b) - 2 * var(--s5)); }
+    :where(.sheet) .panel { max-height: calc(var(--card-h, 100dvh) - var(--sa-t) - var(--sa-b) - 2 * var(--s5)); }
     .sheet[open] .panel { transform: none; }
   }
   /* Two screens side by side: a sheet sits on the right screen, never across the hinge. */

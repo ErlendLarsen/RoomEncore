@@ -21,12 +21,13 @@ export const speakerPanelStyles = css`
   .spk .lk { position: relative; z-index: 1; width: 44px; height: 44px; border-radius: 50%; --icon: 18px; }
   .spk .lk i { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: rgb(0 0 0 / .25); }
   .spk .lk[aria-pressed=true] i { background: var(--fg); color: var(--bg); }
-  .spk .who { position: relative; z-index: 1; pointer-events: none; min-width: 0; display: flex; gap: var(--s2); align-items: baseline; }
+  .spk .who { position: relative; z-index: 1; flex: 1 1 0; pointer-events: none; min-width: 0; display: flex; gap: var(--s2); align-items: baseline; }
   .spk .who b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .spk .who small { font-size: 13px; color: var(--fg-2); white-space: nowrap; }
+  /* The status gets what the name leaves, so a long song never hides the speaker's name. */
+  .spk .who small { flex: 1 1 0; min-width: 0; font-size: 13px; color: var(--fg-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .spk .v { position: relative; z-index: 1; pointer-events: none; margin-left: auto; font: 200 24px/1 var(--font-display); }
   .all { display: flex; align-items: center; gap: var(--s3); font-size: 13px; color: var(--fg-2); margin-top: var(--s1); }
-  .all re-volume { flex: 1; height: 28px; border-radius: 14px; background: var(--track); --fill: var(--fg-2); }
+  .all re-volume { flex: 1; height: 44px; border-radius: 22px; background: var(--track); --fill: var(--fg-2); }
 `;
 
 export const sortedSpeakers = (s: HouseholdState) => Object.values(s.speakers).sort((a, b) => a.name.localeCompare(b.name));

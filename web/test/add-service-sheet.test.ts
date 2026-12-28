@@ -50,7 +50,7 @@ describe("<re-add-service>", () => {
     Object.defineProperty(window, "visualViewport", { configurable: true, value: vv });
     const { el } = await mount();
     const css = (el.constructor as unknown as { styles: { cssText: string }[] }).styles.map((s) => s.cssText).join("");
-    expect(css).toContain("height: min(80dvh, calc(var(--vvh, 100dvh)");
+    expect(css).toContain("height: min(calc(var(--card-h, 100dvh) * .8), calc(var(--vvh, 100dvh)");
     vv.height = window.innerHeight - 300;
     vv.dispatchEvent(new Event("resize"));
     expect(el.style.getPropertyValue("--kb")).toBe("300px");

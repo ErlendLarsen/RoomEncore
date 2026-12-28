@@ -196,7 +196,7 @@ export class LibraryView extends LitElement {
         : page ? html`${page.items.map((it) => this.refRow(it))}
             ${page.next ? html`<re-more .busy=${!!this.pbusy[key]} .failed=${!!this.pmoreFailed[key]}
               @more=${() => void this.loadPage(id, kind, true)}></re-more>` : nothing}`
-        : nothing}`;
+        : html`<p class="note muted">Loading…</p>`}`;
   }
 
   render() {
@@ -212,6 +212,6 @@ export class LibraryView extends LitElement {
         : items && !items.length ? html`<p class="note muted">${EMPTY[this.seg]}</p>`
         : items && this.house && this.seg === "playlists"
           ? html`<re-playlist-grid .items=${items} @play=${(e: Event) => this.add(e, "play_now")}></re-playlist-grid>`
-        : items ? items.map((it) => this.row(it)) : nothing}`;
+        : items ? items.map((it) => this.row(it)) : html`<p class="note muted">Loading…</p>`}`;
   }
 }

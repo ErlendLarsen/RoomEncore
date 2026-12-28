@@ -20,19 +20,22 @@ const STYLES = `${themeCss.replaceAll(":root", ":host").replace(/@media \(prefer
   --bg: #0A1117; --shadow-art: 0 30px 60px -14px rgb(0 0 0 / .6);
   --shadow-glass: inset 0 .5px 0 var(--glass-edge), 0 12px 28px -14px rgb(0 0 0 / .55);
   --fg: #EEF3F7; --fg-2: rgb(238 243 247 / .68); --track: rgb(238 243 247 / .16);
-  --glass: rgb(18 28 37 / .72); --glass-edge: rgb(255 255 255 / .2); --danger: #D2604F; --scrim: rgb(0 0 0 / .45);
+  --glass: rgb(18 28 37 / .72); --glass-edge: rgb(255 255 255 / .2); --danger: #EA8476; --scrim: rgb(0 0 0 / .45); --amb-img: brightness(.32);
 }
 :host(:not([dark])) {
   color-scheme: light;
   --bg: #EEF1F4; --shadow-art: 0 24px 48px -16px rgb(15 26 34 / .35);
   --shadow-glass: inset 0 .5px 0 var(--glass-edge), 0 1px 2px rgb(15 26 34 / .06), 0 10px 24px -12px rgb(15 26 34 / .18);
-  --fg: #0F1A22; --fg-2: rgb(15 26 34 / .66); --track: rgb(15 26 34 / .14);
-  --glass: rgb(255 255 255 / .72); --glass-edge: rgb(255 255 255 / .9); --danger: #B4483C; --scrim: rgb(15 26 34 / .25);
+  --fg: #0F1A22; --fg-2: rgb(15 26 34 / .74); --track: rgb(15 26 34 / .14);
+  --glass: rgb(255 255 255 / .72); --glass-edge: rgb(255 255 255 / .9); --danger: #9E382D; --scrim: rgb(15 26 34 / .25); --amb-img: contrast(.35) brightness(1.55); --amb-glow: .5;
 }
 .note { padding: var(--s4); color: var(--fg-2); font-size: 15px; }
-.pick-speaker { display: inline-flex; align-items: center; gap: 6px; height: 36px; margin: var(--s2); padding: 0 var(--s4); border: 0;
+.pick-speaker { display: inline-flex; align-items: center; gap: 6px; height: 44px; margin: var(--s1) var(--s2); padding: 0 var(--s4); border: 0;
   border-radius: 999px; font: inherit; font-size: 13px; color: var(--fg); background: var(--glass); box-shadow: var(--shadow-glass); cursor: pointer; }
 .pick-speaker svg { width: 16px; height: 16px; }
+.retry { min-height: 44px; margin-left: var(--s2); padding: 0 var(--s4); border: 0; border-radius: 999px; font: inherit; font-size: 13px;
+  color: var(--bg); background: var(--fg); cursor: pointer; }
+.retry:focus-visible, .pick-speaker:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
 re-toast { position: absolute; bottom: var(--s2); }
 `;
 

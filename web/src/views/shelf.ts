@@ -1,8 +1,10 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
+import { keyed } from "lit/directives/keyed.js";
+import { artSrc } from "../art";
 import type { MusicItem, Shelf } from "@roomencore/client";
 import type { Actions } from "../actions";
-import { icon } from "../icons";
+import { icon, type IconName } from "../icons";
 import { shared } from "../shared";
 
 /** Tile row shared by the shelves (`re-shelf`, `re-station-shelf`). */
@@ -13,9 +15,15 @@ export const shelfTiles = css`
     .row::-webkit-scrollbar { display: none; }
     .tile { scroll-snap-align: start; display: grid; gap: var(--s1); align-content: start; text-align: left;
       padding: 0; min-width: 0; font-size: 15px; }
-    .tile img, .tile i { width: 136px; height: 136px; border-radius: var(--r-tile); object-fit: cover; background: var(--track); display: block; }
+    .tile i { position: relative; overflow: hidden; display: grid; place-items: center; width: 136px; height: 136px;
+      border-radius: var(--r-tile); background: var(--track); color: var(--fg-2); --icon: 40px; }
+    .tile img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
     .tile span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 `;
+
+/** A tile's cover: a glyph, with the art over it when there is some and it loads. */
+export const tileArt = (url: string | null | undefined, glyph: IconName) => html`<i>${icon(glyph)}${url
+  ? keyed(url, html`<img src=${artSrc(url)} alt="" loading="lazy" @error=${(e: Event) => (e.target as HTMLElement).remove()}>`) : nothing}</i>`;
 
 /** One home shelf: a row of tiles. An album or listable playlist opens on tap and has a play button on its cover;
  *  a song or anything else playable plays now in the current speaker; the rest opens. Fires `toast` (detail: text) and `open` (detail: the item). */
@@ -47,7 +55,7 @@ export class ShelfView extends LitElement {
   }
 
   private tile(it: MusicItem) {
-    const art = html`${it.art_url ? html`<img src=${it.art_url} alt="" loading="lazy">` : html`<i></i>`}
+    const art = html`${tileArt(it.art_url, it.kind === "album" ? "album" : it.kind === "station" ? "radio" : "music")}
       <span>${it.title}</span>`;
     if (!it.playable) return html`<button class="tile" @click=${() => this.fire("open", it)}>${art}</button>`;
     if (!it.browsable && !it.album_ref) return html`<button class="tile" @click=${() => this.play(it)}>${art}</button>`;

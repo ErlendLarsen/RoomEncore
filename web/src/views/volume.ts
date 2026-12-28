@@ -15,6 +15,13 @@ export class Volume extends LitElement {
     .fill { position: absolute; inset: 0 auto 0 0; width: var(--pct, 0%); background: var(--fill, rgb(255 255 255 / .16)); }
     .thumb { position: absolute; top: 0; bottom: 0; left: var(--pct, 0%); width: 2px; margin-left: -2px;
       background: var(--thumb, rgb(255 255 255 / .5)); }
+    /* The line variant matches the range sliders: a 5px track and a 16px thumb that stays inside it, 0 included. */
+    :host([line]) { overflow: visible; background: none; }
+    :host([line])::before { content: ""; position: absolute; left: 0; right: 0; top: calc(50% - 2.5px); height: 5px;
+      border-radius: 3px; background: var(--track); }
+    :host([line]) .fill { top: calc(50% - 2.5px); bottom: auto; height: 5px; border-radius: 3px; background: var(--fg); }
+    :host([line]) .thumb { top: calc(50% - 8px); bottom: auto; width: 16px; height: 16px; margin: 0; border-radius: 50%;
+      left: calc(var(--pct, 0%) - var(--val, 0) * .16px); background: var(--fg); box-shadow: 0 2px 6px rgb(0 0 0 / .35); }
   `;
 
   @property({ type: Number }) value = 0;
@@ -68,6 +75,7 @@ export class Volume extends LitElement {
     this.setAttribute("aria-disabled", String(this.disabled));
     this.tabIndex = this.disabled ? -1 : 0;
     this.style.setProperty("--pct", `${this.shown}%`);
+    this.style.setProperty("--val", String(this.shown));
   }
 
   private emit(v: number) {

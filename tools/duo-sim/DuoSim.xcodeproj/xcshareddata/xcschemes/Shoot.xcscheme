@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Scheme version="1.7">
+  <BuildAction><BuildActionEntries>
+    <BuildActionEntry buildForTesting="YES" buildForRunning="YES"><BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="D00000000000000000000010" BuildableName="DuoHost.app" BlueprintName="DuoHost" ReferencedContainer="container:DuoSim.xcodeproj"/></BuildActionEntry>
+  </BuildActionEntries></BuildAction>
+  <TestAction buildConfiguration="Debug"><Testables>
+    <TestableReference><BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="D00000000000000000000011" BuildableName="DuoUITests.xctest" BlueprintName="DuoUITests" ReferencedContainer="container:DuoSim.xcodeproj"/></TestableReference>
+  </Testables></TestAction>
+</Scheme>

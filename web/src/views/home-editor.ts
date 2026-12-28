@@ -17,15 +17,20 @@ const label = (o: HomeOption) => o.status === "connected" ? o.provider_name : `$
 @customElement("re-home-editor")
 export class HomeEditor extends LitElement {
   static styles = [shared, parts, css`
-    /* One row per section: what it is, with its source picker under it, and its controls at the end. */
-    .row { display: flex; align-items: center; gap: var(--s1); min-height: 52px; padding: var(--s2) 0; }
+    /* One row per section: what it is with its source under it, then its controls. The native picker lies over the two
+       lines, invisible, so the row reads as text and still opens the system's own menu. */
+    .row { display: flex; align-items: center; gap: var(--s1); min-height: 52px; padding: var(--s1) 0; }
     .row:not(:first-child) { border-top: .5px solid var(--track); }
-    .src { flex: 1; min-width: 0; display: grid; gap: var(--s1); margin-right: var(--s1); }
-    .src select { width: 100%; text-overflow: ellipsis; padding-right: var(--s5); }
-    .kind { font-size: 13px; color: var(--fg-2); }
-    .name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    select { flex: 1; min-width: 0; min-height: 44px; padding: 0 var(--s3); border-radius: 12px; border: 0;
-      background: var(--track); color: var(--fg); font: inherit; font-size: 16px; }
+    .src { position: relative; flex: 1; min-width: 0; min-height: 44px; display: grid; align-content: center; margin-right: var(--s1); }
+    .src span, .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .kind, .name { font-size: 15px; }
+    .from { display: flex; align-items: center; gap: var(--s1); font-size: 13px; color: var(--fg-2); --icon: 14px; }
+    .name { flex: 1; min-width: 0; }
+    .add { flex-direction: row; align-items: center; justify-content: flex-start; gap: var(--s2); display: flex; font-size: 15px; --icon: 18px; }
+    select { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; border: 0; opacity: 0; cursor: pointer;
+      -webkit-appearance: none; appearance: none; font: inherit; font-size: 16px; }
+    select:disabled { cursor: default; }
+    .src:focus-within { outline: 2px solid var(--fg); outline-offset: 2px; border-radius: var(--r-art-sm); }
     .mv { width: 44px; min-height: 44px; border-radius: 12px; background: none; color: var(--fg-2); --icon: 18px; }
     .mv:not(:disabled):active { background: var(--track); }
     .mv:disabled { opacity: .3; }
@@ -115,11 +120,12 @@ export class HomeEditor extends LitElement {
     const source = s.kind === "pins"
       ? html`<span class="name">${label(choices.find((o) => o.provider === s.provider)!)}</span>`
       : html`<div class="src"><span class="kind">${KIND[s.kind] ?? s.kind}</span>
-        <select aria-label="${KIND[s.kind] ?? s.kind} from" ?disabled=${off}
+        <span class="from"><span>${label(choices.find((o) => o.provider === s.provider)!)}</span>${choices.length > 1 && !off ? icon("chevronDown") : nothing}</span>
+        ${choices.length > 1 ? html`<select aria-label="${KIND[s.kind] ?? s.kind} from" ?disabled=${off}
           @change=${(e: Event) => this.swap(i, (e.target as HTMLSelectElement).value)}>
           ${choices.map((o) => html`<option value=${o.provider} ?selected=${o.provider === s.provider}
             ?disabled=${o.provider !== s.provider && used.has(key(o))}>${label(o)}</option>`)}
-        </select></div>`;
+        </select>` : nothing}</div>`;
     return html`<div class="row" data-section=${key(s)}>
       ${source}
       <button class="mv" data-up aria-label="Move up" ?disabled=${off || i === 0} @click=${() => this.move(i, -1)}>${icon("arrowUp")}</button>
@@ -139,11 +145,11 @@ export class HomeEditor extends LitElement {
     return html`
       ${sections.length ? sections.map((s, i) => html`${this.row(s, i, off)}${s.kind === "pins" ? this.pinRows(s, off) : nothing}`)
         : html`<p class="muted hint">Home is empty. Add a section below.</p>`}
-      ${hidden.length ? html`<div class="row"><select name="add" aria-label="Add a section" ?disabled=${off}
+      ${hidden.length ? html`<div class="row"><div class="src add">${icon("plus")}<span>Add a section</span><select name="add" aria-label="Add a section" ?disabled=${off}
           @change=${(e: Event) => { const t = e.target as HTMLSelectElement; this.add(t.value); t.value = ""; }}>
           <option value="" selected>Add a section…</option>
           ${hidden.map((o) => html`<option value=${key(o)}>${KIND[o.kind] ?? o.kind} · ${label(o)}</option>`)}
-        </select></div>` : nothing}
+        </select></div></div>` : nothing}
       ${custom ? html`<div class="row"><button class="act" data-reset ?disabled=${off}
           @click=${() => void this.run(() => this.api!.resetHomeLayout())}>Reset to default</button></div>` : nothing}
       ${this.error ? html`<p class="err" role="alert">${this.error}</p>` : nothing}`;

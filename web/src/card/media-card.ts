@@ -100,7 +100,7 @@ export class RoomEncoreMediaCard extends RoomEncoreCardBase {
     this.load(session);
     const cols = clamp(this.config.columns, 2, 8, 4);
     let body: TemplateResult;
-    if (this.failed) body = html`<div class="note">Couldn't load</div>`;
+    if (this.failed) body = html`<div class="note">Couldn't load <button class="retry" @click=${() => { this.loadedKey = null; this.paint(); }}>Try again</button></div>`;
     else if (!this.data) body = html`<div class="note">Loading…</div>`;
     else {
       const custom = typeof this.config.title === "string" && this.config.title ? this.config.title : undefined;
