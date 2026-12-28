@@ -24,7 +24,7 @@ async function mount(): Promise<AppRoot> {
   return el;
 }
 
-afterEach(() => { document.documentElement.removeAttribute(LOCK_ATTR); document.body.innerHTML = ""; localStorage.clear(); vi.useRealTimers(); });
+afterEach(() => { document.body.innerHTML = ""; localStorage.clear(); vi.useRealTimers(); });
 
 describe("<re-app>", () => {
   it("toasts when Spotify falls back to playing through Sonos", async () => {
@@ -83,10 +83,11 @@ describe("<re-app>", () => {
     el.attach(store as never);
     (el as unknown as { sheet: string }).sheet = "settings";
     await el.updateComplete;
-    expect(document.documentElement.hasAttribute(LOCK_ATTR)).toBe(true);
+    expect(el.hasAttribute(LOCK_ATTR)).toBe(true);
     store.fire({ type: "auth_required" });
     await el.updateComplete;
-    expect(document.documentElement.hasAttribute(LOCK_ATTR)).toBe(false);
+    expect(el.hasAttribute(LOCK_ATTR)).toBe(false);
+    expect(el.hasAttribute("app-scroll")).toBe(false); // pairing scrolls the document
     expect((el as unknown as { sheet: string }).sheet).toBe("none");
   });
 
@@ -179,7 +180,7 @@ describe("<re-app>", () => {
 const ALBUM = { kind: "album", item: { id: "A1", title: "A", subtitle: null, art_url: null, kind: "album", service: "sonos", uri: "x-rincon-playlist:1", metadata: null, queueable: true } };
 
 describe("<re-app> scroll lock (standalone)", () => {
-  const locked = () => document.documentElement.hasAttribute(LOCK_ATTR);
+  const locked = () => document.querySelector("re-app")?.hasAttribute(LOCK_ATTR) ?? false;
   async function shell(setup?: (el: AppRoot) => void) {
     const el = document.createElement("re-app") as AppRoot;
     setup?.(el);
@@ -190,7 +191,78 @@ describe("<re-app> scroll lock (standalone)", () => {
     return el as unknown as Omit<AppRoot, "sheet" | "pages"> & { sheet: string; pages: unknown[] };
   }
 
-  it("locks the document while a sheet is open and unlocks on close", async () => {
+  it("is its own scroller, so the document never scrolls", async () => {
+    const el = await shell();
+    expect(el.hasAttribute("app-scroll")).toBe(true);
+    const css = (el.constructor as typeof AppRoot).styles.map((s) => (s as { cssText: string }).cssText).join("\n");
+    const host = css.match(/:host\(\[app-scroll\]\) \{([^}]*)\}/)?.[1] ?? "";
+    expect(host).toMatch(/height: 100dvh/);
+    expect(host).toMatch(/overflow-y: auto/);
+    expect(host).toMatch(/overscroll-behavior: contain/);
+    expect(css).toMatch(/:host\(\[data-re-lock\]\) \{[^}]*overflow: hidden/);
+  });
+
+  it("is not its own scroller when embedded or as a guest page", async () => {
+    const el = await shell((e) => { e.embedded = true; e.house = true; });
+    expect(el.hasAttribute("app-scroll")).toBe(false);
+    el.remove();
+    history.replaceState(null, "", "/party");
+    const guest = await mount();
+    history.replaceState(null, "", "/");
+    expect(guest.hasAttribute("app-scroll")).toBe(false);
+  });
+
+  it("a new tab starts at the top; Back from a pushed page keeps the position", async () => {
+    const el = await shell();
+    const nav = () => el.shadowRoot!.querySelectorAll<HTMLElement>("nav button");
+    el.scrollTop = 300;
+    el.pages = [ALBUM]; await el.updateComplete;
+    el.pages = []; await el.updateComplete;
+    expect(el.scrollTop).toBe(300);
+    nav()[1]!.click(); await el.updateComplete;
+    expect(el.scrollTop).toBe(0);
+  });
+
+  it("focuses its content so the keyboard scrolls, on load and after a tab change, without taking it from a field", async () => {
+    const el = await shell();
+    const main = () => el.shadowRoot!.querySelector("main")!;
+    const active = () => el.shadowRoot!.activeElement;
+    expect(main().getAttribute("tabindex")).toBe("-1");
+    expect(active()).toBe(main());
+    const nav = el.shadowRoot!.querySelectorAll<HTMLElement>("nav button")[1]!;
+    nav.focus(); nav.click(); await el.updateComplete;
+    expect(active()).toBe(main());
+    const input = document.createElement("input");
+    document.body.append(input);
+    input.focus();
+    el.shadowRoot!.querySelector<HTMLElement>("nav button")!.click(); await el.updateComplete;
+    expect(document.activeElement).toBe(input);
+    const css = (el.constructor as typeof AppRoot).styles.map((s) => (s as { cssText: string }).cssText).join("\n");
+    expect(css).toMatch(/main:focus[^{]*\{[^}]*outline: none/);
+  });
+
+  it("takes no focus when embedded", async () => {
+    const el = await shell((e) => { e.embedded = true; e.house = true; });
+    expect(el.shadowRoot!.querySelector("main")!.hasAttribute("tabindex")).toBe(false);
+    expect(el.shadowRoot!.activeElement).toBeNull();
+  });
+
+  it("hides every pushed layer but the top one", async () => {
+    const el = await shell();
+    const covered = () => [...el.shadowRoot!.querySelectorAll(".push")].map((p) => p.hasAttribute("data-covered"));
+    (el as unknown as { searching: boolean }).searching = true; await el.updateComplete;
+    expect(covered()).toEqual([false]);
+    el.pages = [ALBUM, { ...ALBUM }]; await el.updateComplete;
+    expect(covered()).toEqual([true, true, false]);
+    el.pages = el.pages.slice(0, 1); await el.updateComplete;
+    expect(covered()).toEqual([true, false]);
+    el.pages = []; await el.updateComplete;
+    expect(covered()).toEqual([false]);
+    const css = (el.constructor as typeof AppRoot).styles.map((s) => (s as { cssText: string }).cssText).join("\n");
+    expect(css).toMatch(/\.push\[data-covered\][^{]*\{[^}]*visibility: hidden/);
+  });
+
+  it("locks the scroller while a sheet is open and unlocks on close", async () => {
     const el = await shell();
     expect(locked()).toBe(false);
     el.sheet = "settings"; await el.updateComplete;

@@ -20,7 +20,7 @@ TYPES = {
     "station": ("stations", None),
 }
 LIBRARY_PREFIX = ("i.", "l.", "p.", "r.")
-ART = 300
+ART = 600
 
 
 def is_library(id_: str) -> bool:

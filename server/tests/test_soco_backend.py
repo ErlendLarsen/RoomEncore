@@ -979,3 +979,65 @@ async def test_play_now_with_shuffle_plays_the_row_it_added_not_the_one_reported
         assert seek["Target"] == a.uris.index("x-sonos-http:new") + 1
     finally:
         await backend.stop()
+
+
+def _queue_event(speaker):
+    return SimpleNamespace(variables={"container_update_i_ds": "Q:0,7"},
+                           service=SimpleNamespace(soco=speaker))
+
+
+async def _queue_setup(monkeypatch, size):
+    monkeypatch.setattr("roomencore.sonos.soco_backend.QUEUE_CHECK_S", 0.02)
+    speaker = StubSpeaker("A", "Living Room", "10.0.0.5")
+    speaker.queue_size = size
+    backend, store = await start([speaker], poll=60)
+    speaker.browsed.clear()
+
+    async def events(count=1):
+        for _ in range(count):
+            backend._on_event(_queue_event(speaker))
+        await asyncio.sleep(0.1)
+        return store.snapshot().groups["A"].queue_version
+
+    return speaker, backend, events
+
+
+async def test_queue_events_on_a_queue_that_stays_empty_do_not_bump(monkeypatch):
+    speaker, backend, events = await _queue_setup(monkeypatch, 0)
+    try:
+        assert await events(6) == 0
+        assert len(speaker.browsed) == 1  # a burst is one read
+        assert await events() == 0
+    finally:
+        await backend.stop()
+
+
+async def test_queue_events_bump_once_per_burst_even_at_the_same_size(monkeypatch):
+    speaker, backend, events = await _queue_setup(monkeypatch, 3)
+    try:
+        assert await events(6) == 1
+        assert await events() == 2  # a reorder keeps the size
+        speaker.queue_size = 0
+        assert await events() == 3  # emptied: told once
+        assert await events() == 3
+    finally:
+        await backend.stop()
+
+
+async def test_queue_event_bumps_when_the_read_fails(monkeypatch):
+    speaker, backend, events = await _queue_setup(monkeypatch, 0)
+    try:
+        speaker.contentDirectory.Browse = lambda args: (_ for _ in ()).throw(SoCoException("x"))
+        assert await events() == 1
+    finally:
+        await backend.stop()
+
+
+async def test_emptying_elsewhere_after_our_own_edit_still_bumps(monkeypatch):
+    speaker, backend, events = await _queue_setup(monkeypatch, 0)
+    try:
+        await backend.queue_extend("A", [])  # our own edit, told at once
+        assert await events() == 2  # the size is no longer known to be 0
+        assert await events() == 2
+    finally:
+        await backend.stop()

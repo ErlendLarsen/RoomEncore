@@ -46,7 +46,7 @@ export class SpeakerSwitcher extends LitElement {
         @keydown=${(e: KeyboardEvent) => e.key === "Escape" && this.emit("close")}>
         <div class="grip"></div>
         <div class="head"><h2>Speakers</h2>
-          ${this.noGroup ? nothing : html`<button class="grp" @click=${() => this.emit("group")}>${icon("link")}Group speakers</button>`}
+          ${this.noGroup || this.groups.flatMap((g) => g.member_ids).length < 2 ? nothing : html`<button class="grp" @click=${() => this.emit("group")}>${icon("link")}Group speakers</button>`}
           <button class="close" data-close @click=${() => this.emit("close")}>Close</button></div>
         <div class="scroll"><ul>${this.groups.map((g) => { const t = shownTrack(g, g.track); return html`<li><button aria-current=${g.id === this.selected ? "true" : "false"}
             @click=${() => this.emit("select", g.id)}>

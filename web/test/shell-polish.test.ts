@@ -23,7 +23,7 @@ describe("shell polish (CSS contracts)", () => {
   it("a pushed page shares the tab's backdrop and hides the tab it covers", () => {
     const src = view("app-root.ts");
     expect(src).toMatch(/\.push \{[^}]*background: transparent/);
-    expect(src).toMatch(/\.stage\[data-covered\] \{ visibility: hidden/);
+    expect(src).toMatch(/\.stage\[data-covered\], \.push\[data-covered\] \{ visibility: hidden/);
   });
 
   it("a phone held sideways puts the mini player and the tabs in one row", () => {

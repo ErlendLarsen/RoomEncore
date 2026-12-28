@@ -221,7 +221,7 @@ export abstract class RoomEncoreCardBase extends HTMLElement {
 
   /** The pill naming the shown group, and the speakers sheet it opens to switch what the card controls. */
   private selector() {
-    const groups = Object.values(this.state?.groups ?? {}).sort((a, b) => a.name.localeCompare(b.name));
+    const groups = Object.values(this.state?.groups ?? {}).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
     if (!this.hasButton || this.session?.refused || this.pending || !groups.length) return nothing;
     const choose = (open: boolean) => { this.choosing = open; this.paint(); };
     return html`<button class="pick-speaker" aria-label="Choose speaker" @click=${() => choose(true)}>${this.group?.name ?? "Choose speaker"}${icon("chevronDown")}</button>

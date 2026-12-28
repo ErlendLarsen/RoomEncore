@@ -2,6 +2,16 @@ import { LitElement, css, html } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { shared } from "../shared";
 
+/** The nearest ancestor that scrolls, across shadow roots. The observer's margin only reaches ahead inside its root. */
+function scroller(from: Element): Element | null {
+  let n: Node | null = from.parentNode;
+  while (n) {
+    if (n instanceof Element && /auto|scroll/.test(getComputedStyle(n).overflowY)) return n;
+    n = n instanceof ShadowRoot ? n.host : n.parentNode;
+  }
+  return null;
+}
+
 /** The end of a list that has another page. When it scrolls near the viewport it fires `more` once; the owner appends
  *  the page below it, so nothing already on screen moves. It keeps one fixed height, so it never changes the layout
  *  itself. A failed page shows a button instead of retrying on its own. Without IntersectionObserver it is a button. */
@@ -31,7 +41,7 @@ export class MoreSentinel extends LitElement {
     // Start fetching before the end is reached, so the list is usually longer by the time you get there.
     this.io = new IntersectionObserver((entries) => {
       if (entries.some((e) => e.isIntersecting) && !this.busy && !this.failed) this.ask();
-    }, { rootMargin: "0px 0px 600px 0px" });
+    }, { root: scroller(this), rootMargin: "0px 0px 600px 0px" });
     this.io.observe(this);
   }
 

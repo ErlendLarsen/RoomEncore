@@ -56,6 +56,7 @@
 html, body { margin: 0; min-height: 100dvh; background: var(--bg); color: var(--fg); font-family: var(--font);
   font-size: 17px; -webkit-font-smoothing: antialiased; }
 html { scrollbar-gutter: stable; }
-/* A sheet or pushed page is open in the standalone app: the page behind must not scroll or bounce. */
-html[data-re-lock], html[data-re-lock] body { overflow: hidden; overscroll-behavior: none; }
+/* The web app's shell scrolls inside <re-app>, never the document: iOS can leave fixed and sticky boxes offset by a
+   document scroll. The guest, pairing and callback pages still scroll the document. */
+html:has(> body > re-app[app-scroll]), html:has(> body > re-app[app-scroll]) body { overflow: hidden; overscroll-behavior: none; scrollbar-gutter: auto; }
 ::selection { background: rgb(var(--art) / .55); color: var(--fg); }

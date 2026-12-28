@@ -21,4 +21,5 @@ let builder: ArtBuilder = (url) => webArtSrc(url);
 /** The card swaps the builder; the web app keeps the default. */
 export const setArtBuilder = (b: ArtBuilder) => { builder = b; };
 
-export const artSrc = (url: string) => builder(url);
+// History and Home pins saved before 600px still hold Apple's 300px address.
+export const artSrc = (url: string) => builder(url.replace(/(\.mzstatic\.com\/.*\/)300x300(?=[a-z]*\.jpg$)/, "$1600x600"));

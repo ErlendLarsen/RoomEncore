@@ -120,7 +120,7 @@ curl $BASE/health
 ```
 
 ```json
-{"status": "ok", "version": "0.29.0", "https_url": "https://music.example.com:8584"}
+{"status": "ok", "version": "0.29.1", "https_url": "https://music.example.com:8584"}
 ```
 
 | Response field | Type | Meaning |
@@ -554,7 +554,7 @@ Errors: `404 not_found`, `422` (`minutes` missing, negative or above 1439), `502
 
 ## Queue
 
-The queue is the Sonos queue of the group's coordinator. RoomEncore reads and edits it on the speakers and keeps no copy. Positions are 0-based. Whenever the queue changes, the group's `queue_version` goes up and the WebSocket sends a `queue_changed` message.
+The queue is the Sonos queue of the group's coordinator. RoomEncore reads and edits it on the speakers and keeps no copy. Positions are 0-based. Whenever the queue changes, the group's `queue_version` goes up and the WebSocket sends a `queue_changed` message. Changes made outside RoomEncore arrive about half a second later, and speaker notices about a queue that is still empty are ignored.
 
 ### GET /api/v1/groups/{group_id}/queue
 

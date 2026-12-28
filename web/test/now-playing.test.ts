@@ -200,3 +200,106 @@ describe("now playing with several speakers", () => {
     expect(el.shadowRoot!.querySelectorAll("re-volume-panel").length).toBe(1);
   });
 });
+
+describe("now playing swipe slide", () => {
+  const track = (n: number) => art(n).track;
+  async function setup() {
+    vi.useFakeTimers();
+    const m = await mount();
+    m.el.queue = { groupId: "LR", ensure() {}, item: (p: number) => (p >= 0 && p < 5 ? art(p) : undefined) } as never;
+    m.el.group = group({ queue_position: 1, track: track(1) });
+    await m.el.updateComplete;
+    const img = (slot: string) => m.el.shadowRoot!.querySelector<HTMLImageElement>(`[data-slot=${slot}] img`);
+    const srcs = () => ["prev", "cur", "next"].map((s) => img(s)?.getAttribute("src"));
+    const src = (...n: number[]) => n.map((i) => `http://a/${i}.jpg`);
+    const wait = async (ms: number) => { await vi.advanceTimersByTimeAsync(ms); await m.el.updateComplete; };
+    return { ...m, img, srcs, src, wait };
+  }
+  afterEach(() => { vi.useRealTimers(); });
+
+  it("keeps the covers still while sliding, then makes the incoming <img> the current one", async () => {
+    const { el, art: rail, img, srcs, src, wait } = await setup();
+    const incoming = img("next");
+    drag(rail, -120);
+    await el.updateComplete;
+    expect(srcs()).toEqual(src(0, 1, 2));
+    await wait(300);
+    expect(img("cur")).toBe(incoming);
+    expect(srcs()).toEqual(src(1, 2, 3));
+    // the speaker reports the new track before the queue has reloaded (a played song was removed)
+    el.queue = { groupId: "LR", ensure() {}, item: (p: number) => art(p) } as never;
+    el.group = group({ queue_position: 1, track: track(2) });
+    await el.updateComplete;
+    expect(img("cur")).toBe(incoming);
+    expect(srcs()).toEqual(src(1, 2, 3));
+  });
+
+  it("takes a second swipe during the slide", async () => {
+    const { el, calls, art: rail, srcs, src, wait } = await setup();
+    drag(rail, -120);
+    await wait(100);
+    drag(rail, -120);
+    await el.updateComplete;
+    expect(calls).toEqual(["next:LR", "next:LR"]);
+    expect(el.shadowRoot!.querySelector("h2")!.textContent).toBe("t3");
+    await wait(200); // the first slide's timer must not end the second one early
+    expect(srcs().slice(0, 2)).toEqual(src(1, 2));
+    await wait(100);
+    expect(srcs().slice(0, 2)).toEqual(src(2, 3));
+    el.group = group({ queue_position: 2, track: track(2) }); // the first skip arrives
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector("h2")!.textContent).toBe("t3");
+  });
+
+  it("shows an already loaded cover at once", async () => {
+    const { el, img } = await setup();
+    img("cur")!.dispatchEvent(new Event("load"));
+    const other = document.createElement("re-now-playing") as NowPlaying;
+    other.group = el.group;
+    document.body.append(other);
+    await other.updateComplete;
+    expect(other.shadowRoot!.querySelector("[data-slot=cur] img")!.hasAttribute("data-ready")).toBe(true);
+  });
+});
+
+describe("now playing without neighbour covers", () => {
+  const track = (n: string) => ({ ...group().track!, title: n, art_url: `http://a/${n}.jpg`, uri: n });
+  async function alone() {
+    const m = await mount();
+    m.el.queue = null;
+    m.el.group = group({ queue_position: 0, track: track("e1") });
+    await m.el.updateComplete;
+    const srcs = () => [...m.el.shadowRoot!.querySelectorAll("[data-slot=cur] img")].map((i) => i.getAttribute("src"));
+    return { ...m, srcs };
+  }
+
+  it("keeps the old cover under the next song's until that has loaded", async () => {
+    const { el, srcs } = await alone();
+    el.shadowRoot!.querySelector("[data-slot=cur] img")!.dispatchEvent(new Event("load"));
+    el.group = group({ queue_position: 0, track: track("e2") });
+    await el.updateComplete;
+    expect(srcs()).toEqual(["http://a/e1.jpg", "http://a/e2.jpg"]);
+  });
+
+  it("snaps back instead of sliding into blank, and still skips", async () => {
+    const { el, art: rail, calls } = await alone();
+    drag(rail, -120);
+    drag(rail, 120);
+    await el.updateComplete;
+    expect(calls).toEqual(["next:LR", "prev:LR"]);
+    expect(rail.style.transform).toBe("");
+    expect(rail.hasAttribute("data-drag")).toBe(false);
+  });
+});
+
+describe("now playing without a neighbour", () => {
+  it("leaves the side empty rather than showing a blank box", async () => {
+    const { el } = await mount();
+    el.queue = null;
+    el.group = group({ queue_position: 0, track: { ...group().track!, title: "solo", uri: "solo" } });
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector("[data-slot=prev] .art")).toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-slot=next] .art")).toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-slot=cur] .art")).not.toBeNull();
+  });
+});

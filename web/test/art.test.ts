@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { setArtToken, webArtSrc as artSrc } from "../src/art";
+import { artSrc as served } from "../src/art";
 
 describe("artSrc", () => {
   it("routes speaker http art through the server on an https page", () => {
@@ -11,4 +12,10 @@ describe("artSrc", () => {
     expect(artSrc("https://cdn/a.jpg", "https:")).toBe("https://cdn/a.jpg");
     expect(artSrc("http://10.0.0.5:1400/a", "http:")).toBe("http://10.0.0.5:1400/a");
   });
+});
+
+it("asks Apple for the larger size when a saved item still has the 300px URL", () => {
+  const old = "https://is1-ssl.mzstatic.com/image/thumb/a/300x300bb.jpg";
+  expect(served(old)).toBe("https://is1-ssl.mzstatic.com/image/thumb/a/600x600bb.jpg");
+  expect(served("https://img.example/300x300bb.jpg")).toBe("https://img.example/300x300bb.jpg");
 });

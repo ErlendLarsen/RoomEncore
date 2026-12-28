@@ -212,7 +212,7 @@ export class SceneEditor extends LitElement {
 
   render() {
     const editing = !!this.scene;
-    const speakers = [...this.speakers].sort((a, b) => a.name.localeCompare(b.name));
+    const speakers = [...this.speakers].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
     const repeatLabel = this.repeat === "off" ? "Repeat off" : this.repeat === "all" ? "Repeat all" : "Repeat one";
     const sleepChoices = this.sleepMin !== null && !SLEEP_PRESETS.includes(this.sleepMin)
       ? [...SLEEP_PRESETS, this.sleepMin].sort((a, b) => a - b) : SLEEP_PRESETS;
@@ -230,6 +230,8 @@ export class SceneEditor extends LitElement {
           <input class="name" name="name" type="text" placeholder="Scene name" aria-label="Scene name" autocomplete="off"
             enterkeyhint="done" .value=${this.name} @input=${(e: Event) => { this.name = (e.target as HTMLInputElement).value; }} />
           <h3>Speakers</h3>
+          ${speakers.length > 3 ? html`<button class="toggle" data-all
+            @click=${() => speakers.filter((r) => !this.picks.some((p) => p.speaker_id === r.id)).forEach((r) => this.toggle(r, true))}>Select all</button>` : nothing}
           <ul>${speakers.map((r) => this.speakerRow(r))}
             ${this.missing.map(() => html`<li class="missing" data-missing><span class="n">Missing speaker</span>
               <span class="s muted">Removed when you save</span></li>`)}</ul>

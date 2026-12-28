@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.29.1
+
+Update the app first, then the integration, restart Home Assistant and reload the browser.
+
+**Changed:**
+
+- Speaker lists put the selected group and playing speakers first, and number rooms in order (2 before 10).
+- With many speakers, the **All** volume sits on top, long lists scroll on their own, and grouping and scenes have **Select all**.
+- With one speaker, grouping controls are hidden.
+
+**Fixed:**
+
+- The player, side tabs and header could end up shifted on an iPhone after moving between tabs.
+- Artist and other pages could show the page underneath.
+- Swiping or skipping could leave the cover blank while the next one loaded.
+- A speaker reporting queue changes many times a second no longer makes apps reload the queue nonstop.
+- Apple Music artwork is sharper.
+
 ## 0.29.0
 
 Update the app first, then the integration, restart Home Assistant and reload the browser.

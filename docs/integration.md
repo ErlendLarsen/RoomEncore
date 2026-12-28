@@ -345,7 +345,7 @@ type: custom:roomencore-player
 entity: media_player.roomencore_kitchen
 ```
 
-Speaker volumes (`roomencore-volume`): every speaker by name with its volume as the row's slider (offline ones dimmed), and the title of what another group is playing. The shown group's speakers are highlighted. Each row's link button adds the speaker to that group or removes it (`PUT /api/v1/groups`; the last member can't be removed); the card stays on its speaker, or on the group you are editing if you remove that speaker. With two or more members, **All** sets the group volume.
+Speaker volumes (`roomencore-volume`): every speaker (the shown group first, then playing ones, then the rest, each by name) with its volume as the row's slider (offline ones dimmed), and the title of what another group is playing. The shown group's speakers are highlighted. Each row's link button adds the speaker to that group or removes it (`PUT /api/v1/groups`; the last member can't be removed); the card stays on its speaker, or on the group you are editing if you remove that speaker. With two or more members, **All**, above the rows, sets the group volume. With only one speaker there are no link buttons.
 
 ```yaml
 type: custom:roomencore-volume

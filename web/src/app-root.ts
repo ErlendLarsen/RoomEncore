@@ -83,6 +83,9 @@ export class AppRoot extends LitElement {
   static styles = [shared, css`
     :host { display: block; min-height: 100dvh; position: relative; isolation: isolate; }
     :host([view-only]) { --folder-more: none; }
+    /* The web app (not the HA card): the host is the scroller, so the document never moves under the fixed dock and rail. */
+    :host([app-scroll]) { height: 100dvh; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
+    :host([data-re-lock]) { overflow: hidden; }
     /* The blur fades a layer's own edge into transparency (about 3 sigma), so the layer overshoots the viewport by more than that. */
     .ambient { position: fixed; inset: -160px; z-index: -1; filter: blur(50px) saturate(1.3);
       background: radial-gradient(70% 45% at 30% 15%, rgb(var(--art) / var(--amb-glow, .7)) 0%, rgb(var(--art) / .35) 55%, transparent 100%);
@@ -107,13 +110,16 @@ export class AppRoot extends LitElement {
     .dock[data-back] { opacity: 0; transition: opacity var(--t-sheet) var(--ease-out); }
     @media (prefers-reduced-motion: reduce) { .stage[data-back] { transform: none; } }
     /* A pushed page shares the tab's backdrop (the same ambient shows through) instead of painting its own flat colour; the tab it covers is hidden so nothing bleeds through. */
-    .stage[data-covered] { visibility: hidden; }
+    /* Only the top pushed layer paints: they are all see-through, so the ones below would bleed into it. */
+    .stage[data-covered], .push[data-covered] { visibility: hidden; }
     .push { position: fixed; inset: 0; z-index: 12; overflow-y: auto; overscroll-behavior: contain; background: transparent;
       padding: calc(var(--sa-t) + var(--s2)) calc(var(--sa-r) + var(--s4)) calc(var(--dock-h, 0px) + 16px) calc(var(--sa-l) + var(--s4));
       animation: push-in var(--t-sheet) var(--ease-out); }
     @keyframes push-in { from { opacity: 0; transform: translateX(32px); } }
     @media (prefers-reduced-motion: reduce) { @keyframes push-in { from { opacity: 0; } } }
     .ambient img { width: 100%; height: 100%; object-fit: cover; opacity: .5; filter: var(--amb-img); }
+    /* Focused by script so keys scroll the app; that is not something to point at. */
+    main:focus, main:focus-visible { outline: none; }
     main { padding: 0 calc(var(--sa-r) + var(--s4)) calc(var(--dock-h, 0px) + 16px) calc(var(--sa-l) + var(--s4)); }
     h1 { font-size: 34px; font-weight: 700; letter-spacing: -.02em; line-height: 1.15; margin: var(--s1) 0 var(--s4); }
     .dock { position: fixed; left: calc(var(--sa-l) + var(--s2)); right: calc(var(--sa-r) + var(--s2)); bottom: calc(var(--sa-b) + var(--s2));
@@ -291,7 +297,7 @@ export class AppRoot extends LitElement {
 
   disconnectedCallback() {
     super.disconnectedCallback();
-    if (this.wasLocked) { setScrollLock(false); this.wasLocked = false; }
+    if (this.wasLocked) { setScrollLock(false, this); this.wasLocked = false; }
     this.removeEventListener("more", this.onMore);
     this.removeEventListener("view-links", this.onViewLinks);
     this.removeEventListener("appearance-change", this.onAppearance);
@@ -779,15 +785,28 @@ export class AppRoot extends LitElement {
     }
   }
 
+  /** Keys scroll from what has focus, and the document can't: focus the content, unless the user is in a field.
+   *  (`main`, not the host: tabindex=-1 on a shadow host would take everything inside out of the Tab order.) */
+  private focusContent() {
+    let a = document.activeElement;
+    while (a?.shadowRoot?.activeElement) a = a.shadowRoot.activeElement;
+    if (!a?.matches("input, textarea, select")) this.renderRoot.querySelector("main")?.focus({ preventScroll: true });
+  }
+
   /**
-   * Standalone: lock the document scroll while a layer or pushed page is open, so the page behind can't move.
+   * Standalone: lock the app's scroller while a layer or pushed page is open, so the page behind can't move.
    * Embedded: tell the host (the HA card) when a sheet or layer opens or closes, so it can stop its own scrolling.
    */
-  protected updated() {
+  protected updated(changed: Map<string, unknown>) {
     this.toggleAttribute("view-only", !this.canEdit);
+    const shell = !this.embedded && this.paired && !!this.store && !this.guest && !this.spotifyCallback;
+    const opened = shell && !this.hasAttribute("app-scroll");
+    this.toggleAttribute("app-scroll", shell);
+    if (opened || (shell && changed.get("tab"))) this.focusContent();
+    if (changed.get("tab")) this.scrollTop = 0; // Back from a pushed page doesn't change the tab, so it keeps its place
     this.watchLayout();
-    const lock = !this.embedded && this.paired && !!this.store && (this.over || this.pages.length > 0 || this.searching);
-    if (lock !== this.wasLocked) { this.wasLocked = lock; setScrollLock(lock); }
+    const lock = shell && (this.over || this.pages.length > 0 || this.searching);
+    if (lock !== this.wasLocked) { this.wasLocked = lock; setScrollLock(lock, this); }
     this.loadFavs();
     const over = this.over;
     if (over === this.wasOver) return;
@@ -878,7 +897,7 @@ export class AppRoot extends LitElement {
           ${hasToggle ? html`<button class=${hasSearch ? "gear glass after" : "gear glass lead"} data-queue-toggle aria-label=${this.queueOpen ? "Hide queue" : "Show queue"} aria-pressed=${this.queueOpen ? "true" : "false"} @click=${toggleQueue}>${icon("queue")}</button>` : nothing}
           ${this.embedded ? nothing : html`<button class=${this.house ? "gear glass" : hasSearch || hasToggle ? "gear glass after" : "gear glass lead"} aria-label="Settings" @click=${() => { this.sheet = "settings"; }}>${icon("settings")}</button>`}
         </header>
-        <main @open=${this.onOpen} @browse-services=${() => { this.sheet = "accounts"; }}
+        <main tabindex=${this.embedded ? nothing : "-1"} @open=${this.onOpen} @browse-services=${() => { this.sheet = "accounts"; }}
           @open-sheet=${(e: CustomEvent<SheetName>) => { this.sheet = e.detail; }}
           @link-service=${() => { this.sheet = "accounts"; }} @services=${() => { this.sheet = "accounts"; }}>
           ${this.panes ? html`<div class="panes" ?data-spare=${showSpare} ?data-solo=${solo}>
@@ -894,12 +913,12 @@ export class AppRoot extends LitElement {
               : this.tabView(group)}`}
         </main>
       </div>
-      ${this.searching ? html`<div class="push" data-search ?inert=${over || this.pages.length > 0}
+      ${this.searching ? html`<div class="push" data-search ?data-covered=${this.pages.length > 0} ?inert=${over || this.pages.length > 0}
         @open=${this.onOpen} @link-service=${() => { this.sheet = "accounts"; }} @toast=${(e: CustomEvent<string>) => this.say(e.detail)}>
         <re-search-page .model=${this.searchModel()} .rev=${this.searchRev} .group=${group} .actions=${this.actions}
           @back=${() => { this.searching = false; }}></re-search-page></div>` : nothing}
       ${repeat(this.pages, (p) => p, (p) =>
-        html`<div class="push" ?inert=${over || p !== this.pages[this.pages.length - 1]}
+        html`<div class="push" ?data-covered=${p !== this.pages[this.pages.length - 1]} ?inert=${over || p !== this.pages[this.pages.length - 1]}
           @link-service=${() => this.relink()} @open=${(e: CustomEvent<MediaItem | MusicItem>) => this.onOpen(e, this.pages)}>${this.pushedView(p, group)}</div>`)}
       <div class="dock" ?data-back=${over} ?inert=${over}>
         ${!this.house || this.tab !== "home" ? html`<re-mini-player .group=${group} .actions=${this.actions} ?house=${this.house} ?bar=${this.panes}
@@ -916,7 +935,7 @@ export class AppRoot extends LitElement {
         @close=${close} @queue=${queueFromPlayer}></re-now-playing>
       <re-queue ?house=${this.house} .links=${this.links} ?open=${this.sheet === "queue"} .group=${group} .model=${queue} .rev=${this.queueRev} .actions=${this.actions}
         @close=${closeQueue}></re-queue>
-      <re-speaker-switcher ?house=${this.house} ?open=${this.sheet === "speakers"} .groups=${s ? Object.values(s.groups).sort((a, b) => a.name.localeCompare(b.name)) : []}
+      <re-speaker-switcher ?house=${this.house} ?open=${this.sheet === "speakers"} .groups=${s ? Object.values(s.groups).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })) : []}
         .selected=${id} @close=${close} @group=${() => { this.sheet = "group"; }}
         @select=${(e: CustomEvent<string>) => { this.store?.select(e.detail); close(); }}></re-speaker-switcher>
       <re-services ?open=${this.sheet === "services"} .api=${this.api} .canEdit=${this.canEdit} @close=${close}
@@ -934,7 +953,7 @@ export class AppRoot extends LitElement {
       <re-pair-phone ?open=${this.sheet === "pair-phone"} .api=${this.api} @close=${close}></re-pair-phone>
       <re-https ?open=${this.sheet === "https"} .api=${this.api} @close=${() => { close(); this.httpsRev++; }}></re-https>
       <re-party-sheet ?open=${this.sheet === "party"} .api=${this.api} .canEdit=${this.canEdit} .selected=${id}
-        .groups=${s ? Object.values(s.groups).sort((a, b) => a.name.localeCompare(b.name)) : []} @close=${close}></re-party-sheet>
+        .groups=${s ? Object.values(s.groups).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })) : []} @close=${close}></re-party-sheet>
       <re-automations ?open=${this.sheet === "automations"} .api=${this.api} .canEdit=${this.canEdit}
         .speakers=${s ? Object.values(s.speakers) : []} .scenes=${this.scenes} @close=${close}
         @edit=${(e: CustomEvent<Automation | null>) => { e.stopPropagation(); this.automation = e.detail; this.template = null; this.automationOpen = true; }}

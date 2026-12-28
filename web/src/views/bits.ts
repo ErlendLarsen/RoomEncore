@@ -30,9 +30,35 @@ export const barSeconds = (g: Group | null | undefined, t: Track | null | undefi
 /** Stands where the bar was on a station. */
 export const liveLabel = (t: Track | null | undefined) => (t?.kind === "radio" ? html`<div class="live" data-live>Live</div>` : nothing);
 
-export const cover = (track: Track | null | undefined, cls = "", glyph: "music" | "tv" = "music") => html`<div class="art ${cls}">
-  ${icon(glyph)}${track?.art_url ? keyed(track.art_url, html`<img src=${artSrc(track.art_url)} alt="" decoding="async" data-fade
-    @load=${(e: Event) => (e.target as HTMLElement).setAttribute("data-ready", "")} @error=${(e: Event) => (e.target as HTMLElement).remove()} />`) : ""}
+/** Covers that have loaded once: a new element for one shows it at once instead of fading in again. */
+const loaded = new Set<string>();
+const failed = new Set<string>();
+
+/** For a player's current cover: the art to leave under the next one while that downloads (undefined: none).
+ *  A track without art, or another `scope` (group), starts over. */
+export const coverKeeper = () => {
+  let scope: string | undefined, cur: string | undefined, under: string | undefined;
+  return (url: string | null | undefined, at?: string) => {
+    if (at !== scope) { scope = at; cur = under = undefined; }
+    if ((url ?? undefined) !== cur) {
+      const last = cur && loaded.has(cur) ? cur : cur && failed.has(cur) ? undefined : under;
+      under = url && !loaded.has(url) ? last : undefined;
+      cur = url ?? undefined;
+    }
+    return under;
+  };
+};
+
+/** Art that can't load leaves the glyph, taking the cover under it along. */
+const fail = (url: string) => (e: Event) => {
+  failed.add(url);
+  (e.target as HTMLElement).parentElement?.querySelectorAll("img").forEach((i) => i.remove());
+};
+
+export const cover = (track: Track | null | undefined, cls = "", glyph: "music" | "tv" = "music", under?: string) => html`<div class="art ${cls}">
+  ${icon(glyph)}${under && track?.art_url && under !== track.art_url ? keyed(under, html`<img src=${artSrc(under)} alt="" data-ready />`) : ""}${track?.art_url ? keyed(track.art_url, html`<img src=${artSrc(track.art_url)} alt="" decoding="async" data-fade
+    ?data-ready=${loaded.has(track.art_url)}
+    @load=${(e: Event) => { loaded.add(track.art_url!); (e.target as HTMLElement).setAttribute("data-ready", ""); }} @error=${fail(track.art_url)} />`) : ""}
 </div>`;
 
 /** Play/pause with both icons stacked, so the swap is a crossfade rather than a jump. */

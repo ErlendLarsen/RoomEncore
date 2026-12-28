@@ -1,5 +1,6 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
+import { repeat } from "lit/directives/repeat.js";
 import type { Group, HouseholdState, Speaker, Scene, Shelf } from "@roomencore/client";
 import type { Actions } from "../actions";
 import { tileGroupAction } from "../grouping";
@@ -10,6 +11,7 @@ import { parts, shared } from "../shared";
 import { Ticker } from "../ticker";
 import { barSeconds, cover, liveLabel, outsideQueue, pct, playButton, shownTrack } from "./bits";
 import { yourQueue, yourQueueStyles } from "./your-queue";
+import { type HeldOrder, sortedSpeakers } from "./speaker-panel";
 import "./https-link";
 import "./row-group";
 import "./scenes-shelf";
@@ -77,6 +79,8 @@ export class HomeView extends LitElement {
   /** The server's https address; null in the HA card, so it shows no link. */
   @property({ attribute: false }) httpsUrl: string | null = null;
   constructor() { super(); new Ticker(this, () => this.group?.playback === "playing" && this.isConnected); }
+
+  private order: HeldOrder = {};
 
   /** One group change at a time across all tiles, so regroup and ungroup calls never overlap. */
   @state() private busy = false;
@@ -151,7 +155,7 @@ export class HomeView extends LitElement {
   render() {
     const s = this.state;
     if (!s) return html`<p class="empty muted">Loading speakers…</p>`;
-    const speakers = Object.values(s.speakers).sort((a, b) => a.name.localeCompare(b.name));
+    const speakers = sortedSpeakers(s, this.group, this.order);
     if (!speakers.length) return html`<p class="empty muted">No speakers found yet. They show up here when the server finds them on the network.</p>${this.editHome()}`;
     const g = this.group;
     const pos = g ? progressAt(g, Date.now()) ?? 0 : 0;
@@ -172,7 +176,7 @@ export class HomeView extends LitElement {
       ${!this.scenes.length && this.editable && this.canEdit ? nothing // New scene is then a row beside Edit Home
         : html`<re-scenes .scenes=${this.scenes} .canEdit=${this.canEdit}></re-scenes>`}
       <h2>Speakers</h2>
-      <div class="speakers">${speakers.map((r) => this.tile(r))}</div>
+      <div class="speakers">${repeat(speakers, (r) => r.id, (r) => this.tile(r))}</div>
       ${this.upNext(g, pos)}
       ${this.shelves.map((sh) => html`<re-shelf .shelf=${sh} .groupId=${g?.id ?? null} .actions=${this.actions}></re-shelf>`)}
       ${this.editHome()}`;

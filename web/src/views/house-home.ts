@@ -12,7 +12,7 @@ import { barSeconds, cover, formatBadges, isTv, liveLabel, noQueue, outsideQueue
 import { yourQueue, yourQueueStyles } from "./your-queue";
 import "./scenes-shelf";
 import "./shelf";
-import { sortedSpeakers, speakerPanel, speakerPanelStyles } from "./speaker-panel";
+import { type HeldOrder, speakerPanel, speakerPanelStyles } from "./speaker-panel";
 import "./volume";
 
 /** The card's home in the House dashboard's style: the playing group on a stage at the left, and glass panels at the
@@ -68,6 +68,8 @@ export class HouseHome extends LitElement {
     /* minmax(0, 1fr): the Scenes row's tiles would otherwise widen the column past the screen (it scrolls instead). */
     .side { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s4); min-width: 0; }
     .empty { padding: var(--s5); text-align: center; }
+    /* A big household scrolls inside its panel, so Up next and Scenes stay within reach. */
+    .rows { max-height: max(300px, calc(var(--card-h, 100dvh) * .5)); overflow-y: auto; scrollbar-width: none; }
     .suggest { margin-top: var(--s5); --section-top: var(--s4); }
   `];
 
@@ -81,6 +83,7 @@ export class HouseHome extends LitElement {
   /** The `/music/home` shelves, shown as suggestions under the grid. */
   @property({ attribute: false }) shelves: Shelf[] = [];
   private ro: ResizeObserver | null = null;
+  private order: HeldOrder = {};
   constructor() { super(); new Ticker(this, () => this.group?.playback === "playing" && this.isConnected); }
 
   disconnectedCallback() { super.disconnectedCallback(); this.ro?.disconnect(); this.ro = null; }
@@ -140,8 +143,7 @@ export class HouseHome extends LitElement {
   render() {
     const s = this.state;
     if (!s) return html`<p class="empty muted">Loading speakers…</p>`;
-    const speakers = sortedSpeakers(s);
-    if (!speakers.length) return html`<p class="empty muted">No speakers found yet. They show up here when the server finds them on the network.</p>`;
+    if (!Object.keys(s.speakers).length) return html`<p class="empty muted">No speakers found yet. They show up here when the server finds them on the network.</p>`;
     const g = this.group;
     const t = shownTrack(g, g?.track);
     const pos = g ? progressAt(g, Date.now()) ?? 0 : 0;
@@ -171,7 +173,7 @@ export class HouseHome extends LitElement {
       </section>
       <div class="side">
         <section class="panel glass" aria-label="Speakers">
-          ${speakerPanel(s, g, this.actions)}
+          ${speakerPanel(s, g, this.actions, undefined, this.order)}
         </section>
         ${this.upNext(g, pos)}
         <re-scenes .scenes=${this.scenes} .canEdit=${this.canEdit}></re-scenes>

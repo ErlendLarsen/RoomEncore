@@ -56,6 +56,8 @@ The panel card keeps its own House design: one column below 700px of card width,
 
 ## Home
 
+Speaker tiles list the selected group first, then speakers that are playing, then the rest, each by name; they don't move while you drag a slider. With more than three speakers, the group sheet and the scene editor have **Select all**. With only one speaker there are no grouping controls (no **Group speakers**, link buttons or **Speakers and grouping** row).
+
 The group button: each online speaker tile on Home has a **+** (add it to the selected group) or **x** (remove it from the group) at the right of its volume slider. It is hidden on a group of one and while a speaker is offline, and is disabled until the change has gone through (all tiles wait together). After a remove, the app follows the speakers that stay in the group.
 
 While you have no scenes, **New scene** is a row at the bottom of Home, above **Edit Home**. Once you have one, scenes show at the top with **New scene** at the end of the row. See [Scenes](scenes.md).

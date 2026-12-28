@@ -200,10 +200,10 @@ async def test_search_ignores_shelf(api, prov):
     assert set(await prov.search("blue", ["shelf", "track"], 10)) == {"track"}
 
 
-async def test_art_url_sized_300(prov):
+async def test_art_url_sized_600(prov):
     res = await prov.search("blue", ["track"], 10)
     assert res["track"].items[1].art_url == \
-        "https://is1-ssl.mzstatic.com/image/thumb/a/300x300bb.jpg"
+        "https://is1-ssl.mzstatic.com/image/thumb/a/600x600bb.jpg"
     assert res["track"].items[2].art_url is None
 
 
@@ -211,7 +211,7 @@ async def test_library_playlists_editable_from_can_edit(prov):
     items = (await prov.library("playlists")).items
     assert [(i.ref, i.editable, i.browsable) for i in items] == [
         ("apple:playlist:p.Mine", True, True), ("apple:playlist:p.Shared", False, True)]
-    assert items[0].art_url.endswith("/300x300cc.jpg")
+    assert items[0].art_url.endswith("/600x600cc.jpg")
 
 
 async def test_playlist_children_carry_library_song_entry_ids(prov):
