@@ -10,9 +10,13 @@ export function watchHeight(el: Element, host: HTMLElement, prop: string, read: 
   write();
   const ro = new ResizeObserver(write);
   ro.observe(el);
-  window.addEventListener("resize", write);
+  // iOS reports a rotated window before the layout has followed, and a dock that keeps its size never reports again.
+  let settle: ReturnType<typeof setTimeout> | undefined;
+  const resized = () => { write(); clearTimeout(settle); settle = setTimeout(write, 500); };
+  window.addEventListener("resize", resized);
   return () => {
     ro.disconnect();
-    window.removeEventListener("resize", write);
+    clearTimeout(settle);
+    window.removeEventListener("resize", resized);
   };
 }
