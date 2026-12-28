@@ -12,7 +12,7 @@ import { parts, shared } from "../shared";
 import { songRef, type ViewLinks } from "../song-ref";
 import { Ticker } from "../ticker";
 import { classifySwipe } from "../swipe";
-import { barSeconds, cover, formatBadges, isTv, liveLabel, noQueue, pct, playButton, shownTrack } from "./bits";
+import { barSeconds, cover, coverKeeper, formatBadges, isTv, liveLabel, noQueue, pct, playButton, shownTrack } from "./bits";
 import "./eq-sheet";
 import "./player-menu";
 import "./sleep-sheet";
@@ -122,6 +122,7 @@ export class NowPlaying extends LitElement {
   @state() private pending: { track: Track; passed: Array<string | null | undefined> } | null = null;
   private art: { x: number; y: number; t: number; w: number } | null = null;
   private covers: Covers = {};
+  private keep = coverKeeper();
   /** Set while the rail slides to a neighbour: the covers hold still until it lands. */
   private slide: number | undefined;
   private pendingTimer: number | undefined;
@@ -205,8 +206,9 @@ export class NowPlaying extends LitElement {
     if (!dir) return this.artEnd();
     this.art = null;
     this.still = false;
-    this.artDx = (dir === "left" ? -1 : 1) * (a.w + GAP);
     const to = dir === "left" ? this.covers.next : this.covers.prev;
+    // No neighbour cover: sliding would show blank, so snap back and only skip.
+    this.artDx = to ? (dir === "left" ? -1 : 1) * (a.w + GAP) : 0;
     if (to) {
       const p = this.pending;
       this.pending = { track: to, passed: p ? [...p.passed, p.track.uri] : [g.track?.uri] };
@@ -215,7 +217,7 @@ export class NowPlaying extends LitElement {
     }
     if (dir === "left") this.actions?.next(g.id);
     else this.actions?.previous(g.id);
-    this.slide = window.setTimeout(() => this.settle(), 260);
+    if (to) this.slide = window.setTimeout(() => this.settle(), 260);
   };
 
   /** Lands a slide: the incoming cover becomes the current one and the rail re-centres without sliding back. */
@@ -244,6 +246,7 @@ export class NowPlaying extends LitElement {
       used.add(key);
       return { name, track, key };
     });
+    const under = this.keep(c.cur?.art_url, g?.id);
     const cur = g?.queue_position;
     if (g && cur != null && this.queue?.groupId === g.id) this.queue.ensure(Math.max(0, cur - 1), cur + 2);
     const dur = barSeconds(g, t);
@@ -266,7 +269,7 @@ export class NowPlaying extends LitElement {
             style=${this.artDx ? `transform:translateX(${this.artDx}px)` : ""}
             @pointerdown=${this.artDown} @pointermove=${this.artMove} @pointerup=${this.artUp} @pointercancel=${this.artEnd}>
             ${repeat(slots, (s) => s.key, (s) => html`<div data-slot=${s.name} aria-hidden=${s.name === "cur" ? nothing : "true"}>
-              ${cover(s.track, "big", s.name === "cur" && tv ? "tv" : "music")}</div>`)}
+              ${cover(s.track, "big", s.name === "cur" && tv ? "tv" : "music", s.name === "cur" ? under : undefined)}</div>`)}
           </div></div>
           <h2>${t?.title ?? "Nothing playing"}</h2>
           <div class="sub muted">${[t?.artist, t?.album, t?.published && shortDate(t.published)].filter(Boolean).join(" · ")}</div>

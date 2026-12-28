@@ -261,3 +261,33 @@ describe("now playing swipe slide", () => {
     expect(other.shadowRoot!.querySelector("[data-slot=cur] img")!.hasAttribute("data-ready")).toBe(true);
   });
 });
+
+describe("now playing without neighbour covers", () => {
+  const track = (n: string) => ({ ...group().track!, title: n, art_url: `http://a/${n}.jpg`, uri: n });
+  async function alone() {
+    const m = await mount();
+    m.el.queue = null;
+    m.el.group = group({ queue_position: 0, track: track("e1") });
+    await m.el.updateComplete;
+    const srcs = () => [...m.el.shadowRoot!.querySelectorAll("[data-slot=cur] img")].map((i) => i.getAttribute("src"));
+    return { ...m, srcs };
+  }
+
+  it("keeps the old cover under the next song's until that has loaded", async () => {
+    const { el, srcs } = await alone();
+    el.shadowRoot!.querySelector("[data-slot=cur] img")!.dispatchEvent(new Event("load"));
+    el.group = group({ queue_position: 0, track: track("e2") });
+    await el.updateComplete;
+    expect(srcs()).toEqual(["http://a/e1.jpg", "http://a/e2.jpg"]);
+  });
+
+  it("snaps back instead of sliding into blank, and still skips", async () => {
+    const { el, art: rail, calls } = await alone();
+    drag(rail, -120);
+    drag(rail, 120);
+    await el.updateComplete;
+    expect(calls).toEqual(["next:LR", "prev:LR"]);
+    expect(rail.style.transform).toBe("");
+    expect(rail.hasAttribute("data-drag")).toBe(false);
+  });
+});

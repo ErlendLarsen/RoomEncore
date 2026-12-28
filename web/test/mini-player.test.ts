@@ -138,3 +138,16 @@ describe("<re-mini-player> bar CSS", () => {
     expect(parseFloat(m![1] ?? "0")).toBeGreaterThan(0);
   });
 });
+
+it("keeps the old cover under the next one while it loads", async () => {
+  const el = document.createElement("re-mini-player") as import("../src/views/mini-player").MiniPlayer;
+  const track = (n: string) => ({ ...group().track!, art_url: `http://a/${n}.jpg` });
+  el.group = group({ track: track("m1") });
+  document.body.append(el);
+  await el.updateComplete;
+  el.shadowRoot!.querySelector("img")!.dispatchEvent(new Event("load"));
+  el.group = group({ track: track("m2") });
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelectorAll("img").length).toBe(2);
+  el.remove();
+});

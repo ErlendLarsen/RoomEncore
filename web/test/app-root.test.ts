@@ -223,6 +223,30 @@ describe("<re-app> scroll lock (standalone)", () => {
     expect(el.scrollTop).toBe(0);
   });
 
+  it("focuses its content so the keyboard scrolls, on load and after a tab change, without taking it from a field", async () => {
+    const el = await shell();
+    const main = () => el.shadowRoot!.querySelector("main")!;
+    const active = () => el.shadowRoot!.activeElement;
+    expect(main().getAttribute("tabindex")).toBe("-1");
+    expect(active()).toBe(main());
+    const nav = el.shadowRoot!.querySelectorAll<HTMLElement>("nav button")[1]!;
+    nav.focus(); nav.click(); await el.updateComplete;
+    expect(active()).toBe(main());
+    const input = document.createElement("input");
+    document.body.append(input);
+    input.focus();
+    el.shadowRoot!.querySelector<HTMLElement>("nav button")!.click(); await el.updateComplete;
+    expect(document.activeElement).toBe(input);
+    const css = (el.constructor as typeof AppRoot).styles.map((s) => (s as { cssText: string }).cssText).join("\n");
+    expect(css).toMatch(/main:focus[^{]*\{[^}]*outline: none/);
+  });
+
+  it("takes no focus when embedded", async () => {
+    const el = await shell((e) => { e.embedded = true; e.house = true; });
+    expect(el.shadowRoot!.querySelector("main")!.hasAttribute("tabindex")).toBe(false);
+    expect(el.shadowRoot!.activeElement).toBeNull();
+  });
+
   it("hides every pushed layer but the top one", async () => {
     const el = await shell();
     const covered = () => [...el.shadowRoot!.querySelectorAll(".push")].map((p) => p.hasAttribute("data-covered"));

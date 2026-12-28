@@ -118,6 +118,8 @@ export class AppRoot extends LitElement {
     @keyframes push-in { from { opacity: 0; transform: translateX(32px); } }
     @media (prefers-reduced-motion: reduce) { @keyframes push-in { from { opacity: 0; } } }
     .ambient img { width: 100%; height: 100%; object-fit: cover; opacity: .5; filter: var(--amb-img); }
+    /* Focused by script so keys scroll the app; that is not something to point at. */
+    main:focus, main:focus-visible { outline: none; }
     main { padding: 0 calc(var(--sa-r) + var(--s4)) calc(var(--dock-h, 0px) + 16px) calc(var(--sa-l) + var(--s4)); }
     h1 { font-size: 34px; font-weight: 700; letter-spacing: -.02em; line-height: 1.15; margin: var(--s1) 0 var(--s4); }
     .dock { position: fixed; left: calc(var(--sa-l) + var(--s2)); right: calc(var(--sa-r) + var(--s2)); bottom: calc(var(--sa-b) + var(--s2));
@@ -783,6 +785,14 @@ export class AppRoot extends LitElement {
     }
   }
 
+  /** Keys scroll from what has focus, and the document can't: focus the content, unless the user is in a field.
+   *  (`main`, not the host: tabindex=-1 on a shadow host would take everything inside out of the Tab order.) */
+  private focusContent() {
+    let a = document.activeElement;
+    while (a?.shadowRoot?.activeElement) a = a.shadowRoot.activeElement;
+    if (!a?.matches("input, textarea, select")) this.renderRoot.querySelector("main")?.focus({ preventScroll: true });
+  }
+
   /**
    * Standalone: lock the app's scroller while a layer or pushed page is open, so the page behind can't move.
    * Embedded: tell the host (the HA card) when a sheet or layer opens or closes, so it can stop its own scrolling.
@@ -790,7 +800,9 @@ export class AppRoot extends LitElement {
   protected updated(changed: Map<string, unknown>) {
     this.toggleAttribute("view-only", !this.canEdit);
     const shell = !this.embedded && this.paired && !!this.store && !this.guest && !this.spotifyCallback;
+    const opened = shell && !this.hasAttribute("app-scroll");
     this.toggleAttribute("app-scroll", shell);
+    if (opened || (shell && changed.get("tab"))) this.focusContent();
     if (changed.get("tab")) this.scrollTop = 0; // Back from a pushed page doesn't change the tab, so it keeps its place
     this.watchLayout();
     const lock = shell && (this.over || this.pages.length > 0 || this.searching);
@@ -885,7 +897,7 @@ export class AppRoot extends LitElement {
           ${hasToggle ? html`<button class=${hasSearch ? "gear glass after" : "gear glass lead"} data-queue-toggle aria-label=${this.queueOpen ? "Hide queue" : "Show queue"} aria-pressed=${this.queueOpen ? "true" : "false"} @click=${toggleQueue}>${icon("queue")}</button>` : nothing}
           ${this.embedded ? nothing : html`<button class=${this.house ? "gear glass" : hasSearch || hasToggle ? "gear glass after" : "gear glass lead"} aria-label="Settings" @click=${() => { this.sheet = "settings"; }}>${icon("settings")}</button>`}
         </header>
-        <main @open=${this.onOpen} @browse-services=${() => { this.sheet = "accounts"; }}
+        <main tabindex=${this.embedded ? nothing : "-1"} @open=${this.onOpen} @browse-services=${() => { this.sheet = "accounts"; }}
           @open-sheet=${(e: CustomEvent<SheetName>) => { this.sheet = e.detail; }}
           @link-service=${() => { this.sheet = "accounts"; }} @services=${() => { this.sheet = "accounts"; }}>
           ${this.panes ? html`<div class="panes" ?data-spare=${showSpare} ?data-solo=${solo}>
