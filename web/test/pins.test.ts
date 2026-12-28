@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { MusicItem, MusicProvider } from "@roomencore/client";
 import "../src/app-root";
 import type { AppRoot } from "../src/app-root";
-import { pinChoices, setPinned } from "../src/pins";
+import { hiddenOnHome, pinChoices, setPinned } from "../src/pins";
 import { group, household, storeWith } from "./fixtures";
 
 afterEach(() => { document.body.innerHTML = ""; localStorage.clear(); });
@@ -51,6 +51,7 @@ async function app(lists: Record<string, MusicItem[]> = { radio: [] }, over: Rec
     providers: vi.fn(async () => PROVIDERS),
     pins: vi.fn(async () => ({ lists })),
     setPins: vi.fn(async (list: string, items: MusicItem[]) => ({ lists: { ...lists, [list]: items } })),
+    homeLayout: vi.fn(async () => ({ custom: false, sections: [], options: [] })),
     ...over,
   };
   const el = document.createElement("re-app") as AppRoot;
@@ -125,6 +126,14 @@ describe("<re-app> pins", () => {
     expect(labels()).toContain("Remove from Radio");
   });
 
+  it("Add says so when a custom Home layout hides that list", async () => {
+    const homeLayout = async () => ({ custom: true, sections: [{ kind: "recent", provider: "roomencore" }], options: [] });
+    const { more, pick, said } = await app({ radio: [b] }, { homeLayout });
+    await more(a);
+    await pick("Add to Radio");
+    expect(said()).toBe("Added, but this list is hidden on Home. Show it in Settings › Home");
+  });
+
   it("Remove from a section saves the list without it", async () => {
     const { api, more, pick } = await app({ radio: [], s1: [a, b] });
     await more(a);
@@ -159,5 +168,14 @@ describe("<re-app> pins", () => {
     button().click(); await settle();
     expect(api.setPins).toHaveBeenCalledWith("s1", [folder]);
     expect(button().textContent!.trim()).toBe("Remove from Home");
+  });
+});
+
+describe("hiddenOnHome", () => {
+  const sections = [{ kind: "pins" as const, provider: "roomencore" }, { kind: "recent" as const, provider: "s1" }];
+  it("is true only when a custom layout leaves the list's section out", () => {
+    expect(hiddenOnHome({ custom: true, sections }, "radio")).toBe(false);
+    expect(hiddenOnHome({ custom: true, sections }, "s1")).toBe(true);
+    expect(hiddenOnHome({ custom: false, sections: [] }, "s1")).toBe(false);
   });
 });

@@ -3,6 +3,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import type { ApiClient, ArtistPage, EnqueueMode, Group, MusicItem } from "@roomencore/client";
 import type { Actions } from "../actions";
 import { artSrc } from "../art";
+import { needsRelink } from "../error-text";
 import { icon } from "../icons";
 import { parts, shared } from "../shared";
 import "./media-row";
@@ -15,10 +16,6 @@ export async function hasArtistPage(api: Pick<ApiClient, "providers"> | null, it
     return (await api.providers()).some((p) => p.id === item.provider && p.capabilities.includes("links"));
   } catch { return false; }
 }
-
-/** The codes that mean the service's link is gone: the cure is to link it again. */
-export const needsRelink = (e: unknown) =>
-  ["provider_auth_expired", "provider_not_connected"].includes((e as { code?: string }).code ?? "");
 
 /** An artist: picture and name, top songs, then releases by section. Fires `back`, `toast`, `open` (a release),
  *  `link-service` (the link needs renewing) and, from its rows, `more`. */

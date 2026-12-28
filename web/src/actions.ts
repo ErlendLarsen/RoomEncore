@@ -1,9 +1,11 @@
 import type { ApiClient, EnqueueMode, Group, HouseholdState, HouseholdStore, MediaItem, MusicItem, Repeat, Speaker, SpeakerEq } from "@roomencore/client";
 import { type GroupRequest, regroupPatch, tileGroupAction } from "./grouping";
+import { needsRelink } from "./error-text";
 import { progressAt } from "./progress";
 import { throttle } from "./throttle";
 
 const SLIDER_MS = 150;
+const RELINK = "Sign in to that service again in Music accounts";
 const NEXT_REPEAT: Record<Repeat, Repeat> = { off: "all", all: "one", one: "off" };
 
 const withGroup = (id: string, f: (g: Group) => Partial<Group>) => (s: HouseholdState): HouseholdState => {
@@ -21,7 +23,14 @@ export class Actions {
   private queueCalls = new Map<string, Promise<unknown>>();
   private edits = 0;
 
-  constructor(private store: Pick<HouseholdStore, "act" | "state" | "select" | "selectedGroupId" | "isPending">, private api: ApiClient) {}
+  constructor(private store: Pick<HouseholdStore, "act" | "state" | "select" | "selectedGroupId" | "isPending">, private api: ApiClient,
+    private say?: (text: string) => void) {}
+
+  /** A refused play: say to sign in again when the service's link is gone, else leave it to the caller's own message. */
+  private refused(e: unknown, onError?: () => void) {
+    if (this.say && needsRelink(e)) this.say(RELINK);
+    else onError?.();
+  }
 
   private group(id: string) { return this.store.state?.groups[id]; }
 
@@ -143,13 +152,13 @@ export class Actions {
 
   /** Add a search result to a group's queue. Returns the toast text at once; a failure arrives as a WS error message. */
   playItem(g: string, item: MediaItem, mode: EnqueueMode, onError?: () => void): string {
-    this.api.enqueue(g, item.uri, mode, item.metadata ?? undefined).catch(() => onError?.());
+    this.api.enqueue(g, item.uri, mode, item.metadata ?? undefined).catch((e) => this.refused(e, onError));
     return this.playedText(g, mode);
   }
 
   /** Play a provider item by ref; returns the toast text. */
   playRef(g: string, item: MusicItem, mode: EnqueueMode, onError?: () => void): string {
-    this.api.playRef(g, item.ref, mode).catch(() => onError?.());
+    this.api.playRef(g, item.ref, mode).catch((e) => this.refused(e, onError));
     return this.playedText(g, mode);
   }
 

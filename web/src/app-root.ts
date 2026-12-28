@@ -23,7 +23,8 @@ import "./views/system-view";
 import "./views/install-hint";
 import "./views/album-view";
 import "./views/music-detail-view";
-import { hasArtistPage, needsRelink } from "./views/artist-view";
+import { needsRelink } from "./error-text";
+import { hasArtistPage } from "./views/artist-view";
 import { repeat } from "lit/directives/repeat.js";
 import "./views/library-view";
 import "./views/playlist-view";
@@ -54,7 +55,7 @@ import type { Automation, AutomationDraft, Group, MediaItem, MusicItem, MusicPro
 import { artSrc, setArtToken } from "./art";
 import { QueueModel } from "./queue-model";
 import { dockClearance, watchHeight } from "./measure";
-import { ListFull, pinChoices, RADIO, setPinned, type PinChoice, type Pins } from "./pins";
+import { hiddenOnHome, ListFull, pinChoices, RADIO, setPinned, type PinChoice, type Pins } from "./pins";
 import { SearchModel } from "./search-model";
 import { hasQueuePref, loadAppearance, saveAppearance, type Appearance, type Background, type Side } from "./appearance";
 import { spareItems } from "./spare-items";
@@ -301,7 +302,7 @@ export class AppRoot extends LitElement {
     setArtToken(token);
     const wsUrl = `${location.origin.replace(/^http/, "ws")}/api/v1/ws`;
     const store = new HouseholdStore(api, (onMessage, onStatus) => new StateSocket(wsUrl, token, { onMessage, onStatus }));
-    this.attach(store, new Actions(store, api), api);
+    this.attach(store, new Actions(store, api, (text) => this.say(text)), api);
     void store.start();
     this.loadHealth();
   }
@@ -529,12 +530,14 @@ export class AppRoot extends LitElement {
   private async pin(item: MusicItem, c: PinChoice) {
     if (!this.api) return;
     const on = c === "pin" || c === "pin_radio";
+    const list = c === "pin" || c === "unpin" ? item.provider : RADIO;
     try {
-      this.pins = await setPinned(this.api, c === "pin" || c === "unpin" ? item.provider : RADIO, item, on);
+      this.pins = await setPinned(this.api, list, item, on);
     } catch (e) {
       return this.say(e instanceof ListFull ? e.message : "Couldn't save that. Try again.");
     }
-    this.say(on ? "Added" : "Removed");
+    const hidden = on && await this.api.homeLayout().then((l) => hiddenOnHome(l, list), () => false);
+    this.say(!on ? "Removed" : hidden ? "Added, but this list is hidden on Home. Show it in Settings › Home" : "Added");
     void this.loadShelves();
   }
 

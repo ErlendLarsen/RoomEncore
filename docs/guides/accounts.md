@@ -74,6 +74,6 @@ Which services are searched is set by `ROOMENCORE_SMAPI_SERVICES`, see [Settings
 - **Apple rejects the token.** The sheet says "Couldn't connect Apple Music. Check the token and try again." Copy the whole value again, with no spaces.
 - **Spotify says "That link didn't work. Copy the whole address and try again."** Copy the whole address, including everything after the `?`.
 - **The relay page doesn't open or doesn't come back.** Tap **Trouble signing in? Use paste instead**. Check that the redirect address for the mode you use is saved in the Spotify app. A sign-in not finished within 10 minutes expires; start again.
-- **A service shows "needs reconnecting".** Run its connect steps again.
+- **A service shows "needs reconnecting", or playing its item says "Sign in to that service again in Music accounts".** Run its connect steps again.
 
 The routes behind these steps are in the API reference: [providers](../api.md#get-apiv1musicproviders), [connect](../api.md#post-apiv1musicaccountsproviderconnect), [complete](../api.md#post-apiv1musicaccountsprovidercomplete), [finish](../api.md#post-apiv1musicspotifyfinish) and [services](../api.md#get-apiv1musicservices).
