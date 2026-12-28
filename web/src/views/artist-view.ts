@@ -24,7 +24,7 @@ export class ArtistView extends LitElement {
   static styles = [shared, parts, css`
     :host { display: block; }
     .back { justify-content: flex-start; gap: var(--s1); padding: 0 var(--s2) 0 0; font-size: 17px; color: var(--fg); --icon: 24px; }
-    .cover { width: 240px; height: 240px; margin: var(--s2) auto var(--s4); border-radius: 50%;
+    .cover { width: min(240px, 32dvh); aspect-ratio: 1; margin: var(--s2) auto var(--s4); border-radius: 50%;
       box-shadow: var(--shadow-art); --icon: 64px; }
     h2 { margin: 0; text-align: center; font-size: 20px; font-weight: 600; letter-spacing: -.02em; }
     h3 { margin: var(--s4) 0 var(--s1); font-size: 17px; font-weight: 600; }
@@ -84,7 +84,7 @@ export class ArtistView extends LitElement {
         <button class="retry" @click=${() => this.load()}>Try again</button></div>`;
     }
     const page = this.page;
-    if (!page) return nothing;
+    if (!page) return html`<p class="note muted">Loading…</p>`;
     if (!page.top.length && !page.sections.some((s) => s.items.length)) return html`<p class="note muted">Nothing here yet.</p>`;
     return html`${this.section("Top songs", page.top)}${page.sections.map((s) => this.section(s.title, s.items))}`;
   }

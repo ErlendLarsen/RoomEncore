@@ -31,9 +31,12 @@ export class HomeView extends LitElement {
     .live { margin-top: var(--s1); }
     .bar i { display: block; height: 100%; border-radius: inherit; background: var(--fg); }
     h2 { margin: var(--s4) 0 0; font-size: 20px; font-weight: 600; letter-spacing: -.01em; }
-    .speakers { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr)); gap: var(--s2); }
+    .speakers { container-type: inline-size; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr)); gap: var(--s2); }
     .tile { padding: var(--s1) var(--s3) var(--s2); border-radius: var(--r-tile); display: grid; gap: 0; min-width: 0; }
-    .tile[data-here] { background: rgb(var(--art) / .32); }
+    /* The tint lies over the glass, so the text keeps its contrast in light mode too. */
+    .tile[data-here] { background: linear-gradient(rgb(var(--art) / .32), rgb(var(--art) / .32)), var(--glass); }
+    /* Two columns: a lone last speaker fills its row instead of leaving a hole. */
+    @container (max-width: 465px) { .tile:last-child:nth-child(odd) { grid-column: 1 / -1; } }
     .tile[data-off] { opacity: .5; }
     .name { all: unset; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: var(--s2);
       font-size: 17px; font-weight: 500; min-height: 44px; --icon: 16px; }
@@ -43,13 +46,14 @@ export class HomeView extends LitElement {
     .gb { all: unset; cursor: pointer; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; --icon: 18px; }
     .gb:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
     .gb[disabled] { opacity: .4; cursor: default; }
-    .vol { display: grid; grid-template-columns: 1fr 26px; align-items: center; gap: var(--s2); }
+    .vol { display: grid; grid-template-columns: 1fr 26px; align-items: center; gap: var(--s2); min-height: 44px; }
     .vol:has(.gb) { grid-template-columns: 1fr 26px auto; }
     .vol .n { font-size: 13px; text-align: right; }
     .empty { padding: var(--s5); text-align: center; }
     .next { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; padding: var(--s1) var(--s3); width: 100%; box-sizing: border-box; text-align: left; }
     .next > div { display: flex; align-items: center; gap: var(--s3); min-height: 48px; }
     .next .art { width: 36px; height: 36px; --icon: 16px; }
+    .next .t b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .next .at { font-size: 11px; }
     .edit { margin: calc(var(--s5) - var(--s3)) 0 0; }
     :host([panes]) .edit { margin-top: calc(var(--s6) - var(--s3)); }
@@ -139,7 +143,8 @@ export class HomeView extends LitElement {
 
   private editHome() {
     if (!this.editable || !this.canEdit) return nothing;
-    return html`<re-row-group class="edit"><re-row label="Edit Home" chevron data-edit-home
+    return html`<re-row-group class="edit">${this.scenes.length ? nothing : html`<re-row label="New scene" chevron data-new-scene
+        @click=${() => this.emit("new-scene")}></re-row>`}<re-row label="Edit Home" chevron data-edit-home
       @click=${() => this.emit("edit-home")}></re-row></re-row-group>`;
   }
 
@@ -164,7 +169,8 @@ export class HomeView extends LitElement {
         </div>
         ${g.track ? playButton(g, () => this.actions?.togglePlay(g.id), 44) : nothing}
       </button>` : nothing}
-      <re-scenes .scenes=${this.scenes} .canEdit=${this.canEdit}></re-scenes>
+      ${!this.scenes.length && this.editable && this.canEdit ? nothing // New scene is then a row beside Edit Home
+        : html`<re-scenes .scenes=${this.scenes} .canEdit=${this.canEdit}></re-scenes>`}
       <h2>Speakers</h2>
       <div class="speakers">${speakers.map((r) => this.tile(r))}</div>
       ${this.upNext(g, pos)}

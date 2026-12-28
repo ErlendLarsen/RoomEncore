@@ -58,6 +58,8 @@ The panel card keeps its own House design: one column below 700px of card width,
 
 The group button: each online speaker tile on Home has a **+** (add it to the selected group) or **x** (remove it from the group) at the right of its volume slider. It is hidden on a group of one and while a speaker is offline, and is disabled until the change has gone through (all tiles wait together). After a remove, the app follows the speakers that stay in the group.
 
+While you have no scenes, **New scene** is a row at the bottom of Home, above **Edit Home**. Once you have one, scenes show at the top with **New scene** at the end of the row. See [Scenes](scenes.md).
+
 Home shows a list of sections. Each section is one kind of shelf from one source:
 
 | Section | Sources | Shows |

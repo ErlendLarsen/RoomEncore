@@ -8,7 +8,7 @@ export const layoutStyles = css`
     padding: calc(var(--sa-t) + var(--s1)) calc(var(--sa-r) + var(--s3)) var(--s1) calc(var(--sa-l) + var(--s3)); }
   :host([layout=compact]:not([house])) main,
   :host([layout=compact]:not([house])) .push { padding-left: calc(var(--sa-l) + var(--s3)); padding-right: calc(var(--sa-r) + var(--s3)); }
-  :host([layout=compact]:not([house])) h1 { font-size: 26px; margin: 0 0 var(--s3); }
+  :host([layout=compact]:not([house])) h1 { font-size: 26px; margin: var(--s3) 0; }
   :host([layout=compact]:not([house])) .dock { left: calc(var(--sa-l) + var(--s1)); right: calc(var(--sa-r) + var(--s1));
     bottom: calc(var(--sa-b) + var(--s1)); gap: var(--s1); }
   :host([layout=compact]:not([house])) nav { padding: 2px 0; }
@@ -20,7 +20,7 @@ export const layoutStyles = css`
   @media (max-height: 500px), (orientation: landscape) and (max-height: 699px) and (min-width: 600px) {
     :host([layout=phone]:not([house])) .dock, :host([layout=compact]:not([house])) .dock { grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
     :host([layout=phone]:not([house])) nav, :host([layout=compact]:not([house])) nav { padding: 2px var(--s2); gap: 0; }
-    :host([layout=phone]:not([house])) h1 { font-size: 26px; margin-bottom: var(--s2); }
+    :host([layout=phone]:not([house])) h1 { font-size: 26px; margin: var(--s3) 0 var(--s2); }
     :host([layout=split]:not([house])) .dock { grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
     :host([layout=split]:not([house])) nav { padding: 2px var(--s2); gap: 0; }
     :host([layout=split]:not([house])) nav button { min-width: 52px; }

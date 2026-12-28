@@ -85,7 +85,7 @@ export class QueueView extends LitElement {
     .menuScrim { position: absolute; inset: 0; z-index: 1; background: var(--scrim); border-radius: inherit; animation: fade var(--t-state) var(--ease-out); }
     :host([inline]) { display: block; }
     :host([inline]) .sheet { position: relative; inset: auto; height: 100%; z-index: auto; pointer-events: auto; }
-    :host([inline]) .sheet .panel { visibility: visible; position: relative; inset: auto; width: auto; margin: 0; height: 100%; max-height: none; transform: none; opacity: 1;
+    :host([inline]) .sheet .panel { visibility: inherit; position: relative; inset: auto; width: auto; margin: 0; height: 100%; max-height: none; transform: none; opacity: 1;
       transition: none; border-radius: var(--r-panel); }
     :host([inline]) .head { touch-action: auto; padding-bottom: var(--s2); }
     @keyframes fade { from { opacity: 0; } }

@@ -77,7 +77,9 @@ No raw pixel values for spacing in view CSS; use the tokens or the gutter var.
 
 ## Layouts
 
-- **Phone home**: a two-column grid of speaker tiles with inline volume, then Up next (2 rows with start times), then Recently played. It should fit on one screen without scrolling.
+- **Phone home**: a two-column grid of speaker tiles with inline volume, then Up next (2 rows with start times, one line each), then Recently played. It should fit on one screen without scrolling. Tiles are the same height with or without the group button, and a lone last tile in two columns fills its row. With no scenes there is no Scenes block: **New scene** is a row above **Edit Home**.
+- **Covers without art**: a glyph on a `--track` square (disc, note or radio), never a blank box. Detail-page covers are `min(240px, 32dvh)`, so a short screen still shows the controls and first track.
+- **Loading and empty**: every list says "Loading…" (Search: "Searching…") until the first answer, and says so when it has nothing.
 - **Sheets**: a bottom sheet on phones. From 700px wide and 560px tall they become a centred dialog (640px max, rounded all round), so Settings and the speaker list never stretch across an iPad or desktop. A closed sheet is `visibility: hidden`, never just parked below the edge. Now playing stays full screen.
 - **Pushed pages** (album, playlist, Search) share the tab's backdrop and hide the tab they cover, so a page never shows a second background colour.
 - **Dock**: its glass is denser than a sheet's so it stays readable over any content, and content scrolling under it (or under the sticky header) softens with a blur that fades out. Under 500px tall, or landscape under 700px tall and at least 600px wide (a foldable open), the mini player and the tabs share one row.
