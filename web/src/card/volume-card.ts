@@ -1,5 +1,5 @@
 import { html, type TemplateResult } from "lit";
-import { sortedSpeakers, speakerPanel, speakerPanelStyles } from "../views/speaker-panel";
+import { type HeldOrder, speakerPanel, speakerPanelStyles } from "../views/speaker-panel";
 import { registerCard, RoomEncoreCardBase } from "./base-card";
 
 const STYLE = html`<style>
@@ -17,6 +17,8 @@ const STYLE = html`<style>
 
 /** `custom:roomencore-volume`: the dashboard's speaker panel as a card, around one group. */
 export class RoomEncoreVolumeCard extends RoomEncoreCardBase {
+  private order: HeldOrder = {};
+
   getCardSize() { return 1 + Object.keys(this.state?.speakers ?? {}).length; }
 
   protected renderBody(): TemplateResult {
@@ -25,7 +27,7 @@ export class RoomEncoreVolumeCard extends RoomEncoreCardBase {
     return html`${STYLE}<div class="box">${speakerPanel(s, this.group, this.session?.actions ?? null, (req) => {
       const own = this.speakerId;
       this.follow(own && [req.coordinatorId, ...req.memberIds].includes(own) ? own : req.coordinatorId);
-    })}</div>`;
+    }, this.order)}</div>`;
   }
 }
 

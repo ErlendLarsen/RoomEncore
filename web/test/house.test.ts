@@ -62,9 +62,9 @@ describe("House mode", () => {
     document.body.append(el);
     await el.updateComplete;
     const rows = [...el.shadowRoot!.querySelectorAll(".spk")];
-    expect(rows.map((r) => r.querySelector("b")!.textContent)).toEqual(["Bathroom", "Kitchen", "Living Room"]);
+    expect(rows.map((r) => r.querySelector("b")!.textContent)).toEqual(["Kitchen", "Living Room", "Bathroom"]);
     expect(el.shadowRoot!.querySelector("h3")!.textContent).toContain("2 of 3 playing");
-    (rows[0]!.querySelector("button.lk") as HTMLButtonElement).click();
+    (rows[2]!.querySelector("button.lk") as HTMLButtonElement).click();
     expect(regroup).toHaveBeenCalledWith({ kind: "regroup", coordinatorId: "LR", memberIds: ["K", "B"] });
   });
 
@@ -80,11 +80,11 @@ describe("House mode", () => {
     const root = el.shadowRoot!;
     expect(root.querySelector("input[type=range]")).toBeNull();
     const vols = [...root.querySelectorAll("re-volume")];
-    const bath = root.querySelector(".spk re-volume") as HTMLElement;
-    expect(bath.getAttribute("label")).toBe("Volume for Bathroom");
-    bath.dispatchEvent(new CustomEvent("volume", { detail: 42 }));
-    expect(setSpeakerVolume).toHaveBeenCalledWith("B", 42);
-    const all = vols[vols.length - 1]!;
+    const first = root.querySelector(".spk re-volume") as HTMLElement;
+    expect(first.getAttribute("label")).toBe("Volume for Kitchen");
+    first.dispatchEvent(new CustomEvent("volume", { detail: 42 }));
+    expect(setSpeakerVolume).toHaveBeenCalledWith("K", 42);
+    const all = vols[0]!;
     expect(all.getAttribute("label")).toBe(`Volume for ${s.groups.LR!.name}`);
     all.dispatchEvent(new CustomEvent("volume", { detail: 55 }));
     expect(setGroupVolume).toHaveBeenCalledWith("LR", 55);

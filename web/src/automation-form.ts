@@ -36,7 +36,8 @@ export function days(list: number[]): string {
 type Names = { speaker: (id: unknown) => string; scene: (id: unknown) => string };
 
 function speakers(n: Names, ids: unknown): string {
-  return Array.isArray(ids) && ids.length ? ids.map(n.speaker).join(" + ") : "everywhere";
+  if (!Array.isArray(ids) || !ids.length) return "everywhere";
+  return ids.length > 2 ? `${ids.length} speakers` : ids.map(n.speaker).join(" + ");
 }
 
 function trigger(s: Step, n: Names): string {

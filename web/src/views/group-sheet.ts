@@ -1,4 +1,4 @@
-import { LitElement, css, html } from "lit";
+import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import type { Group, HouseholdState } from "@roomencore/client";
 import type { Actions } from "../actions";
@@ -13,6 +13,8 @@ export class GroupSheet extends LitElement {
     .grip { width: 36px; height: 4px; border-radius: 2px; background: var(--track); margin: 0 auto var(--s3); }
     .head { display: flex; justify-content: space-between; align-items: center; }
     h2 { margin: 0; font-size: 17px; font-weight: 500; }
+    .acts { display: flex; gap: var(--s2); }
+    .all { padding: 0 var(--s3); border-radius: 999px; background: var(--track); font-size: 13px; }
     .done { padding: 0 var(--s4); border-radius: 999px; background: var(--fg); color: var(--bg); font-weight: 500; }
     ul { list-style: none; margin: var(--s2) 0 0; padding: 0; display: grid; gap: var(--s1); }
     label { display: flex; align-items: center; gap: var(--s3); min-height: 48px; padding: 0 var(--s2); border-radius: var(--r-tile); cursor: pointer; }
@@ -51,7 +53,9 @@ export class GroupSheet extends LitElement {
         @keydown=${(e: KeyboardEvent) => e.key === "Escape" && this.close()}>
         <div class="grip"></div>
         <div class="head"><h2>Play together</h2>
-          <button class="done" ?disabled=${!req} @click=${() => { if (req) this.actions?.regroup(req); this.close(); }}>Done</button></div>
+          <div class="acts">${speakers.length > 3 ? html`<button class="all" data-all
+            @click=${() => { this.ticked = [...new Set([...this.ticked, ...speakers.filter((r) => r.available).map((r) => r.id)])]; }}>Select all</button>` : nothing}
+          <button class="done" ?disabled=${!req} @click=${() => { if (req) this.actions?.regroup(req); this.close(); }}>Done</button></div></div>
         <div class="scroll"><ul>${speakers.map((r) => {
           const other = s!.groups[r.group_id];
           const note = !r.available ? "offline" : r.group_id !== g?.id && other?.playback === "playing" ? `playing in ${other.name}` : "";

@@ -50,7 +50,8 @@ export class SystemView extends LitElement {
 
   render() {
     return html`
-      <re-row-group heading="Speakers">${this.row("group", "Speakers and grouping", this.speakersValue())}</re-row-group>
+      ${this.state && Object.keys(this.state.speakers).length === 1 ? nothing // nothing to group
+        : html`<re-row-group heading="Speakers">${this.row("group", "Speakers and grouping", this.speakersValue())}</re-row-group>`}
       <re-row-group heading="Music">${this.row("accounts", "Accounts")}</re-row-group>
       <re-row-group heading="Automation">${this.row("automations", "Automations")}${this.row("party", "Party mode")}</re-row-group>
       ${this.pairing ? html`<re-row-group heading="Phones">${this.row("pair-phone", "Add a phone")}</re-row-group>` : nothing}
