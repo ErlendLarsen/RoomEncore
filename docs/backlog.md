@@ -26,7 +26,6 @@ Small things found while using the app. Not scheduled; pick up in a polish pass.
 - The queue is one Sonos list: it cannot tell songs you added by hand (Spotify's "Next in queue") from the rest of an album or playlist, so it has no such sections.
 
 ## Radio, podcasts and Your queue (0.25.0)
-- The stream-address mapping is lost on a server restart. (The resume position is kept, and follows its track when earlier rows are removed or moved.)
 - "Play now" never queues an episode, so lining up several takes "Add to queue".
 - The stream-address fallback plays an https station over plain http (`x-rincon-mp3radio`).
 - One extra speaker call per group on every state refresh.

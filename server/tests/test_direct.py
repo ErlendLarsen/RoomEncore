@@ -115,3 +115,21 @@ async def test_soco_retries_a_refused_station_and_hides_the_address(tmp_path):
         assert "s3cret" not in repr(store.snapshot())
     finally:
         await backend.stop()
+
+
+def test_direct_items_are_recognised_after_a_restart_without_storing_the_address(tmp_path):
+    from roomencore.music.model import Item
+    from roomencore.sonos.direct import DirectSources
+
+    path = tmp_path / "direct.json"
+    address = f"https://cdn.example/live.mp3?{SECRET}"
+    first = DirectSources(path)
+    item = Item(ref="r", kind="station", title="P3", art_url="https://art/p3.png")
+    first._remember(address, STATION, item)
+    assert "s3cret" not in path.read_text() and "cdn.example" not in path.read_text()
+
+    from roomencore.model import Track
+    track = Track(title="x", artist=None, album=None, art_url=None, duration_s=None,
+                  uri=address, service=None)
+    masked = DirectSources(path).mask(track, address)
+    assert masked is not None and (masked.uri, masked.source) == (STATION, "P3")

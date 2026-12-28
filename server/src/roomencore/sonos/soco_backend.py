@@ -113,7 +113,8 @@ class SocoBackend:
         self._wanted_episodes: set[str] = set()
         # group -> last queue position, kept across restarts
         self._resume = ResumeMemory(settings.data_dir / "resume-positions.json")
-        self.direct = DirectSources()  # for uris the speakers refuse
+        # for uris the speakers refuse
+        self.direct = DirectSources(settings.data_dir / "direct-sources.json")
         self._wanted_art: set[str] = set()
         self._tasks: list[asyncio.Task] = []
         self._side_tasks: set[asyncio.Task] = set()  # short-lived; removed when done
