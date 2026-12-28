@@ -91,10 +91,12 @@ export class HttpsSheet extends LitElement {
         @keydown=${(e: KeyboardEvent) => e.key === "Escape" && this.close()}>
         <div class="grip"></div>
         <div class="head"><h2>HTTPS</h2><button class="close" @click=${this.close}>Close</button></div>
+        <div class="scroll">
         <div class="body">${this.body()}</div>
         <div class="btns">
           ${address ? html`<button class="act primary" ?disabled=${this.result === "testing"} @click=${() => void this.test(address)}>Test from this device</button>` : nothing}
           <button class="act" @click=${() => void this.load()}>Check again</button>
+        </div>
         </div>
       </div>
     </div>`;

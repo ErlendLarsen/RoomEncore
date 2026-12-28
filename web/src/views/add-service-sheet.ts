@@ -29,7 +29,8 @@ export class AddServiceSheet extends LitElement {
     .act { padding: 0 var(--s4); border-radius: 999px; font-size: 15px; font-weight: 500; background: var(--track); white-space: nowrap; }
     .act.primary { background: var(--fg); color: var(--bg); }
     .err { margin: 0; font-size: 13px; color: var(--danger); }
-    .note { margin: var(--s4) 0; font-size: 15px; text-align: center; }
+    .note { margin: var(--s4) 0; font-size: 15px; }
+    @media (min-width: 700px) and (min-height: 560px) { .sheet .panel { bottom: max(var(--kb, 0px), calc(var(--sa-b) + var(--s5))); } }
   `];
 
   @property({ type: Boolean, reflect: true }) open = false;

@@ -17,11 +17,11 @@ export class PlaylistManageSheet extends LitElement {
       padding: var(--s2) var(--s4) calc(var(--sa-b) + var(--s4)); }
     .grip { width: 36px; height: 4px; border-radius: 2px; background: var(--track); margin: 0 auto var(--s3); }
     .head { display: flex; justify-content: space-between; align-items: center; }
-    h2 { margin: 0; font-size: 17px; font-weight: 500; }
-    .close { padding: 0 var(--s4); border-radius: 999px; background: var(--fg); color: var(--bg); font-weight: 500; }
-    .ask { margin: var(--s4) var(--s2); font-size: 17px; }
+    h2 { margin: 0; font-size: 17px; font-weight: 500; }    .ask { margin: var(--s4) var(--s2); font-size: 17px; }
     form, .row { display: flex; gap: var(--s2); margin-top: var(--s3); }
     .row { justify-content: flex-end; }
+    .head { min-height: 44px; }
+    .row [data-keep] { padding: 0 var(--s4); border-radius: 999px; background: var(--track); }
     input { flex: 1; min-width: 0; box-sizing: border-box; height: 44px; padding: 0 var(--s4); border: 0; border-radius: 12px;
       background: var(--track); color: var(--fg); font: inherit; font-size: 16px; -webkit-appearance: none; appearance: none; }
     .go { padding: 0 var(--s4); border-radius: 999px; font-size: 15px; font-weight: 500; background: var(--fg); color: var(--bg); }
@@ -74,7 +74,8 @@ export class PlaylistManageSheet extends LitElement {
       <div class="panel glass" role="dialog" aria-modal="true" aria-label=${this.heading}
         @keydown=${(e: KeyboardEvent) => e.key === "Escape" && this.close()}>
         <div class="grip"></div>
-        <div class="head"><h2>${this.heading}</h2><button class="close" @click=${this.close}>Cancel</button></div>
+        <div class="head"><h2>${this.heading}</h2>
+          ${this.mode === "delete" ? nothing : html`<button class="cancel" @click=${this.close}>Cancel</button>`}</div>
         ${this.open ? this.body() : nothing}
       </div>
     </div>`;

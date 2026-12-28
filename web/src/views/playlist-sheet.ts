@@ -25,9 +25,7 @@ export class PlaylistSheet extends LitElement {
       padding: var(--s2) var(--s4) calc(var(--sa-b) + var(--s4)); }
     .grip { width: 36px; height: 4px; border-radius: 2px; background: var(--track); margin: 0 auto var(--s3); flex: none; }
     .head { display: flex; justify-content: space-between; align-items: center; flex: none; }
-    h2 { margin: 0; font-size: 17px; font-weight: 500; }
-    .close { padding: 0 var(--s4); border-radius: 999px; background: var(--fg); color: var(--bg); font-weight: 500; }
-    .list { overflow-y: auto; overscroll-behavior: contain; margin-top: var(--s2); }
+    h2 { margin: 0; font-size: 17px; font-weight: 500; }    .list { overflow-y: auto; overscroll-behavior: contain; margin-top: var(--s2); }
     .go { width: 100%; justify-content: flex-start; gap: var(--s3); padding: 0 var(--s2); border-radius: var(--r-tile);
       font-size: 17px; text-align: left; --icon: 22px; }
     .go span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -54,6 +52,7 @@ export class PlaylistSheet extends LitElement {
   /** A duplicate add waiting on "Add anyway?": the playlist it went into. */
   @state() private dup: MusicItem | null = null;
   @state() private failed = false;
+  @state() private loading = false;
   @state() private creating = false;
   @state() private name = "";
   /** Where "New playlist" goes for a ref source: its provider, or Sonos when that provider can't edit (Spotify via Sonos). */
@@ -71,7 +70,7 @@ export class PlaylistSheet extends LitElement {
   private get ref() { const s = this.source; return s && "ref" in s ? s : null; }
 
   private async load() {
-    this.failed = false;
+    this.failed = false; this.loading = true;
     const r = this.ref;
     try {
       if (!r) { this.lists = (await this.api!.playlists!()) ?? []; return; }
@@ -84,7 +83,7 @@ export class PlaylistSheet extends LitElement {
       const providers = !own || r.provider === "sonos" || r.ref.startsWith("sonos:raw:") ? ["sonos"] : [r.provider, "sonos"];
       const all = (await Promise.all(providers.map((p) => this.allPlaylists(p)))).flat();
       this.music = all.filter((p) => p.editable).sort((a, b) => a.title.localeCompare(b.title));
-    } catch { this.failed = true; }
+    } catch { this.failed = true; } finally { this.loading = false; }
   }
 
   private async allPlaylists(provider: string) {
@@ -178,9 +177,11 @@ export class PlaylistSheet extends LitElement {
     const rows = this.rows();
     const recent = this.ref ? recentPlaylists().map((k) => rows.find((r) => r.key === k)).filter((r): r is Row => !!r) : [];
     const rest = rows.filter((r) => !recent.includes(r));
-    return html`<div class="list">
+    return html`<div class="list scroll">
       <button class="go" data-new @click=${() => { this.creating = true; }}>${icon("plus")}<span>New playlist</span></button>
-      ${this.failed ? html`<p class="note muted">Couldn't load your playlists.</p>` : nothing}
+      ${this.loading ? html`<p class="note muted">Loading…</p>` : nothing}
+      ${this.failed ? html`<p class="note muted" role="alert">Couldn't load your playlists.</p>
+        <button class="go" data-retry @click=${() => void this.load()}>${icon("repeat")}<span>Try again</span></button>` : nothing}
       ${recent.length ? html`<p class="sec muted">Recent</p>${recent.map((r) => this.renderRow(r))}
         <p class="sec muted">All playlists</p>` : nothing}
       ${rest.map((r) => this.renderRow(r))}
@@ -193,7 +194,7 @@ export class PlaylistSheet extends LitElement {
       <div class="panel glass" role="dialog" aria-modal="true" aria-label="Add to playlist"
         @keydown=${(e: KeyboardEvent) => e.key === "Escape" && this.fire("close")}>
         <div class="grip"></div>
-        <div class="head"><h2>Add to playlist</h2><button class="close" @click=${() => this.fire("close")}>Cancel</button></div>
+        <div class="head"><h2>Add to playlist</h2><button class="cancel" @click=${() => this.fire("close")}>Cancel</button></div>
         ${this.dup
           ? html`<p class="ask">Already in playlist. Add anyway?</p>
               <div class="row"><button data-no @click=${() => void this.undoDup()}>No</button>

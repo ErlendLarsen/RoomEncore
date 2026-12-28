@@ -22,6 +22,7 @@ export class PartySheet extends LitElement {
   /** The speaker picked in the app; the start form defaults to it. */
   @property() selected: string | null = null;
   @state() private party: HostParty | null = null;
+  @state() private failed = false;
   @state() private services: MusicProvider[] = [];
   @state() private publicUrl = "";
   @state() private busy = false;
@@ -43,7 +44,8 @@ export class PartySheet extends LitElement {
   }
 
   async refresh() {
-    try { this.party = (await this.api?.party()) ?? this.party; } catch { /* keep what we have */ }
+    this.failed = false;
+    try { this.party = (await this.api?.party()) ?? this.party; } catch { this.failed = !this.party; }
     if (!this.party?.active) this.confirming = false;
   }
 
@@ -136,9 +138,13 @@ export class PartySheet extends LitElement {
         @keydown=${(e: KeyboardEvent) => e.key === "Escape" && this.close()}>
         <div class="grip"></div>
         <div class="head"><h2>${speaker ? `Party in ${speaker}` : "Party"}</h2><button class="close" @click=${this.close}>Close</button></div>
-        ${p === null ? html`<p class="hint muted">Loading…</p>` : live ?? this.startForm()}
+        <div class="scroll">
+        ${this.failed ? html`<p class="hint muted" role="alert">Couldn't load the party.</p>
+            <div class="btns"><button class="act" data-retry @click=${() => void this.load()}>Try again</button></div>`
+          : p === null ? html`<p class="hint muted">Loading…</p>` : live ?? this.startForm()}
         <p class="err" role="alert">${this.error}</p>
         ${p ? this.publicForm(p.active ? p.join_url : null) : nothing}
+        </div>
       </div>
     </div>`;
   }

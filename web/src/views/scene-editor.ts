@@ -45,7 +45,7 @@ export class SceneEditor extends LitElement {
       background: var(--track); color: var(--fg); font: inherit; font-size: 16px; }
     .field { display: grid; gap: var(--s1); margin-bottom: var(--s2); font-size: 13px; }
     .eqpart { padding: 0 var(--s2) var(--s2); display: grid; gap: var(--s2); }
-    .eqpart select { height: 36px; font-size: 15px; }
+    .eqpart select { height: 44px; }
     .missing { display: flex; align-items: center; gap: var(--s3); min-height: 48px; padding: 0 var(--s2); }
     .missing .n { color: var(--fg-2); }
     .src { width: 100%; justify-content: flex-start; gap: var(--s3); min-height: 56px; padding: 0 var(--s2);

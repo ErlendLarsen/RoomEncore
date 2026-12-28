@@ -90,11 +90,11 @@ An item already in a list offers **Remove from …** instead. Sonos items have n
 
 Open **Settings › Home**, or tap **Edit Home** at the end of Home, which opens Settings scrolled to the Home group (not shown in the Home Assistant card, or to people who can't change settings). Every change saves at once and applies to everyone in the house: other open apps and the HA panel reload Home on their own.
 
-- **Change the source:** pick another service in the section's dropdown. A service you have not connected is marked "(not connected)". You can still pick it, but the section stays empty until you connect it.
+- **Change the source:** each section shows its source under its name; tap it to pick another service (a section with only one possible source has no picker). A service you have not connected is marked "(not connected)". You can still pick it, but the section stays empty until you connect it.
 - **Reorder:** use ↑ and ↓.
 - **Hide:** ✕ takes the section off Home.
-- **Pinned items:** a Radio or service section is named after its list, has no source dropdown, and lists its items underneath, each with ↑, ↓ and ✕ to remove it. In **Add a section…** these appear as **Pinned · \<name\>**.
-- **Add:** pick a hidden section from **Add a section…**.
+- **Pinned items:** a Radio or service section is named after its list, has no source picker, and lists its items underneath, each with ↑, ↓ and ✕ to remove it. In **Add a section** these appear as **Pinned · \<name\>**.
+- **Add:** tap **Add a section** and pick a hidden one.
 - **Reset to default:** shown once you have changed anything. It brings back the built-in layout: Play history suggestions and recently played, then each connected service's recently played and suggestions.
 
 Only users who can change settings can edit Home. Everyone else sees the list read-only. If you hide every section, Home shows no shelves at all.
@@ -129,7 +129,7 @@ Spotify through the Sonos link:
 
 - Albums open to show their songs. Playlists play whole: opening one to see its songs needs the developer-app sign-in for now.
 - The lists come from the folders Sonos shows for your Spotify library, found by name. If a list says "Nothing here yet." while you know it isn't empty, the folder likely has a name RoomEncore doesn't recognise.
-- The same Spotify playlists can also be a Home section (Settings › Home › **Add a section…** › Playlists, source Spotify).
+- The same Spotify playlists can also be a Home section (Settings › Home › **Add a section** › Playlists, source Spotify).
 
 Search finds Spotify both ways too; when both are linked, the developer app is used.
 
@@ -194,6 +194,12 @@ The page says whether HTTPS works and what to do if not.
 - A certificate that expires within 21 days is mentioned on the page, but the row still says On.
 
 **Test from this device** opens the address's health check from your browser. If that fails, the likely causes are a certificate the device does not trust, a router that blocks names pointing to local addresses (DNS rebinding protection), or a name the device does not know. **Check again** reads the status anew. The fields behind the page are in the [API reference](../api.md#get-apiv1settingshttps).
+
+## Sheets
+
+Speakers, Settings, the player's menus and the other panels that slide up keep their title row in place: only what is under it scrolls, even on a short screen. The way out is always there: **Close** (or **Done**), or **Cancel** where the sheet asks for something (menus, a playlist name, adding to a playlist). Tapping outside and Escape also close. While a list is being fetched the sheet says so, and if it can't be loaded it says that and offers **Try again**.
+
+A short message about something you did appears above the tab bar and goes away by itself; longer messages stay longer.
 
 ## Settings
 

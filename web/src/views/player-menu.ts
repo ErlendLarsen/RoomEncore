@@ -38,8 +38,8 @@ export class PlayerMenu extends LitElement {
       <div class="panel glass" role="dialog" aria-modal="true" aria-label="More for ${this.heading}"
         @keydown=${(e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); this.close(); } }}>
         <div class="grip"></div>
-        <p class="muted">${this.heading}</p>
-        <div role="menu">${this.items.map((i) => this.row(i))}</div>
+        <div class="head"><p class="muted">${this.heading}</p><button class="cancel" data-close @click=${this.close}>Cancel</button></div>
+        <div class="scroll" role="menu">${this.items.map((i) => this.row(i))}</div>
       </div>
     </div>`;
   }

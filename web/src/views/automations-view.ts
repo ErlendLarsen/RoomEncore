@@ -29,6 +29,8 @@ export class AutomationsView extends LitElement {
     .fail { font-size: 13px; color: var(--danger); }
     .run { width: 44px; border-radius: 999px; --icon: 18px; }
     .empty { margin: var(--s5) 0; text-align: center; }
+    .retry { width: 100%; }
+    label .sum { white-space: normal; }
     .away-note { margin: var(--s1) 0 0; font-size: 13px; color: var(--fg-2); text-align: center; }
     .err { margin: 0 0 var(--s2); font-size: 13px; color: var(--danger); }
     .hint { margin: var(--s4) 0 0; font-size: 13px; }
@@ -39,7 +41,8 @@ export class AutomationsView extends LitElement {
   @property({ attribute: false }) api: Api | null = null;
   @property({ attribute: false }) speakers: Speaker[] = [];
   @property({ attribute: false }) scenes: Scene[] = [];
-  @state() private list: Automation[] = [];
+  @state() private list: Automation[] | null = null;
+  @state() private failed = false;
   @state() private away = false;
   @state() private error = "";
   @state() private choosing = false;
@@ -51,7 +54,8 @@ export class AutomationsView extends LitElement {
   /** Reload (also called by the app on `automations_changed`). */
   async refresh() {
     if (!this.api) return;
-    try { this.list = await this.api.automations(); } catch { /* keep what we have */ }
+    this.failed = false;
+    try { this.list = await this.api.automations(); } catch { this.failed = !this.list; }
     try { this.away = (await this.api.settings()).away_mode ?? false; } catch { /* keep what we have */ }
   }
 
@@ -62,7 +66,7 @@ export class AutomationsView extends LitElement {
   }
 
   /** The current list, for pickers elsewhere. */
-  get automations() { return this.list; }
+  get automations() { return this.list ?? []; }
 
   private fire(name: string, detail?: unknown) {
     this.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }));
@@ -72,7 +76,7 @@ export class AutomationsView extends LitElement {
   private async toggle(a: Automation) {
     try {
       const next = await this.api!.setAutomationEnabled(a.id, !a.enabled);
-      this.list = this.list.map((x) => (x.id === a.id ? next : x));
+      this.list = this.automations.map((x) => (x.id === a.id ? next : x));
     } catch { this.requestUpdate(); }
   }
 
@@ -134,7 +138,10 @@ export class AutomationsView extends LitElement {
             <span class="text"><span class="name">Away mode</span>
               <span class="sum">Pauses all automations. Run now still works.</span></span><span></span></label>
           ${this.error ? html`<p class="err" role="alert">${this.error}</p>` : nothing}
-          ${this.list.length ? this.list.map((a) => this.row(a))
+          ${this.failed ? html`<p class="muted empty" role="alert">Couldn't load your automations.</p>
+              <button class="retry" data-retry @click=${() => void this.refresh()}>Try again</button>`
+            : !this.list ? html`<p class="muted empty">Loading…</p>`
+            : this.list.length ? this.list.map((a) => this.row(a))
             : html`<p class="muted empty">No automations yet.</p>`}
           <p class="muted hint">Each automation can also be run from iPhone Shortcuts:
             POST /api/v1/automations/&lt;id&gt;/run with your token.</p>

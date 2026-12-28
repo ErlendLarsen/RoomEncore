@@ -92,6 +92,10 @@ describe("home editor", () => {
     const { el } = await editor();
     const rows = $$(el, "[data-section]");
     expect(rows.map((r) => r.querySelector(".kind")!.textContent)).toEqual(["Suggestions", "Recently played"]);
+    // One source to pick from: named, with no picker to open.
+    expect(rows[0]!.querySelector("select")).toBeNull();
+    expect(rows[0]!.querySelector(".from")!.textContent).toContain("Play history");
+    expect(rows[1]!.querySelector(".from")!.textContent).toContain("Apple Music");
     const sel = rows[1]!.querySelector("select") as HTMLSelectElement;
     expect([...sel.options].map((o) => o.value)).toEqual(["roomencore", "apple", "spotify"]);
     expect(sel.value).toBe("apple");
@@ -110,7 +114,7 @@ describe("home editor", () => {
 
   it("switches a section's provider", async () => {
     const { el, api } = await editor();
-    const sel = $$(el, "[data-section] select")[1] as HTMLSelectElement;
+    const sel = $$(el, "[data-section] select")[0] as HTMLSelectElement;
     sel.value = "roomencore"; sel.dispatchEvent(new Event("change"));
     await settle(el);
     expect(api.setHomeLayout).toHaveBeenCalledWith([{ kind: "suggestions", provider: "roomencore" },

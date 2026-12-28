@@ -73,11 +73,13 @@ export class PairPhoneSheet extends LitElement {
         @keydown=${(e: KeyboardEvent) => e.key === "Escape" && this.close()}>
         <div class="grip"></div>
         <div class="head"><h2>Add a phone</h2><button class="close" @click=${this.close}>Close</button></div>
+        <div class="scroll">
         <p class="hint muted">Scan the code with the phone's camera, or open RoomEncore on it and type the digits.
           The phone gets full access, like this device.</p>
         ${this.body()}
         <p class="err" role="alert">${this.error}</p>
         <div class="btns"><button class="act new" ?disabled=${this.busy} @click=${() => void this.fresh()}>New code</button></div>
+        </div>
       </div>
     </div>`;
   }

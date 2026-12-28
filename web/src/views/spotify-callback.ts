@@ -6,7 +6,8 @@ import { shared } from "../shared";
 /** Where the relay page sends the browser after Spotify: finishes the sign-in with the full address, no token needed. */
 @customElement("re-spotify-callback")
 export class SpotifyCallback extends LitElement {
-  static styles = [shared, css`p { margin: 0; padding: var(--s5) var(--s4); text-align: center; color: var(--fg-2); }`];
+  static styles = [shared, css`p { margin: 0; padding: var(--s5) var(--s4); text-align: center; color: var(--fg-2); }
+    a { display: flex; justify-content: center; align-items: center; min-height: 44px; color: var(--fg); }`];
 
   /** Test seams; the app uses this origin and the real fetch. */
   baseUrl = location.origin;

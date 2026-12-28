@@ -74,6 +74,15 @@ export const parts = css`
      every screen, and every closed sheet would keep its backdrop blur alive. Visibility flips after the exit has played. */
   .sheet .panel { position: absolute; left: var(--sa-l); right: var(--sa-r); bottom: 0; transform: translateY(100%); visibility: hidden;
     transition: transform var(--t-sheet-out) var(--ease-in), visibility 0s linear var(--t-sheet-out); }
+  /* A sheet's title row: a filled Close (or the sheet's own action), and a plain Cancel where something else is the action. */
+  :where(.sheet) .head { display: flex; justify-content: space-between; align-items: center; gap: var(--s2); flex: none; }
+  :where(.sheet) .head .close { padding: 0 var(--s4); border-radius: 999px; background: var(--fg); color: var(--bg); font-weight: 500; }
+  :where(.sheet) .head .cancel { padding: 0 var(--s3); border-radius: 999px; font-size: 17px; }
+  /* With a .scroll body the title row stays put and only the body scrolls, so the way out is never scrolled off a short screen. */
+  .sheet .panel:has(> .scroll) { display: flex; flex-direction: column; overflow: hidden; }
+  .sheet .panel:has(> .scroll) > :not(.scroll) { flex-shrink: 0; }
+  .sheet .panel > .scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  .sheet .scroll :focus-visible { outline-offset: -2px; }
   /* One voice for sheet titles. */
   :where(.sheet) .head h2, :where(.sheet) > .panel > h2 { font-size: 17px; font-weight: 600; letter-spacing: -.01em; }
   /* Fallback for sheets without their own scroller; :where keeps it at (0,1,0) so a view's own .panel rule wins. */

@@ -40,11 +40,11 @@ export class AutomationEditor extends LitElement {
     .rm { flex: none; width: 44px; border-radius: 999px; --icon: 18px; color: var(--fg-2); }
     .f { display: grid; gap: var(--s1); font-size: 13px; color: var(--fg-2); }
     .chips { display: flex; flex-wrap: wrap; gap: var(--s1); }
-    .chip { display: inline-flex; align-items: center; gap: var(--s1); min-height: 36px; padding: 0 var(--s3); border-radius: 999px;
+    .chip { display: inline-flex; align-items: center; gap: var(--s1); min-height: 44px; padding: 0 var(--s3); border-radius: 999px;
       background: var(--track); color: var(--fg); font-size: 15px; cursor: pointer; }
     .chip:has(:checked) { background: var(--fg); color: var(--bg); }
     .chip input { position: absolute; opacity: 0; pointer-events: none; }
-    .day { min-height: 36px; padding: 0 var(--s3); border-radius: 999px; background: var(--track); font-size: 15px; }
+    .day { min-height: 44px; padding: 0 var(--s3); border-radius: 999px; background: var(--track); font-size: 15px; }
     .day[aria-pressed=true] { background: var(--fg); color: var(--bg); }
     .add { color: var(--fg-2); }
     .warn { margin: 0; font-size: 13px; color: var(--fg-2); }

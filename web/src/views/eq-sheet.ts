@@ -20,14 +20,12 @@ function resetEq(r: Speaker): SpeakerEq {
 export class EqSheet extends LitElement {
   static styles = [shared, parts, css`
     .panel { border-radius: var(--r-sheet) var(--r-sheet) 0 0; padding: var(--s2) var(--s4) calc(var(--sa-b) + var(--s4));
-      max-height: 85vh; overflow-y: auto; overscroll-behavior: contain; }
+    }
     .grip { width: 36px; height: 4px; border-radius: 2px; background: var(--track); margin: 0 auto var(--s3); }
-    h2 { margin: 0 0 var(--s2); font-size: 17px; font-weight: 500; }
+    h2 { margin: 0; font-size: 17px; font-weight: 500; }
     h3 { margin: 0 0 var(--s1); font-size: 13px; font-weight: 500; color: var(--fg-2); }
     section { display: grid; gap: var(--s2); padding: var(--s2) 0; }
-    .reset { justify-self: start; padding: 0 var(--s3); min-height: 44px; border-radius: 999px; background: var(--track); font-size: 13px; }
-    .done { width: 100%; min-height: 48px; margin-top: var(--s2); border-radius: var(--r-tile); font-size: 15px; }
-  `];
+    .reset { justify-self: start; padding: 0 var(--s3); min-height: 44px; border-radius: 999px; background: var(--track); font-size: 13px; }  `];
 
   @property({ type: Boolean, reflect: true }) open = false;
   @property({ attribute: false }) speakers: Speaker[] = [];
@@ -42,16 +40,15 @@ export class EqSheet extends LitElement {
       <div class="panel glass" role="dialog" aria-modal="true" aria-label="EQ"
         @keydown=${(e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); this.close(); } }}>
         <div class="grip"></div>
-        <h2>EQ</h2>
-        ${speakers.map((r) => html`<section>
+        <div class="head"><h2>EQ</h2><button class="close" data-close @click=${this.close}>Close</button></div>
+        <div class="scroll">${speakers.map((r) => html`<section>
           ${speakers.length > 1 ? html`<h3>${r.name}</h3>` : ""}
           <re-eq-controls .bass=${r.bass} .treble=${r.treble} .loudness=${r.loudness} label=${r.name}
             .sub_gain=${r.sub_gain ?? null} .surround_tv=${r.surround_tv ?? null} .surround_music=${r.surround_music ?? null}
             @eq=${(e: CustomEvent<EqChange>) => this.actions?.setSpeakerEq(r.id, e.detail)}></re-eq-controls>
           <button class="reset" data-eq-reset aria-label="Reset EQ for ${r.name}"
             @click=${() => this.actions?.setSpeakerEq(r.id, resetEq(r))}>Reset</button>
-        </section>`)}
-        <button class="done" data-close @click=${this.close}>Close</button>
+        </section>`)}</div>
       </div>
     </div>`;
   }

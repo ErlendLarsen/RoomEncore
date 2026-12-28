@@ -9,7 +9,7 @@ import { parts, shared } from "../shared";
 export const menuStyles = css`
     .panel { border-radius: var(--r-sheet) var(--r-sheet) 0 0; padding: var(--s2) var(--s2) calc(var(--sa-b) + var(--s2)); }
     .grip { width: 36px; height: 4px; border-radius: 2px; background: var(--track); margin: 0 auto var(--s2); }
-    p { margin: 0; padding: 0 var(--s3) var(--s2); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    p { margin: 0; flex: 1; min-width: 0; padding: 0 var(--s3); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .go { width: 100%; justify-content: flex-start; gap: var(--s3); padding: 0 var(--s3); border-radius: var(--r-tile);
       font-size: 17px; --icon: 22px; }
   `;
@@ -67,8 +67,8 @@ export class ItemMenu extends LitElement {
       <div class="panel glass" role="dialog" aria-modal="true" aria-label="Actions for ${this.heading}"
         @keydown=${(e: KeyboardEvent) => e.key === "Escape" && this.close()}>
         <div class="grip"></div>
-        <p class="muted">${this.heading}</p>
-        <div role="menu">
+        <div class="head"><p class="muted">${this.heading}</p><button class="cancel" data-close @click=${this.close}>Cancel</button></div>
+        <div class="scroll" role="menu">
           ${this.row("play_now", "play", "Play now")}${this.row("next", "playNext", "Play next")}
           ${this.row("end", "queue", "Add to queue")}${this.row("playlist", "plus", "Add to playlist")}
           ${this.row("save", "check", "Save to library")}
