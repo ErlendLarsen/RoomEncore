@@ -657,7 +657,7 @@ Errors:
 
 A podcast episode from an added service played with `play_now` becomes the group's source instead of a queue entry: the queue is left alone, [resume](#post-apiv1groupsgroup_idqueueresume) goes back to it. The same holds for the plain queue route, scenes and automations. If the service can't say whether an item is an episode, scenes and automations keep the queue. `next`, `end` and `replace` use the queue as for music.
 
-Some speakers refuse an added service's Sonos address (UPnP 402, 714 or 800). With `play_now`, a station, episode or song is then played from the stream address the service gives, asked for each time, again as the source (queue untouched). `track.uri` in the state stays the item's ordinary uri: the stream address can name the listener and is never sent to clients, logged or stored. Such items cannot be queued: `next`, `end` or `replace` then fail with a WebSocket `error` of code `not_supported` ("this service's items can only be played now, not queued").
+Some speakers refuse an added service's Sonos address (UPnP 402, 714 or 800). With `play_now`, a station, episode or song is then played from the stream address the service gives, asked for each time, again as the source (queue untouched). `track.uri` in the state stays the item's ordinary uri: the stream address can name the listener and is never sent to clients or logged, and never stored; only a hash of it is kept on disk, so the item is still recognised after a server restart. Such items cannot be queued: `next`, `end` or `replace` then fail with a WebSocket `error` of code `not_supported` ("this service's items can only be played now, not queued").
 
 ### POST /api/v1/groups/{group_id}/radio
 
