@@ -65,6 +65,7 @@ log = logging.getLogger(__name__)
 ENQUEUE_TIMEOUT_S = 120  # M0: a 2,166-track playlist took >20 s to enqueue
 REDISCOVER_S = 60
 ART_RETRY_S = 600  # a station logo that could not be looked up
+QUEUE_CHECK_S = 0.5  # queue events within this are answered by one read of the queue
 SOUND_POLL_S = 60  # EQ, crossfade and sleep timer raise no usable events
 UPNP_UNSUPPORTED = {"401", "402"}  # invalid action / invalid args: no tone controls
 EVENT_GRACE_S = 5.0  # Sonos sends an initial NOTIFY right after SUBSCRIBE
@@ -102,7 +103,8 @@ class SocoBackend:
         self._speakers: dict[str, SoCoSpeaker] = {}
         self._subs: dict[str, list[Any]] = {}
         self._polling: set[str] = set()
-        self._queue_sizes: dict[str, int] = {}
+        self._queue_sizes: dict[str, int | None] = {}  # None: edited by us since last read
+        self._queue_checks: set[str] = set()  # groups with a queue event waiting to be checked
         # The art of a station whose speaker has none, looked up through the music services.
         self.art_for_uri: Callable[[str], Awaitable[str | None]] | None = None
         self._station_art: dict[str, tuple[str | None, float]] = {}  # uri -> art, when tried
@@ -199,9 +201,35 @@ class SocoBackend:
         if "Q:" in str(ids):
             uid = getattr(getattr(event, "service", None), "soco", None)
             group_id = self._group_of(getattr(uid, "uid", ""))
-            if group_id and self._store:
-                self._store.queue_changed(group_id)
+            if group_id and group_id not in self._queue_checks:
+                self._queue_checks.add(group_id)
+                self._spawn(self._check_queue(group_id))
         self._schedule_refresh()
+
+    async def _check_queue(self, group_id: str) -> None:
+        """Some sources report queue updates several times a second with nothing queued:
+        tell clients only if there is, or was, something in it."""
+        await asyncio.sleep(QUEUE_CHECK_S)
+        self._queue_checks.discard(group_id)  # an event during the read is checked again
+        coord = self._speakers.get(group_id)
+        if not self._store or coord is None:
+            return
+        try:
+            total = await asyncio.to_thread(
+                lambda: queue_total(coord, active_queue_id(coord)))
+        except SPEAKER_ERRORS as exc:
+            log.debug("Queue read failed for %s: %s", group_id, exc)
+        else:
+            if total == 0 and self._queue_sizes.get(group_id) == 0:
+                return
+            self._queue_sizes[group_id] = total
+        self._store.queue_changed(group_id)
+
+    def _queue_edited(self, group_id: str) -> None:
+        """Our own edit: tell clients at once. The size is unknown until read again."""
+        self._queue_sizes[group_id] = None
+        if self._store:
+            self._store.queue_changed(group_id)
 
     def _on_sub_fail(self, uid: str, exc: Exception) -> None:
         log.info("Subscription renewal failed for %s (%s); polling", uid, exc)
@@ -713,8 +741,7 @@ class SocoBackend:
         except SpeakerError as exc:
             await self.direct.instead_of(uri, exc, mode, direct)
             return
-        if self._store:
-            self._store.queue_changed(group_id)
+        self._queue_edited(group_id)
         await self._refresh()
 
     async def is_episode(self, uri: str) -> bool:
@@ -770,8 +797,7 @@ class SocoBackend:
             if not 0 <= p < size:
                 raise InvalidRequest(f"position {p} out of range (queue has {size})")
         await self._run(group_id, fn, coord)
-        if self._store:
-            self._store.queue_changed(group_id)
+        self._queue_edited(group_id)
         await self._refresh()
 
     async def queue_remove(self, group_id: str, position: int) -> None:
@@ -808,8 +834,7 @@ class SocoBackend:
         try:
             await self._run(group_id, apply)
         finally:  # a failure part way still changed the queue
-            if self._store:
-                self._store.queue_changed(group_id)
+            self._queue_edited(group_id)
         await self._refresh()
 
     # ---------- Sonos library (household-wide, any speaker answers) ----------
