@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.29.0
+
+Update the app first, then the integration, restart Home Assistant and reload the browser.
+
+**Added:**
+
+- On an iPhone Duo, added to the Home Screen, the tabs stand in the side column beside the clock and camera.
+- Lists and sheets say when they are loading or empty, and offer **Try again** when something fails. Search says to type at least two letters.
+
+**Changed:**
+
+- Radio stations show **Live** instead of a time bar, and the TV input shows neither. Skip, shuffle and repeat are hidden when there is nothing to skip to.
+- Short landscape screens show the cover beside the controls.
+- Sheets keep their title and Close button in view, and Home sections are edited in a more compact list.
+- Text is easier to read over very light and very dark covers.
+- Dashboard cards fit narrow columns.
+
+**Fixed:**
+
+- Adding to or removing from a Home list works in the dashboard cards and panel, and no longer loses another device's change.
+- With shuffle on, **Play now** starts the song you picked.
+- After a restart, RoomEncore remembers which item a direct stream is.
+- A message says when an added item's Home section is hidden, or when a service needs signing in again.
+- Afghanistan, Palau and Nauru are removed from the country list.
+
 ## 0.28.0
 
 Reload the browser. No integration update needed.
