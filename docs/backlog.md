@@ -31,7 +31,6 @@ Small things found while using the app. Not scheduled; pick up in a polish pass.
 - The stream-address fallback plays an https station over plain http (`x-rincon-mp3radio`).
 - One extra speaker call per group on every state refresh.
 - UPnP 701 has been seen on play and not reproduced; the warning in the log now names the item.
-- With shuffle on, the speaker reports the wrong position for a queued item, so "play now" of a song may start another one.
 
 ## Seen in the server log, not looked into
 - "home failed" with `FileNotFoundError` for one added service; the warning now carries the message, so read it next time it shows.

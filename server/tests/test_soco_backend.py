@@ -936,3 +936,46 @@ async def test_queue_extend_appends_and_publishes_even_when_it_fails_part_way():
         assert store.snapshot().groups["A"].queue_version == 1
     finally:
         await backend.stop()
+
+
+class ShuffleSpeaker(LibrarySpeaker):
+    """A queue that really inserts, and a reply that names the wrong spot (as shuffle does)."""
+
+    def __init__(self, uid, name, ip):
+        super().__init__(uid, name, ip)
+        self.uris = ["x-sonos-http:a", "x-sonos-http:b", "x-sonos-http:c", "x-sonos-http:d"]
+        self.play_mode = "SHUFFLE_NOREPEAT"
+
+    def get_current_track_info(self):
+        return {**super().get_current_track_info(), "playlist_position": "2"}
+
+    def _queue_add(self, args, timeout=None):
+        args = dict(args)
+        self.calls.append(("AddURI", args))
+        at = args["DesiredFirstTrackNumberEnqueued"] or len(self.uris) + 1
+        self.uris.insert(at - 1, args["EnqueuedURI"])
+        return {"FirstTrackNumberEnqueued": "1"}  # wrong: shuffle order, not queue order
+
+    def _browse(self, args):
+        args = dict(args)
+        start, count = args["StartingIndex"], args["RequestedCount"]
+        rows = "".join(
+            f'<item id="Q:16/{i}" parentID="Q:16" restricted="true"><dc:title>T</dc:title>'
+            f'<upnp:class>object.item.audioItem.musicTrack</upnp:class>'
+            f'<res protocolInfo="sonos.com-http:*:audio/mp4:*">{u}</res></item>'
+            for i, u in enumerate(self.uris[start:start + count], start + 1))
+        return {"Result": QUEUE_DIDL.split("<item")[0] + rows + "</DIDL-Lite>",
+                "TotalMatches": str(len(self.uris))}
+
+
+async def test_play_now_with_shuffle_plays_the_row_it_added_not_the_one_reported():
+    a = ShuffleSpeaker("A", "Bathroom", "10.0.0.5")
+    a.media_uri = "x-rincon-queue:A#16"
+    backend, _ = await start([a], poll=60)
+    a.calls.clear()
+    try:
+        await backend.enqueue("A", "x-sonos-http:new", "<m/>", "play_now")
+        seek = next(c[1] for c in a.calls if isinstance(c, tuple) and c[0] == "Seek")
+        assert seek["Target"] == a.uris.index("x-sonos-http:new") + 1
+    finally:
+        await backend.stop()

@@ -64,6 +64,22 @@ def browse_queue(spk: Any, queue_id: int, start: int, count: int) -> tuple[list[
     return items, int(response.get("TotalMatches", len(items)))
 
 
+def queue_uris(spk: Any, queue_id: int) -> list[str]:
+    uris: list[str] = []
+    while True:
+        items, total = browse_queue(spk, queue_id, len(uris), 500)
+        uris += [i.resources[0].uri if getattr(i, "resources", None) else "" for i in items]
+        if not items or len(uris) >= total:
+            return uris
+
+
+def first_added(before: list[str], after: list[str]) -> int | None:
+    """0-based place of the first new row, or None if the queue did not grow by a block."""
+    pairs = enumerate(zip(before, after, strict=False))
+    place = next((i for i, (b, a) in pairs if b != a), len(before))
+    return place if len(after) > len(before) else None
+
+
 def queue_total(spk: Any, queue_id: int) -> int:
     return browse_queue(spk, queue_id, 0, 1)[1]
 
